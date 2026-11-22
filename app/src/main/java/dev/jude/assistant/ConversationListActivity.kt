@@ -30,6 +30,17 @@ class ConversationListActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The list lives to the left of the conversation: slide in from that side, leave the same way.
+        overrideActivityTransition(
+            OVERRIDE_TRANSITION_OPEN,
+            R.anim.slide_in_from_left,
+            0,
+        )
+        overrideActivityTransition(
+            OVERRIDE_TRANSITION_CLOSE,
+            0,
+            R.anim.slide_out_to_left,
+        )
         window.setDecorFitsSystemWindows(false)
         binding = ActivityConversationListBinding.inflate(layoutInflater)
         setContentView(binding.root)
