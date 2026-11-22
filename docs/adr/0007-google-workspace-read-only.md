@@ -42,4 +42,5 @@ handling, or an SDK to the Android app.
 - Write tools are blocked by OpenCode permissions, not prompt text.
 - The first turn after a backend restart may wait up to ~15 s while MCP catalogs load; `/health`
   reports `tools` so the app can show readiness.
-- Writes can be added later behind a named allowlist and an explicit spoken confirmation.
+- Writes can be added later behind a named allowlist and an explicit spoken confirmation. Done for
+  three tools in ADR 0008; every other write stays denied here.
