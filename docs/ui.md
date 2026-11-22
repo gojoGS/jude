@@ -62,10 +62,11 @@ A bottom sheet holds session actions: new conversation, developer tests, Phase 0
 
 | State | Orb | Pill | Hint | Extra |
 | --- | --- | --- | --- | --- |
-| Idle | breathing gradient | hidden | "Tap to speak" | new-chat button |
-| Connecting | faster breathing | "Connecting" | "Tap to cancel" | — |
-| Listening | rings driven by mic RMS | hidden | "Tap to send" (auto-send: "Pause to send · tap to finish") | partial transcript pill above |
-| Thinking | rotating arc, animated dots | "Thinking…" | "Tap to interrupt" | — |
+| Idle | breathing gradient | hidden | "Tap to speak" | attach button |
+| Connecting | faster breathing | "Connecting" | "Tap to cancel" | cancel + pause, "Edit as text" |
+| Listening | rings driven by mic RMS | hidden | "Tap to send" (auto-send: "Pause to send · tap to finish") | cancel + pause, "Edit as text", partial transcript pill above |
+| Paused | dimmed, no rings | hidden | "Paused · tap orb to resume" | cancel + resume, "Edit as text" |
+| Thinking | rotating arc, animated dots | "Thinking…" | "Tap to interrupt" | attach button |
 | Speaking | soft pulse | "Speaking" | "Tap to interrupt" | stop button visible; spoken replies only |
 | Error | idle | hidden | error text in `danger` | tap orb retries |
 
@@ -74,6 +75,12 @@ new turn. Back behaves like the orb: cancel/send first, then leave the screen. *
 is off by default; enabling it under **Voice & input** ends the turn when Soniox reports an
 endpoint pause after speech. A pause before any speech keeps listening, and tapping still sends
 immediately.
+
+While a turn is connecting or listening, the orb is flanked by **cancel** (discard the turn and its
+audio; the agent is never called) and **pause** (stop the microphone but keep the Soniox session
+open, so play or the orb resumes into the same transcript). A paused orb dims and stops its rings.
+**Edit as text** stops the turn and moves whatever transcript exists into the composer instead of
+sending it. Attachments have a plus button in both modes; the picker is not wired up yet.
 
 **Wait for speech** under **Voice & input** is on by default. The orb tap starts local capture at
 once, Silero VAD watches the 32 ms frames, and Soniox is contacted only after the first speech
@@ -89,7 +96,8 @@ subject to the gate.
 A rounded field under the orb accepts typed messages. The send button is a 48 dp gradient circle,
 dimmed and disabled while the field is empty; sending clears the field, hides the keyboard, and adds
 a normal user bubble before the reply streams. Enter keeps inserting newlines, so the button is the
-primary send action.
+primary send action. A plus button to its left is the attachment entry point; the picker is not
+wired up yet.
 
 The mic inside the field dictates into the composer rather than starting a voice turn. Partials
 replace the live transcript after any text already typed, and tapping the stop icon finalizes the

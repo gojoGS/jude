@@ -175,12 +175,44 @@
                     android:src="@drawable/ic_stop"
                     android:visibility="gone" />
 
+                <ImageButton
+                    android:id="@+id/cancelTurn"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="start|center_vertical"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_icon_surface"
+                    android:contentDescription="Cancel voice turn"
+                    android:src="@drawable/ic_close"
+                    android:visibility="gone" />
+
+                <ImageButton
+                    android:id="@+id/attachOrb"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="start|center_vertical"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_icon_surface"
+                    android:contentDescription="Add attachment"
+                    android:src="@drawable/ic_plus" />
+
                 <dev.jude.assistant.MicOrbView
                     android:id="@+id/orb"
                     android:layout_width="112dp"
                     android:layout_height="112dp"
                     android:layout_gravity="center"
                     android:contentDescription="Talk" />
+
+                <ImageButton
+                    android:id="@+id/pauseTurn"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="end|center_vertical"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_icon_surface"
+                    android:contentDescription="Pause listening"
+                    android:src="@drawable/ic_pause"
+                    android:visibility="gone" />
             </FrameLayout>
 
             <TextView
@@ -192,6 +224,24 @@
                 android:text="Tap to speak"
                 android:textColor="@color/text_muted"
                 android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/useText"
+                style="@style/Jude.Meta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:gravity="center"
+                android:minHeight="44dp"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
+                android:text="Edit as text"
+                android:textColor="@color/accent_end"
+                android:textSize="13sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -202,6 +252,15 @@
             android:gravity="bottom"
             android:orientation="horizontal"
             android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/attachComposer"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="6dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Add attachment"
+                android:src="@drawable/ic_plus" />
 
             <FrameLayout
                 android:layout_width="0dp"
