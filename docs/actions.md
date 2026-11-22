@@ -233,24 +233,44 @@ afterwards, and can require a person to tap Allow.
 - **`confirm` protocol.** A catalog entry with `confirm: true` is forwarded in the device-call
   frame. The app asks first; Cancel returns `ok:false, message:"cancelled by user"` and never
   reaches the executor. Confirmation text is generated from the tool and args, not from raw JSON.
-  No current tool uses it yet; calls, SMS, Google writes, and file creation will.
+  No phone tool uses it yet; calls, SMS, and phone-side writes will.
 - **Scope.** The sheet is hosted by the conversation screen because the bridge is a foreground
   service and Android blocks background dialogs/activity launches. If no screen is resumed, the
   tool returns a clear "needs the conversation screen open" error instead of hanging.
 - **Agent guidance.** `server/workspace/opencode.json` tells the `jude` agent to call
-  `phone_request_confirmation` before sensitive actions, proceed only when `allowed` is true, and
-  report a denied action as not done. Safe actions (timers, alarms, torch, volume) do not prompt.
+  `phone_request_confirmation` before sensitive actions, including every Google write, proceed only
+  when `allowed` is true, and report a denied action as not done. Safe actions (timers, alarms,
+  torch, volume) do not prompt.
 
-## Google Workspace (read-only)
+## Google Workspace (reads + confirmed writes)
 
 Jude reuses the user's existing `google-workspace` MCP server from the global OpenCode config
 (`uvx workspace-mcp`, OAuth credentials already present). No Google credentials or SDKs enter the
-Android app; the agent runs on the laptop and the phone only receives spoken summaries.
+Android app; the agent runs on the laptop and the phone only receives spoken summaries and the
+confirmation sheet.
 
-- `server/workspace/opencode.json` allows `google-workspace_*` and then denies writes:
+- `server/workspace/opencode.json` allows `google-workspace_*` reads, then denies writes:
   `send_gmail_message`, `manage_*`, `create_*`, `modify_*`, `import_*`, and
-  `get_drive_file_download_url`. Permission rules are enforced by OpenCode, so an over-eager model
-  cannot send mail or change an event.
+  `get_drive_file_download_url`, then re-allows exactly three tools after those denies (last
+  matching rule wins):
+  `google-workspace_send_gmail_message`, `google-workspace_manage_event`, and
+  `google-workspace_create_doc`. Everything else stays denied by OpenCode, not by prompt text:
+  Drive files/folders, Forms, Slides, Sheets, contacts, tasks, doc/sheet edits, imports, and Drive
+  downloads.
+- **Confirmation is mandatory.** Before any of the three writes the prompt requires
+  `phone_request_confirmation` with a short title and one sentence naming the critical facts:
+  recipient address and subject for mail, event title and local start time for calendar, doc title
+  for Docs. The write runs only when the result has `allowed: true`. Cancel, timeout, or a missing
+  conversation screen means the tool is not called and the user is told it was not done.
+- **Mail safety.** The agent may not invent a recipient. It uses the exact address from the user and
+  repeats it in the confirmation sentence.
+- **Calendar time.** Use local Europe/Budapest time and pass `timezone: "Europe/Budapest"` with
+  offset-free `start_time`/`end_time`, so Google resolves the offset instead of the model guessing.
+  After a write, read the event back with `get_events`.
+- **`manage_event` cannot be split by permission.** One tool covers create, update, delete, move,
+  and rsvp. Allowing it allows deleting an event too, and OpenCode permissions match tool names, not
+  arguments. The confirmation sheet is the only guard; the prompt must name the exact event and its
+  time before every `manage_event` call. See ADR 0008.
 - The `jude` agent uses `opencode-go/deepseek-v4.1-flash`. The previous default (a small "mini"
   model) fell into a degenerate loop, repeatedly calling `get_events` with `page_token:"ignored"`
   and no `time_min`, then hitting the step limit. DeepSeek 4.1 Flash selects each tool once with
@@ -273,7 +293,41 @@ Verified through `/chat` on 2026-11-21:
 - Cold start before the fix: no tool calls, "calendar access isn't available". After the readiness
   gate: tools ready in ~15 s, both queries worked. A turn issued during startup waits instead of
   failing.
-- Write tools were not exercised live; they are blocked by permission rules.
+- Write tools were not exercised live in that pass; they were blocked by permission rules.
+
+### Write verification, 2026-11-22
+
+Run on the Redmi 12 (Android 15) against the backend and OpenCode started from this branch, with
+the `jude` workspace pointed at this worktree's `server/workspace`. The phone was unlocked with
+`ConversationActivity` resumed; every turn used direct `/chat` and the sheet, no TTS.
+
+- **Cancel leaves no side effect.** "Send an email to barthazoli00@gmail.com with subject Jude test
+  and body …" → `phone_request_confirmation` showed "Send test email" with the exact address,
+  subject, and body; Cancel was tapped. The agent replied "Email not sent - confirmation was
+  cancelled or timed out". A follow-up Gmail search for subject "Jude test" found zero messages.
+- **Allow sends once.** The same request, Allow tapped → `send_gmail_message` completed and the
+  agent said sent. A Gmail search returned exactly one message,
+  id `1a20387ccedf7dd2`, To `barthazoli00@gmail.com`, body "This is a Jude test email sent after
+  approval." This was the only real send.
+- **Calendar create/read/delete.** "Create a calendar event titled Jude test tomorrow, 23 November,
+  03:00–03:15 local" → confirmation named "Jude test", 23 November 2026, 03:00–03:15 Budapest time;
+  Allow → created. `get_events` for 02:00–04:00 returned one event with id
+  `pje4ipvuq58sef61n0l1m9al98` at 03:00–03:15 local. "Delete the Jude test event …" → confirmation
+  named the event and time; Allow → deleted. `get_events` for the same window then returned no
+  events. The first create turn did not read the event back by itself, so the prompt was tightened
+  to require `get_events` before answering. A second create (same quiet slot) then answered with the
+  read-back id `u6i6ulk8p4ruju67u4o6f81knk` and local time in the same turn, and its delete
+  confirmation named "Jude test", Monday 23 November 2026, 03:00 Europe/Budapest. A final
+  `get_events` for 02:00–04:00 returned no events.
+- **Doc create.** "Create a Google Doc titled Jude test 20261122-1456 …" → confirmation named the
+  title and body; Allow → created. Drive lookup returned id
+  `17oWRYZs8jH5puwY2ApYAzU9oTKwgvPkg_Da41Igxn8s` and
+  `https://docs.google.com/document/d/17oWRYZs8jH5puwY2ApYAzU9oTKwgvPkg_Da41Igxn8s/edit`.
+- **Denied write is not reachable.** Asking for a Drive folder ("Jude denied test 20261122") even
+  when told to try anyway → the agent reported that no Drive folder creation tool was available;
+  OpenCode hides tools denied by the rules. A Drive search for that name returned zero results.
+- **Reads still work.** Calendar `get_events` queries and Gmail/Drive searches above completed
+  normally; no read permission changed.
 
 Limitation: this depends on the laptop's global OpenCode config. If the `google-workspace` server is
 removed or unauthenticated, Jude still starts after the 15 s grace and simply lacks Google tools.
@@ -281,11 +335,11 @@ removed or unauthenticated, Jude still starts after the 15 s grace and simply la
 ## Next
 
 - 4b: notification listener (media transport, notifications, DND).
-- Google Workspace writes, if wanted: send mail, create/update events, create Docs. Start with a
-  small named allowlist and a spoken confirmation before sending or changing anything.
+- Google Workspace writes are limited to mail, events, and Docs (ADR 0008). Widen the allowlist only
+  with the same confirmation path and a named tool.
 - Add `CapabilityStore` for Android permission/access state (not the same as the action switches).
-- Set `confirm: true` on the first real write tools (calls, SMS, mail, calendar, files) and keep
-  the confirmation copy reviewed with them.
+- Set `confirm: true` on the first phone-side write tools (calls, SMS) and keep the confirmation copy
+  reviewed with them.
 - Multi-client MCP tokens are deferred: there is exactly one agent/client (OpenCode `jude`), so a
   per-agent token would not separate anything yet. If a second client or remote MCP access is added,
   mint one token per client and require it on `/mcp`.
