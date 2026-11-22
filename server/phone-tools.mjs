@@ -266,10 +266,12 @@ export const PHONE_TOOLS = [
   {
     name: 'request_confirmation',
     description:
-      'Ask the user to approve a sensitive action. Shows an Allow / Cancel sheet on the phone and ' +
-      'waits for the answer (about two minutes). Use it before calls, SMS, sending mail, changing ' +
-      'the calendar, or creating files. Proceed only when allowed is true; if it is false, do not ' +
-      'perform the action. Safe actions like timers, alarms, flashlight, and volume do not need it.',
+      'Ask the user to approve a Google write. Shows an Allow / Cancel sheet on the phone and waits ' +
+      'for the answer (about two minutes). Use it before sending mail, changing the calendar, or ' +
+      'creating a document. Do not use it before phone_call_contact or phone_set_dnd: those tools ' +
+      'show their own sheet automatically. Compose SMS/email tools only draft and never send, so ' +
+      'they need no confirmation. Proceed only when allowed is true; if it is false, do not perform ' +
+      'the action.',
     inputSchema: {
       type: 'object',
       properties: {

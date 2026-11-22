@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import android.content.ComponentName
+import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
@@ -53,6 +55,20 @@ class JudeNotificationListener : NotificationListenerService() {
                 true
             } catch (e: Exception) {
                 false
+            }
+        }
+
+        /**
+         * Ask the system to bind the listener again. Needed after access is granted through adb or
+         * system Settings, where the grant does not always bind an already-running process.
+         */
+        fun rebind(context: Context) {
+            val component = ComponentName(context.applicationContext, JudeNotificationListener::class.java)
+            try {
+                NotificationListenerService.requestRebind(component)
+                EventLog.add("Requested notification listener rebind")
+            } catch (e: Exception) {
+                EventLog.add("Notification listener rebind failed: ${e.message}")
             }
         }
     }

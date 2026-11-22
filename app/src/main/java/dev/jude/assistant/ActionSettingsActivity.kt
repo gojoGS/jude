@@ -54,6 +54,9 @@ class ActionSettingsActivity : AppCompatActivity() {
         super.onResume()
         // Access grants change in system Settings, outside this screen.
         buildContent()
+        if (CapabilityState.notificationAccess(this) && !JudeNotificationListener.connected()) {
+            JudeNotificationListener.rebind(this)
+        }
     }
 
     private fun buildContent() {

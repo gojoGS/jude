@@ -127,7 +127,7 @@ The agent can act while the conversation screen is open (`phone` in `/health` mu
 | `compose_sms` | "text Anna that I'm late" |
 | `compose_email` | "email me a note" |
 | `open_maps` | "show coffee near me" |
-| `request_confirmation` | the agent asks before a sensitive action |
+| `request_confirmation` | the agent asks before a Google write |
 
 Requirements: the phone must reach the backend (set `backend.url` in `local.properties`). Torch,
 volume, status, and Jude-owned timers/alarms work with the screen off; `open_app`, `open_url`,
@@ -142,12 +142,14 @@ settings.
 Trust layer: `request_confirmation` shows an Allow / Cancel sheet and blocks the tool call for up to
 120 s, returning `{allowed: false}` on Cancel or timeout. A tool marked `confirm: true` in
 `server/phone-tools.mjs` shows the same sheet before its executor runs and returns
-`cancelled by user` on Cancel. The `jude` prompt requires `phone_request_confirmation` before calls,
-SMS/email composition, and every Google write (mail, calendar changes, Doc creation), and requires
-the agent to report a denied action as not done. Phone-side writes use the catalog flag:
-`call_contact` and `set_dnd` set `confirm: true`, so the sheet is enforced on the phone rather than
-by prompt text alone. Google writes are laptop-side, so they rely on the prompt-level call instead;
-`server/workspace/opencode.json` still denies every non-allowlisted Google write by permission rule.
+`cancelled by user` on Cancel. The `jude` prompt requires `phone_request_confirmation` before every
+Google write (mail, calendar changes, Doc creation) and requires the agent to report a denied action
+as not done. Phone-side actions use the catalog flag instead: `call_contact` and `set_dnd` set
+`confirm: true`, so the phone asks automatically and the agent must not call
+`phone_request_confirmation` for them. `compose_sms` and `compose_email` only open prefilled drafts
+and need no confirmation. Google writes are laptop-side, so they rely on the prompt-level call
+instead; `server/workspace/opencode.json` still denies every non-allowlisted Google write by
+permission rule.
 
 MCP endpoint check (no phone needed):
 

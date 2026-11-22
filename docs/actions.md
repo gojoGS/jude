@@ -231,18 +231,21 @@ afterwards, and can require a person to tap Allow.
 - **`request_confirmation`.** MCP tool with `{title, message}` (validated again on the phone, 1-80
   and 1-300 characters). The app shows a dark Poppins bottom sheet with Allow / Cancel; the call
   blocks (backend timeout 125 s, sheet timeout 120 s). Result data is `{allowed}` with
-  `allowed:false` for Cancel, timeout, or no visible screen. This tool never sets `confirm`.
+  `allowed:false` for Cancel, timeout, or no visible screen. This tool never sets `confirm`, and the
+  prompt uses it only for Google writes.
 - **`confirm` protocol.** A catalog entry with `confirm: true` is forwarded in the device-call
   frame. The app asks first; Cancel returns `ok:false, message:"cancelled by user"` and never
   reaches the executor. Confirmation text is generated from the tool and args, not from raw JSON.
-  No phone tool uses it yet; calls, SMS, and phone-side writes will.
+  `call_contact` and `set_dnd` use it; because the phone asks automatically, the agent must not call
+  `phone_request_confirmation` as well. Compose tools do not use it because they only draft.
 - **Scope.** The sheet is hosted by the conversation screen because the bridge is a foreground
   service and Android blocks background dialogs/activity launches. If no screen is resumed, the
   tool returns a clear "needs the conversation screen open" error instead of hanging.
 - **Agent guidance.** `server/workspace/opencode.json` tells the `jude` agent to call
-  `phone_request_confirmation` before sensitive actions, including every Google write, proceed only
-  when `allowed` is true, and report a denied action as not done. Safe actions (timers, alarms,
-  torch, volume) do not prompt.
+  `phone_request_confirmation` before every Google write, proceed only when `allowed` is true, and
+  report a denied action as not done. For `phone_call_contact` and `phone_set_dnd` the app asks
+  automatically, so no preprompt. `phone_compose_sms` and `phone_compose_email` never send and need
+  no confirmation. Safe actions (timers, alarms, torch, volume) do not prompt.
 
 ## Phase 4b implemented (notifications, media, contacts, compose)
 
@@ -260,7 +263,10 @@ Access and safety rules:
 
 - Notification access is user-enabled in system settings (`Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`);
   Jude cannot grant it. The same access is required for `getActiveSessions`, so media transport fails
-  with a grant hint until it is enabled. DND uses `ACCESS_NOTIFICATION_POLICY`.
+  with a grant hint until it is enabled. On resume, `ConversationActivity` and the action settings
+  screen call `JudeNotificationListener.rebind` when access is granted but the listener is not yet
+  connected, so returning from the settings screen usually binds without a manual toggle.
+- DND uses `ACCESS_NOTIFICATION_POLICY`.
 - `list_notifications` caps the list at 20 (default 10), title at 120 characters and text at 240.
   A standalone 4–8 digit code is replaced with `••••` when the notification mentions a code, OTP,
   verification, or password.
@@ -307,12 +313,15 @@ Verified on the Redmi 12 (Android 15) on 2026-11-22, with direct MCP calls on 87
 - The **Actions → Access** screen showed GRANTED for notification access, DND access, and
   contacts + phone, and the per-tool rows for the new tools render in the existing dark Poppins
   style.
+- Notification rebind: revoking and granting the listener with adb while Jude was running, then
+  reopening Jude, connected without any manual off/on toggle; `list_notifications` and
+  `media_status` worked immediately after.
 
-Limits: media/notification results depend on the listener staying bound; after granting access with
-`adb shell cmd notification allow_listener ...` the listener only connected after toggling it off
-and on again (or reopening the app). Contacts and calls were granted with `adb shell pm grant` for
-testing, not through the in-app buttons; the permission launcher and refresh path are implemented
-but not exercised end to end.
+Limits: media/notification results depend on the listener staying bound. After a force-stop with
+access granted, HyperOS's autostart manager rejected the system bind even though
+`JudeNotificationListener.rebind` ran and logged; re-allowing the listener fixed it. Contacts and
+calls were granted with `adb shell pm grant` for testing, not through the in-app buttons; the
+permission launcher and refresh path are implemented but not exercised end to end.
 
 ## Google Workspace (reads + confirmed writes)
 
@@ -412,8 +421,8 @@ removed or unauthenticated, Jude still starts after the 15 s grace and simply la
   with the same confirmation path and a named tool.
 - Consider a `CapabilityStore` cache if capability checks become expensive; today `CapabilityState`
   reads them directly and is cheap.
-- Widen `confirm: true` only to phone-side writes; calls and DND already use it. Compose tools rely
-  on the prompt-level confirmation because the user still presses send in the other app.
+- Widen `confirm: true` only to phone-side writes; calls and DND already use it. Compose tools need
+  no confirmation because the user still presses send in the other app.
 - Multi-client MCP tokens are deferred: there is exactly one agent/client (OpenCode `jude`), so a
   per-agent token would not separate anything yet. If a second client or remote MCP access is added,
   mint one token per client and require it on `/mcp`.
