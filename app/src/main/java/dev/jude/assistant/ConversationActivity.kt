@@ -20,8 +20,9 @@ import java.util.Calendar
 /**
  * The assistant surface: transcript, animated orb, push-to-talk, streaming replies.
  *
- * Push-to-talk only: soniox endpoint detection is ignored so the turn ends when the user taps the
- * orb again. Diagnostics live behind the overflow menu; this screen is the product.
+ * Push-to-talk by default: the turn ends when the user taps the orb again. The opt-in
+ * "Send after a pause" setting lets Soniox endpoint detection end the turn instead.
+ * Diagnostics live behind the overflow menu; this screen is the product.
  */
 class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
@@ -234,7 +235,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 if (!listening) return@runOnUiThread
                 result.onSuccess { key ->
                     setState(UiState.LISTENING)
-                    stt?.start(key)
+                    stt?.start(key, VoiceSettings.autoSend(this@ConversationActivity))
                 }.onFailure { e ->
                     listening = false
                     showError("Microphone key: ${e.message}")
@@ -520,7 +521,11 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             }
             UiState.LISTENING -> {
                 binding.orb.mode = MicOrbView.Mode.LISTENING
-                binding.hint.text = "Tap to send"
+                binding.hint.text = if (VoiceSettings.autoSend(this)) {
+                    "Pause to send · tap to finish"
+                } else {
+                    "Tap to send"
+                }
                 setPill(null)
                 binding.stopVoice.visibility = View.GONE
             }
