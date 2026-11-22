@@ -1,9 +1,5 @@
 package dev.jude.assistant
 
-import android.annotation.SuppressLint
-import android.media.AudioFormat
-import android.media.AudioRecord
-import android.media.MediaRecorder
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -18,7 +14,8 @@ import kotlin.concurrent.thread
 /**
  * Soniox real-time STT over WebSocket.
  *
- * Audio: 16 kHz mono PCM16 from AudioRecord.
+ * Audio: 16 kHz mono PCM16 frames pushed in by [VoiceCapture] through [sendAudio]. This class never
+ * touches AudioRecord; capture starts on the orb tap and the pre-roll is flushed on [onOpen].
  * Config: semantic endpoint detection, language hints en+hu, context terms for the assistant domain.
  * Output: partial text for UI, final segment text when we manually finalize on push-to-talk
  * release, or on Soniox's `<end>` token when the opt-in auto-send setting is on.
@@ -31,8 +28,8 @@ class SonioxSttEngine(
         /** Best-effort live text: finalized tokens plus the current non-final tail. */
         fun onPartial(text: String)
 
-        /** Rough 0..1 loudness of the current audio frame, for the orb animation. */
-        fun onAudioLevel(level: Float)
+        /** The socket is open and configured; the activity attaches its capture here. */
+        fun onOpen() {}
 
         /** A stable utterance segment, ready to send to the agent. [language] is from Soniox LID. */
         fun onSegment(text: String, language: String)
@@ -49,8 +46,6 @@ class SonioxSttEngine(
     private val finals = StringBuilder()
     private val languageCounts = mutableMapOf<String, Int>()
     private var socket: WebSocket? = null
-    private var recorder: AudioRecord? = null
-    private var audioThread: Thread? = null
     private var timeoutThread: Thread? = null
 
     @Volatile
@@ -68,7 +63,6 @@ class SonioxSttEngine(
     /** Bumped per session so a stale finalize timeout can never touch a newer recording. */
     private var session = 0
 
-    @SuppressLint("MissingPermission")
     fun start(apiKey: String, autoEndpoint: Boolean = false) {
         if (running) {
             EventLog.add("SonioxStt already running, ignoring start")
@@ -98,7 +92,7 @@ class SonioxSttEngine(
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 EventLog.add("SonioxStt open code=${response.code}")
                 webSocket.send(config().toString())
-                startAudio(webSocket)
+                listener.onOpen()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -150,6 +144,11 @@ class SonioxSttEngine(
         close()
     }
 
+    /** Pushes one PCM16 frame. False means there is no usable socket for this session. */
+    fun sendAudio(frame: ByteArray): Boolean = socket?.send(frame.toByteString()) ?: false
+
+    fun isRunning(): Boolean = running
+
     private fun close() {
         running = false
         val t = timeoutThread
@@ -167,13 +166,6 @@ class SonioxSttEngine(
 
     private fun shutdownLocal() {
         running = false
-        audioThread?.interrupt()
-        audioThread = null
-        recorder?.let {
-            runCatching { it.stop() }
-            it.release()
-        }
-        recorder = null
     }
 
     private fun config(): JSONObject = JSONObject().apply {
@@ -201,79 +193,6 @@ class SonioxSttEngine(
                 put("Tailscale")
             })
         })
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun startAudio(webSocket: WebSocket) {
-        val sampleRate = 16000
-        val minBuf = AudioRecord.getMinBufferSize(
-            sampleRate,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        )
-        val record = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                sampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(minBuf, sampleRate),
-            )
-        } catch (e: Exception) {
-            listener.onError("AudioRecord failed: ${e.message}")
-            close()
-            return
-        }
-
-        if (record.state != AudioRecord.STATE_INITIALIZED) {
-            listener.onError("AudioRecord not initialized")
-            record.release()
-            close()
-            return
-        }
-
-        recorder = record
-        audioThread = thread(name = "soniox-stt-audio") {
-            val frame = ByteArray(sampleRate / 10 * 2) // 100 ms of PCM16
-            try {
-                record.startRecording()
-                EventLog.add("SonioxStt recording")
-                while (running) {
-                    val read = record.read(frame, 0, frame.size)
-                    if (read > 0) {
-                        reportLevel(frame, read)
-                        val send = webSocket.send(frame.copyOf(read).toByteString())
-                        if (!send) {
-                            EventLog.add("SonioxStt send failed")
-                            break
-                        }
-                    } else if (read < 0) {
-                        EventLog.add("SonioxStt read error=$read")
-                        break
-                    }
-                }
-            } catch (e: Exception) {
-                EventLog.add("SonioxStt audio error: ${e.javaClass.simpleName}: ${e.message}")
-            } finally {
-                runCatching { record.stop() }
-                record.release()
-            }
-        }
-    }
-
-    private fun reportLevel(buffer: ByteArray, count: Int) {
-        var energy = 0.0
-        var samples = 0
-        var i = 0
-        while (i + 1 < count) {
-            val sample = ((buffer[i].toInt() and 0xFF) or (buffer[i + 1].toInt() shl 8)).toShort()
-            energy += sample.toDouble() * sample
-            samples++
-            i += 2
-        }
-        if (samples == 0) return
-        val rms = kotlin.math.sqrt(energy / samples) / 32768.0
-        listener.onAudioLevel((rms * 4.0).coerceIn(0.0, 1.0).toFloat())
     }
 
     private fun handleMessage(text: String) {

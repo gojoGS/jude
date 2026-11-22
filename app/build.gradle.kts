@@ -61,4 +61,5 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")
     implementation("com.google.android.material:material:1.14.0")
+    implementation("com.github.gkonovalov.android-vad:silero:2.0.10")
 }

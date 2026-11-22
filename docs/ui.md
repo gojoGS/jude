@@ -75,6 +75,15 @@ is off by default; enabling it under **Voice & input** ends the turn when Soniox
 endpoint pause after speech. A pause before any speech keeps listening, and tapping still sends
 immediately.
 
+**Wait for speech** under **Voice & input** is on by default. The orb tap starts local capture at
+once, Silero VAD watches the 32 ms frames, and Soniox is contacted only after the first speech
+frame (100 ms onset confirmation). A ~1.5 s pre-roll is flushed when the socket opens, covering the
+key fetch and TLS handshake, and frames keep buffering after the gate opens until the socket is
+ready. A silent tap never opens a session and returns to idle with "Nothing heard. Tap to speak."
+after 15 s. With the switch off, the key is fetched and the socket opened immediately; the pre-roll
+still covers connect. Dictation starts capture before its key fetch too, and its partials are never
+subject to the gate.
+
 ## Composer
 
 A rounded field under the orb accepts typed messages. The send button is a 48 dp gradient circle,

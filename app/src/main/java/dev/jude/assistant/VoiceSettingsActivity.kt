@@ -36,6 +36,12 @@ class VoiceSettingsActivity : AppCompatActivity() {
             VoiceSettings.autoSend(this),
         ) { enabled -> VoiceSettings.setAutoSend(this, enabled) }
 
+        views.switchRow(
+            "Wait for speech",
+            "Do not connect or send until you start talking. Off starts the Soniox session immediately.",
+            VoiceSettings.vadGate(this),
+        ) { enabled -> VoiceSettings.setVadGate(this, enabled) }
+
         views.section("REPLIES")
         views.switchRow(
             "Speak replies",
