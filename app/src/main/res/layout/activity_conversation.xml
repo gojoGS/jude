@@ -71,7 +71,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:gravity="center"
-            android:text="Tap the orb, or type below."
+            android:text="Tap the orb, or swipe up to type."
             android:textColor="@color/text_secondary"
             android:textSize="15sp" />
     </LinearLayout>

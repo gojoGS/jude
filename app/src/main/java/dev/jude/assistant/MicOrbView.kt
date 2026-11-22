@@ -14,7 +14,9 @@ import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.animation.LinearInterpolator
+import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -189,9 +191,15 @@ class MicOrbView @JvmOverloads constructor(
         canvas.drawLine(cx, cy + s * 0.37f, cx, cy + s * 0.62f, micPaint)
     }
 
+    private var downX = 0f
+    private var downY = 0f
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
                 pressed = true
                 animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start()
                 invalidate()
@@ -200,7 +208,10 @@ class MicOrbView @JvmOverloads constructor(
                 pressed = false
                 animate().scaleX(1f).scaleY(1f).setDuration(120).start()
                 invalidate()
-                performClick()
+                // A swipe from the orb (mode toggle or navigation) must not also start listening.
+                val dx = abs(event.x - downX)
+                val dy = abs(event.y - downY)
+                if (dx <= touchSlop && dy <= touchSlop) performClick()
             }
             MotionEvent.ACTION_CANCEL -> {
                 pressed = false

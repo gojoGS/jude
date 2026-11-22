@@ -72,6 +72,13 @@ debug key were replaced by the Phase 2 backend.)
   a silent tap never fetches an STT key or opens Soniox. Gate off streams immediately; dictation
   always streams. Verified: silent tap made no Soniox connection; a loopback phrase opened the gate,
   connected, and transcribed from the first word.
+- Conversation shell: slim header with burger (conversation list) and gear (Settings); no title or
+  dot. Orb is the only bottom control by default; swipe up swaps it for the composer and back.
+  Swipe left starts a new conversation, swipe right opens the list. Mode switches are idle-only.
+- Conversations and text transcripts persist locally (`ConversationStore`, caps 50 threads and 200
+  messages each). Titles come from the first user message; the list shows active state, counts, and
+  timestamps; selecting a thread restores it and resumes its backend session. New threads get new
+  ids and never reset old sessions.
 
 ### Phase 3 - Spotify - done and verified (2026-11-22)
 - Auth: Authorization Code + PKCE (`jude://spotify-callback`), Keystore-encrypted tokens,
