@@ -102,8 +102,9 @@ are real, confirm what happened, never claim success you did not get back from a
   and is restarted by `BootReceiver` when background actions are enabled.
 - `DeviceActionClient`: connects, executes calls, posts results, reconnects with 1 s → 30 s
   backoff; pending calls fail if the stream drops.
-- Actions append an `EventLog` entry ("Action set_volume: ok - ..."). A visible transcript meta
-  line ("Timer set · 10:00") is a later UI task.
+- Actions append an `EventLog` entry ("Action set_volume: ok - ..."), show an inline transcript
+  chip ("Timer set · 10:00", "Flashlight on", "Action failed · …"), and keep the last 50 results
+  for **Action history**.
 - Still to add: permission/access state per capability (`CapabilityStore`), so the agent can say
   what to grant instead of hitting a generic failure.
 
@@ -211,6 +212,35 @@ Not exercised: notification appearance without adb (`uiautomator`/screenshot aft
 not possible because Android disables Wireless debugging on boot), and missed one-shots firing
 after a long power-off.
 
+## Action trust layer
+
+The first half of Phase 4's execution framework: actions are visible while they happen, auditable
+afterwards, and can require a person to tap Allow.
+
+- **Inline chips.** The phone emits an `ActionEvent` at execution time (`ActionEvents`), so the
+  transcript updates before the assistant's reply is spoken. `ActionCopy.chip` keeps a small
+  mapping: timer/alarm with their fire time, flashlight on/off, volume, opened app/link, cancelled
+  reminder, confirmation allowed/declined. Successful pure reads (`device_status`,
+  `list_reminders`) produce no chip; failures always do. Chips are a `surface_high` pill with an
+  accent dot and 11 sp muted text, so the orb and status pill are untouched.
+- **Action history.** `EventLog.addAction` writes the full line to logcat and persists only
+  `{at, tool, ok, summary}` (last 50) for **More → Action settings → Action history**. The screen
+  groups newest first and has a Clear action that only clears the local list.
+- **`request_confirmation`.** MCP tool with `{title, message}` (validated again on the phone, 1-80
+  and 1-300 characters). The app shows a dark Poppins bottom sheet with Allow / Cancel; the call
+  blocks (backend timeout 125 s, sheet timeout 120 s). Result data is `{allowed}` with
+  `allowed:false` for Cancel, timeout, or no visible screen. This tool never sets `confirm`.
+- **`confirm` protocol.** A catalog entry with `confirm: true` is forwarded in the device-call
+  frame. The app asks first; Cancel returns `ok:false, message:"cancelled by user"` and never
+  reaches the executor. Confirmation text is generated from the tool and args, not from raw JSON.
+  No current tool uses it yet; calls, SMS, Google writes, and file creation will.
+- **Scope.** The sheet is hosted by the conversation screen because the bridge is a foreground
+  service and Android blocks background dialogs/activity launches. If no screen is resumed, the
+  tool returns a clear "needs the conversation screen open" error instead of hanging.
+- **Agent guidance.** `server/workspace/opencode.json` tells the `jude` agent to call
+  `phone_request_confirmation` before sensitive actions, proceed only when `allowed` is true, and
+  report a denied action as not done. Safe actions (timers, alarms, torch, volume) do not prompt.
+
 ## Google Workspace (read-only)
 
 Jude reuses the user's existing `google-workspace` MCP server from the global OpenCode config
@@ -254,7 +284,8 @@ removed or unauthenticated, Jude still starts after the 15 s grace and simply la
 - Google Workspace writes, if wanted: send mail, create/update events, create Docs. Start with a
   small named allowlist and a spoken confirmation before sending or changing anything.
 - Add `CapabilityStore` for Android permission/access state (not the same as the action switches).
-- Add action meta lines in the transcript and an execution history.
+- Set `confirm: true` on the first real write tools (calls, SMS, mail, calendar, files) and keep
+  the confirmation copy reviewed with them.
 - Multi-client MCP tokens are deferred: there is exactly one agent/client (OpenCode `jude`), so a
   per-agent token would not separate anything yet. If a second client or remote MCP access is added,
   mint one token per client and require it on `/mcp`.

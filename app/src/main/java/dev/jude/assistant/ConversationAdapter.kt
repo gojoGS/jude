@@ -2,23 +2,31 @@ package dev.jude.assistant
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import dev.jude.assistant.databinding.ItemActionChipBinding
 import dev.jude.assistant.databinding.ItemMessageAssistantBinding
 import dev.jude.assistant.databinding.ItemMessageUserBinding
 
 class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) {
 
-    override fun getItemViewType(position: Int): Int =
-        if (getItem(position).fromUser) TYPE_USER else TYPE_ASSISTANT
+    override fun getItemViewType(position: Int): Int {
+        val message = getItem(position)
+        return when {
+            message.chip != null -> TYPE_ACTION
+            message.fromUser -> TYPE_USER
+            else -> TYPE_ASSISTANT
+        }
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
-        return if (viewType == TYPE_USER) {
-            UserHolder(ItemMessageUserBinding.inflate(inflater, parent, false))
-        } else {
-            AssistantHolder(ItemMessageAssistantBinding.inflate(inflater, parent, false))
+        return when (viewType) {
+            TYPE_USER -> UserHolder(ItemMessageUserBinding.inflate(inflater, parent, false))
+            TYPE_ACTION -> ActionHolder(ItemActionChipBinding.inflate(inflater, parent, false))
+            else -> AssistantHolder(ItemMessageAssistantBinding.inflate(inflater, parent, false))
         }
     }
 
@@ -27,6 +35,20 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
         when (holder) {
             is UserHolder -> holder.binding.text.text = message.text
             is AssistantHolder -> holder.binding.text.text = message.text
+            is ActionHolder -> {
+                val chip = message.chip ?: return
+                val context = holder.binding.root.context
+                holder.binding.text.text = chip.text
+                holder.binding.text.setTextColor(
+                    ContextCompat.getColor(
+                        context,
+                        if (chip.ok) R.color.text_secondary else R.color.danger,
+                    ),
+                )
+                holder.binding.dot.setBackgroundResource(
+                    if (chip.ok) R.drawable.bg_action_dot_ok else R.drawable.bg_action_dot_fail,
+                )
+            }
         }
     }
 
@@ -36,9 +58,13 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
     private class AssistantHolder(val binding: ItemMessageAssistantBinding) :
         RecyclerView.ViewHolder(binding.root)
 
+    private class ActionHolder(val binding: ItemActionChipBinding) :
+        RecyclerView.ViewHolder(binding.root)
+
     companion object {
         private const val TYPE_USER = 1
         private const val TYPE_ASSISTANT = 2
+        private const val TYPE_ACTION = 3
 
         private val DIFF = object : DiffUtil.ItemCallback<Message>() {
             override fun areItemsTheSame(oldItem: Message, newItem: Message): Boolean =

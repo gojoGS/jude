@@ -1,0 +1,168 @@
+package dev.jude.assistant
+
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** One executed phone action, emitted at execution time so the transcript can update immediately. */
+data class ActionEvent(
+    val tool: String,
+    val ok: Boolean,
+    val message: String,
+    val data: JSONObject? = null,
+)
+
+/** A compact transcript chip: mutating actions get one, pure reads stay quiet. */
+data class ActionChip(val text: String, val ok: Boolean)
+
+/**
+ * Process-local action bus. The bridge service and the conversation screen share a process, so a
+ * listener is enough; actions executed while the screen is away are still in [EventLog] history.
+ */
+object ActionEvents {
+    private val main = Handler(Looper.getMainLooper())
+
+    @Volatile
+    var listener: ((ActionEvent) -> Unit)? = null
+
+    fun emit(event: ActionEvent) {
+        main.post { listener?.invoke(event) }
+    }
+}
+
+/** Human wording for action results, confirmations, and settings rows. No raw tool names in UI. */
+object ActionCopy {
+
+    private val labels = mapOf(
+        "set_timer" to "Timer",
+        "set_alarm" to "Alarm",
+        "control_torch" to "Flashlight",
+        "set_volume" to "Volume",
+        "open_app" to "Open app",
+        "open_url" to "Open link",
+        "device_status" to "Device status",
+        "list_reminders" to "Reminders",
+        "cancel_reminder" to "Cancel reminder",
+        "request_confirmation" to "Confirmation",
+    )
+
+    private val readOnly = setOf("device_status", "list_reminders")
+
+    fun label(tool: String): String = labels[tool] ?: "Action"
+
+    /** Transcript chip text, or null when a successful pure read adds no value. */
+    fun chip(event: ActionEvent): ActionChip? {
+        if (!event.ok) {
+            return ActionChip("${label(event.tool)} failed · ${clip(event.message)}", ok = false)
+        }
+        if (event.tool in readOnly) return null
+        val data = event.data
+        val text = when (event.tool) {
+            "set_timer" -> timeLabel("Timer set", data?.optLong("triggerAt", 0L) ?: 0L)
+            "set_alarm" -> timeLabel("Alarm set", data?.optLong("triggerAt", 0L) ?: 0L)
+            "control_torch" -> if (data?.optBoolean("on", false) == true) "Flashlight on" else "Flashlight off"
+            "set_volume" -> {
+                val stream = data?.optString("stream").orEmpty()
+                val percent = data?.optInt("actualPercent", -1) ?: -1
+                val prefix = stream.replaceFirstChar { it.uppercase(Locale.US) }
+                if (percent >= 0 && prefix.isNotEmpty()) "$prefix volume · $percent%" else "Volume changed"
+            }
+            "open_app" -> data?.optString("label").orEmpty().let {
+                if (it.isEmpty()) "App opened" else "Opened $it"
+            }
+            "open_url" -> "Link opened"
+            "cancel_reminder" -> "Reminder cancelled"
+            "request_confirmation" -> if (data?.optBoolean("allowed", false) == true) {
+                "Allowed"
+            } else {
+                "Declined"
+            }
+            else -> null
+        } ?: return null
+        return ActionChip(text, ok = true)
+    }
+
+    /** Title and detail shown in the Allow / Cancel sheet before a `confirm: true` tool runs. */
+    fun confirmation(tool: String, args: JSONObject): ConfirmationCopy {
+        val title = when (tool) {
+            "set_timer" -> "Set a timer"
+            "set_alarm" -> "Set an alarm"
+            "control_torch" -> if (args.optBoolean("on", false)) {
+                "Turn on the flashlight"
+            } else {
+                "Turn off the flashlight"
+            }
+            "set_volume" -> "Change the volume"
+            "open_app" -> "Open an app"
+            "open_url" -> "Open a link"
+            "cancel_reminder" -> "Cancel a reminder"
+            else -> label(tool)
+        }
+        val detail = when (tool) {
+            "set_timer" -> args.optInt("seconds", 0).let { seconds ->
+                if (seconds > 0) "The timer will run for ${duration(seconds.toLong())}." else ""
+            }
+            "set_alarm" -> {
+                val hour = args.optInt("hour", -1)
+                val minute = args.optInt("minute", -1)
+                if (hour in 0..23 && minute in 0..59) {
+                    String.format(Locale.US, "The alarm will ring at %02d:%02d.", hour, minute)
+                } else {
+                    ""
+                }
+            }
+            "control_torch" -> if (args.optBoolean("on", false)) {
+                "The light stays on until you turn it off."
+            } else {
+                "The flashlight will turn off."
+            }
+            "set_volume" -> {
+                val stream = args.optString("stream").orEmpty()
+                val percent = args.optInt("percent", -1)
+                if (stream.isNotEmpty() && percent in 0..100) {
+                    "${stream.replaceFirstChar { it.uppercase(Locale.US) }} volume will be set to $percent percent."
+                } else {
+                    ""
+                }
+            }
+            "open_app" -> args.optString("name").trim().let {
+                if (it.isEmpty()) "" else "Jude will open \"$it\"."
+            }
+            "open_url" -> args.optString("url").trim().let {
+                if (it.isEmpty()) "" else "Jude will open $it."
+            }
+            "cancel_reminder" -> args.optLong("id", -1L).let {
+                if (it > 0) "Reminder $it will be removed." else ""
+            }
+            else -> ""
+        }
+        return ConfirmationCopy(title, detail)
+    }
+
+    private fun timeLabel(prefix: String, triggerAt: Long): String {
+        if (triggerAt <= 0L) return prefix
+        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(triggerAt))
+        return "$prefix · $time"
+    }
+
+    private fun duration(seconds: Long): String {
+        val hours = seconds / 3600
+        val minutes = (seconds % 3600) / 60
+        val secs = seconds % 60
+        return when {
+            hours > 0 -> "${hours}h ${minutes}m"
+            minutes > 0 -> "${minutes}m" + if (secs > 0) " ${secs}s" else ""
+            else -> "${secs}s"
+        }
+    }
+
+    internal fun clip(message: String, limit: Int = 48): String {
+        val line = message.lineSequence().firstOrNull()?.trim().orEmpty().trimEnd('.')
+        return if (line.length <= limit) line else line.take(limit - 1).trimEnd() + "…"
+    }
+}
+
+data class ConfirmationCopy(val title: String, val detail: String)
