@@ -19,6 +19,11 @@ app executes it and returns the result. Timers, alarms, flashlight, volume, open
 device status work without any new permission. The bridge runs in a foreground service, so it keeps
 working with the screen off; Jude-owned reminders also survive a reboot.
 
+Phase 4b adds the notification listener and the first runtime permissions: active notifications and
+dismissal, media status and transport, Do Not Disturb, contact search, confirmed calls, prefilled
+SMS/email composers, and maps. Access is managed in **More → Action settings → Access**
+(notification listener, DND policy, contacts and phone).
+
 Google Workspace access is wired into the same agent through the existing `workspace-mcp`
 server: Calendar, Contacts, Gmail, Tasks, Drive, Docs, Sheets, Slides, and Forms reads, plus three
 confirmed writes (send mail, manage an event, create a Doc). Every other write tool is denied in
@@ -94,8 +99,8 @@ the agent turn; the plus starts a new conversation. Action results appear inline
 ("Timer set · 10:00", "Flashlight on", "Timer failed · …"), including failures; successful pure
 reads such as `device_status` stay out of the transcript. The overflow menu (top right) opens a
 bottom sheet with **New conversation**, **Action settings** (master switch, per-tool switches,
-background bridge, blocked apps, and **Action history** with the last 50 results), **Developer
-tests** (speak tests and en/hu loopback tests), and **Phase 0 diagnostics**.
+background bridge, capability **Access** rows, blocked apps, and **Action history** with the last 50
+results), **Developer tests** (speak tests and en/hu loopback tests), and **Phase 0 diagnostics**.
 
 ## Actions
 
@@ -112,23 +117,39 @@ The agent can act while the conversation screen is open (`phone` in `/health` mu
 | `device_status` | "how much battery do I have?" |
 | `list_reminders` | "what timers do I have?" |
 | `cancel_reminder` | "cancel the pasta timer" |
-| `request_confirmation` | the agent asks before a sensitive action |
+| `list_notifications` | "any notifications?" |
+| `dismiss_notification` | "clear that notification" |
+| `media_status` | "what's playing?" |
+| `media_control` | "pause the music" |
+| `set_dnd` | "turn on priority mode" |
+| `search_contacts` | "find Anna's number" |
+| `call_contact` | "call Mama" |
+| `compose_sms` | "text Anna that I'm late" |
+| `compose_email` | "email me a note" |
+| `open_maps` | "show coffee near me" |
+| `request_confirmation` | the agent asks before a Google write |
 
 Requirements: the phone must reach the backend (set `backend.url` in `local.properties`). Torch,
-volume, status, and Jude-owned timers/alarms work with the screen off; `open_app` and `open_url`
-need the Jude screen visible because Android blocks background activity launches. The bridge is a
-loopback MCP server (`127.0.0.1:8788`) plus an SSE device channel, kept alive by a foreground
-service and restarted after boot when enabled; see `docs/actions.md` for schemas, limits, and the
-action settings.
+volume, status, and Jude-owned timers/alarms work with the screen off; `open_app`, `open_url`,
+`compose_sms`, `compose_email`, and `open_maps` need the Jude screen visible because Android blocks
+background activity launches. Notifications, media transport, and DND need the user to enable
+notification access and DND access in the system screens linked from **Action settings → Access**;
+contact search and calls need the contacts and phone runtime permissions. The bridge is a loopback
+MCP server (`127.0.0.1:8788`) plus an SSE device channel, kept alive by a foreground service and
+restarted after boot when enabled; see `docs/actions.md` for schemas, limits, and the action
+settings.
 
 Trust layer: `request_confirmation` shows an Allow / Cancel sheet and blocks the tool call for up to
 120 s, returning `{allowed: false}` on Cancel or timeout. A tool marked `confirm: true` in
 `server/phone-tools.mjs` shows the same sheet before its executor runs and returns
-`cancelled by user` on Cancel. The `jude` prompt requires `phone_request_confirmation` before calls,
-SMS, and every Google write (mail, calendar changes, Doc creation), and requires the agent to report
-a denied action as not done. No phone tool sets `confirm: true` yet; keep that flag for future
-phone-side writes. Google writes are laptop-side, so they rely on the prompt-level call instead;
-`server/workspace/opencode.json` still denies every non-allowlisted Google write by permission rule.
+`cancelled by user` on Cancel. The `jude` prompt requires `phone_request_confirmation` before every
+Google write (mail, calendar changes, Doc creation) and requires the agent to report a denied action
+as not done. Phone-side actions use the catalog flag instead: `call_contact` and `set_dnd` set
+`confirm: true`, so the phone asks automatically and the agent must not call
+`phone_request_confirmation` for them. `compose_sms` and `compose_email` only open prefilled drafts
+and need no confirmation. Google writes are laptop-side, so they rely on the prompt-level call
+instead; `server/workspace/opencode.json` still denies every non-allowlisted Google write by
+permission rule.
 
 MCP endpoint check (no phone needed):
 

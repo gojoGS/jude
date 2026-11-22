@@ -1,14 +1,17 @@
 package dev.jude.assistant
 
+import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.WindowInsets
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.updatePadding
@@ -22,6 +25,13 @@ class ActionSettingsActivity : AppCompatActivity() {
     private lateinit var binding: ActivityActionSettingsBinding
 
     private data class AppLabel(val label: String, val packageName: String)
+
+    private val permissionsLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        // The rows read the real grant state, so a rebuild is enough.
+        buildContent()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,8 +48,15 @@ class ActionSettingsActivity : AppCompatActivity() {
 
         binding.title.typeface = resources.getFont(R.font.poppins_bold)
         binding.back.setOnClickListener { finish() }
+    }
 
+    override fun onResume() {
+        super.onResume()
+        // Access grants change in system Settings, outside this screen.
         buildContent()
+        if (CapabilityState.notificationAccess(this) && !JudeNotificationListener.connected()) {
+            JudeNotificationListener.rebind(this)
+        }
     }
 
     private fun buildContent() {
@@ -72,6 +89,28 @@ class ActionSettingsActivity : AppCompatActivity() {
             }
         }
 
+        addSection("ACCESS")
+        addButtonRow(
+            "Notification access",
+            accessSummary(
+                granted = CapabilityState.notificationAccess(this),
+                grantedText = "Jude can read notifications, dismiss them, and control media.",
+                missingText = "Tap to enable Jude in system notification access.",
+            ),
+        ) { openSystemSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }
+        addButtonRow(
+            "Do Not Disturb access",
+            accessSummary(
+                granted = CapabilityState.dndAccess(this),
+                grantedText = "Jude can read and change the Do Not Disturb mode.",
+                missingText = "Tap to allow Jude to change Do Not Disturb.",
+            ),
+        ) { openSystemSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) }
+        addButtonRow(
+            "Contacts and phone",
+            contactsPhoneSummary(),
+        ) { requestContactsAndPhone() }
+
         addSection("TOOLS")
         val descriptions = mapOf(
             "set_timer" to "Countdowns, with a notification when they finish.",
@@ -83,6 +122,16 @@ class ActionSettingsActivity : AppCompatActivity() {
             "device_status" to "Battery, network, volume, DND, screen state.",
             "list_reminders" to "Read the timers and alarms Jude scheduled.",
             "cancel_reminder" to "Cancel a scheduled timer or alarm.",
+            "list_notifications" to "Read active notifications. Needs notification access.",
+            "dismiss_notification" to "Dismiss a clearable notification. Needs notification access.",
+            "media_status" to "See what is playing and which controls it offers.",
+            "media_control" to "Play, pause, skip, or stop the current media session.",
+            "set_dnd" to "Change Do Not Disturb. Asks before changing it.",
+            "search_contacts" to "Look up names, phone numbers, and email addresses.",
+            "call_contact" to "Place a call after you approve it.",
+            "compose_sms" to "Open a prefilled message. Never sends it.",
+            "compose_email" to "Open a prefilled email. Never sends it.",
+            "open_maps" to "Open a map search (Jude must be visible).",
             "request_confirmation" to "Ask before sensitive actions. Never disabled by the agent.",
         )
         for ((tool, label) in ActionSettings.TOOLS) {
@@ -239,6 +288,53 @@ class ActionSettingsActivity : AppCompatActivity() {
                 .sortedBy { it.label.lowercase(Locale.getDefault()) }
         } catch (e: Exception) {
             emptyList()
+        }
+    }
+
+    private fun accessSummary(granted: Boolean, grantedText: String, missingText: String): String =
+        if (granted) "GRANTED · $grantedText" else "MISSING · $missingText"
+
+    private fun contactsPhoneSummary(): String {
+        val contacts = CapabilityState.contactsGranted(this)
+        val calls = CapabilityState.callGranted(this)
+        val state = when {
+            contacts && calls -> "GRANTED"
+            !contacts && !calls -> "MISSING"
+            else -> "PARTIAL"
+        }
+        val detail = buildList {
+            add(if (contacts) "contacts allowed" else "contacts missing")
+            add(if (calls) "phone calls allowed" else "phone calls missing")
+        }.joinToString(" · ")
+        val hint = if (contacts && calls) {
+            "Jude can look up contacts and place calls after you approve."
+        } else {
+            "Tap to allow contacts and phone calls."
+        }
+        return "$state · $detail. $hint"
+    }
+
+    private fun requestContactsAndPhone() {
+        val missing = buildList {
+            if (!CapabilityState.contactsGranted(this@ActionSettingsActivity)) {
+                add(Manifest.permission.READ_CONTACTS)
+            }
+            if (!CapabilityState.callGranted(this@ActionSettingsActivity)) {
+                add(Manifest.permission.CALL_PHONE)
+            }
+        }
+        if (missing.isEmpty()) {
+            Toast.makeText(this, "Contacts and phone access are already granted.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        permissionsLauncher.launch(missing.toTypedArray())
+    }
+
+    private fun openSystemSettings(action: String) {
+        try {
+            startActivity(Intent(action))
+        } catch (e: Exception) {
+            Toast.makeText(this, "This Android build has no screen for that setting.", Toast.LENGTH_SHORT).show()
         }
     }
 
