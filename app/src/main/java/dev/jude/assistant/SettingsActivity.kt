@@ -38,10 +38,15 @@ class SettingsActivity : AppCompatActivity() {
         views.section("VOICE & INPUT")
         views.buttonRow(
             "Voice & input",
-            if (VoiceSettings.spokenReplies(this)) {
-                "Spoken replies on - tap to send"
-            } else {
-                "Spoken replies off - text only"
+            when {
+                VoiceSettings.spokenReplies(this) && VoiceSettings.autoSend(this) ->
+                    "Spoken replies on · auto-send"
+                VoiceSettings.spokenReplies(this) ->
+                    "Spoken replies on · tap to send"
+                VoiceSettings.autoSend(this) ->
+                    "Text only · auto-send"
+                else ->
+                    "Text only · tap to send"
             },
         ) { open(VoiceSettingsActivity::class.java) }
 

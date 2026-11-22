@@ -29,6 +29,13 @@ class VoiceSettingsActivity : AppCompatActivity() {
     private fun buildContent() {
         binding.content.removeAllViews()
 
+        views.section("INPUT")
+        views.switchRow(
+            "Send after a pause",
+            "Send the message when you stop speaking. Off: tap the orb to send.",
+            VoiceSettings.autoSend(this),
+        ) { enabled -> VoiceSettings.setAutoSend(this, enabled) }
+
         views.section("REPLIES")
         views.switchRow(
             "Speak replies",
