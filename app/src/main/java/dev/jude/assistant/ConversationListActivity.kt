@@ -1,18 +1,32 @@
 package dev.jude.assistant
 
 import android.os.Bundle
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
 import android.view.WindowInsets
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.updatePadding
 import dev.jude.assistant.databinding.ActivityConversationListBinding
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /**
- * Placeholder conversation list. A follow-up task adds real history rows; for now it only proves
- * the header and navigation wiring.
+ * Local conversation history. Rows are built in code so the screen keeps the settings grammar
+ * without a second adapter; the store caps history, so there is never much to inflate.
  */
 class ConversationListActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityConversationListBinding
+
+    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val dateFormat = SimpleDateFormat("MMM d", Locale.getDefault())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,6 +45,187 @@ class ConversationListActivity : AppCompatActivity() {
 
         binding.title.typeface = resources.getFont(R.font.poppins_bold)
         binding.back.setOnClickListener { finish() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        render()
+    }
+
+    private fun render() {
+        val content = binding.content
+        content.removeAllViews()
+
+        val conversations = ConversationStore.list(this)
+        val activeId = ConversationStore.activeId(this)
+
+        addRow(
+            title = "New conversation",
+            subtitle = "Start a fresh thread",
+            accent = true,
+            active = false,
+            onClick = {
+                ConversationStore.create(this)
+                finish()
+            },
+        )
+
+        addDivider()
+        addSection("RECENT")
+
+        conversations.forEachIndexed { index, conversation ->
+            addRow(
+                title = conversation.title,
+                subtitle = summary(conversation),
+                accent = false,
+                active = conversation.id == activeId,
+                onClick = {
+                    ConversationStore.select(this, conversation.id)
+                    finish()
+                },
+                onLongClick = if (conversation.id == activeId) {
+                    null
+                } else {
+                    { confirmDelete(conversation) }
+                },
+            )
+            if (index < conversations.lastIndex) addDivider()
+        }
+    }
+
+    // ------------------------------------------------------------------ rows
+
+    private fun addRow(
+        title: String,
+        subtitle: String,
+        accent: Boolean,
+        active: Boolean,
+        onClick: () -> Unit,
+        onLongClick: (() -> Unit)? = null,
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(13), 0, dp(13))
+            isClickable = true
+            isFocusable = true
+        }
+        val selectable = TypedValue()
+        if (theme.resolveAttribute(android.R.attr.selectableItemBackground, selectable, true)) {
+            row.setBackgroundResource(selectable.resourceId)
+        }
+
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(
+            TextView(this).apply {
+                text = title
+                setTextColor(getColor(if (accent) R.color.accent_end else R.color.text_primary))
+                textSize = 15f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                typeface = resources.getFont(R.font.poppins_medium)
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f,
+                )
+            },
+        )
+        if (active) {
+            titleRow.addView(
+                View(this).apply {
+                    setBackgroundResource(R.drawable.bg_status_dot)
+                    layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+                        marginStart = dp(10)
+                    }
+                },
+            )
+            titleRow.addView(
+                TextView(this).apply {
+                    text = "Active"
+                    setTextColor(getColor(R.color.accent_end))
+                    textSize = 11f
+                    letterSpacing = 0.08f
+                    setPadding(dp(6), 0, 0, 0)
+                    typeface = resources.getFont(R.font.poppins_semibold)
+                },
+            )
+        }
+        row.addView(titleRow)
+        row.addView(
+            TextView(this).apply {
+                text = subtitle
+                setTextColor(getColor(R.color.text_secondary))
+                textSize = 12f
+                setPadding(0, dp(2), dp(12), 0)
+                typeface = resources.getFont(R.font.poppins_regular)
+            },
+        )
+        row.setOnClickListener { onClick() }
+        if (onLongClick != null) row.setOnLongClickListener { onLongClick.invoke(); true }
+        binding.content.addView(row)
+    }
+
+    private fun addDivider() {
+        binding.content.addView(
+            View(this).apply {
+                setBackgroundColor(getColor(R.color.stroke))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1),
+                )
+            },
+        )
+    }
+
+    private fun addSection(title: String) {
+        binding.content.addView(
+            TextView(this).apply {
+                text = title
+                setTextColor(getColor(R.color.text_muted))
+                textSize = 10f
+                letterSpacing = 0.16f
+                typeface = resources.getFont(R.font.poppins_semibold)
+                setPadding(0, dp(24), 0, dp(2))
+            },
+        )
+    }
+
+    // ------------------------------------------------------------- contents
+
+    private fun summary(conversation: Conversation): String {
+        val count = conversation.messages.size
+        val turns = when (count) {
+            0 -> "No messages"
+            1 -> "1 message"
+            else -> "$count messages"
+        }
+        return "$turns · ${timestamp(conversation.updatedAt)}"
+    }
+
+    private fun timestamp(at: Long): String {
+        val now = Calendar.getInstance()
+        val then = Calendar.getInstance().apply { timeInMillis = at }
+        val today = now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+            now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
+        return (if (today) timeFormat else dateFormat).format(Date(at))
+    }
+
+    private fun confirmDelete(conversation: Conversation) {
+        AlertDialog.Builder(this)
+            .setTitle("Delete conversation?")
+            .setMessage(
+                "\"${conversation.title}\" and its transcript will be removed from this phone. " +
+                    "This cannot be undone.",
+            )
+            .setPositiveButton("Delete") { _, _ ->
+                ConversationStore.delete(this, conversation.id)
+                render()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
