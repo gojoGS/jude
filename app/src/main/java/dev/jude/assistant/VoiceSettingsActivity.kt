@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import dev.jude.assistant.databinding.ActivityVoiceSettingsBinding
 
-/** Voice and input options. Controls arrive in follow-up work; this screen is the landing place. */
+/** Voice and input options. Input settings arrive in follow-up work. */
 class VoiceSettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityVoiceSettingsBinding
@@ -23,6 +23,17 @@ class VoiceSettingsActivity : AppCompatActivity() {
             binding.back,
             binding.content,
         )
-        views.paragraph("Spoken replies are on. Voice and text input controls will appear here.")
+        buildContent()
+    }
+
+    private fun buildContent() {
+        binding.content.removeAllViews()
+
+        views.section("REPLIES")
+        views.switchRow(
+            "Speak replies",
+            "Read answers aloud with Soniox. Turn off for text-only answers.",
+            VoiceSettings.spokenReplies(this),
+        ) { enabled -> VoiceSettings.setSpokenReplies(this, enabled) }
     }
 }
