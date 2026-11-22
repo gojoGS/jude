@@ -518,6 +518,17 @@ media volume at 0 for the whole run and no TTS:
 - `media_status` and `device_status` still reported the paused session and normal volumes; the
   media volume was restored to 53 at the end and Spotify was left paused.
 
+## Local VAD gate
+
+Voice capture now starts on the orb tap, before any network work. A local Silero VAD
+(`com.github.gkonovalov.android-vad:silero`, 16 kHz, 512-sample frames) decides only *when to open
+the Soniox session*: with **Wait for speech** on (default), the STT key is fetched and the WebSocket
+opened after the first speech frame. The ~1.5 s pre-roll is flushed oldest-first on socket open, so
+words spoken during the key fetch and handshake reach Soniox. A silent tap never contacts the
+backend or Soniox and ends after 15 s. With the gate off, the session opens immediately and the
+pre-roll still covers connect. Soniox endpointing is unchanged and still decides auto-send
+(**Send after a pause**); the VAD never ends a turn or truncates audio.
+
 ## Next
 
 - Spotify: create the developer app, add `spotify.clientId`, rebuild, tap Connect Spotify, then

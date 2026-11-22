@@ -45,6 +45,11 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     private var listening = false
 
+    /** True once capture opened the gate for this turn (VAD or immediate when the gate is off). */
+    private var speechStarted = false
+
+    private var voice: VoiceCapture? = null
+
     /**
      * Dictation uses the same Soniox engine but a separate mode: partials fill the composer and the
      * final segment is never sent as a voice turn.
@@ -89,6 +94,21 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     /** Safety net when the stream never delivers a final segment after the mic is stopped. */
     private val dictationFallback = Runnable {
         if (dictating && dictationFinalizing) finishDictation(null)
+    }
+
+    /**
+     * Gate mode only: a tap followed by silence must not hold the mic or contact Soniox forever.
+     * Cancelled as soon as speech is detected or the user stops the turn.
+     */
+    private val noSpeechTimeout = Runnable {
+        if (!listening || speechStarted) return@Runnable
+        listening = false
+        voice?.stop()
+        binding.orb.setLevel(0f)
+        updatePartial("")
+        setState(UiState.IDLE)
+        binding.hint.text = "Nothing heard. Tap to speak."
+        EventLog.add("No speech detected, capture stopped")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -136,11 +156,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             override fun handleOnBackPressed() {
                 when {
                     listening -> stopListening()
-                    state == UiState.CONNECTING -> {
-                        listening = false
-                        stt?.cancel()
-                        setState(UiState.IDLE)
-                    }
+                    state == UiState.CONNECTING -> cancelVoiceTurn()
                     dictating -> stopDictation()
                     awaitingReply || speechActive || speechQueue.isNotEmpty() -> stopEverything()
                     else -> {
@@ -197,14 +213,36 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         if (!::backend.isInitialized) {
             backend = JudeBackend(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_TOKEN)
         }
+        if (voice == null) {
+            voice = VoiceCapture(this, object : VoiceCapture.Listener {
+                override fun onLevel(level: Float) = runOnUiThread {
+                    if (state == UiState.CONNECTING || state == UiState.LISTENING) {
+                        binding.orb.setLevel(level)
+                    }
+                }
+
+                override fun onSpeechStart() = runOnUiThread { onSpeechDetected() }
+
+                override fun onError(message: String) = runOnUiThread {
+                    if (listening || dictating) showError(message)
+                }
+            })
+        }
         if (stt == null) {
             stt = SonioxSttEngine(object : SonioxSttEngine.Listener {
                 override fun onPartial(text: String) = runOnUiThread {
                     if (dictating) applyDictationPartial(text) else updatePartial(text)
                 }
 
-                override fun onAudioLevel(level: Float) = runOnUiThread {
-                    if (state == UiState.LISTENING) binding.orb.setLevel(level)
+                override fun onOpen() = runOnUiThread {
+                    // The socket is configured: flush the pre-roll, oldest frame first.
+                    when {
+                        dictating -> attachVoice()
+                        listening -> {
+                            setState(UiState.LISTENING)
+                            attachVoice()
+                        }
+                    }
                 }
 
                 override fun onSegment(text: String, language: String) = runOnUiThread {
@@ -213,6 +251,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                         finishDictation(text)
                         return@runOnUiThread
                     }
+                    mainHandler.removeCallbacks(noSpeechTimeout)
+                    speechStarted = false
+                    voice?.stop()
                     listening = false
                     stt?.cancel()
                     updatePartial("")
@@ -221,6 +262,10 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 }
 
                 override fun onClosed() = runOnUiThread {
+                    mainHandler.removeCallbacks(noSpeechTimeout)
+                    speechStarted = false
+                    voice?.stop()
+                    binding.orb.setLevel(0f)
                     if (dictating) {
                         finishDictation(null)
                         return@runOnUiThread
@@ -235,6 +280,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 }
 
                 override fun onError(message: String) = runOnUiThread {
+                    mainHandler.removeCallbacks(noSpeechTimeout)
+                    speechStarted = false
+                    voice?.stop()
                     if (dictating) {
                         finishDictation(null)
                         showError("Speech error: $message")
@@ -249,6 +297,10 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         if (tts == null) tts = SonioxTtsEngine()
     }
 
+    private fun attachVoice() {
+        voice?.attach { frame -> stt?.sendAudio(frame) ?: false }
+    }
+
     // ------------------------------------------------------------- listening
 
     private fun onOrbTap() {
@@ -256,17 +308,25 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         hideKeyboard()
         when (state) {
             UiState.LISTENING -> stopListening()
-            UiState.CONNECTING -> {
-                listening = false
-                stt?.cancel()
-                setState(UiState.IDLE)
-            }
+            UiState.CONNECTING -> cancelVoiceTurn()
             UiState.THINKING, UiState.SPEAKING -> {
                 stopEverything()
                 startListening()
             }
             else -> startListening()
         }
+    }
+
+    /** Cancels a turn that has not reached the socket yet, including the waiting-for-speech state. */
+    private fun cancelVoiceTurn() {
+        listening = false
+        speechStarted = false
+        mainHandler.removeCallbacks(noSpeechTimeout)
+        voice?.stop()
+        binding.orb.setLevel(0f)
+        stt?.cancel()
+        updatePartial("")
+        setState(UiState.IDLE)
     }
 
     private fun startListening() {
@@ -282,16 +342,47 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         stopEverything(setIdle = false)
         updatePartial("")
         listening = true
+        speechStarted = false
+        mainHandler.removeCallbacks(noSpeechTimeout)
         setState(UiState.CONNECTING)
+
+        // Capture starts now, before any key fetch or socket: the pre-roll covers both.
+        val gate = VoiceSettings.vadGate(this)
+        if (voice?.start(gateOnSpeech = gate) != true) {
+            listening = false
+            speechStarted = false
+            showError("Microphone unavailable")
+            return
+        }
+        if (gate) {
+            mainHandler.postDelayed(noSpeechTimeout, NO_SPEECH_TIMEOUT_MS)
+        } else {
+            // Nothing to wait for: connect immediately and flush the pre-roll on open.
+            onSpeechDetected()
+        }
+    }
+
+    /**
+     * The VAD gate opened (or the gate is off). Fetch the short-lived key and open Soniox, once per
+     * turn. Speech already captured keeps buffering until the socket is ready.
+     */
+    private fun onSpeechDetected() {
+        if (!listening || speechStarted) return
+        speechStarted = true
+        mainHandler.removeCallbacks(noSpeechTimeout)
+        EventLog.add("Speech detected, connecting Soniox")
 
         tokens.fetch("stt") { result ->
             runOnUiThread {
-                if (!listening) return@runOnUiThread
+                if (!listening || !speechStarted) return@runOnUiThread
                 result.onSuccess { key ->
-                    setState(UiState.LISTENING)
+                    setState(UiState.CONNECTING)
                     stt?.start(key, VoiceSettings.autoSend(this@ConversationActivity))
                 }.onFailure { e ->
                     listening = false
+                    speechStarted = false
+                    voice?.stop()
+                    binding.orb.setLevel(0f)
                     showError("Microphone key: ${e.message}")
                 }
             }
@@ -301,7 +392,19 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private fun stopListening() {
         if (!listening) return
         listening = false
+        val hadSpeech = speechStarted
+        speechStarted = false
+        mainHandler.removeCallbacks(noSpeechTimeout)
+        voice?.stop()
         binding.orb.setLevel(0f)
+
+        // Silence, or a tap before the socket opened: there is nothing to transcribe.
+        if (!hadSpeech || stt?.isRunning() != true) {
+            stt?.cancel()
+            updatePartial("")
+            setState(UiState.IDLE)
+            return
+        }
         setState(UiState.THINKING)
         binding.statusText.text = "Transcribing"
         stt?.finishInput()
@@ -381,6 +484,13 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         val generation = ++dictationGeneration
         setDictationUi(true)
 
+        // Capture starts before the key fetch; the pre-roll is flushed when the socket opens.
+        if (voice?.start(gateOnSpeech = false) != true) {
+            finishDictation(null)
+            showError("Microphone unavailable")
+            return
+        }
+
         tokens.fetch("stt") { result ->
             runOnUiThread {
                 if (!dictating || generation != dictationGeneration) return@runOnUiThread
@@ -399,6 +509,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     private fun stopDictation() {
         if (!dictating || dictationFinalizing) return
+        voice?.stop()
+        binding.orb.setLevel(0f)
         if (!dictationEngineStarted) {
             // The key fetch has not finished, so there is no stream to finalize.
             finishDictation(null)
@@ -413,6 +525,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     /** Writes a final segment (or just clears the mode) without sending anything. */
     private fun finishDictation(finalText: String?) {
         if (!dictating) return
+        mainHandler.removeCallbacks(noSpeechTimeout)
+        voice?.stop()
+        binding.orb.setLevel(0f)
         dictating = false
         dictationFinalizing = false
         dictationEngineStarted = false
@@ -430,6 +545,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     /** Hard stop for voice turns and lifecycle events; the composer keeps whatever text it has. */
     private fun cancelDictation() {
         if (!dictating) return
+        mainHandler.removeCallbacks(noSpeechTimeout)
+        voice?.stop()
+        binding.orb.setLevel(0f)
         dictating = false
         dictationFinalizing = false
         dictationEngineStarted = false
@@ -652,6 +770,10 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     private fun stopEverything(setIdle: Boolean = true) {
         listening = false
+        speechStarted = false
+        mainHandler.removeCallbacks(noSpeechTimeout)
+        voice?.stop()
+        binding.orb.setLevel(0f)
         speechQueue.clear()
         prefetchedKey = null
         tts?.stop()
@@ -775,6 +897,11 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     private fun showError(message: String) {
         listening = false
+        speechStarted = false
+        mainHandler.removeCallbacks(noSpeechTimeout)
+        voice?.stop()
+        stt?.cancel()
+        binding.orb.setLevel(0f)
         awaitingReply = false
         replyComplete = true
         cancelSpeech()
@@ -906,9 +1033,20 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         confirmationSheet?.dismiss()
         confirmationSheet = null
         ActionEvents.listener = null
+        mainHandler.removeCallbacks(noSpeechTimeout)
         if (listening) {
+            val hadSpeech = speechStarted
             listening = false
-            stt?.finishInput()
+            speechStarted = false
+            voice?.stop()
+            binding.orb.setLevel(0f)
+            if (hadSpeech && stt?.isRunning() == true) {
+                stt?.finishInput()
+            } else {
+                stt?.cancel()
+                updatePartial("")
+                setState(UiState.IDLE)
+            }
         }
         cancelDictation()
         super.onPause()
@@ -966,6 +1104,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     override fun onDestroy() {
         cancelDictation()
         mainHandler.removeCallbacksAndMessages(null)
+        voice?.stop()
         stt?.cancel()
         tts?.stop()
         super.onDestroy()
@@ -994,5 +1133,6 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     companion object {
         private const val REQUEST_MIC = 11
+        private const val NO_SPEECH_TIMEOUT_MS = 15_000L
     }
 }

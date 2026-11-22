@@ -11,6 +11,7 @@ object VoiceSettings {
     private const val PREFS = "jude_voice"
     private const val KEY_SPOKEN_REPLIES = "spoken_replies"
     private const val KEY_AUTO_SEND = "auto_send"
+    private const val KEY_VAD_GATE = "vad_gate"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -28,5 +29,16 @@ object VoiceSettings {
 
     fun setAutoSend(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTO_SEND, enabled).apply()
+    }
+
+    /**
+     * On (default): capture stays local until Silero hears speech, so a silent tap never opens a
+     * Soniox session. Off: fetch the key and stream immediately; the pre-roll still covers connect.
+     */
+    fun vadGate(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_VAD_GATE, true)
+
+    fun setVadGate(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_VAD_GATE, enabled).apply()
     }
 }
