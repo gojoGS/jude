@@ -20,51 +20,26 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <View
-                    android:layout_width="9dp"
-                    android:layout_height="9dp"
-                    android:layout_marginEnd="10dp"
-                    android:background="@drawable/bg_status_dot" />
-
-                <TextView
-                    android:id="@+id/title"
-                    style="@style/Jude.Headline"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Jude"
-                    android:textSize="26sp" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/subtitle"
-                style="@style/Jude.Meta"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:letterSpacing="0.16"
-                android:text="PERSONAL ASSISTANT"
-                android:textColor="@color/text_muted"
-                android:textSize="10sp" />
-        </LinearLayout>
-
         <ImageButton
-            android:id="@+id/more"
+            android:id="@+id/burger"
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:background="@drawable/bg_icon_surface"
-            android:contentDescription="More options"
-            android:src="@drawable/ic_more" />
+            android:contentDescription="Conversations"
+            android:src="@drawable/ic_menu" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/settings"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_icon_surface"
+            android:contentDescription="Settings"
+            android:src="@drawable/ic_settings" />
     </LinearLayout>
 
     <LinearLayout
@@ -79,7 +54,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/header"
-        app:layout_constraintVertical_bias="0.40">
+        app:layout_constraintVertical_bias="0.5">
 
         <TextView
             android:id="@+id/emptyTitle"
@@ -178,48 +153,46 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <FrameLayout
+        <LinearLayout
+            android:id="@+id/orbRow"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <ImageButton
-                android:id="@+id/stopVoice"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_gravity="start|center_vertical"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/bg_icon_surface"
-                android:contentDescription="Stop speaking"
-                android:src="@drawable/ic_stop"
-                android:visibility="gone" />
-
-            <dev.jude.assistant.MicOrbView
-                android:id="@+id/orb"
-                android:layout_width="112dp"
-                android:layout_height="112dp"
-                android:layout_gravity="center"
-                android:contentDescription="Talk" />
-
-            <ImageButton
-                android:id="@+id/newChat"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_gravity="end|center_vertical"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_icon_surface"
-                android:contentDescription="New conversation"
-                android:src="@drawable/ic_new" />
-        </FrameLayout>
-
-        <TextView
-            android:id="@+id/hint"
-            style="@style/Jude.Meta"
-            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Tap to speak"
-            android:textColor="@color/text_muted"
-            android:textSize="13sp" />
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <ImageButton
+                    android:id="@+id/stopVoice"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="start|center_vertical"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_icon_surface"
+                    android:contentDescription="Stop speaking"
+                    android:src="@drawable/ic_stop"
+                    android:visibility="gone" />
+
+                <dev.jude.assistant.MicOrbView
+                    android:id="@+id/orb"
+                    android:layout_width="112dp"
+                    android:layout_height="112dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Talk" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/hint"
+                style="@style/Jude.Meta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Tap to speak"
+                android:textColor="@color/text_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/composer"
@@ -227,7 +200,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:gravity="bottom"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:visibility="gone">
 
             <FrameLayout
                 android:layout_width="0dp"
