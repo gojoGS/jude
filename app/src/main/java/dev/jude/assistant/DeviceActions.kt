@@ -1138,7 +1138,25 @@ class DeviceActions(context: Context) {
     private fun spotifyTransport(action: String): ActionResult {
         spotifyReady()?.let { return it }
         return try {
-            val before = if (action == "pause") null else SpotifyApi.playback(context)
+            val current = if (action == "pause" || action == "next" || action == "previous") {
+                SpotifyApi.playback(context)
+            } else {
+                null
+            }
+            if (action == "pause" && current != null && !current.playing) {
+                return ActionResult(
+                    true,
+                    if (current.track.isBlank()) "Spotify is already paused." else "Spotify is already paused on \"${current.track}\".",
+                    playbackData(current).put("action", action).put("verified", true),
+                )
+            }
+            if ((action == "next" || action == "previous") && current?.contextUri.isNullOrBlank()) {
+                return ActionResult(
+                    false,
+                    "Spotify is playing a single track. Open an album or playlist to ${if (action == "next") "skip" else "go back"}.",
+                )
+            }
+            val before = if (action == "pause") null else current
             when (action) {
                 "pause" -> SpotifyApi.pause(context)
                 "next" -> SpotifyApi.next(context)
