@@ -56,15 +56,17 @@ debug key were replaced by the Phase 2 backend.)
 - Design rule: new capabilities must fit this grammar (screen/sheet/inline control), not add debug
   buttons to the conversation surface.
 
-### Phase 3 — Spotify — implemented, auth pending a client ID (2026-11-22)
+### Phase 3 - Spotify - done and verified (2026-11-22)
 - Auth: Authorization Code + PKCE (`jude://spotify-callback`), Keystore-encrypted tokens,
   refresh-on-expiry and one refresh on 401. No client secret.
 - Web API only (App Remote SDK not needed): search → explicit top track/album/artist → playback →
   `/v1/me/player` read-back. Transport tools verify where practical.
 - No-auth fallback: search and open launch the installed Spotify app; playback tools return a clear
   error. `media_control` is unchanged.
-- Exit: "play <artist>'s latest album" works and is verified, not guessed. Blocked here by the
-  missing Spotify client ID; the unauthenticated paths, build, settings, and verification are done.
+- Exit: "play <artist>'s latest album" works and is verified, not guessed. **Done:** client ID
+  configured, account connected, and verified on-device with media volume at 0: status, pause
+  (idempotent), play by query, album playback plus next, and a full agent turn. The account turned
+  out to be free-tier for some endpoints, so Premium-only paths return a clear error.
 
 ### Phase 4 — Action framework
 - Device action bridge: phone opens `/device/stream` to the backend, backend exposes `phone_*`

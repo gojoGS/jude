@@ -2,8 +2,8 @@
 
 Status: Phase 4a implemented and verified on-device, 2026-11-21. Phase 4b (notification listener,
 media, DND, contacts, calls, compose, maps) implemented and verified, 2026-11-22. Spotify search and
-playback control are implemented, 2026-11-22; live auth waits for a client ID. Later phases are
-design only.
+playback are implemented and verified end to end through a connected account, 2026-11-22. Later
+phases are design only.
 
 Goal: let Jude do things on the phone — timers, alarms, volume, media, notifications, calls,
 messages, calendar — while the agent still runs in OpenCode on the laptop.
@@ -492,9 +492,31 @@ backend from this worktree, no TTS and no playback:
   client ID and no connected account were configured, and offered to open Spotify search. Nothing
   played.
 
-Blocker: this machine has no Spotify client ID and no developer app. The live PKCE exchange,
-refresh, and Web API playback paths are implemented but could not be exercised end to end.
-Remaining step is to create the app, add `spotify.clientId`, rebuild, and tap Connect Spotify.
+Blocker cleared (2026-11-22): a Spotify developer app exists now, `spotify.clientId` is set in
+`local.properties`, and the phone is connected. End-to-end verification on the same Redmi 12, with
+media volume at 0 for the whole run and no TTS:
+
+- `spotify_status` went `configured:true, authenticated:false` before consent, then
+  `authenticated:true` with `activeDevice` = `23030RAC7Y` after **Action settings - Spotify -
+  Connect Spotify**. Action settings showed "CONNECTED - Search, playback, and the current track"
+  and swapped the button for **Disconnect Spotify**.
+- Fresh install starts with no active Spotify device; `spotify_status` says so and tells the user
+  to open Spotify once. `spotify_open` worked once Jude was on screen, after which the Web API
+  found the device.
+- `spotify_play {query:"Daft Punk"}` -> "Harder, Better, Faster, Stronger", `verified:true`;
+  `spotify_pause` -> `verified:true`; `spotify_pause` again -> "already paused", not an error.
+- `spotify_search {query:"Daft Punk Discovery", type:"album"}` returned the real album URI;
+  `spotify_play {uri:spotify:album:...}` started "One More Time" with `requestedType:album`; the
+  next command moved to "Harder, Better, Faster, Stronger" with a changed URI.
+- `/chat`: "Play the album Discovery by Daft Punk, then pause it" ran `spotify_play` then
+  `spotify_pause` through the agent and answered "Played Discovery, now paused on Harder, Better,
+  Faster, Stronger."
+- Two fixes came out of the run: pause is now idempotent (it reports the current paused track
+  instead of calling Spotify), and skip/previous on a single track return "open an album or
+  playlist" instead of a misleading Premium error. The Premium mapping now keys on Spotify's
+  `PREMIUM_REQUIRED` reason rather than any 403.
+- `media_status` and `device_status` still reported the paused session and normal volumes; the
+  media volume was restored to 53 at the end and Spotify was left paused.
 
 ## Next
 

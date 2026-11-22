@@ -191,7 +191,9 @@ Setup, once per machine:
 Playback control requires Spotify Premium and an active Spotify device. Without a client ID, or
 before connecting, `spotify_search` and `spotify_open` still open the installed app (search is
 prefilled), but `spotify_play`, `spotify_pause`, `spotify_next`, and `spotify_previous` return a
-clear error and never claim success. The Spotify tools live beside `media_status`/`media_control`,
+clear error and never claim success. The connection and every tool above were verified on-device on
+2026-11-22 (media volume kept at 0). `spotify_pause` is idempotent, and skip on a single track
+explains that it needs an album or playlist. The Spotify tools live beside `media_status`/`media_control`,
 which keep working unchanged.
 
 ## Google Workspace
