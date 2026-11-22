@@ -45,7 +45,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private val replyText = StringBuilder()
     private val replyBuffer = StringBuilder()
 
-    private class SpeechItem(val text: String, val language: String)
+    /** `explicit` marks developer voice tests, which speak regardless of the readback setting. */
+    private class SpeechItem(val text: String, val language: String, val explicit: Boolean)
 
     private val speechQueue = ArrayDeque<SpeechItem>()
     private var speechActive = false
@@ -336,6 +337,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     // --------------------------------------------------------------- speaking
 
+    private fun spokenRepliesEnabled(): Boolean = VoiceSettings.spokenReplies(this)
+
     private fun flushSentences(force: Boolean) {
         val text = replyBuffer.toString()
         var start = 0
@@ -358,14 +361,20 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         }
     }
 
-    private fun enqueueSpeech(text: String, language: String) {
+    private fun enqueueSpeech(text: String, language: String, explicit: Boolean = false) {
         if (text.isBlank()) return
-        speechQueue.addLast(SpeechItem(text, language))
+        if (!explicit && !spokenRepliesEnabled()) return
+        speechQueue.addLast(SpeechItem(text, language, explicit))
         pumpSpeech()
     }
 
     private fun pumpSpeech() {
-        if (speechActive || keyFetching || speechQueue.isEmpty() || listening) return
+        if (speechActive || keyFetching || listening) return
+        // A reply queued before the setting changed must not fetch a key or speak.
+        while (speechQueue.isNotEmpty() && !speechQueue.first().explicit && !spokenRepliesEnabled()) {
+            speechQueue.removeFirst()
+        }
+        if (speechQueue.isEmpty()) return
         val item = speechQueue.removeFirst()
         val prefetched = prefetchedKey
         if (prefetched != null) {
@@ -629,7 +638,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         replyLanguage = language
         replyComplete = true
         awaitingReply = false
-        enqueueSpeech(text, language)
+        enqueueSpeech(text, language, explicit = true)
     }
 
     private fun runLoopbackTest(phrase: String, language: String) {
@@ -674,6 +683,11 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         AppVisibility.visible = true
         ConfirmationGate.attach(this)
         ActionEvents.listener = { event -> onActionEvent(event) }
+        // Returning from settings with readback now off: stop the current sentence, settle.
+        if (!spokenRepliesEnabled() && (speechActive || state == UiState.SPEAKING)) {
+            cancelSpeech()
+            if (!listening) setState(UiState.IDLE)
+        }
         if (CapabilityState.notificationAccess(this) && !JudeNotificationListener.connected()) {
             JudeNotificationListener.rebind(this)
         }
