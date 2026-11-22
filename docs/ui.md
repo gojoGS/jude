@@ -64,7 +64,7 @@ A bottom sheet holds session actions: new conversation, developer tests, Phase 0
 | Connecting | faster breathing | "Connecting" | "Tap to cancel" | — |
 | Listening | rings driven by mic RMS | hidden | "Tap to send" | partial transcript pill above |
 | Thinking | rotating arc, animated dots | "Thinking…" | "Tap to interrupt" | — |
-| Speaking | soft pulse | "Speaking" | "Tap to interrupt" | stop button visible |
+| Speaking | soft pulse | "Speaking" | "Tap to interrupt" | stop button visible; spoken replies only |
 | Error | idle | hidden | error text in `danger` | tap orb retries |
 
 Push-to-talk: tap starts, tap again sends. Tapping while thinking/speaking interrupts and starts a
@@ -77,7 +77,9 @@ new turn. Back behaves like the orb: cancel/send first, then leave the screen.
 - Transcript is a `RecyclerView` + `ListAdapter`; assistant text is updated in place while it
   streams, so it reads as one growing bubble rather than many.
 - Replies are split into sentences for TTS, with the next key fetched while the current sentence
-  plays, so gaps stay around 10 ms.
+  plays, so gaps stay around 10 ms. **More → Settings → Voice & input → Speak replies** (on by
+  default) can turn readback off: replies then stream as text only, with no TTS key fetch and no
+  Speaking state. Developer voice tests still speak because they are explicit actions.
 - Edge-to-edge: `setDecorFitsSystemWindows(false)` plus an insets listener that pads the header and
   the bottom bar.
 - The **Settings** hub opens **Action permissions**, which groups system grants under **ACCESS**:
