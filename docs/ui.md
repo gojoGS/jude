@@ -80,5 +80,8 @@ new turn. Back behaves like the orb: cancel/send first, then leave the screen.
   plays, so gaps stay around 10 ms.
 - Edge-to-edge: `setDecorFitsSystemWindows(false)` plus an insets listener that pads the header and
   the bottom bar.
+- Action settings groups system grants under **ACCESS**: notification access, DND access, and
+  contacts/phone. Each row shows granted/missing and opens the matching system screen (or the runtime
+  permission prompt); returning to the screen refreshes the rows.
 - Product rule going forward: new capabilities get a screen, sheet, or inline control that fits this
   grammar. No debug buttons, no raw endpoint text, no default Material dialogs on the main surface.

@@ -46,10 +46,26 @@ object ActionCopy {
         "device_status" to "Device status",
         "list_reminders" to "Reminders",
         "cancel_reminder" to "Cancel reminder",
+        "list_notifications" to "Notifications",
+        "dismiss_notification" to "Dismiss notification",
+        "media_status" to "Now playing",
+        "media_control" to "Media",
+        "set_dnd" to "Do Not Disturb",
+        "search_contacts" to "Contacts",
+        "call_contact" to "Call",
+        "compose_sms" to "Message",
+        "compose_email" to "Email",
+        "open_maps" to "Maps",
         "request_confirmation" to "Confirmation",
     )
 
-    private val readOnly = setOf("device_status", "list_reminders")
+    private val readOnly = setOf(
+        "device_status",
+        "list_reminders",
+        "list_notifications",
+        "media_status",
+        "search_contacts",
+    )
 
     fun label(tool: String): String = labels[tool] ?: "Action"
 
@@ -75,6 +91,31 @@ object ActionCopy {
             }
             "open_url" -> "Link opened"
             "cancel_reminder" -> "Reminder cancelled"
+            "dismiss_notification" -> "Notification dismissed"
+            "media_control" -> {
+                val action = data?.optString("action").orEmpty()
+                when (action) {
+                    "play" -> "Media playing"
+                    "pause" -> "Media paused"
+                    "next" -> "Next track"
+                    "previous" -> "Previous track"
+                    "stop" -> "Media stopped"
+                    else -> "Media changed"
+                }
+            }
+            "set_dnd" -> when (data?.optString("actual").orEmpty()) {
+                "off" -> "Do Not Disturb off"
+                "priority" -> "DND · priority only"
+                "alarms" -> "DND · alarms only"
+                "none" -> "DND · total silence"
+                else -> "Do Not Disturb changed"
+            }
+            "call_contact" -> data?.optString("name").orEmpty().let {
+                if (it.isEmpty()) "Call started" else "Calling $it"
+            }
+            "compose_sms" -> "Message ready"
+            "compose_email" -> "Email ready"
+            "open_maps" -> "Maps opened"
             "request_confirmation" -> if (data?.optBoolean("allowed", false) == true) {
                 "Allowed"
             } else {
@@ -99,6 +140,13 @@ object ActionCopy {
             "open_app" -> "Open an app"
             "open_url" -> "Open a link"
             "cancel_reminder" -> "Cancel a reminder"
+            "set_dnd" -> "Change Do Not Disturb"
+            "call_contact" -> {
+                val name = args.optString("name").trim()
+                val number = args.optString("number").trim()
+                val who = name.ifEmpty { number }
+                if (who.isEmpty()) "Place a call" else "Call $who"
+            }
             else -> label(tool)
         }
         val detail = when (tool) {
@@ -136,6 +184,19 @@ object ActionCopy {
             }
             "cancel_reminder" -> args.optLong("id", -1L).let {
                 if (it > 0) "Reminder $it will be removed." else ""
+            }
+            "set_dnd" -> when (args.optString("mode").lowercase(Locale.US)) {
+                "off" -> "Do Not Disturb will be turned off, so notifications can sound again."
+                "priority" -> "Only priority notifications will be allowed through."
+                "alarms" -> "Only alarms will be allowed through."
+                "none" -> "All notifications and calls will be silenced until it is turned off."
+                else -> ""
+            }
+            "call_contact" -> {
+                val name = args.optString("name").trim()
+                val number = args.optString("number").trim()
+                val who = name.ifEmpty { number }
+                if (who.isEmpty()) "" else "Jude will place a phone call to $who."
             }
             else -> ""
         }
