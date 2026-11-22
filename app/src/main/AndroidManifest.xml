@@ -19,6 +19,7 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <package android:name="com.spotify.music" />
     </queries>
 
     <application
@@ -54,6 +55,21 @@
             android:name=".ActionHistoryActivity"
             android:exported="false"
             android:launchMode="singleTask" />
+
+        <!-- OAuth redirect for Spotify Authorization Code + PKCE. -->
+        <activity
+            android:name=".SpotifyCallbackActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="spotify-callback"
+                    android:scheme="jude" />
+            </intent-filter>
+        </activity>
 
         <!-- Keeps the action bridge alive with the screen off. -->
         <service

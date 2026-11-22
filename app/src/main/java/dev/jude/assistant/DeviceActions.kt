@@ -75,6 +75,13 @@ class DeviceActions(context: Context) {
             "compose_sms" -> composeSms(args)
             "compose_email" -> composeEmail(args)
             "open_maps" -> openMaps(args)
+            "spotify_status" -> spotifyStatus()
+            "spotify_search" -> spotifySearch(args)
+            "spotify_play" -> spotifyPlay(args)
+            "spotify_pause" -> spotifyTransport("pause")
+            "spotify_next" -> spotifyTransport("next")
+            "spotify_previous" -> spotifyTransport("previous")
+            "spotify_open" -> spotifyOpen(args)
             "request_confirmation" -> ActionResult(
                 false,
                 "Confirmation prompts must go through the bridge.",
@@ -952,6 +959,359 @@ class DeviceActions(context: Context) {
         )
     }
 
+    // ----------------------------------------------------------------- spotify
+
+    private fun spotifyStatus(): ActionResult {
+        val data = JSONObject()
+            .put("configured", SpotifyAuth.configured())
+            .put("authenticated", SpotifyAuth.isConnected(context))
+            .put("activeDevice", JSONObject.NULL)
+            .put("track", "")
+            .put("artist", "")
+            .put("album", "")
+            .put("uri", "")
+            .put("playing", false)
+        if (!SpotifyAuth.configured()) {
+            return ActionResult(
+                true,
+                "${SpotifyAuth.notConfiguredMessage()} Spotify search can still open the app.",
+                data,
+            )
+        }
+        if (!SpotifyAuth.isConnected(context)) {
+            return ActionResult(true, SpotifyAuth.notConnectedMessage(), data)
+        }
+        return try {
+            val playback = SpotifyApi.playback(context)
+            if (playback == null) {
+                return ActionResult(
+                    true,
+                    "Spotify is connected, but no device is active. Open Spotify on the phone once, then try again.",
+                    data,
+                )
+            }
+            data.put("playing", playback.playing)
+            data.put("track", playback.track)
+            data.put("artist", playback.artist)
+            data.put("album", playback.album)
+            data.put("uri", playback.uri)
+            if (playback.deviceName.isNotBlank() || playback.deviceType.isNotBlank()) {
+                data.put(
+                    "activeDevice",
+                    JSONObject()
+                        .put("id", playback.deviceId)
+                        .put("name", playback.deviceName)
+                        .put("type", playback.deviceType)
+                        .put("volumePercent", playback.deviceVolume),
+                )
+            }
+            ActionResult(true, describePlayback(playback), data)
+        } catch (e: SpotifyApi.ApiException) {
+            ActionResult(false, e.message ?: "Spotify status failed.", data)
+        }
+    }
+
+    private fun spotifySearch(args: JSONObject): ActionResult {
+        val query = args.optString("query").trim()
+        if (query.isEmpty() || query.length > 200) {
+            return ActionResult(false, "Spotify search needs 1 to 200 characters.")
+        }
+        val type = args.optString("type", "track").trim().lowercase(Locale.US).ifEmpty { "track" }
+        if (type !in setOf("track", "album", "artist", "playlist")) {
+            return ActionResult(false, "Spotify search type must be track, album, artist, or playlist.")
+        }
+        val limit = if (args.has("limit")) args.optInt("limit", 0) else 5
+        if (limit !in 1..10) {
+            return ActionResult(false, "Spotify search limit must be between 1 and 10.")
+        }
+        if (!SpotifyAuth.configured() || !SpotifyAuth.isConnected(context)) {
+            return openSpotifySearch(
+                query,
+                note = if (!SpotifyAuth.configured()) {
+                    "Spotify is not configured, so pick a result in the app."
+                } else {
+                    "Spotify is not connected, so pick a result in the app."
+                },
+            )
+        }
+        return try {
+            val hits = SpotifyApi.search(context, query, type, limit)
+            val results = JSONArray()
+            for (hit in hits) results.put(hitJson(hit))
+            val noun = if (hits.size == 1) type else "${type}s"
+            ActionResult(
+                true,
+                if (hits.isEmpty()) {
+                    "No Spotify $noun found for \"$query\"."
+                } else {
+                    "Found ${hits.size} Spotify $noun for \"$query\"."
+                },
+                JSONObject()
+                    .put("configured", true)
+                    .put("authenticated", true)
+                    .put("query", query)
+                    .put("type", type)
+                    .put("count", hits.size)
+                    .put("results", results),
+            )
+        } catch (e: SpotifyApi.ApiException) {
+            ActionResult(false, e.message ?: "Spotify search failed.")
+        }
+    }
+
+    private fun spotifyPlay(args: JSONObject): ActionResult {
+        spotifyReady()?.let { return it }
+        val query = args.optString("query").trim()
+        val requestedUri = args.optString("uri").trim()
+        if (query.isEmpty() && requestedUri.isEmpty()) {
+            return ActionResult(false, "A Spotify search query or a Spotify URI is required.")
+        }
+        if (query.length > 200) {
+            return ActionResult(false, "Spotify search needs 1 to 200 characters.")
+        }
+        if (requestedUri.length > 300 || (requestedUri.isNotEmpty() && !requestedUri.startsWith("spotify:"))) {
+            return ActionResult(false, "That does not look like a Spotify URI.")
+        }
+        return try {
+            val uri: String
+            val type: String
+            val expectedName: String
+            if (requestedUri.isNotEmpty()) {
+                uri = requestedUri
+                type = uri.removePrefix("spotify:").substringBefore(":").ifEmpty { "track" }
+                expectedName = ""
+            } else {
+                val hit = SpotifyApi.searchTop(context, query)
+                    ?: return ActionResult(
+                        false,
+                        "No Spotify track, album, or artist matches \"$query\".",
+                    )
+                uri = hit.uri
+                type = hit.type
+                expectedName = hit.name
+            }
+            val isContext = type != "track" && type != "episode"
+            SpotifyApi.play(context, uri, isContext)
+            val playback = SpotifyApi.awaitPlayback(context, attempts = 3) { state ->
+                state != null && state.playing &&
+                    (
+                        state.uri == uri ||
+                            state.contextUri == uri ||
+                            (!isContext && expectedName.isNotBlank() &&
+                                state.track.equals(expectedName, ignoreCase = true))
+                        )
+            }
+            val verified = playback != null && playback.playing &&
+                (
+                    playback.uri == uri ||
+                        playback.contextUri == uri ||
+                        (!isContext && expectedName.isNotBlank() &&
+                            playback.track.equals(expectedName, ignoreCase = true))
+                    )
+            val data = playbackData(playback)
+                .put("requestedUri", uri)
+                .put("requestedType", type)
+                .put("verified", verified)
+            when {
+                verified -> ActionResult(true, describePlayback(playback!!), data)
+                playback == null -> ActionResult(
+                    false,
+                    "Spotify accepted the play command, but no active device reports playback.",
+                    data,
+                )
+                playback.playing -> ActionResult(
+                    false,
+                    "Spotify is playing \"${playback.track}\" instead of the requested item.",
+                    data,
+                )
+                else -> ActionResult(
+                    false,
+                    "Spotify accepted the play command, but reports \"${playback.track}\" as paused.",
+                    data,
+                )
+            }
+        } catch (e: SpotifyApi.ApiException) {
+            ActionResult(false, e.message ?: "Spotify playback failed.")
+        }
+    }
+
+    private fun spotifyTransport(action: String): ActionResult {
+        spotifyReady()?.let { return it }
+        return try {
+            val before = if (action == "pause") null else SpotifyApi.playback(context)
+            when (action) {
+                "pause" -> SpotifyApi.pause(context)
+                "next" -> SpotifyApi.next(context)
+                "previous" -> SpotifyApi.previous(context)
+                else -> return ActionResult(false, "Unknown Spotify transport action.")
+            }
+            val after = SpotifyApi.awaitPlayback(context, attempts = 3) { state ->
+                when (action) {
+                    "pause" -> state != null && !state.playing
+                    else -> state != null && (before == null || state.uri != before.uri)
+                }
+            }
+            val data = playbackData(after).put("action", action)
+            when (action) {
+                "pause" -> when {
+                    after == null -> ActionResult(
+                        false,
+                        "Spotify accepted pause, but no active device reports its state.",
+                        data.put("verified", false),
+                    )
+                    !after.playing -> ActionResult(
+                        true,
+                        if (after.track.isBlank()) "Paused Spotify." else "Paused \"${after.track}\".",
+                        data.put("verified", true),
+                    )
+                    else -> ActionResult(
+                        false,
+                        "Spotify still reports \"${after.track}\" as playing.",
+                        data.put("verified", false),
+                    )
+                }
+                else -> {
+                    val verified = after != null && (before == null || after.uri != before.uri)
+                    val verb = if (action == "next") "Skipped" else "Went back"
+                    when {
+                        after == null -> ActionResult(
+                            false,
+                            "Spotify accepted the $action command, but no active device reports its state.",
+                            data.put("verified", false),
+                        )
+                        verified -> ActionResult(
+                            true,
+                            if (after.track.isBlank()) {
+                                "Spotify $verb."
+                            } else {
+                                "$verb to \"${after.track}\"${byArtist(after)}."
+                            },
+                            data.put("verified", true),
+                        )
+                        else -> ActionResult(
+                            false,
+                            "Spotify accepted the $action command, but still reports \"${after.track}\".",
+                            data.put("verified", false),
+                        )
+                    }
+                }
+            }
+        } catch (e: SpotifyApi.ApiException) {
+            ActionResult(false, e.message ?: "Spotify control failed.")
+        }
+    }
+
+    private fun spotifyOpen(args: JSONObject): ActionResult {
+        val query = args.optString("query").trim()
+        if (query.isEmpty()) return openSpotifyApp()
+        if (query.length > 200) {
+            return ActionResult(false, "A Spotify search needs 1 to 200 characters.")
+        }
+        return openSpotifySearch(query, note = "")
+    }
+
+    /** Playback tools never fall back to the app: they either work or say exactly what is missing. */
+    private fun spotifyReady(): ActionResult? = when {
+        !SpotifyAuth.configured() -> ActionResult(false, SpotifyAuth.notConfiguredMessage())
+        !SpotifyAuth.isConnected(context) -> ActionResult(false, SpotifyAuth.notConnectedMessage())
+        else -> null
+    }
+
+    private fun openSpotifyApp(): ActionResult {
+        val intent = context.packageManager.getLaunchIntentForPackage(SPOTIFY_PACKAGE)
+            ?: Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage(SPOTIFY_PACKAGE)
+        return startSpotifyIntent(
+            intent,
+            "Opened Spotify.",
+            JSONObject().put("opened", true).put("package", SPOTIFY_PACKAGE),
+        )
+    }
+
+    private fun openSpotifySearch(query: String, note: String): ActionResult {
+        val uri = Uri.parse("spotify:search:" + Uri.encode(query))
+        val intent = Intent(Intent.ACTION_VIEW, uri).setPackage(SPOTIFY_PACKAGE)
+        val message = "Opened Spotify search for \"$query\"." + if (note.isBlank()) "" else " $note"
+        return startSpotifyIntent(
+            intent,
+            message,
+            JSONObject()
+                .put("opened", true)
+                .put("query", query)
+                .put("configured", SpotifyAuth.configured())
+                .put("authenticated", SpotifyAuth.isConnected(context)),
+        )
+    }
+
+    private fun startSpotifyIntent(
+        intent: Intent,
+        successMessage: String,
+        data: JSONObject,
+    ): ActionResult {
+        if (!AppVisibility.visible) {
+            return ActionResult(
+                false,
+                "That needs Jude open on screen. Android blocks background app launches.",
+            )
+        }
+        return try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ActionResult(true, successMessage, data)
+        } catch (e: ActivityNotFoundException) {
+            ActionResult(false, "Spotify is not installed on this phone.", data.put("opened", false))
+        } catch (e: SecurityException) {
+            ActionResult(false, "Android blocked opening Spotify: ${e.message}")
+        } catch (e: Exception) {
+            ActionResult(false, "Could not open Spotify: ${e.message}")
+        }
+    }
+
+    private fun playbackData(playback: SpotifyApi.Playback?): JSONObject {
+        val data = JSONObject()
+            .put("playing", playback?.playing ?: false)
+            .put("track", playback?.track.orEmpty())
+            .put("artist", playback?.artist.orEmpty())
+            .put("album", playback?.album.orEmpty())
+            .put("uri", playback?.uri.orEmpty())
+        if (playback != null && (playback.deviceName.isNotBlank() || playback.deviceType.isNotBlank())) {
+            data.put(
+                "activeDevice",
+                JSONObject()
+                    .put("id", playback.deviceId)
+                    .put("name", playback.deviceName)
+                    .put("type", playback.deviceType)
+                    .put("volumePercent", playback.deviceVolume),
+            )
+        } else {
+            data.put("activeDevice", JSONObject.NULL)
+        }
+        return data
+    }
+
+    private fun describePlayback(playback: SpotifyApi.Playback): String {
+        val on = if (playback.deviceName.isBlank()) "" else " on ${playback.deviceName}"
+        val title = when {
+            playback.track.isNotBlank() -> "\"${playback.track}\"${byArtist(playback)}"
+            playback.album.isNotBlank() -> "\"${playback.album}\""
+            else -> "Spotify"
+        }
+        return if (playback.playing) {
+            "Playing $title$on."
+        } else {
+            "Spotify is connected. $title is paused$on."
+        }
+    }
+
+    private fun byArtist(playback: SpotifyApi.Playback): String =
+        if (playback.artist.isBlank()) "" else " by ${playback.artist}"
+
+    private fun hitJson(hit: SpotifyApi.Hit): JSONObject = JSONObject()
+        .put("type", hit.type)
+        .put("name", hit.name)
+        .put("artist", hit.artist)
+        .put("album", hit.album)
+        .put("uri", hit.uri)
+        .put("id", hit.id)
+
     // ------------------------------------------------------------------ status
 
 
@@ -1049,6 +1409,10 @@ class DeviceActions(context: Context) {
             "It is ${data.optString("time")}, $batteryText$charging, $transport, media volume $media%.",
             data,
         )
+    }
+
+    companion object {
+        private const val SPOTIFY_PACKAGE = "com.spotify.music"
     }
 }
 

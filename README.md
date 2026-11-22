@@ -24,6 +24,12 @@ dismissal, media status and transport, Do Not Disturb, contact search, confirmed
 SMS/email composers, and maps. Access is managed in **More → Action settings → Access**
 (notification listener, DND policy, contacts and phone).
 
+Spotify control (Phase 3) is Spotify-specific and does not replace `media_control`. It uses the
+Spotify Web API with Authorization Code + PKCE (`jude://spotify-callback`), stores tokens encrypted
+with an Android Keystore AES-GCM key, and verifies playback by reading `/v1/me/player` back. A
+missing `spotify.clientId` is a supported state: search and open still launch the installed Spotify
+app, while playback returns a clear error instead of pretending. See **Spotify** below.
+
 Google Workspace access is wired into the same agent through the existing `workspace-mcp`
 server: Calendar, Contacts, Gmail, Tasks, Drive, Docs, Sheets, Slides, and Forms reads, plus three
 confirmed writes (send mail, manage an event, create a Doc). Every other write tool is denied in
@@ -78,6 +84,7 @@ sdk.dir=C\:\\Users\\<user>\\AppData\\Local\\Android\\Sdk
 soniox.apiKey=...          # long-lived key, only read by the backend now
 backend.url=http://192.168.100.2:8787
 backend.token=...          # matches server/config.json
+spotify.clientId=...       # optional; enables Spotify search and playback
 ```
 
 `server/config.json` (git-ignored, copy from `config.example.json`) holds `bind`, `port`, `token`,
@@ -127,6 +134,13 @@ The agent can act while the conversation screen is open (`phone` in `/health` mu
 | `compose_sms` | "text Anna that I'm late" |
 | `compose_email` | "email me a note" |
 | `open_maps` | "show coffee near me" |
+| `spotify_status` | "is Spotify connected?" |
+| `spotify_search` | "find Daft Punk on Spotify" |
+| `spotify_play` | "play One More Time" |
+| `spotify_pause` | "pause Spotify" |
+| `spotify_next` | "skip this song" |
+| `spotify_previous` | "play the previous track" |
+| `spotify_open` | "open Spotify" |
 | `request_confirmation` | the agent asks before a Google write |
 
 Requirements: the phone must reach the backend (set `backend.url` in `local.properties`). Torch,
@@ -157,6 +171,28 @@ MCP endpoint check (no phone needed):
 Invoke-RestMethod http://127.0.0.1:8788/mcp -Method Post -ContentType application/json `
   -Body '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+## Spotify
+
+Spotify control runs on the phone, not the laptop. Authorization uses Spotify's Authorization Code
+flow with PKCE: scopes `user-read-playback-state`, `user-modify-playback-state`, and
+`user-read-currently-playing`; redirect URI `jude://spotify-callback`; no client secret. Tokens are
+stored as AES-GCM ciphertext under an Android Keystore key (not plaintext preferences, not logs).
+An expired token refreshes before use; a 401 triggers exactly one refresh, then a clean "sign-in
+expired" error.
+
+Setup, once per machine:
+
+1. Open <https://developer.spotify.com/dashboard>, log in, and create an app.
+2. Add the exact redirect URI `jude://spotify-callback`.
+3. Add `spotify.clientId=<client id>` to `local.properties` and rebuild.
+4. Open **More → Action settings → Spotify → Connect Spotify** and approve access.
+
+Playback control requires Spotify Premium and an active Spotify device. Without a client ID, or
+before connecting, `spotify_search` and `spotify_open` still open the installed app (search is
+prefilled), but `spotify_play`, `spotify_pause`, `spotify_next`, and `spotify_previous` return a
+clear error and never claim success. The Spotify tools live beside `media_status`/`media_control`,
+which keep working unchanged.
 
 ## Google Workspace
 

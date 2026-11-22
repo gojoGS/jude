@@ -1,7 +1,8 @@
 # Android action surface (Phase 4 research)
 
 Status: Phase 4a implemented and verified on-device, 2026-11-21. Phase 4b (notification listener,
-media, DND, contacts, calls, compose, maps) implemented and verified, 2026-11-22. Later phases are
+media, DND, contacts, calls, compose, maps) implemented and verified, 2026-11-22. Spotify search and
+playback control are implemented, 2026-11-22; live auth waits for a client ID. Later phases are
 design only.
 
 Goal: let Jude do things on the phone — timers, alarms, volume, media, notifications, calls,
@@ -413,8 +414,92 @@ the `jude` workspace pointed at this worktree's `server/workspace`. The phone wa
 Limitation: this depends on the laptop's global OpenCode config. If the `google-workspace` server is
 removed or unauthenticated, Jude still starts after the 15 s grace and simply lacks Google tools.
 
+## Spotify (Phase 3)
+
+Spotify gets its own tools because media transport can control a paused session but cannot search
+or start a specific track. `media_status` and `media_control` remain the generic now-playing and
+transport path for every app.
+
+| Piece | Where |
+| --- | --- |
+| PKCE + token refresh + encrypted store | `app/.../SpotifyAuth.kt` (Android Keystore AES-GCM) |
+| Web API + player parsing | `app/.../SpotifyApi.kt` |
+| Callback activity + `jude://spotify-callback` filter | `SpotifyCallbackActivity.kt`, `AndroidManifest.xml` |
+| Executors | `DeviceActions.kt` (`spotify_*`) |
+| Schemas | `server/phone-tools.mjs` (27 tools) |
+| Settings | `ActionSettingsActivity.kt` **SPOTIFY** section |
+| Agent prompt | `server/workspace/opencode.json` |
+
+Auth rules:
+
+- Authorization Code with PKCE (S256), scopes `user-read-playback-state`,
+  `user-modify-playback-state`, `user-read-currently-playing`. No client secret, no App Remote SDK.
+- `spotify.clientId` in `local.properties` becomes `BuildConfig.SPOTIFY_CLIENT_ID`. A blank value is
+  a supported state, not a crash.
+- Access and refresh tokens are AES-GCM ciphertext under a non-exportable Android Keystore key.
+  Pending PKCE verifier/state use the same store. Nothing is logged.
+- Expired tokens refresh before the request; a 401 forces exactly one refresh, then clears the
+  session and returns "Spotify sign-in expired". A failed refresh (`invalid_grant`/`invalid_client`)
+  disconnects.
+- The callback activity validates `state` before exchanging the code. Missing or mismatched state
+  returns to Action settings with a short reason and stores nothing.
+
+Tool behavior:
+
+- `spotify_status` is a pure read: `configured`, `authenticated`, `activeDevice` (or null), `track`,
+  `artist`, `album`, `playing`, `uri`. It never changes playback. Unconfigured/unconnected returns
+  `ok:true` with those false flags and an exact missing-step message; no chip is shown.
+- `spotify_search` (`query`, optional `type` and `limit` 1–10) returns name/artist/album/uri/id when
+  connected. Otherwise it opens `spotify:search:<query>` in the installed app and returns
+  "Opened Spotify search", so the user can pick.
+- `spotify_play` (`query` or `uri`) searches one combined request and prefers the top track, then
+  album, then artist. It sends `PUT /v1/me/player/play` (`uris` for tracks/episodes, `context_uri`
+  for albums/artists/playlists), then reads `/v1/me/player` (up to three tries) and reports
+  `verified` only when Spotify says the requested item is playing. It never falls back to opening
+  the app: with no client ID or session it returns a clean error.
+- `spotify_pause`, `spotify_next`, `spotify_previous` use the Web API and read the player back.
+  Pause verifies `is_playing:false`; skip/previous verify that the item URI changed. A command that
+  Spotify accepts but does not reflect returns `ok:false`, not a guessed success.
+- `spotify_open` opens the app (launch intent with a `spotify:` fallback) or `spotify:search:` when
+  `query` is supplied. It never starts playback. UI intents require Jude on screen, like `open_app`.
+- Network-backed executors run on a single worker thread in `DeviceActionClient`, so the main
+  thread is not blocked and two Spotify calls cannot interleave. The backend's 8 s call timeout is
+  unchanged.
+
+Verified on the Redmi 12 (Android 15) on 2026-11-22, build `:app:assembleDebug`, APK installed,
+backend from this worktree, no TTS and no playback:
+
+- `tools/list` returned 27 tools including the seven `spotify_*` tools.
+- `spotify_status` → `ok`, `configured:false`, `authenticated:false`, `activeDevice:null`,
+  `playing:false`, message "add spotify.clientId to local.properties and rebuild Jude".
+- `spotify_play` with `{query:"Daft Punk"}` and `spotify_pause` → `isError:true`, the same
+  configuration message. The paused Spotify session was still paused afterwards.
+- `spotify_search` `{query:"Daft Punk", limit:3}` → "Opened Spotify search for \"Daft Punk\"",
+  `opened:true`; screenshot showed Spotify's search screen with the query filled.
+- `spotify_open` → `opened:true`, `package:com.spotify.music`; screenshot showed Spotify in front.
+- **Action settings** showed the SPOTIFY section: "NOT CONFIGURED · No spotify.clientId in
+  local.properties", the five exact setup steps including `jude://spotify-callback`, and the
+  Premium note. With a temporary placeholder client ID, the same row showed "NOT CONNECTED" and a
+  **Connect Spotify** button; tapping it opened the Spotify accounts page in Firefox. The
+  placeholder was removed, Jude rebuilt, and the final APK reports `configured:false`.
+- The exported callback accepted `jude://spotify-callback?code=fake&state=fake`, rejected the fake
+  state, and returned to Action settings without storing a session.
+- `device_status` still reported battery/network/volumes and `notificationAccess:true`;
+  `media_status` still reported the paused Spotify track. `/health` stayed
+  `{"ok":true,"opencode":true,"tools":true,"events":true,"phone":true,...}`. A `/chat` calendar
+  question still used Google Workspace (`get_events`) and answered from the real event.
+- The prompt test "Can you play music on Spotify right now?" answered that it could not because no
+  client ID and no connected account were configured, and offered to open Spotify search. Nothing
+  played.
+
+Blocker: this machine has no Spotify client ID and no developer app. The live PKCE exchange,
+refresh, and Web API playback paths are implemented but could not be exercised end to end.
+Remaining step is to create the app, add `spotify.clientId`, rebuild, and tap Connect Spotify.
+
 ## Next
 
+- Spotify: create the developer app, add `spotify.clientId`, rebuild, tap Connect Spotify, then
+  exercise live search/play/pause/skip, the 401 refresh, and a token rotation once.
 - Phase 4c/4d: calendar write via the phone, direct replies from notifications (RemoteInput), and
   accessibility only if screen reading is needed.
 - Google Workspace writes are limited to mail, events, and Docs (ADR 0008). Widen the allowlist only

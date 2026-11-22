@@ -11,6 +11,9 @@ val localProps = Properties().apply {
 }
 val backendUrl: String = localProps.getProperty("backend.url", "")
 val backendToken: String = localProps.getProperty("backend.token", "")
+// Spotify Authorization Code + PKCE client id. Empty is a supported state: Spotify tools fall
+// back to opening the installed app's search screen.
+val spotifyClientId: String = localProps.getProperty("spotify.clientId", "").trim()
 
 android {
     namespace = "dev.jude.assistant"
@@ -39,12 +42,14 @@ android {
             isMinifyEnabled = false
             buildConfigField("String", "BACKEND_URL", "\"$backendUrl\"")
             buildConfigField("String", "BACKEND_TOKEN", "\"$backendToken\"")
+            buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
         }
         release {
             isMinifyEnabled = false
             // Release builds must obtain keys from the backend, never a bundled key.
             buildConfigField("String", "BACKEND_URL", "\"\"")
             buildConfigField("String", "BACKEND_TOKEN", "\"\"")
+            buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
         }
     }
 }
