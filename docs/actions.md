@@ -1,6 +1,8 @@
 # Android action surface (Phase 4 research)
 
-Status: Phase 4a implemented and verified on-device, 2026-11-21. Later phases are design only.
+Status: Phase 4a implemented and verified on-device, 2026-11-21. Phase 4b (notification listener,
+media, DND, contacts, calls, compose, maps) implemented and verified, 2026-11-22. Later phases are
+design only.
 
 Goal: let Jude do things on the phone — timers, alarms, volume, media, notifications, calls,
 messages, calendar — while the agent still runs in OpenCode on the laptop.
@@ -134,8 +136,8 @@ Ship a narrow set, all verifiable or harmless:
 | `list_reminders` | — | observe |
 | `cancel_reminder` | `id` | act |
 
-Then: `media_control`, `now_playing`, `read_notifications`, `dismiss_notification`, `set_dnd`,
-`create_event`, `find_contact`, `call_contact`, `compose_message`, `navigate_to`.
+Then: `media_control`, `media_status`, `list_notifications`, `dismiss_notification`, `set_dnd`,
+`search_contacts`, `call_contact`, `compose_sms`, `compose_email`, `open_maps`.
 
 `device_status` is deliberately first: it doubles as a bridge health check and gives the model
 grounding ("it's 22:40, battery 34%, media paused").
@@ -242,6 +244,76 @@ afterwards, and can require a person to tap Allow.
   when `allowed` is true, and report a denied action as not done. Safe actions (timers, alarms,
   torch, volume) do not prompt.
 
+## Phase 4b implemented (notifications, media, contacts, compose)
+
+| Piece | Where |
+| --- | --- |
+| Notification listener | `JudeNotificationListener.kt` (`BIND_NOTIFICATION_LISTENER_SERVICE`) |
+| Access checks | `CapabilityState.kt` (notification access, DND policy, contacts, calls) |
+| Address book | `ContactLookup.kt` (bounded name/number query, phone/email values) |
+| Executors | `DeviceActions.kt` (`list_notifications`, `dismiss_notification`, `media_status`, `media_control`, `set_dnd`, `search_contacts`, `call_contact`, `compose_sms`, `compose_email`, `open_maps`) |
+| Schemas | `server/phone-tools.mjs` (20 tools; `call_contact` and `set_dnd` set `confirm: true`) |
+| Settings UI | `ActionSettingsActivity.kt` **ACCESS** rows and runtime permission request |
+| Manifest | `CALL_PHONE`, `READ_CONTACTS`; no `SEND_SMS` |
+
+Access and safety rules:
+
+- Notification access is user-enabled in system settings (`Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`);
+  Jude cannot grant it. The same access is required for `getActiveSessions`, so media transport fails
+  with a grant hint until it is enabled. DND uses `ACCESS_NOTIFICATION_POLICY`.
+- `list_notifications` caps the list at 20 (default 10), title at 120 characters and text at 240.
+  A standalone 4–8 digit code is replaced with `••••` when the notification mentions a code, OTP,
+  verification, or password.
+- `dismiss_notification` only accepts a key from the current active list and refuses ongoing
+  notifications; unknown keys are rejected.
+- `media_control` operates one existing session, preferring the playing one. It never starts
+  playback on its own; the agent may only play when the user asks. Unsupported controls return a
+  clean error instead of pretending.
+- `set_dnd` maps `off|priority|alarms|none` to interruption filters, reads the actual mode back, and
+  always uses the phone-side confirmation sheet.
+- `call_contact` resolves exactly one number. A raw number is used as given; a name searches
+  contacts. If several contacts or several numbers match, the result lists candidates and nothing
+  is dialed. `ACTION_CALL` plus `CALL_PHONE` is used only after the confirmation sheet is allowed.
+- `compose_sms` opens `ACTION_SENDTO smsto:` with `sms_body`; `compose_email` opens
+  `ACTION_SENDTO mailto:` with subject and body. Neither sends. Both need a visible Jude activity.
+- `open_maps` opens `geo:0,0?q=...` with `ACTION_VIEW` and also needs a visible activity.
+- `device_status` now reports `notificationAccess`, `dndAccess`, the current `dnd` mode,
+  `contactsAccess`, and `callAccess`, so the agent can tell the user what is missing.
+
+Verified on the Redmi 12 (Android 15) on 2026-11-22, with direct MCP calls on 8788 and no TTS:
+
+- `list_notifications` with `limit: 5` returned 9 entries and `total: 15`; each had key, package,
+  app, title, text, `postedAt`, `ongoing`, and `clearable`. `limit: 21` returned the clean range
+  error.
+- `dismiss_notification` with a made-up key returned `No active notification has that key`; the
+  ongoing Jude bridge notification returned `That notification is ongoing...`. No real notification
+  was dismissed.
+- `media_status` reported the paused Spotify session (`Mary On A Cross - Sped Up Remix`,
+  artist DJ Tec) with `playing:false` and the available controls; nothing played. `media_control`
+  with an unsupported pause and with an invalid action both returned clean errors.
+- `device_status` included `notificationAccess:true`, `dndAccess:true`, `dnd:"off"`,
+  `contactsAccess:true`, and `callAccess:true` after the grants. DND was not changed.
+- `search_contacts` for "Bartha" returned `Kisbartha` with one number; "Mama" returned one match;
+  "Anna" returned a clean empty result. No call was made.
+- `compose_sms` opened Google Messages for `06301234567` with the body `Jude test draft - not sent`
+  prefilled; screenshot taken, then backed out without sending.
+- `compose_email` opened the chooser (Gmail/Proton Mail), then Gmail's composer with To, subject,
+  and body prefilled; screenshot taken, then backed out.
+- `open_maps` opened the chooser (Maps/menetrend/Waze), then Google Maps for "Debrecen main square"
+  with the search filled; screenshot taken, then backed out.
+- `call_contact` for `Mama` showed the confirmation sheet ("Call Mama" / "Jude will place a phone
+  call to Mama"). Cancel returned `cancelled by user`; `mCallState=0` and no InCallActivity, so no
+  call was placed. Allow was never tapped.
+- The **Actions → Access** screen showed GRANTED for notification access, DND access, and
+  contacts + phone, and the per-tool rows for the new tools render in the existing dark Poppins
+  style.
+
+Limits: media/notification results depend on the listener staying bound; after granting access with
+`adb shell cmd notification allow_listener ...` the listener only connected after toggling it off
+and on again (or reopening the app). Contacts and calls were granted with `adb shell pm grant` for
+testing, not through the in-app buttons; the permission launcher and refresh path are implemented
+but not exercised end to end.
+
 ## Google Workspace (reads + confirmed writes)
 
 Jude reuses the user's existing `google-workspace` MCP server from the global OpenCode config
@@ -334,12 +406,14 @@ removed or unauthenticated, Jude still starts after the 15 s grace and simply la
 
 ## Next
 
-- 4b: notification listener (media transport, notifications, DND).
+- Phase 4c/4d: calendar write via the phone, direct replies from notifications (RemoteInput), and
+  accessibility only if screen reading is needed.
 - Google Workspace writes are limited to mail, events, and Docs (ADR 0008). Widen the allowlist only
   with the same confirmation path and a named tool.
-- Add `CapabilityStore` for Android permission/access state (not the same as the action switches).
-- Set `confirm: true` on the first phone-side write tools (calls, SMS) and keep the confirmation copy
-  reviewed with them.
+- Consider a `CapabilityStore` cache if capability checks become expensive; today `CapabilityState`
+  reads them directly and is cheap.
+- Widen `confirm: true` only to phone-side writes; calls and DND already use it. Compose tools rely
+  on the prompt-level confirmation because the user still presses send in the other app.
 - Multi-client MCP tokens are deferred: there is exactly one agent/client (OpenCode `jude`), so a
   per-agent token would not separate anything yet. If a second client or remote MCP access is added,
   mint one token per client and require it on `/mcp`.

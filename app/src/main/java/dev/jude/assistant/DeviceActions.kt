@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -9,12 +10,16 @@ import android.content.IntentFilter
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.service.notification.StatusBarNotification
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -60,6 +65,16 @@ class DeviceActions(context: Context) {
             "device_status" -> deviceStatus()
             "list_reminders" -> listReminders()
             "cancel_reminder" -> cancelReminder(args)
+            "list_notifications" -> listNotifications(args)
+            "dismiss_notification" -> dismissNotification(args)
+            "media_status" -> mediaStatus()
+            "media_control" -> mediaControl(args)
+            "set_dnd" -> setDnd(args)
+            "search_contacts" -> searchContacts(args)
+            "call_contact" -> callContact(args)
+            "compose_sms" -> composeSms(args)
+            "compose_email" -> composeEmail(args)
+            "open_maps" -> openMaps(args)
             "request_confirmation" -> ActionResult(
                 false,
                 "Confirmation prompts must go through the bridge.",
@@ -450,7 +465,495 @@ class DeviceActions(context: Context) {
         }
     }
 
+    // ----------------------------------------------------------- notifications
+
+    private fun listNotifications(args: JSONObject): ActionResult {
+        val limit = if (args.has("limit")) args.optInt("limit", 0) else 10
+        if (limit !in 1..20) {
+            return ActionResult(false, "Notification limit must be between 1 and 20.")
+        }
+        if (!CapabilityState.notificationAccess(context)) {
+            return ActionResult(false, notificationAccessHint())
+        }
+        val active = JudeNotificationListener.activeNotifications()
+            ?: return ActionResult(
+                false,
+                "Notification access is enabled, but the listener is not connected yet. Open Jude once, then try again.",
+            )
+        if (active.isEmpty()) {
+            return ActionResult(
+                true,
+                "No notifications are active.",
+                JSONObject().put("notifications", JSONArray()),
+            )
+        }
+        val sorted = active.sortedByDescending { it.postTime }.take(limit)
+        val array = JSONArray()
+        for (notification in sorted) {
+            array.put(notificationJson(notification))
+        }
+        return ActionResult(
+            true,
+            "You have ${active.size} active notification${if (active.size == 1) "" else "s"}.",
+            JSONObject().put("notifications", array).put("total", active.size),
+        )
+    }
+
+    private fun notificationJson(notification: StatusBarNotification): JSONObject {
+        val extras = notification.notification.extras
+        val title = safeNotificationText(extras.getCharSequence(Notification.EXTRA_TITLE), 120)
+        val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+        return JSONObject()
+            .put("key", notification.key)
+            .put("package", notification.packageName)
+            .put("app", appLabel(notification.packageName))
+            .put("title", title)
+            .put("text", safeNotificationText(body, 240))
+            .put("postedAt", notification.postTime)
+            .put("ongoing", notification.isOngoing)
+            .put("clearable", notification.isClearable)
+    }
+
+    private fun dismissNotification(args: JSONObject): ActionResult {
+        val key = args.optString("key").trim()
+        if (key.isEmpty() || key.length > 500) {
+            return ActionResult(false, "A notification key is required.")
+        }
+        if (!CapabilityState.notificationAccess(context)) {
+            return ActionResult(false, notificationAccessHint())
+        }
+        val active = JudeNotificationListener.activeNotifications()
+            ?: return ActionResult(
+                false,
+                "Notification access is enabled, but the listener is not connected yet. Open Jude once, then try again.",
+            )
+        val target = active.firstOrNull { it.key == key }
+            ?: return ActionResult(false, "No active notification has that key.")
+        if (!target.isClearable) {
+            return ActionResult(false, "That notification is ongoing, so Android will not let Jude dismiss it.")
+        }
+        if (!JudeNotificationListener.cancelNotification(key)) {
+            return ActionResult(false, "Android did not dismiss that notification.")
+        }
+        val label = appLabel(target.packageName)
+        return ActionResult(
+            true,
+            "Dismissed the $label notification.",
+            JSONObject().put("key", key).put("package", target.packageName).put("app", label),
+        )
+    }
+
+    private fun notificationAccessHint(): String =
+        "Notification access is not granted. Open Jude settings, Actions, Access, and turn on notification access for Jude."
+
+    private fun safeNotificationText(value: CharSequence?, limit: Int): String {
+        if (value == null) return ""
+        var text = value.toString().replace(Regex("\\s+"), " ").trim()
+        // Messaging and bank codes are one-time secrets; keep the notification useful but not the code.
+        if (otpHint.containsMatchIn(text)) text = otpCode.replace(text, "••••")
+        return if (text.length <= limit) text else text.take(limit - 1).trimEnd() + "…"
+    }
+
+    private fun appLabel(packageName: String): String = try {
+        val info = context.packageManager.getApplicationInfo(packageName, 0)
+        context.packageManager.getApplicationLabel(info).toString()
+    } catch (e: Exception) {
+        packageName
+    }
+
+    // ------------------------------------------------------------------- media
+
+    private fun mediaStatus(): ActionResult {
+        if (!CapabilityState.notificationAccess(context)) {
+            return ActionResult(false, notificationAccessHint())
+        }
+        val sessions = activeMediaSessions()
+            ?: return ActionResult(false, notificationAccessHint())
+        if (sessions.isEmpty()) {
+            return ActionResult(
+                true,
+                "Nothing is playing.",
+                JSONObject().put("playing", false).put("controls", JSONObject()),
+            )
+        }
+        // Prefer the session that is actually playing; a paused session is still worth reporting.
+        val controller = sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            ?: sessions.first()
+        val label = appLabel(controller.packageName)
+        val metadata = controller.metadata
+        val title = metadata?.description?.title?.toString()?.trim().orEmpty()
+        val artist = metadata?.description?.subtitle?.toString()?.trim()
+            ?: metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.trim().orEmpty()
+        val album = metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM)?.trim().orEmpty()
+        val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+        val what = listOfNotNull(
+            label.takeIf { it.isNotBlank() },
+            title.takeIf { it.isNotBlank() },
+            artist.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+        val message = if (playing) "Playing $what." else "$what is paused."
+        return ActionResult(
+            true,
+            message,
+            JSONObject()
+                .put("package", controller.packageName)
+                .put("app", label)
+                .put("title", title)
+                .put("artist", artist)
+                .put("album", album)
+                .put("playing", playing)
+                .put("controls", mediaControls(controller)),
+        )
+    }
+
+    private fun mediaControl(args: JSONObject): ActionResult {
+        val action = args.optString("action").lowercase(Locale.US)
+        val required = when (action) {
+            "play" -> PlaybackState.ACTION_PLAY
+            "pause" -> PlaybackState.ACTION_PAUSE
+            "next" -> PlaybackState.ACTION_SKIP_TO_NEXT
+            "previous" -> PlaybackState.ACTION_SKIP_TO_PREVIOUS
+            "stop" -> PlaybackState.ACTION_STOP
+            else -> return ActionResult(false, "Media action must be play, pause, next, previous, or stop.")
+        }
+        if (!CapabilityState.notificationAccess(context)) {
+            return ActionResult(false, notificationAccessHint())
+        }
+        val sessions = activeMediaSessions()
+            ?: return ActionResult(false, notificationAccessHint())
+        if (sessions.isEmpty()) {
+            return ActionResult(false, "Nothing is playing, so there is no media session to control.")
+        }
+        val controller = sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            ?: sessions.first()
+        val label = appLabel(controller.packageName)
+        val available = controller.playbackState?.actions ?: 0L
+        if (available and required == 0L) {
+            return ActionResult(false, "$label does not offer that control right now.")
+        }
+        try {
+            val controls = controller.transportControls
+            when (action) {
+                "play" -> controls.play()
+                "pause" -> controls.pause()
+                "next" -> controls.skipToNext()
+                "previous" -> controls.skipToPrevious()
+                "stop" -> controls.stop()
+            }
+        } catch (e: Exception) {
+            return ActionResult(false, "Could not control $label: ${e.message}")
+        }
+        val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+        val message = when (action) {
+            "play" -> "Playing $label."
+            "pause" -> "Paused $label."
+            "next" -> "Skipped to the next track."
+            "previous" -> "Went back to the previous track."
+            else -> "Stopped $label."
+        }
+        return ActionResult(
+            true,
+            message,
+            JSONObject()
+                .put("action", action)
+                .put("package", controller.packageName)
+                .put("app", label)
+                .put("playing", playing),
+        )
+    }
+
+    private fun activeMediaSessions(): List<MediaController>? {
+        val manager = context.getSystemService(MediaSessionManager::class.java) ?: return null
+        return try {
+            manager.getActiveSessions(CapabilityState.listenerComponent(context))
+        } catch (e: SecurityException) {
+            null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun mediaControls(controller: MediaController): JSONObject {
+        val actions = controller.playbackState?.actions ?: 0L
+        return JSONObject()
+            .put("play", actions and PlaybackState.ACTION_PLAY != 0L)
+            .put("pause", actions and PlaybackState.ACTION_PAUSE != 0L)
+            .put("next", actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L)
+            .put("previous", actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L)
+            .put("stop", actions and PlaybackState.ACTION_STOP != 0L)
+    }
+
+    // --------------------------------------------------------------------- DND
+
+    private fun setDnd(args: JSONObject): ActionResult {
+        val mode = args.optString("mode").lowercase(Locale.US)
+        val filter = when (mode) {
+            "off" -> NotificationManager.INTERRUPTION_FILTER_ALL
+            "priority" -> NotificationManager.INTERRUPTION_FILTER_PRIORITY
+            "alarms" -> NotificationManager.INTERRUPTION_FILTER_ALARMS
+            "none" -> NotificationManager.INTERRUPTION_FILTER_NONE
+            else -> return ActionResult(false, "DND mode must be off, priority, alarms, or none.")
+        }
+        if (!CapabilityState.dndAccess(context)) {
+            return ActionResult(
+                false,
+                "Do Not Disturb access is not granted. Open Jude settings, Actions, Access, and grant DND access.",
+            )
+        }
+        val manager = CapabilityState.dndManager(context)
+            ?: return ActionResult(false, "Notification service is not available.")
+        if (manager.currentInterruptionFilter == filter) {
+            val current = dndMode(manager.currentInterruptionFilter)
+            return ActionResult(
+                true,
+                "Do Not Disturb is already ${describeDnd(current)}.",
+                JSONObject().put("requested", mode).put("actual", current).put("verified", true),
+            )
+        }
+        return try {
+            manager.setInterruptionFilter(filter)
+            val actual = dndMode(manager.currentInterruptionFilter)
+            ActionResult(
+                true,
+                "Do Not Disturb is now ${describeDnd(actual)}.",
+                JSONObject()
+                    .put("requested", mode)
+                    .put("actual", actual)
+                    .put("verified", actual == mode),
+            )
+        } catch (e: Exception) {
+            ActionResult(false, "Could not change Do Not Disturb: ${e.message}")
+        }
+    }
+
+    private fun dndMode(filter: Int): String = when (filter) {
+        NotificationManager.INTERRUPTION_FILTER_ALL -> "off"
+        NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "priority"
+        NotificationManager.INTERRUPTION_FILTER_ALARMS -> "alarms"
+        NotificationManager.INTERRUPTION_FILTER_NONE -> "none"
+        else -> "unknown"
+    }
+
+    private fun describeDnd(mode: String): String = when (mode) {
+        "off" -> "off"
+        "priority" -> "priority only"
+        "alarms" -> "alarms only"
+        "none" -> "total silence"
+        else -> mode
+    }
+
+    // ---------------------------------------------------------------- contacts
+
+    private fun searchContacts(args: JSONObject): ActionResult {
+        val query = args.optString("query").trim()
+        if (query.isEmpty() || query.length > 80) {
+            return ActionResult(false, "Contact search needs 1 to 80 characters.")
+        }
+        val limit = if (args.has("limit")) args.optInt("limit", 0) else 5
+        if (limit !in 1..10) {
+            return ActionResult(false, "Contact limit must be between 1 and 10.")
+        }
+        if (!CapabilityState.contactsGranted(context)) {
+            return ActionResult(
+                false,
+                "Jude does not have contacts permission. Open Jude settings, Actions, Access, and grant contacts.",
+            )
+        }
+        val matches = try {
+            ContactLookup.search(context, query, limit)
+        } catch (e: SecurityException) {
+            return ActionResult(
+                false,
+                "Android blocked the contacts lookup. Grant contacts access in Jude settings, Actions, Access.",
+            )
+        } catch (e: Exception) {
+            return ActionResult(false, "Could not read contacts: ${e.message}")
+        }
+        if (matches.isEmpty()) {
+            return ActionResult(
+                true,
+                "No contacts match \"$query\".",
+                JSONObject().put("contacts", JSONArray()),
+            )
+        }
+        val array = JSONArray()
+        for (entry in matches) {
+            array.put(contactJson(entry))
+        }
+        return ActionResult(
+            true,
+            "Found ${matches.size} contact${if (matches.size == 1) "" else "s"} matching \"$query\".",
+            JSONObject().put("contacts", array),
+        )
+    }
+
+    private fun contactJson(entry: ContactEntry): JSONObject = JSONObject()
+        .put("name", ContactLookup.displayName(entry))
+        .put("phones", JSONArray(entry.phones))
+        .put("emails", JSONArray(entry.emails))
+
+    private sealed class Recipient {
+        data class One(val name: String, val number: String) : Recipient()
+        data class Ambiguous(val candidates: List<Pair<String, String>>) : Recipient()
+        data class Failed(val message: String) : Recipient()
+    }
+
+    /**
+     * Resolve "call Anna" or "call Anna at +36..." to exactly one number. Ambiguity is returned to
+     * the agent as candidates; nothing is guessed.
+     */
+    private fun resolveRecipient(name: String, number: String): Recipient {
+        if (name.isBlank() && number.isBlank()) {
+            return Recipient.Failed("A contact name or phone number is required.")
+        }
+        if (number.isNotBlank()) {
+            val digits = ContactLookup.normalizedNumber(number)
+            if (digits.length < 3 || digits.length > 20) {
+                return Recipient.Failed("That phone number does not look valid.")
+            }
+            if (name.isBlank()) return Recipient.One(number.trim(), number.trim())
+            if (!CapabilityState.contactsGranted(context)) {
+                return Recipient.Failed(
+                    "Jude does not have contacts permission. Open Jude settings, Actions, Access, and grant contacts.",
+                )
+            }
+            val entries = try {
+                ContactLookup.search(context, name, 10)
+            } catch (e: Exception) {
+                return Recipient.Failed("Could not read contacts: ${e.message}")
+            }
+            for (entry in entries) {
+                entry.phones.firstOrNull { ContactLookup.sameNumber(it, number) }?.let {
+                    return Recipient.One(ContactLookup.displayName(entry), it)
+                }
+            }
+            return Recipient.Failed("No number matching $number was found for \"$name\".")
+        }
+
+        if (!CapabilityState.contactsGranted(context)) {
+            return Recipient.Failed(
+                "Jude does not have contacts permission. Open Jude settings, Actions, Access, and grant contacts.",
+            )
+        }
+        val entries = try {
+            ContactLookup.search(context, name, 10)
+        } catch (e: Exception) {
+            return Recipient.Failed("Could not read contacts: ${e.message}")
+        }.filter { it.phones.isNotEmpty() }
+        if (entries.isEmpty()) return Recipient.Failed("No contact with a phone number matches \"$name\".")
+
+        val candidates = entries
+            .flatMap { entry -> entry.phones.map { phone -> ContactLookup.displayName(entry) to phone } }
+            .distinctBy { (_, phone) -> ContactLookup.normalizedNumber(phone) }
+        return when (candidates.size) {
+            0 -> Recipient.Failed("No contact with a phone number matches \"$name\".")
+            1 -> candidates.first().let { Recipient.One(it.first, it.second) }
+            else -> Recipient.Ambiguous(candidates.take(5))
+        }
+    }
+
+    private fun callContact(args: JSONObject): ActionResult {
+        val resolved = resolveRecipient(
+            args.optString("name").trim(),
+            args.optString("number").trim(),
+        )
+        when (resolved) {
+            is Recipient.Failed -> return ActionResult(false, resolved.message)
+            is Recipient.Ambiguous -> return ambiguousRecipient("call", resolved.candidates)
+            is Recipient.One -> Unit
+        }
+        val target = resolved as Recipient.One
+        if (!CapabilityState.callGranted(context)) {
+            return ActionResult(
+                false,
+                "Jude does not have phone-call permission. Open Jude settings, Actions, Access, and allow Phone.",
+            )
+        }
+        val uri = Uri.parse("tel:" + dialableNumber(target.number))
+        return launch(Intent(Intent.ACTION_CALL, uri), "Calling ${target.name}.", {
+            JSONObject().put("name", target.name).put("number", target.number)
+        })
+    }
+
+    private fun dialableNumber(raw: String): String {
+        val digits = ContactLookup.normalizedNumber(raw)
+        return if (raw.trim().startsWith("+")) "+$digits" else digits
+    }
+
+    // -------------------------------------------------------- SMS, mail, maps
+
+    private fun composeSms(args: JSONObject): ActionResult {
+        val body = args.optString("body").trim()
+        if (body.length > 2000) {
+            return ActionResult(false, "Message body can be at most 2000 characters.")
+        }
+        val name = args.optString("name").trim()
+        val number = args.optString("number").trim()
+        var recipient = ""
+        if (name.isNotBlank() || number.isNotBlank()) {
+            when (val resolved = resolveRecipient(name, number)) {
+                is Recipient.Failed -> return ActionResult(false, resolved.message)
+                is Recipient.Ambiguous -> return ambiguousRecipient("message", resolved.candidates)
+                is Recipient.One -> recipient = resolved.number
+            }
+        }
+        val uri = Uri.parse("smsto:" + dialableNumber(recipient))
+        val intent = Intent(Intent.ACTION_SENDTO, uri)
+            .putExtra("sms_body", body)
+        return launch(intent, "Opened the message composer.", {
+            JSONObject().put("number", recipient).put("hasBody", body.isNotEmpty())
+        })
+    }
+
+    private fun composeEmail(args: JSONObject): ActionResult {
+        val to = args.optString("to").trim()
+        if (to.isEmpty() || to.length > 254 || !to.contains("@")) {
+            return ActionResult(false, "A valid email address is required.")
+        }
+        val subject = args.optString("subject").trim()
+        val body = args.optString("body").trim()
+        if (subject.length > 200) return ActionResult(false, "Email subject can be at most 200 characters.")
+        if (body.length > 2000) return ActionResult(false, "Email body can be at most 2000 characters.")
+        val uri = Uri.parse(
+            "mailto:" + Uri.encode(to) +
+                "?subject=" + Uri.encode(subject) +
+                "&body=" + Uri.encode(body),
+        )
+        return launch(Intent(Intent.ACTION_SENDTO, uri), "Opened the email composer.", {
+            JSONObject()
+                .put("to", to)
+                .put("hasSubject", subject.isNotEmpty())
+                .put("hasBody", body.isNotEmpty())
+        })
+    }
+
+    private fun openMaps(args: JSONObject): ActionResult {
+        val query = args.optString("query").trim()
+        if (query.isEmpty() || query.length > 200) {
+            return ActionResult(false, "A map search needs 1 to 200 characters.")
+        }
+        val uri = Uri.parse("geo:0,0?q=" + Uri.encode(query))
+        return launch(Intent(Intent.ACTION_VIEW, uri), "Opened maps for \"$query\".", {
+            JSONObject().put("query", query)
+        })
+    }
+
+    private fun ambiguousRecipient(verb: String, candidates: List<Pair<String, String>>): ActionResult {
+        val array = JSONArray()
+        for ((name, number) in candidates) {
+            array.put(JSONObject().put("name", name).put("number", number))
+        }
+        val names = candidates.joinToString(", ") { "${it.first} (${it.second})" }
+        return ActionResult(
+            false,
+            "Several contacts match that $verb request: $names. Ask which one the user meant.",
+            JSONObject().put("candidates", array),
+        )
+    }
+
     // ------------------------------------------------------------------ status
+
 
     private fun deviceStatus(): ActionResult {
         val data = JSONObject()
@@ -521,18 +1024,12 @@ class DeviceActions(context: Context) {
             val access = notifications.isNotificationPolicyAccessGranted
             data.put("dndAccess", access)
             if (access) {
-                data.put(
-                    "dnd",
-                    when (notifications.currentInterruptionFilter) {
-                        NotificationManager.INTERRUPTION_FILTER_ALL -> "off"
-                        NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "priority"
-                        NotificationManager.INTERRUPTION_FILTER_ALARMS -> "alarms"
-                        NotificationManager.INTERRUPTION_FILTER_NONE -> "total"
-                        else -> "unknown"
-                    },
-                )
+                data.put("dnd", dndMode(notifications.currentInterruptionFilter))
             }
         }
+        data.put("notificationAccess", CapabilityState.notificationAccess(context))
+        data.put("contactsAccess", CapabilityState.contactsGranted(context))
+        data.put("callAccess", CapabilityState.callGranted(context))
 
         val power = context.getSystemService(PowerManager::class.java)
         data.put("screenOn", power?.isInteractive ?: true)
@@ -554,3 +1051,7 @@ class DeviceActions(context: Context) {
         )
     }
 }
+
+// One-time codes are never surfaced verbatim when the notification says it is a code.
+private val otpHint = Regex("(?i)\\b(otp|one[- ]time|verification|verify|code|kód|kódot|jelszó)\\b")
+private val otpCode = Regex("\\b\\d{4,8}\\b")
