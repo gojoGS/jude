@@ -65,6 +65,9 @@ class SonioxSttEngine(
     @Volatile
     private var autoEndpointEnabled = false
 
+    /** Bumped per session so a stale finalize timeout can never touch a newer recording. */
+    private var session = 0
+
     @SuppressLint("MissingPermission")
     fun start(apiKey: String, autoEndpoint: Boolean = false) {
         if (running) {
@@ -75,7 +78,11 @@ class SonioxSttEngine(
             listener.onError("No Soniox API key in this build")
             return
         }
+        session++
         running = true
+        // Both flags are per-session: leaving `finishing` set made the next recording think it
+        // was already finalizing and cut itself off as soon as Soniox finalized a token.
+        finishing = false
         segmentDelivered = false
         autoEndpointEnabled = autoEndpoint
         finals.setLength(0)
@@ -120,12 +127,15 @@ class SonioxSttEngine(
         EventLog.add("SonioxStt finalize")
         socket?.send("""{"type":"finalize"}""")
 
+        val finalizeSession = session
         timeoutThread = thread(name = "soniox-stt-finalize") {
             try {
                 Thread.sleep(1500)
             } catch (_: InterruptedException) {
                 return@thread
             }
+            // A new recording may have started while this timeout was sleeping.
+            if (finalizeSession != session) return@thread
             if (segmentDelivered) return@thread
             val text = finals.toString().trim()
             segmentDelivered = true
@@ -142,6 +152,9 @@ class SonioxSttEngine(
 
     private fun close() {
         running = false
+        val t = timeoutThread
+        timeoutThread = null
+        if (t != null && t != Thread.currentThread()) t.interrupt()
         val s = socket
         socket = null
         if (s != null) {
