@@ -48,6 +48,11 @@ A bottom sheet holds session actions: new conversation, developer tests, Phase 0
   body 15 sp, metadata 13 sp, uppercase subtitle 10 sp with tracking.
 - Corners: 22 dp bubbles with a 7 dp "tail" corner toward the speaker; 26 dp sheet top;
   100 dp pills.
+- Action chips: left-aligned `surface_high` pill with a 5 dp accent dot, 11 sp muted text, 4 dp
+  vertical spacing. Failures switch the dot/text to `danger`. They sit in the transcript flow and
+  never touch the orb, status pill, or header.
+- Confirmations: the same sheet grammar (26 dp top, dark surface, handle) with a 21 sp title,
+  14 sp secondary body, and Cancel / Allow pills. No system-styled dialog on the main surface.
 - Motion: breathing orb, expanding rings while listening, rotating arc while thinking, soft pulse
   while speaking. Bubble insert/change animations 110–180 ms. No decorative motion elsewhere.
 

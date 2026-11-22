@@ -23,10 +23,11 @@ import java.util.Calendar
  * Push-to-talk only: soniox endpoint detection is ignored so the turn ends when the user taps the
  * orb again. Diagnostics live behind the overflow menu; this screen is the product.
  */
-class ConversationActivity : AppCompatActivity() {
+class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     private lateinit var binding: ActivityConversationBinding
     private lateinit var adapter: ConversationAdapter
+    private var confirmationSheet: com.google.android.material.bottomsheet.BottomSheetDialog? = null
 
     private var stt: SonioxSttEngine? = null
     private var tts: SonioxTtsEngine? = null
@@ -456,11 +457,17 @@ class ConversationActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------- transcript
 
-    private fun addMessage(fromUser: Boolean, text: String): Long {
-        val message = Message(nextMessageId++, fromUser, text)
+    private fun addMessage(fromUser: Boolean, text: String, chip: ActionChip? = null): Long {
+        val message = Message(nextMessageId++, fromUser, text, chip)
         messages.add(message)
         submitMessages()
         return message.id
+    }
+
+    /** Shown inline as soon as the phone executes an action, before the reply is spoken. */
+    private fun onActionEvent(event: ActionEvent) {
+        val chip = ActionCopy.chip(event) ?: return
+        addMessage(fromUser = false, text = "", chip = chip)
     }
 
     private fun updateMessage(id: Long, text: String) {
@@ -664,15 +671,65 @@ class ConversationActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         AppVisibility.visible = true
+        ConfirmationGate.attach(this)
+        ActionEvents.listener = { event -> onActionEvent(event) }
     }
 
     override fun onPause() {
         AppVisibility.visible = false
+        ConfirmationGate.detach(this)
+        confirmationSheet?.dismiss()
+        confirmationSheet = null
+        ActionEvents.listener = null
         if (listening) {
             listening = false
             stt?.finishInput()
         }
         super.onPause()
+    }
+
+    // --------------------------------------------------------- confirmations
+
+    override fun showConfirmation(title: String, message: String, onResult: (Boolean) -> Unit) {
+        confirmationSheet?.dismiss()
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.sheet_confirmation, null)
+        sheet.setContentView(view)
+        sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+            ?.setBackgroundColor(Color.TRANSPARENT)
+        sheet.setCancelable(false)
+
+        view.findViewById<android.widget.TextView>(R.id.confirmTitle).text = title
+        val body = view.findViewById<android.widget.TextView>(R.id.confirmMessage)
+        if (message.isBlank()) {
+            body.visibility = View.GONE
+        } else {
+            body.text = message
+        }
+
+        var answered = false
+        fun answer(allowed: Boolean) {
+            if (answered) return
+            answered = true
+            onResult(allowed)
+            sheet.dismiss()
+        }
+        view.findViewById<View>(R.id.confirmAllow).setOnClickListener { answer(true) }
+        view.findViewById<View>(R.id.confirmCancel).setOnClickListener { answer(false) }
+        sheet.setOnDismissListener {
+            if (confirmationSheet === sheet) confirmationSheet = null
+            if (!answered) {
+                answered = true
+                onResult(false)
+            }
+        }
+        confirmationSheet = sheet
+        sheet.show()
+    }
+
+    override fun dismissConfirmation() {
+        confirmationSheet?.dismiss()
+        confirmationSheet = null
     }
 
     override fun onStop() {

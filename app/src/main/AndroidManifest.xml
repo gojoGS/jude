@@ -48,6 +48,11 @@
             android:exported="false"
             android:launchMode="singleTask" />
 
+        <activity
+            android:name=".ActionHistoryActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
         <!-- Keeps the action bridge alive with the screen off. -->
         <service
             android:name=".DeviceBridgeService"

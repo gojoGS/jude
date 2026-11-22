@@ -25,6 +25,7 @@ object ActionSettings {
         "device_status" to "Read device status",
         "list_reminders" to "List reminders",
         "cancel_reminder" to "Cancel reminders",
+        "request_confirmation" to "Confirmation prompts",
     )
 
     private fun prefs(context: Context) =
