@@ -8,7 +8,8 @@ See `INIT.md` for the full specification and `docs/` for Phase 0 findings.
 Phase 2 works end-to-end on-device: tap the orb, Soniox real-time STT (short-lived key), the Jude
 backend on the laptop forwards the transcript to an OpenCode session with a voice-shaped `jude`
 agent, and the streamed answer is spoken sentence by sentence with Soniox TTS. Verified in English
-and Hungarian, including agent context across turns.
+and Hungarian, including agent context across turns. **Speak replies** under
+**More → Settings → Voice & input** turns readback off for text-only answers; it is on by default.
 
 The UI is a product surface (see `docs/ui.md`): animated orb, chat bubbles, streaming replies,
 status pill, bottom-sheet actions. Diagnostics and audio test tools live behind the overflow menu.
