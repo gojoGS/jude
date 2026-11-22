@@ -65,8 +65,9 @@ debug key were replaced by the Phase 2 backend.)
   error. `media_control` is unchanged.
 - Exit: "play <artist>'s latest album" works and is verified, not guessed. **Done:** client ID
   configured, account connected, and verified on-device with media volume at 0: status, pause
-  (idempotent), play by query, album playback plus next, and a full agent turn. The account turned
-  out to be free-tier for some endpoints, so Premium-only paths return a clear error.
+  (idempotent), play by query, album playback plus next, and a full agent turn. One 403 during the
+  run was misreported as a Premium error; the mapping now checks Spotify's `PREMIUM_REQUIRED`
+  reason, so only genuine Premium restrictions get that message.
 
 ### Phase 4 — Action framework
 - Device action bridge: phone opens `/device/stream` to the backend, backend exposes `phone_*`
