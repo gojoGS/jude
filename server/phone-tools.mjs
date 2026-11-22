@@ -264,6 +264,83 @@ export const PHONE_TOOLS = [
     },
   },
   {
+    name: 'spotify_status',
+    description:
+      'Report the Spotify integration state: configured (client ID present), authenticated, the ' +
+      'active playback device, current track, artist, album, and whether it is playing. Never ' +
+      'changes playback or makes sound.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'spotify_search',
+    description:
+      'Search Spotify for a track, album, artist, or playlist. When Spotify is connected, returns ' +
+      'matching names, artists, Spotify URIs, and ids. When it is not configured or not ' +
+      'authenticated, opens the installed Spotify app on the search screen and says so, so the ' +
+      'user can pick a result. Never starts playback.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', minLength: 1, maxLength: 200 },
+        type: { type: 'string', enum: ['track', 'album', 'artist', 'playlist'] },
+        limit: { type: 'integer', minimum: 1, maximum: 10, description: 'Results per type (default 5).' },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'spotify_play',
+    description:
+      'Start Spotify playback for a search query or an explicit Spotify URI. Resolves the query ' +
+      'to the top matching track, then album, then artist, sends the play command, and reads the ' +
+      'player back before reporting success. Requires a connected Spotify account; when Spotify ' +
+      'is not configured or not authenticated it returns a clear error and plays nothing. Only ' +
+      'use it when the user explicitly asks to play something.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', maxLength: 200, description: 'Track, album, or artist to play.' },
+        uri: { type: 'string', maxLength: 300, description: 'Explicit spotify: URI, e.g. spotify:track:…' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'spotify_pause',
+    description:
+      'Pause the current Spotify playback through the Web API and verify the player state. ' +
+      'Requires a connected account and an active device.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'spotify_next',
+    description:
+      'Skip to the next Spotify track and read the player back to verify the track changed. ' +
+      'Requires a connected account and an active device.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'spotify_previous',
+    description:
+      'Go back to the previous Spotify track and read the player back to verify the track ' +
+      'changed. Requires a connected account and an active device.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'spotify_open',
+    description:
+      'Open the Spotify app, or its search screen for a query. Only opens the app; it never ' +
+      'starts playback. Needs Jude open on screen.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', maxLength: 200, description: 'Optional search to prefill.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'request_confirmation',
     description:
       'Ask the user to approve a Google write. Shows an Allow / Cancel sheet on the phone and waits ' +
