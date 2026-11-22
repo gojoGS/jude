@@ -79,8 +79,11 @@ debug key were replaced by the Phase 2 backend.)
   switch, per-tool switches, background bridge, and blocked apps. Verified volume/torch/app-launch/
   status and reminders end to end, including screen-off actions, the settings UI, and a real reboot
   (bridge restarted, repeating alarm survived and was cancelled).
-  Then notification-listener actions (media transport, notifications, DND), then contacts/calendar/
-  calls/SMS, and accessibility only if something cannot be done any other way.
+- Phase 4b (2026-11-22): notification listener (list/dismiss, media transport, DND status/change),
+  contact lookup, confirmed calls, SMS/email compose, and maps. **Done and verified:** notification
+  access, media read/control with no playback during tests, DND status, contact search, SMS/email
+  composers, maps, call confirmation Cancel path, and the ACCESS rows in Action settings. Calls and
+  DND use the app's own confirmation sheet; compose tools never send.
 - Capability matrix, limits, and safety classes: `docs/actions.md`.
 
 ### Phase 5 — Google services
@@ -88,10 +91,12 @@ debug key were replaced by the Phase 2 backend.)
   `workspace-mcp` where it fits.
   **Read-only pass done (2026-11-21):** the `jude` agent reuses the laptop's `workspace-mcp`
   through OpenCode, with calendar, contacts, Gmail, Tasks, Drive, Docs, Sheets, Slides, and Forms
-  reads allowed and writes denied. Verified calendar and contact queries through `/chat`. The
-  backend now waits for MCP catalogs before the first prompt, and `/health` reports `tools`.
-  Next: Google writes (send mail, create/update events) behind an explicit allowlist and spoken
-  confirmation.
+  reads allowed. Verified calendar and contact queries through `/chat`. The backend waits for MCP
+  catalogs before the first prompt, and `/health` reports `tools`.
+  **Confirmed writes done (2026-11-22):** Gmail send, calendar create/update/delete, and Docs
+  create, each behind `phone_request_confirmation`. All other Google writes stay denied. Verified
+  cancel/allow, one self-send, a create→read-back→delete calendar cycle, and Doc creation. See
+  `docs/actions.md` and ADR 0008.
 
 ### Phase 6 — Android system integrations
 - App launch, battery/device info, volume, alarms/timers, notifications, location, intents.
