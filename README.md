@@ -11,6 +11,10 @@ agent, and the streamed answer is spoken sentence by sentence with Soniox TTS. V
 and Hungarian, including agent context across turns. **Speak replies** under
 **More → Settings → Voice & input** turns readback off for text-only answers; it is on by default.
 
+**Send after a pause** in the same screen is off by default: you tap the orb to send. Enable it and
+Jude sends the turn when Soniox reports an endpoint pause after speech; a pause before you say
+anything keeps the mic open.
+
 The UI is a product surface (see `docs/ui.md`): animated orb, chat bubbles, streaming replies,
 status pill, bottom-sheet actions. Diagnostics and audio test tools live behind the overflow menu.
 

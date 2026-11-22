@@ -10,6 +10,7 @@ object VoiceSettings {
 
     private const val PREFS = "jude_voice"
     private const val KEY_SPOKEN_REPLIES = "spoken_replies"
+    private const val KEY_AUTO_SEND = "auto_send"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -19,5 +20,13 @@ object VoiceSettings {
 
     fun setSpokenReplies(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_SPOKEN_REPLIES, enabled).apply()
+    }
+
+    /** Off keeps push-to-talk: the user taps the orb to send. */
+    fun autoSend(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTO_SEND, false)
+
+    fun setAutoSend(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_SEND, enabled).apply()
     }
 }

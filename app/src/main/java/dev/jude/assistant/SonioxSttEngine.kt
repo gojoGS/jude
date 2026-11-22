@@ -20,8 +20,8 @@ import kotlin.concurrent.thread
  *
  * Audio: 16 kHz mono PCM16 from AudioRecord.
  * Config: semantic endpoint detection, language hints en+hu, context terms for the assistant domain.
- * Output: partial text for UI, final segment text when Soniox emits a `<end>` token or when we
- * manually finalize on push-to-talk release.
+ * Output: partial text for UI, final segment text when we manually finalize on push-to-talk
+ * release, or on Soniox's `<end>` token when the opt-in auto-send setting is on.
  */
 class SonioxSttEngine(
     private val listener: Listener,
@@ -62,8 +62,11 @@ class SonioxSttEngine(
     @Volatile
     private var segmentDelivered = false
 
+    @Volatile
+    private var autoEndpointEnabled = false
+
     @SuppressLint("MissingPermission")
-    fun start(apiKey: String) {
+    fun start(apiKey: String, autoEndpoint: Boolean = false) {
         if (running) {
             EventLog.add("SonioxStt already running, ignoring start")
             return
@@ -74,6 +77,7 @@ class SonioxSttEngine(
         }
         running = true
         segmentDelivered = false
+        autoEndpointEnabled = autoEndpoint
         finals.setLength(0)
         languageCounts.clear()
 
@@ -271,13 +275,15 @@ class SonioxSttEngine(
 
         val tokens = json.optJSONArray("tokens") ?: JSONArray()
         val nonFinal = StringBuilder()
+        var endpoint = false
         for (i in 0 until tokens.length()) {
             val token = tokens.optJSONObject(i) ?: continue
             val word = token.optString("text")
             if (word.startsWith("<") && word.endsWith(">")) {
-                // Soniox control tokens. <end> is endpoint detection, which must not cut a
-                // push-to-talk turn: the user decides when the turn ends. <fin> is our finalize.
+                // Soniox control tokens. <end> is endpoint detection: ignored by default so
+                // push-to-talk owns the turn, and opt-in auto-send ends it below. <fin> is our finalize.
                 if (word == "<fin>") deliverSegment()
+                if (word == "<end>") endpoint = true
                 continue
             }
             if (token.optBoolean("is_final", false)) {
@@ -297,6 +303,12 @@ class SonioxSttEngine(
         }
 
         if (json.optBoolean("finished", false)) {
+            deliverSegment()
+            close()
+            listener.onClosed()
+        } else if (autoEndpointEnabled && endpoint && finals.isNotBlank()) {
+            // Opt-in: the user paused after speaking, so deliver the segment and end the turn.
+            // A pause before any final text falls through and keeps the mic open.
             deliverSegment()
             close()
             listener.onClosed()
