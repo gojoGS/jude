@@ -18,6 +18,13 @@ anything keeps the mic open.
 The UI is a product surface (see `docs/ui.md`): animated orb, chat bubbles, streaming replies,
 status pill, bottom-sheet actions. Diagnostics and audio test tools live behind the overflow menu.
 
+A composer under the orb takes typed messages and dictation. Type and tap send: the field clears,
+the message appears as a normal user bubble, and the reply streams as usual. The mic inside the field
+dictates into the composer instead of starting a voice turn: partial text fills the box after
+anything already typed, tapping it again finalizes the transcript, and dictation never sends, even
+with **Send after a pause** on. Typed turns pick the TTS voice from the phone's locale (English or
+Hungarian; anything else falls back to English).
+
 Phase 4a (device actions, see `docs/actions.md`) adds real phone actions: the `jude` agent calls
 `phone_*` tools over a loopback MCP server, the backend pushes the call to the app over SSE, the
 app executes it and returns the result. Timers, alarms, flashlight, volume, opening apps/URLs, and
