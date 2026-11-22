@@ -67,6 +67,21 @@ class SettingsActivity : AppCompatActivity() {
             open(ActionHistoryActivity::class.java)
         }
 
+        views.section("DEVELOPER")
+        views.buttonRow(
+            "Developer tests",
+            "Speech playback and microphone loopback checks",
+        ) {
+            startActivity(
+                Intent(this, ConversationActivity::class.java)
+                    .putExtra(ConversationActivity.EXTRA_DEV_TESTS, true),
+            )
+        }
+        views.buttonRow(
+            "Phase 0 diagnostics",
+            "Connection, microphone, and audio diagnostics",
+        ) { open(MainActivity::class.java) }
+
         views.section("ABOUT")
         views.infoRow("Version", "Jude ${BuildConfig.VERSION_NAME}")
     }

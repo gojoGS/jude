@@ -1,6 +1,7 @@
 package dev.jude.assistant
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
@@ -8,6 +9,8 @@ import android.os.Handler
 import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
@@ -20,13 +23,15 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import dev.jude.assistant.databinding.ActivityConversationBinding
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * The assistant surface: transcript, animated orb, push-to-talk, streaming replies.
  *
  * Push-to-talk by default: the turn ends when the user taps the orb again. The opt-in
  * "Send after a pause" setting lets Soniox endpoint detection end the turn instead.
- * Diagnostics live behind the overflow menu; this screen is the product.
+ * Swipe up from the bottom bar to swap the orb for the composer; swipe sideways to start a new
+ * conversation or open the list. Diagnostics live in Settings; this screen is the product.
  */
 class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
@@ -82,6 +87,23 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private var state = UiState.IDLE
     private var dots = 0
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /**
+     * Bottom-bar mode: true shows the text composer, false shows the orb. Only idle conversations
+     * switch, so the stop control never disappears mid-reply.
+     */
+    private var textMode = false
+
+    /** Gesture bookkeeping for the vertical mode toggle and the horizontal navigation swipes. */
+    private var touchTracking = false
+    private var touchDownX = 0f
+    private var touchDownY = 0f
+    private var touchDownTime = 0L
+    private var touchStartedInInput = false
+
+    /** Developer tests reopen once per intent, never again after a rotation. */
+    private var devTestsShown = false
+
     private val thinkingDots = object : Runnable {
         override fun run() {
             if (state != UiState.THINKING) return
@@ -129,14 +151,16 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
         binding.emptyState.alpha = 1f
         applyGreeting()
-        applyHeadlineType()
+        applyMode(text = false, animate = false)
 
         ensureEngines()
 
         binding.orb.setOnClickListener { onOrbTap() }
         binding.stopVoice.setOnClickListener { stopEverything() }
-        binding.newChat.setOnClickListener { resetConversation() }
-        binding.more.setOnClickListener { showMenu(it) }
+        binding.burger.setOnClickListener { openConversationList() }
+        binding.settings.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
 
         binding.send.setOnClickListener { sendTypedMessage() }
         binding.dictate.setOnClickListener { onDictateTap() }
@@ -166,6 +190,32 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 }
             }
         })
+
+        devTestsShown = savedInstanceState?.getBoolean(KEY_DEV_TESTS_SHOWN) == true
+        if (consumeDevTests(intent) && !devTestsShown) {
+            binding.root.post {
+                devTestsShown = true
+                showDeveloperTests()
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (consumeDevTests(intent)) binding.root.post { showDeveloperTests() }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_DEV_TESTS_SHOWN, devTestsShown)
+    }
+
+    /** One-shot extra from Settings: it must not survive a rotation. */
+    private fun consumeDevTests(source: Intent?): Boolean {
+        if (source?.getBooleanExtra(EXTRA_DEV_TESTS, false) != true) return false
+        source.removeExtra(EXTRA_DEV_TESTS)
+        return true
     }
 
     // ------------------------------------------------------------- window UI
@@ -184,13 +234,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         binding.root.requestApplyInsets()
     }
 
-    private fun applyHeadlineType() {
-        val bold = resources.getFont(R.font.poppins_bold)
-        binding.title.typeface = bold
-        binding.emptyTitle.typeface = bold
-    }
-
     private fun applyGreeting() {
+        binding.emptyTitle.typeface = resources.getFont(R.font.poppins_bold)
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val part = when (hour) {
             in 5..11 -> "Good morning"
@@ -199,6 +244,136 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         }
         binding.emptyTitle.text = "$part."
         binding.emptySubtitle.text = "Tap the orb, or type below."
+    }
+
+    // ------------------------------------------------------------ bottom mode
+
+    /** Orb mode shows the orb and hint; text mode shows the composer and the keyboard. */
+    private fun applyMode(text: Boolean, animate: Boolean) {
+        textMode = text
+        binding.orbRow.animate().cancel()
+        binding.composer.animate().cancel()
+        if (text) {
+            binding.orbRow.visibility = View.GONE
+            binding.composer.visibility = View.VISIBLE
+            binding.composer.alpha = if (animate) 0f else 1f
+            if (animate) binding.composer.animate().alpha(1f).setDuration(MODE_FADE_MS).start()
+            binding.input.post {
+                if (!textMode) return@post
+                binding.input.requestFocus()
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .showSoftInput(binding.input, InputMethodManager.SHOW_IMPLICIT)
+            }
+        } else {
+            hideKeyboard()
+            binding.composer.visibility = View.GONE
+            binding.orbRow.visibility = View.VISIBLE
+            binding.orbRow.alpha = if (animate) 0f else 1f
+            if (animate) binding.orbRow.animate().alpha(1f).setDuration(MODE_FADE_MS).start()
+        }
+    }
+
+    private fun toggleMode(): Boolean {
+        // Only an idle or failed conversation may switch: SPEAKING owns the stop button and the
+        // live audio states own the mic.
+        if (state != UiState.IDLE && state != UiState.ERROR) return false
+        if (listening || dictating || awaitingReply || speechActive || speechQueue.isNotEmpty()) {
+            return false
+        }
+        applyMode(text = !textMode, animate = true)
+        return true
+    }
+
+    // -------------------------------------------------------------- gestures
+
+    /**
+     * Swipes are observed here instead of in a child so the transcript keeps its normal scrolling
+     * and taps: dispatch always passes the event through to the view hierarchy.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchTracking = true
+                touchDownX = ev.x
+                touchDownY = ev.y
+                touchDownTime = ev.eventTime
+                touchStartedInInput = isInsideInput(ev.x, ev.y)
+            }
+            MotionEvent.ACTION_UP -> {
+                if (touchTracking) {
+                    touchTracking = false
+                    onGestureUp(ev)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> touchTracking = false
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun onGestureUp(ev: MotionEvent) {
+        val width = binding.root.width
+        if (width <= 0) return
+        val dx = ev.x - touchDownX
+        val dy = ev.y - touchDownY
+        val duration = ev.eventTime - touchDownTime
+
+        // Upward swipe from the bottom bar: orb <-> composer.
+        val upDistance = -dy
+        if (duration < VERTICAL_SWIPE_MS &&
+            upDistance >= dp(VERTICAL_SWIPE_DP) &&
+            upDistance > 1.2f * abs(dx) &&
+            startedInBottomBar()
+        ) {
+            if (toggleMode()) {
+                binding.root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            }
+            return
+        }
+
+        // Horizontal swipe across the content: new conversation, or the list.
+        if (duration >= HORIZONTAL_SWIPE_MS) return
+        if (abs(dx) < width * HORIZONTAL_SWIPE_FRACTION) return
+        if (abs(dx) <= 1.6f * abs(dy)) return
+        if (touchStartedInInput || hasTextSelection() || startedInComposer()) return
+        binding.root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (dx < 0) newConversation() else openConversationList()
+    }
+
+    /** The bottom ~260dp, and never above the bar itself, so transcript scrolling is unaffected. */
+    private fun startedInBottomBar(): Boolean {
+        val bottomZoneTop = binding.root.height - dp(VERTICAL_SWIPE_ZONE_DP)
+        return touchDownY >= bottomZoneTop && touchDownY >= yInWindow(binding.bottomBar)
+    }
+
+    private fun startedInComposer(): Boolean {
+        if (binding.composer.visibility != View.VISIBLE) return false
+        return touchDownY >= yInWindow(binding.composer)
+    }
+
+    private fun yInWindow(view: View): Int {
+        val location = IntArray(2)
+        view.getLocationInWindow(location)
+        return location[1]
+    }
+
+    private fun isInsideInput(x: Float, y: Float): Boolean {
+        val input = binding.input
+        if (binding.composer.visibility != View.VISIBLE) return false
+        if (input.visibility != View.VISIBLE) return false
+        val location = IntArray(2)
+        input.getLocationInWindow(location)
+        return x >= location[0] && x <= location[0] + input.width &&
+            y >= location[1] && y <= location[1] + input.height
+    }
+
+    private fun hasTextSelection(): Boolean {
+        val start = binding.input.selectionStart
+        val end = binding.input.selectionEnd
+        return start >= 0 && end >= 0 && start != end
+    }
+
+    private fun openConversationList() {
+        startActivity(Intent(this, ConversationListActivity::class.java))
     }
 
     // -------------------------------------------------------------- engines
@@ -642,7 +817,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         }
     }
 
-    private fun resetConversation() {
+    private fun newConversation() {
         cancelDictation()
         stopEverything()
         backend.cancel(conversationId())
@@ -915,32 +1090,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         EventLog.add(message)
     }
 
-    // ----------------------------------------------------------------- menus
-
-    private fun showMenu(anchor: View) {
-        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
-        val view = layoutInflater.inflate(R.layout.sheet_menu, null)
-        sheet.setContentView(view)
-        sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            ?.setBackgroundColor(Color.TRANSPARENT)
-        view.findViewById<View>(R.id.rowNew).setOnClickListener {
-            sheet.dismiss()
-            resetConversation()
-        }
-        view.findViewById<View>(R.id.rowActions).setOnClickListener {
-            sheet.dismiss()
-            startActivity(android.content.Intent(this, SettingsActivity::class.java))
-        }
-        view.findViewById<View>(R.id.rowDev).setOnClickListener {
-            sheet.dismiss()
-            showDeveloperTests()
-        }
-        view.findViewById<View>(R.id.rowDiagnostics).setOnClickListener {
-            sheet.dismiss()
-            startActivity(android.content.Intent(this, MainActivity::class.java))
-        }
-        sheet.show()
-    }
+    // ----------------------------------------------------------- dev helpers
 
     private fun showDeveloperTests() {
         val options = arrayOf(
@@ -1132,7 +1282,15 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
+        const val EXTRA_DEV_TESTS = "dev_tests"
+        private const val KEY_DEV_TESTS_SHOWN = "dev_tests_shown"
         private const val REQUEST_MIC = 11
         private const val NO_SPEECH_TIMEOUT_MS = 15_000L
+        private const val MODE_FADE_MS = 160L
+        private const val VERTICAL_SWIPE_DP = 56
+        private const val VERTICAL_SWIPE_ZONE_DP = 260
+        private const val VERTICAL_SWIPE_MS = 800L
+        private const val HORIZONTAL_SWIPE_MS = 700L
+        private const val HORIZONTAL_SWIPE_FRACTION = 0.22f
     }
 }
