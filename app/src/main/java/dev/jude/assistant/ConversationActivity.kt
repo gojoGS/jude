@@ -48,6 +48,15 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private var nextMessageId = 0L
     private var streamingMessageId: Long? = null
 
+    /** Local history id, sent to the backend as the conversation id. Initialized from the store. */
+    private var activeConversationId: String = ConversationStore.INITIAL_ID
+
+    /** Conversation that owns the reply currently streaming, even if the user switches away. */
+    private var replyConversationId: String = ConversationStore.INITIAL_ID
+
+    /** Invalidates late backend callbacks after the user switches or starts a new conversation. */
+    private var turnGeneration = 0
+
     private var listening = false
 
     /** True once capture opened the gate for this turn (VAD or immediate when the gate is off). */
@@ -149,7 +158,13 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             changeDuration = 110
         }
 
+        // Restore the last active transcript before anything can write to the store again.
         binding.emptyState.alpha = 1f
+        val conversation = ConversationStore.active(this)
+        activeConversationId = conversation.id
+        replyConversationId = conversation.id
+        loadTranscript(conversation)
+
         applyGreeting()
         applyMode(text = false, animate = false)
 
@@ -433,6 +448,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                     stt?.cancel()
                     updatePartial("")
                     addMessage(fromUser = true, text = text)
+                    ConversationStore.appendUser(this@ConversationActivity, activeConversationId, text)
                     respond(text, language)
                 }
 
@@ -621,6 +637,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         binding.input.setText("")
         updateSendState()
         addMessage(fromUser = true, text = text)
+        ConversationStore.appendUser(this, activeConversationId, text)
         respond(text, typedLanguage())
     }
 
@@ -756,6 +773,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     // --------------------------------------------------------------- backend
 
     private fun respond(userText: String, language: String) {
+        val generation = ++turnGeneration
+        replyConversationId = activeConversationId
         replyLanguage = language
         replyText.setLength(0)
         replyBuffer.setLength(0)
@@ -766,12 +785,12 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
         backend.chat(conversationId(), userText, object : JudeBackend.Listener {
             override fun onStart() = runOnUiThread {
-                if (!awaitingReply) return@runOnUiThread
+                if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
                 setState(UiState.THINKING)
             }
 
             override fun onDelta(delta: String) = runOnUiThread {
-                if (!awaitingReply) return@runOnUiThread
+                if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
                 replyText.append(delta)
                 replyBuffer.append(delta)
                 val bubble = streamingMessageId
@@ -784,16 +803,19 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             }
 
             override fun onDone(text: String) = runOnUiThread {
+                if (generation != turnGeneration) return@runOnUiThread
                 finishReply(text)
             }
 
             override fun onCancelled(text: String) = runOnUiThread {
+                if (generation != turnGeneration) return@runOnUiThread
                 cancelSpeech()
                 finishReply(text)
                 if (state != UiState.LISTENING) setState(UiState.IDLE)
             }
 
             override fun onError(message: String) = runOnUiThread {
+                if (generation != turnGeneration) return@runOnUiThread
                 awaitingReply = false
                 replyComplete = true
                 EventLog.add("Chat error: $message")
@@ -812,23 +834,52 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         } else if (streamingMessageId != null) {
             updateMessage(streamingMessageId!!, replyText.toString())
         }
+        // One write per turn: streaming deltas only touch the UI.
+        ConversationStore.upsertAssistant(this, replyConversationId, replyText.toString())
         if (!speechActive && speechQueue.isEmpty() && state != UiState.LISTENING) {
             setState(UiState.IDLE)
         }
     }
 
     private fun newConversation() {
+        turnGeneration++
         cancelDictation()
         stopEverything()
-        backend.cancel(conversationId())
-        backend.resetConversation(conversationId())
-        messages.clear()
-        streamingMessageId = null
-        nextMessageId = 0
-        adapter.submitList(emptyList())
+        // A fresh id gets its own backend session on its first prompt; the old one is kept intact.
+        val conversation = ConversationStore.create(this)
+        activeConversationId = conversation.id
+        replyConversationId = conversation.id
+        replyText.setLength(0)
+        loadTranscript(conversation)
         applyGreeting()
         binding.emptyState.animate().alpha(1f).setDuration(180).start()
         setState(UiState.IDLE)
+    }
+
+    /** Switches to a stored conversation chosen on the list screen. */
+    private fun selectConversation(id: String) {
+        if (id == activeConversationId) return
+        val conversation = ConversationStore.list(this).firstOrNull { it.id == id } ?: return
+        turnGeneration++
+        cancelDictation()
+        stopEverything()
+        ConversationStore.select(this, id)
+        activeConversationId = id
+        replyConversationId = id
+        replyText.setLength(0)
+        loadTranscript(conversation)
+        setState(UiState.IDLE)
+    }
+
+    /** Direct transcript load: never calls the persisting addMessage path. */
+    private fun loadTranscript(conversation: Conversation) {
+        messages.clear()
+        nextMessageId = 0
+        for (stored in conversation.messages) {
+            messages.add(Message(nextMessageId++, stored.fromUser, stored.text))
+        }
+        streamingMessageId = null
+        submitMessages()
     }
 
     // --------------------------------------------------------------- speaking
@@ -1175,6 +1226,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         if (CapabilityState.notificationAccess(this) && !JudeNotificationListener.connected()) {
             JudeNotificationListener.rebind(this)
         }
+        // A selection made on the conversation list applies as soon as we are back.
+        val storeActive = ConversationStore.activeId(this)
+        if (storeActive != activeConversationId) selectConversation(storeActive)
     }
 
     override fun onPause() {
@@ -1277,7 +1331,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         }
     }
 
-    private fun conversationId(): String = "main"
+    private fun conversationId(): String = activeConversationId
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 

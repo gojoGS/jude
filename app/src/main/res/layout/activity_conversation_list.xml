@@ -35,15 +35,21 @@
             android:textSize="22sp" />
     </LinearLayout>
 
-    <TextView
-        style="@style/Jude.Body"
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:gravity="center"
-        android:paddingStart="36dp"
-        android:paddingEnd="36dp"
-        android:text="No conversations yet."
-        android:textColor="@color/text_secondary"
-        android:textSize="15sp" />
+        android:clipToPadding="false"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="32dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="32dp" />
+    </ScrollView>
 </LinearLayout>
