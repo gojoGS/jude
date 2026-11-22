@@ -1,0 +1,710 @@
+package dev.jude.assistant
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.WindowInsets
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.updatePadding
+import androidx.recyclerview.widget.DefaultItemAnimator
+import androidx.recyclerview.widget.LinearLayoutManager
+import dev.jude.assistant.databinding.ActivityConversationBinding
+import java.util.Calendar
+
+/**
+ * The assistant surface: transcript, animated orb, push-to-talk, streaming replies.
+ *
+ * Push-to-talk only: soniox endpoint detection is ignored so the turn ends when the user taps the
+ * orb again. Diagnostics live behind the overflow menu; this screen is the product.
+ */
+class ConversationActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityConversationBinding
+    private lateinit var adapter: ConversationAdapter
+
+    private var stt: SonioxSttEngine? = null
+    private var tts: SonioxTtsEngine? = null
+    private lateinit var tokens: TokenProvider
+    private lateinit var backend: JudeBackend
+
+    private val messages = mutableListOf<Message>()
+    private var nextMessageId = 0L
+    private var streamingMessageId: Long? = null
+
+    private var listening = false
+    private var awaitingReply = false
+    private var replyComplete = true
+    private var replyLanguage = "en"
+    private val replyText = StringBuilder()
+    private val replyBuffer = StringBuilder()
+
+    private class SpeechItem(val text: String, val language: String)
+
+    private val speechQueue = ArrayDeque<SpeechItem>()
+    private var speechActive = false
+    private var keyFetching = false
+    private var prefetchedKey: String? = null
+
+    private enum class UiState { IDLE, CONNECTING, LISTENING, THINKING, SPEAKING, ERROR }
+
+    private var state = UiState.IDLE
+    private var dots = 0
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val thinkingDots = object : Runnable {
+        override fun run() {
+            if (state != UiState.THINKING) return
+            dots = (dots + 1) % 4
+            binding.statusText.text = "Thinking" + ".".repeat(dots)
+            mainHandler.postDelayed(this, 340)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.setDecorFitsSystemWindows(false)
+        binding = ActivityConversationBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        applyWindowInsets()
+
+        adapter = ConversationAdapter()
+        binding.messages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
+        binding.messages.adapter = adapter
+        binding.messages.itemAnimator = DefaultItemAnimator().apply {
+            addDuration = 180
+            changeDuration = 110
+        }
+
+        binding.emptyState.alpha = 1f
+        applyGreeting()
+        applyHeadlineType()
+
+        ensureEngines()
+
+        binding.orb.setOnClickListener { onOrbTap() }
+        binding.stopVoice.setOnClickListener { stopEverything() }
+        binding.newChat.setOnClickListener { resetConversation() }
+        binding.more.setOnClickListener { showMenu(it) }
+
+        binding.orb.contentDescription = "Talk"
+
+        if (!backend.isConfigured) {
+            showError("Backend not configured. Set backend.url and backend.token, then rebuild.")
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    listening -> stopListening()
+                    state == UiState.CONNECTING -> {
+                        listening = false
+                        stt?.cancel()
+                        setState(UiState.IDLE)
+                    }
+                    awaitingReply || speechActive || speechQueue.isNotEmpty() -> stopEverything()
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            }
+        })
+    }
+
+    // ------------------------------------------------------------- window UI
+
+    private fun applyWindowInsets() {
+        binding.root.setOnApplyWindowInsetsListener { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
+            )
+            binding.header.updatePadding(top = bars.top + dp(10))
+            binding.bottomBar.updatePadding(bottom = bars.bottom + dp(16))
+            insets
+        }
+        binding.root.requestApplyInsets()
+    }
+
+    private fun applyHeadlineType() {
+        val bold = resources.getFont(R.font.poppins_bold)
+        binding.title.typeface = bold
+        binding.emptyTitle.typeface = bold
+    }
+
+    private fun applyGreeting() {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val part = when (hour) {
+            in 5..11 -> "Good morning"
+            in 12..17 -> "Good afternoon"
+            else -> "Good evening"
+        }
+        binding.emptyTitle.text = "$part."
+        binding.emptySubtitle.text = "Tap the orb and tell me what you need."
+    }
+
+    // -------------------------------------------------------------- engines
+
+    private fun ensureEngines() {
+        if (!::tokens.isInitialized) {
+            tokens = TokenProvider(
+                backendUrl = BuildConfig.BACKEND_URL,
+                backendToken = BuildConfig.BACKEND_TOKEN,
+            )
+        }
+        if (!::backend.isInitialized) {
+            backend = JudeBackend(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_TOKEN)
+        }
+        if (stt == null) {
+            stt = SonioxSttEngine(object : SonioxSttEngine.Listener {
+                override fun onPartial(text: String) = runOnUiThread {
+                    updatePartial(text)
+                }
+
+                override fun onAudioLevel(level: Float) = runOnUiThread {
+                    if (state == UiState.LISTENING) binding.orb.setLevel(level)
+                }
+
+                override fun onSegment(text: String, language: String) = runOnUiThread {
+                    listening = false
+                    stt?.cancel()
+                    updatePartial("")
+                    addMessage(fromUser = true, text = text)
+                    respond(text, language)
+                }
+
+                override fun onClosed() = runOnUiThread {
+                    if (listening) {
+                        listening = false
+                        updatePartial("")
+                        setState(UiState.IDLE)
+                    } else if (!awaitingReply && !speechActive) {
+                        setState(UiState.IDLE)
+                    }
+                }
+
+                override fun onError(message: String) = runOnUiThread {
+                    listening = false
+                    updatePartial("")
+                    showError("Speech error: $message")
+                }
+            })
+        }
+        if (tts == null) tts = SonioxTtsEngine()
+    }
+
+    // ------------------------------------------------------------- listening
+
+    private fun onOrbTap() {
+        binding.orb.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+        when (state) {
+            UiState.LISTENING -> stopListening()
+            UiState.CONNECTING -> {
+                listening = false
+                stt?.cancel()
+                setState(UiState.IDLE)
+            }
+            UiState.THINKING, UiState.SPEAKING -> {
+                stopEverything()
+                startListening()
+            }
+            else -> startListening()
+        }
+    }
+
+    private fun startListening() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+            return
+        }
+        ensureEngines()
+        stopEverything(setIdle = false)
+        updatePartial("")
+        listening = true
+        setState(UiState.CONNECTING)
+
+        tokens.fetch("stt") { result ->
+            runOnUiThread {
+                if (!listening) return@runOnUiThread
+                result.onSuccess { key ->
+                    setState(UiState.LISTENING)
+                    stt?.start(key)
+                }.onFailure { e ->
+                    listening = false
+                    showError("Microphone key: ${e.message}")
+                }
+            }
+        }
+    }
+
+    private fun stopListening() {
+        if (!listening) return
+        listening = false
+        binding.orb.setLevel(0f)
+        setState(UiState.THINKING)
+        binding.statusText.text = "Transcribing"
+        stt?.finishInput()
+    }
+
+    private fun updatePartial(text: String) {
+        val trimmed = text.trim()
+        binding.partial.text = trimmed
+        binding.partial.visibility = if (trimmed.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    // --------------------------------------------------------------- backend
+
+    private fun respond(userText: String, language: String) {
+        replyLanguage = language
+        replyText.setLength(0)
+        replyBuffer.setLength(0)
+        streamingMessageId = null
+        awaitingReply = true
+        replyComplete = false
+        setState(UiState.THINKING)
+
+        backend.chat(conversationId(), userText, object : JudeBackend.Listener {
+            override fun onStart() = runOnUiThread {
+                if (!awaitingReply) return@runOnUiThread
+                setState(UiState.THINKING)
+            }
+
+            override fun onDelta(delta: String) = runOnUiThread {
+                if (!awaitingReply) return@runOnUiThread
+                replyText.append(delta)
+                replyBuffer.append(delta)
+                val bubble = streamingMessageId
+                if (bubble == null) {
+                    streamingMessageId = addMessage(fromUser = false, text = replyText.toString())
+                } else {
+                    updateMessage(bubble, replyText.toString())
+                }
+                flushSentences(force = false)
+            }
+
+            override fun onDone(text: String) = runOnUiThread {
+                finishReply(text)
+            }
+
+            override fun onCancelled(text: String) = runOnUiThread {
+                cancelSpeech()
+                finishReply(text)
+                if (state != UiState.LISTENING) setState(UiState.IDLE)
+            }
+
+            override fun onError(message: String) = runOnUiThread {
+                awaitingReply = false
+                replyComplete = true
+                EventLog.add("Chat error: $message")
+                showError("Could not reach the assistant: $message")
+            }
+        })
+    }
+
+    private fun finishReply(text: String) {
+        if (replyText.isEmpty() && text.isNotEmpty()) replyText.append(text)
+        flushSentences(force = true)
+        awaitingReply = false
+        replyComplete = true
+        if (streamingMessageId == null && replyText.isNotBlank()) {
+            addMessage(fromUser = false, text = replyText.toString())
+        } else if (streamingMessageId != null) {
+            updateMessage(streamingMessageId!!, replyText.toString())
+        }
+        if (!speechActive && speechQueue.isEmpty() && state != UiState.LISTENING) {
+            setState(UiState.IDLE)
+        }
+    }
+
+    private fun resetConversation() {
+        stopEverything()
+        backend.cancel(conversationId())
+        backend.resetConversation(conversationId())
+        messages.clear()
+        streamingMessageId = null
+        nextMessageId = 0
+        adapter.submitList(emptyList())
+        applyGreeting()
+        binding.emptyState.animate().alpha(1f).setDuration(180).start()
+        setState(UiState.IDLE)
+    }
+
+    // --------------------------------------------------------------- speaking
+
+    private fun flushSentences(force: Boolean) {
+        val text = replyBuffer.toString()
+        var start = 0
+        for (i in text.indices) {
+            val ch = text[i]
+            if (ch == '.' || ch == '!' || ch == '?' || ch == '\n' || ch == '…') {
+                val sentence = text.substring(start, i + 1).trim()
+                if (sentence.count { it.isLetterOrDigit() } >= 2) {
+                    enqueueSpeech(sentence, replyLanguage)
+                    start = i + 1
+                }
+            }
+        }
+        val rest = text.substring(start)
+        replyBuffer.setLength(0)
+        if (force) {
+            if (rest.count { it.isLetterOrDigit() } >= 2) enqueueSpeech(rest.trim(), replyLanguage)
+        } else {
+            replyBuffer.append(rest)
+        }
+    }
+
+    private fun enqueueSpeech(text: String, language: String) {
+        if (text.isBlank()) return
+        speechQueue.addLast(SpeechItem(text, language))
+        pumpSpeech()
+    }
+
+    private fun pumpSpeech() {
+        if (speechActive || keyFetching || speechQueue.isEmpty() || listening) return
+        val item = speechQueue.removeFirst()
+        val prefetched = prefetchedKey
+        if (prefetched != null) {
+            prefetchedKey = null
+            startSpeech(item, prefetched)
+            return
+        }
+        keyFetching = true
+        tokens.fetch("tts") { result ->
+            runOnUiThread {
+                keyFetching = false
+                result.onSuccess { startSpeech(item, it) }.onFailure { e ->
+                    showError("Voice key: ${e.message}")
+                    pumpSpeech()
+                }
+            }
+        }
+    }
+
+    private fun startSpeech(item: SpeechItem, key: String) {
+        speechActive = true
+        setState(UiState.SPEAKING)
+        prefetchNextKey()
+        tts?.speak(item.text, item.language, key, object : SonioxTtsEngine.Listener {
+            override fun onSpeakingStarted() = runOnUiThread {
+                if (!listening) setState(UiState.SPEAKING)
+            }
+
+            override fun onFinished() = runOnUiThread {
+                speechActive = false
+                onSpeechIdle()
+            }
+
+            override fun onError(message: String) = runOnUiThread {
+                speechActive = false
+                EventLog.add("TTS error: $message")
+                onSpeechIdle()
+            }
+        })
+    }
+
+    private fun prefetchNextKey() {
+        if (speechQueue.isEmpty() || prefetchedKey != null || keyFetching) return
+        keyFetching = true
+        tokens.fetch("tts") { result ->
+            runOnUiThread {
+                keyFetching = false
+                result.onSuccess {
+                    prefetchedKey = it
+                    if (!speechActive) pumpSpeech()
+                }.onFailure {
+                    if (!speechActive) pumpSpeech()
+                }
+            }
+        }
+    }
+
+    private fun onSpeechIdle() {
+        if (speechQueue.isNotEmpty()) {
+            pumpSpeech()
+            return
+        }
+        if (replyComplete && !listening && state == UiState.SPEAKING) setState(UiState.IDLE)
+    }
+
+    private fun cancelSpeech() {
+        speechQueue.clear()
+        prefetchedKey = null
+        tts?.stop()
+        speechActive = false
+    }
+
+    private fun stopEverything(setIdle: Boolean = true) {
+        listening = false
+        speechQueue.clear()
+        prefetchedKey = null
+        tts?.stop()
+        speechActive = false
+        replyBuffer.setLength(0)
+        awaitingReply = false
+        replyComplete = true
+        if (::backend.isInitialized) backend.cancel(conversationId())
+        updatePartial("")
+        val bubble = streamingMessageId
+        if (bubble != null && replyText.isNotBlank()) updateMessage(bubble, replyText.toString())
+        streamingMessageId = null
+        if (setIdle) setState(UiState.IDLE)
+    }
+
+    // ------------------------------------------------------------- transcript
+
+    private fun addMessage(fromUser: Boolean, text: String): Long {
+        val message = Message(nextMessageId++, fromUser, text)
+        messages.add(message)
+        submitMessages()
+        return message.id
+    }
+
+    private fun updateMessage(id: Long, text: String) {
+        val index = messages.indexOfFirst { it.id == id }
+        if (index < 0) return
+        messages[index] = messages[index].copy(text = text)
+        submitMessages()
+    }
+
+    private fun submitMessages() {
+        adapter.submitList(messages.toList())
+        binding.emptyState.animate()
+            .alpha(if (messages.isEmpty()) 1f else 0f)
+            .setDuration(160)
+            .start()
+        binding.messages.post {
+            val count = adapter.itemCount
+            if (count > 0) binding.messages.scrollToPosition(count - 1)
+        }
+    }
+
+    // ---------------------------------------------------------------- states
+
+    private fun setState(newState: UiState) {
+        state = newState
+        mainHandler.removeCallbacks(thinkingDots)
+        binding.hint.setTextColor(getColor(R.color.text_muted))
+        when (newState) {
+            UiState.IDLE -> {
+                binding.orb.mode = MicOrbView.Mode.IDLE
+                binding.hint.text = "Tap to speak"
+                setPill(null)
+                binding.stopVoice.visibility = View.GONE
+                updatePartial("")
+            }
+            UiState.CONNECTING -> {
+                binding.orb.mode = MicOrbView.Mode.CONNECTING
+                binding.hint.text = "Tap to cancel"
+                setPill("Connecting")
+                binding.stopVoice.visibility = View.GONE
+            }
+            UiState.LISTENING -> {
+                binding.orb.mode = MicOrbView.Mode.LISTENING
+                binding.hint.text = "Tap to send"
+                setPill(null)
+                binding.stopVoice.visibility = View.GONE
+            }
+            UiState.THINKING -> {
+                binding.orb.mode = MicOrbView.Mode.THINKING
+                binding.hint.text = "Tap to interrupt"
+                binding.stopVoice.visibility = View.GONE
+                binding.statusText.text = "Thinking"
+                setPill("Thinking")
+                dots = 0
+                mainHandler.post(thinkingDots)
+            }
+            UiState.SPEAKING -> {
+                binding.orb.mode = MicOrbView.Mode.SPEAKING
+                binding.hint.text = "Tap to interrupt"
+                setPill("Speaking")
+                binding.stopVoice.visibility = View.VISIBLE
+            }
+            UiState.ERROR -> {
+                binding.orb.mode = MicOrbView.Mode.IDLE
+                setPill(null)
+                binding.stopVoice.visibility = View.GONE
+            }
+        }
+        binding.orb.contentDescription = when (newState) {
+            UiState.LISTENING -> "Stop listening"
+            UiState.THINKING -> "Interrupt the assistant"
+            UiState.SPEAKING -> "Talk to the assistant"
+            else -> "Talk"
+        }
+    }
+
+    private fun setPill(text: String?) {
+        if (text == null) {
+            binding.statusPill.visibility = View.GONE
+            return
+        }
+        binding.statusText.text = text
+        if (binding.statusPill.visibility != View.VISIBLE) {
+            binding.statusPill.visibility = View.VISIBLE
+            binding.statusPill.alpha = 0f
+            binding.statusPill.animate().alpha(1f).setDuration(140).start()
+        }
+    }
+
+    private fun showError(message: String) {
+        listening = false
+        awaitingReply = false
+        replyComplete = true
+        cancelSpeech()
+        state = UiState.ERROR
+        mainHandler.removeCallbacks(thinkingDots)
+        binding.orb.mode = MicOrbView.Mode.IDLE
+        binding.hint.setTextColor(getColor(R.color.danger))
+        binding.hint.text = message
+        setPill(null)
+        binding.stopVoice.visibility = View.GONE
+        EventLog.add(message)
+    }
+
+    // ----------------------------------------------------------------- menus
+
+    private fun showMenu(anchor: View) {
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.sheet_menu, null)
+        sheet.setContentView(view)
+        sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+            ?.setBackgroundColor(Color.TRANSPARENT)
+        view.findViewById<View>(R.id.rowNew).setOnClickListener {
+            sheet.dismiss()
+            resetConversation()
+        }
+        view.findViewById<View>(R.id.rowActions).setOnClickListener {
+            sheet.dismiss()
+            startActivity(android.content.Intent(this, ActionSettingsActivity::class.java))
+        }
+        view.findViewById<View>(R.id.rowDev).setOnClickListener {
+            sheet.dismiss()
+            showDeveloperTests()
+        }
+        view.findViewById<View>(R.id.rowDiagnostics).setOnClickListener {
+            sheet.dismiss()
+            startActivity(android.content.Intent(this, MainActivity::class.java))
+        }
+        sheet.show()
+    }
+
+    private fun showDeveloperTests() {
+        val options = arrayOf(
+            "Speak test phrase",
+            "Speak long test (playback)",
+            "Loopback test (English)",
+            "Loopback test (magyar)",
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Developer tests")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> speakTest("Hello, this is Jude speaking. Can you hear me?", "en")
+                    1 -> speakTest(
+                        "This is a longer playback test. It has several sentences, so it takes about ten seconds. " +
+                            "If the audio stops before the last word, playback is being truncated.",
+                        "en",
+                    )
+                    2 -> runLoopbackTest("Hello Jude, this is a microphone and speech test.", "en")
+                    3 -> runLoopbackTest("Szia Jude, ez egy mikrofon és beszédteszt.", "hu")
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun speakTest(text: String, language: String) {
+        ensureEngines()
+        replyLanguage = language
+        replyComplete = true
+        awaitingReply = false
+        enqueueSpeech(text, language)
+    }
+
+    private fun runLoopbackTest(phrase: String, language: String) {
+        ensureEngines()
+        replyLanguage = language
+        startListening()
+        mainHandler.postDelayed({
+            playPhraseOnly(phrase, language)
+        }, 1500)
+        mainHandler.postDelayed({
+            if (listening) stopListening()
+        }, 7000)
+    }
+
+    /** Plays a phrase without touching conversation state, so STT can listen to it. */
+    private fun playPhraseOnly(text: String, language: String) {
+        tokens.fetch("tts") { result ->
+            runOnUiThread {
+                result.onSuccess { key ->
+                    tts?.speak(text, language, key, object : SonioxTtsEngine.Listener {
+                        override fun onSpeakingStarted() = Unit
+                        override fun onFinished() = Unit
+                        override fun onError(message: String) {
+                            EventLog.add("Loopback TTS error: $message")
+                        }
+                    })
+                }.onFailure { e -> showError("Voice key: ${e.message}") }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------- lifecycle
+
+    override fun onStart() {
+        super.onStart()
+        if (backend.isConfigured && ActionSettings.actionsEnabled(this)) DeviceBridgeService.start(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppVisibility.visible = true
+    }
+
+    override fun onPause() {
+        AppVisibility.visible = false
+        if (listening) {
+            listening = false
+            stt?.finishInput()
+        }
+        super.onPause()
+    }
+
+    override fun onStop() {
+        if (!ActionSettings.backgroundEnabled(this)) DeviceBridgeService.stop(this)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        stt?.cancel()
+        tts?.stop()
+        super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_MIC && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            startListening()
+        } else if (requestCode == REQUEST_MIC) {
+            showError("Microphone permission is required.")
+        }
+    }
+
+    private fun conversationId(): String = "main"
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val REQUEST_MIC = 11
+    }
+}

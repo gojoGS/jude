@@ -1,0 +1,65 @@
+package dev.jude.assistant
+
+import android.content.Context
+
+/**
+ * User-facing capability controls, stored locally. The agent never sees these switches; disabled
+ * tools simply return an error, and blocked packages cannot be opened.
+ */
+object ActionSettings {
+
+    private const val PREFS = "jude_actions"
+    private const val KEY_ENABLED = "actions_enabled"
+    private const val KEY_BACKGROUND = "background_enabled"
+    private const val KEY_DISABLED_TOOLS = "disabled_tools"
+    private const val KEY_BLOCKED_PACKAGES = "blocked_packages"
+
+    /** Tool id -> human label. Order is the settings order. */
+    val TOOLS: LinkedHashMap<String, String> = linkedMapOf(
+        "set_timer" to "Timers",
+        "set_alarm" to "Alarms",
+        "control_torch" to "Flashlight",
+        "set_volume" to "Volume",
+        "open_app" to "Open apps",
+        "open_url" to "Open links",
+        "device_status" to "Read device status",
+        "list_reminders" to "List reminders",
+        "cancel_reminder" to "Cancel reminders",
+    )
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun actionsEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ENABLED, true)
+
+    fun setActionsEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    fun backgroundEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_BACKGROUND, true)
+
+    fun setBackgroundEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_BACKGROUND, enabled).apply()
+    }
+
+    fun isToolEnabled(context: Context, tool: String): Boolean =
+        !prefs(context).getStringSet(KEY_DISABLED_TOOLS, emptySet()).orEmpty().contains(tool)
+
+    fun setToolEnabled(context: Context, tool: String, enabled: Boolean) {
+        val current = prefs(context).getStringSet(KEY_DISABLED_TOOLS, emptySet()).orEmpty().toMutableSet()
+        if (enabled) current.remove(tool) else current.add(tool)
+        prefs(context).edit().putStringSet(KEY_DISABLED_TOOLS, current).apply()
+    }
+
+    fun blockedPackages(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_BLOCKED_PACKAGES, emptySet()).orEmpty().toSet()
+
+    fun setBlockedPackages(context: Context, packages: Set<String>) {
+        prefs(context).edit().putStringSet(KEY_BLOCKED_PACKAGES, packages).apply()
+    }
+
+    fun isPackageBlocked(context: Context, packageName: String): Boolean =
+        blockedPackages(context).contains(packageName)
+}

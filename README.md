@@ -1,0 +1,166 @@
+# Jude
+
+Open, extensible Android voice assistant with OpenCode as the agent runtime.
+See `INIT.md` for the full specification and `docs/` for Phase 0 findings.
+
+## Current state
+
+Phase 2 works end-to-end on-device: tap the orb, Soniox real-time STT (short-lived key), the Jude
+backend on the laptop forwards the transcript to an OpenCode session with a voice-shaped `jude`
+agent, and the streamed answer is spoken sentence by sentence with Soniox TTS. Verified in English
+and Hungarian, including agent context across turns.
+
+The UI is a product surface (see `docs/ui.md`): animated orb, chat bubbles, streaming replies,
+status pill, bottom-sheet actions. Diagnostics and audio test tools live behind the overflow menu.
+
+Phase 4a (device actions, see `docs/actions.md`) adds real phone actions: the `jude` agent calls
+`phone_*` tools over a loopback MCP server, the backend pushes the call to the app over SSE, the
+app executes it and returns the result. Timers, alarms, flashlight, volume, opening apps/URLs, and
+device status work without any new permission. The bridge runs in a foreground service, so it keeps
+working with the screen off; Jude-owned reminders also survive a reboot.
+
+Read-only Google Workspace access is wired into the same agent through the existing `workspace-mcp`
+server: Calendar, Contacts, Gmail, Tasks, Drive, Docs, Sheets, Slides, and Forms reads. Write tools
+are denied in `server/workspace/opencode.json`. The backend waits for MCP catalogs before its first
+turn so a cold start cannot answer "calendar isn't available".
+
+Phase 1 (voice loop) and Phase 0 (assistant role, background mic) remain in the repo as
+diagnostics.
+
+**Scope decision (ADR 0003):** wake word and always-on listening are deferred. v1 is a usable
+push-to-talk assistant with reliable STT/TTS, OpenCode-backed conversation, and real integrations.
+See `docs/roadmap.md`.
+
+**Speech (ADR 0004):** Soniox real-time STT (`stt-rt-v6`) and TTS (`tts-rt-v2`) over WebSocket,
+English + Hungarian. Long-lived key stays on the laptop; the app gets single-use keys valid for
+60 s. Audio leaves the device for transcription/synthesis.
+
+**Backend (ADR 0005):** `server/jude-backend.mjs` runs OpenCode `serve` as a child process on
+loopback with a generated `OPENCODE_PASSWORD` (no startup-output scraping), exposes `/chat` (SSE),
+`/soniox/key`, `/health`, `/device/stream`, `/device/result`, and a loopback-only MCP endpoint on port
+8788, and keeps conversation state in `server/state.json`. The LAN/Tailscale endpoints are behind a
+bearer token.
+
+## Toolchain
+
+| Tool | Version |
+| --- | --- |
+| JDK | 21 (`C:\Users\barth\scoop\apps\openjdk21`) |
+| Gradle | 9.9.2 (system install, no wrapper yet) |
+| AGP | 9.5.2 (built-in Kotlin, do not apply `org.jetbrains.kotlin.android`) |
+| Android SDK | `%LOCALAPPDATA%\Android\Sdk`, compileSdk 36, build-tools 36.0.0 |
+| Device | Redmi 12 (`23030RAC7Y`), Android 15 / API 35, HyperOS 2.0 |
+
+## Build and run
+
+```powershell
+# backend (laptop): OpenCode child + Soniox keys
+node server\jude-backend.mjs
+
+# app
+gradle :app:assembleDebug
+adb connect 100.91.114.120:<wireless-debug-port>
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb shell pm grant dev.jude.assistant android.permission.RECORD_AUDIO
+adb logcat -s JUDE:*
+```
+
+`local.properties` (git-ignored) carries everything machine-specific:
+
+```properties
+sdk.dir=C\:\\Users\\<user>\\AppData\\Local\\Android\\Sdk
+soniox.apiKey=...          # long-lived key, only read by the backend now
+backend.url=http://192.168.100.2:8787
+backend.token=...          # matches server/config.json
+```
+
+`server/config.json` (git-ignored, copy from `config.example.json`) holds `bind`, `port`, `token`,
+`workspace`, `opencodePort`, optional `mcpPort` (default 8788; keep `server/workspace/opencode.json`
+in sync if changed), and the optional `agent` name. The backend resolves the Soniox key from
+`SONIOX_API_KEY` or the repo's `local.properties`.
+
+`GET /health` should report
+`{"ok":true,"opencode":true,"tools":true,"events":true,"phone":true,"pendingCalls":0,...}`; `tools`
+becomes true once the agent's MCP catalogs (phone and Google Workspace) are loaded, and `phone` is
+true while the device stream is connected. Plain HTTP is used on LAN/Tailscale; the manifest enables
+cleartext traffic for that reason.
+
+## Controls
+
+`ConversationActivity` is the only product screen: tap the orb to talk, tap again to send, tap while
+Jude is thinking or speaking to interrupt and start a new turn. The stop square cancels playback and
+the agent turn; the plus starts a new conversation. The overflow menu (top right) opens a bottom
+sheet with **New conversation**, **Action settings** (master switch, per-tool switches, background
+bridge, blocked apps), **Developer tests** (speak tests and en/hu loopback tests), and
+**Phase 0 diagnostics**.
+
+## Actions
+
+The agent can act while the conversation screen is open (`phone` in `/health` must be true):
+
+| Tool (agent sees `phone_*`) | Example |
+| --- | --- |
+| `set_timer` | "set a 10 minute timer" |
+| `set_alarm` | "wake me at 7:30 tomorrow" |
+| `control_torch` | "turn on the flashlight" |
+| `set_volume` | "media volume 30 percent" |
+| `open_app` | "open Spotify" |
+| `open_url` | "open example.com" |
+| `device_status` | "how much battery do I have?" |
+| `list_reminders` | "what timers do I have?" |
+| `cancel_reminder` | "cancel the pasta timer" |
+
+Requirements: the phone must reach the backend (set `backend.url` in `local.properties`). Torch,
+volume, status, and Jude-owned timers/alarms work with the screen off; `open_app` and `open_url`
+need the Jude screen visible because Android blocks background activity launches. The bridge is a
+loopback MCP server (`127.0.0.1:8788`) plus an SSE device channel, kept alive by a foreground
+service and restarted after boot when enabled; see `docs/actions.md` for schemas, limits, and the
+action settings.
+
+MCP endpoint check (no phone needed):
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8788/mcp -Method Post -ContentType application/json `
+  -Body '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+## Google Workspace
+
+The `jude` agent reuses the user's local `google-workspace` MCP server (`uvx workspace-mcp`) from
+the global OpenCode config; `server/workspace/opencode.json` only grants the agent read permissions.
+Try "what's on my calendar tomorrow?", "do I have a contact named …?", or "any unread email?".
+Jude answers with a short spoken summary, not full email bodies.
+
+| Allowed | Denied |
+| --- | --- |
+| Calendar events and calendars, contacts, Gmail search/read, Tasks, Drive search/read, Docs, Sheets, Slides, Forms, shareable links | Sending mail, creating or changing events, creating or editing files, contact changes, imports, Drive downloads to the laptop |
+
+Writes are denied by permission rules, not just by prompt text. The agent is pinned to
+`opencode-go/deepseek-v4.1-flash`. The backend waits up to 45 s for the phone and Google MCP servers
+to connect before the first prompt; without that wait, a cold start would give the model no Google
+tools and it would answer that calendar access is unavailable.
+Google access lives on the laptop, so the phone needs the backend online but no Google account on
+the device. See `docs/actions.md` for verification notes and ADR 0007 for the read-only boundary.
+
+## Switch the default assistant (spike only)
+
+```powershell
+adb shell settings put secure voice_interaction_service dev.jude.assistant/.JudeVoiceInteractionService
+adb shell settings put secure assistant dev.jude.assistant/.JudeVoiceInteractionService
+```
+
+Restore Google:
+
+```powershell
+adb shell settings put secure voice_interaction_service com.google.android.googlequicksearchbox/com.google.android.voiceinteraction.GsaVoiceInteractionService
+adb shell settings put secure assistant com.google.android.googlequicksearchbox/com.google.android.voiceinteraction.GsaVoiceInteractionService
+```
+
+Windows Firewall must allow inbound TCP 8787 for the backend; Tailscale access also requires the
+phone's Tailscale to be online (LAN works without it).
+
+## HyperOS gotchas
+
+- `adb install` fails with `INSTALL_FAILED_USER_RESTRICTED` until **Install via USB** is enabled in
+  Developer options (may require a signed-in Mi account).
+- Wireless debugging port changes per session; re-pair on `cannot connect`.

@@ -1,0 +1,9 @@
+{
+  "bind": "100.x.y.z",
+  "port": 8787,
+  "token": "generate-with-openssl-rand-hex-32",
+  "workspace": "C:\\path\\to\\agent-workspace",
+  "opencodePort": 4097,
+  "mcpPort": 8788,
+  "localProperties": null
+}

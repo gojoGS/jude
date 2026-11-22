@@ -1,0 +1,121 @@
+# Jude roadmap (revised 2026-11-21)
+
+Scope change: **wake word and always-on listening are deferred.** Building a usable, reliable
+assistant first; hands-free activation only after the rest works. See ADR 0003.
+
+## Product target for "v1 usable"
+
+A phone app that:
+
+- opens fast, one tap to talk (push-to-talk), clear conversation UI;
+- transcribes English and Hungarian speech reliably, with sensible end-of-utterance;
+- speaks answers (English + Hungarian) with controllable interruption;
+- keeps conversation context through OpenCode sessions;
+- performs real actions: Spotify, Google Calendar/Gmail/Contacts/Drive, Android intents;
+- reports what actually happened, asks when ambiguous, confirms sensitive actions;
+- works over Tailscale against OpenCode `serve` on the laptop, with retries and visible errors.
+
+## Phases
+
+### Phase 1 — Usable voice client (no agent yet) — in progress
+- App shell: conversation screen, mic button, transcript, playback controls.
+- `SttEngine` interface; implementation: **Soniox real-time STT** (`stt-rt-v6`, WebSocket,
+  PCM s16le 16 kHz, `language_hints: [en, hu]`, endpoint detection, manual finalize on release).
+- `TtsEngine` interface; implementation: **Soniox real-time TTS** (`tts-rt-v2`, WebSocket,
+  streaming PCM to `AudioTrack`, en/hu voice, cancel support).
+- `TokenProvider` with a debug-only static key provider (key never committed); backend-minted
+  temporary keys arrive in Phase 2.
+- Backend abstraction: a fake echo/configurable HTTP endpoint so the app is usable without OpenCode.
+- Exit criteria: on-device conversation loop (speak → text → reply → speak) in both languages,
+  measured Soniox latency and transcription accuracy on a small fixed phrase set.
+
+Done so far: `ConversationActivity` (tap-to-talk, transcript, stop voice), `SonioxSttEngine`,
+`SonioxTtsEngine` and speaker loopback tests in English and Hungarian. Soniox language
+identification drives the reply and TTS language. (The Phase 1 placeholder agent and the static
+debug key were replaced by the Phase 2 backend.)
+
+### Phase 2 — OpenCode backend + Soniox credentials — done (2026-11-21)
+- `opencode serve` on the laptop, spawned and authenticated by `server/jude-backend.mjs`; Tailscale
+  or LAN reachable, bearer-token protected.
+- Session create/resume, prompt send, streamed text deltas, interrupt, and error handling.
+- Token endpoint mints single-use Soniox keys (`transcribe_websocket` / `tts_rt`) so no long-lived
+  key ships with the app.
+- Streamed agent text is spoken sentence by sentence; **Stop voice** interrupts both playback and
+  the agent turn.
+- Exit criteria met: voice round-trip through OpenCode with context preserved across turns, and no
+  long-lived Soniox key on the device. See ADR 0005.
+- Follow-ups: `/message` fallback when the event stream reconnects mid-turn; HTTPS instead of
+  cleartext; a proper `jude` tool set (Phase 4) and device-side action bridge.
+
+### Phase 2b — Product UI — done (2026-11-21)
+- Replaced the test harness with a product surface: animated orb, chat transcript, streaming
+  assistant bubbles, status pill, bottom-sheet actions, voice-first copy.
+- Diagnostics and audio tests moved behind the overflow menu; the launcher icon, theme, typography
+  (Poppins), palette, and motion are defined in `docs/ui.md`.
+- Orb reacts to microphone level while listening and switches to a rotating arc while thinking.
+- Design rule: new capabilities must fit this grammar (screen/sheet/inline control), not add debug
+  buttons to the conversation surface.
+
+### Phase 3 — Spotify
+- Auth (Android OAuth + PKCE), App Remote SDK + Web API.
+- Search → explicit entity resolution → playback → state verification.
+- Exit: "play <artist>'s latest album" works and is verified, not guessed.
+
+### Phase 4 — Action framework
+- Device action bridge: phone opens `/device/stream` to the backend, backend exposes `phone_*`
+  tools over MCP to the `jude` agent, results come back through `/device/result`. No inbound port
+  on the phone; the existing bearer token authenticates both directions.
+- Structured tool schemas, resolution step, confirmation policy, result verification, execution
+  history. Reused by every later integration.
+- Phase 4a (no permissions): timers, alarms, torch, volume, open app/URL, device status.
+  **Done (2026-11-21):** MCP server `server/mcp.mjs`, phone SSE bridge, `DeviceActions` with nine
+  tools. The bridge runs in a `specialUse` foreground service (screen-off, boot restart), timers and
+  alarms are Jude-owned `AlarmManager` reminders, and **More → Action settings** controls the master
+  switch, per-tool switches, background bridge, and blocked apps. Verified volume/torch/app-launch/
+  status and reminders end to end, including screen-off actions, the settings UI, and a real reboot
+  (bridge restarted, repeating alarm survived and was cancelled).
+  Then notification-listener actions (media transport, notifications, DND), then contacts/calendar/
+  calls/SMS, and accessibility only if something cannot be done any other way.
+- Capability matrix, limits, and safety classes: `docs/actions.md`.
+
+### Phase 5 — Google services
+- Calendar → Gmail → Contacts → Drive, via official APIs/OAuth; reuse existing
+  `workspace-mcp` where it fits.
+  **Read-only pass done (2026-11-21):** the `jude` agent reuses the laptop's `workspace-mcp`
+  through OpenCode, with calendar, contacts, Gmail, Tasks, Drive, Docs, Sheets, Slides, and Forms
+  reads allowed and writes denied. Verified calendar and contact queries through `/chat`. The
+  backend now waits for MCP catalogs before the first prompt, and `/health` reports `tools`.
+  Next: Google writes (send mail, create/update events) behind an explicit allowlist and spoken
+  confirmation.
+
+### Phase 6 — Android system integrations
+- App launch, battery/device info, volume, alarms/timers, notifications, location, intents.
+- Only capabilities available to a normal app (no privileged shortcuts).
+- Most of this is Phase 4's device action surface; Phase 6 adds the settings/permission UX and the
+  wider intent catalog (share, maps, SMS/email compose, calendar insert).
+
+### Phase 7 — Hands-free (deferred)
+- Revisit wake word (microWakeWord primary, openWakeWord fallback), default-assistant role,
+  `VoiceInteractionService`, assist-key/gesture launch, screen-off behaviour, battery budget.
+- Spike A already proved the assistant role and background mic work on the target device;
+  that code is kept as evidence, not shipped.
+- Only starts after Phases 1–6 meet their exit criteria.
+
+### Phase 8 — Refinement
+- Context quality, interruption/barge-in, streaming speech, proactive/alarms, diagnostics.
+
+## Explicit non-goals for now
+
+- No always-on microphone, no hotword service, no wake-word engine bundling.
+- No reliance on being the default assistant for core functionality.
+- No UI polish beyond what makes conversation and actions usable.
+
+## Unknowns to resolve early
+
+1. Soniox Hungarian accuracy on this device's mic and typical far-field conditions; English/Hungarian
+   code-switching quality.
+2. Soniox end-to-end latency (last word → final token → agent → first audio) and behaviour on
+   mobile data vs Wi-Fi.
+3. TTS voice choice and prosody for Hungarian; barge-in/cancellation feel.
+4. OpenCode `serve` API shape for sessions/streaming (Spike B).
+5. Secure handling of Soniox temporary keys from the phone to the laptop endpoint.

@@ -1,0 +1,79 @@
+# Jude UI
+
+The app is a voice-first product surface, not a diagnostics harness. Anything that exists to test
+audio or networking lives behind **More → Developer tests** or **More → Phase 0 diagnostics**.
+
+## Layout
+
+```
+┌────────────────────────────────────┐
+│ ● Jude                    (more)   │  brand dot + wordmark, 44 dp circular menu
+│   PERSONAL ASSISTANT               │
+├────────────────────────────────────┤
+│                                    │
+│              (empty state)         │  time-aware greeting only when no messages
+│         Good evening.              │
+│   Tap the orb and tell me...       │
+│                                    │
+│                  ┌───────────────┐ │  user: gradient bubble, right aligned
+│                  │ Hello, Jude…  │ │
+│                  └───────────────┘ │
+│ ┌───────────────────────┐          │  assistant: dark surface bubble, left aligned
+│ │ Hello! Loud and clear │          │
+│ └───────────────────────┘          │
+│            ● Speaking              │  status pill (connecting/thinking/speaking)
+│                                    │
+│        (stop)  ( orb )  ( new )    │  136 dp orb, flanking 44 dp actions
+│              Tap to speak          │
+└────────────────────────────────────┘
+```
+
+A bottom sheet holds session actions: new conversation, developer tests, Phase 0 diagnostics.
+
+## Visual system
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `bg` | `#07070B` | screen background with a soft top radial glow |
+| `surface` | `#14141B` | assistant bubbles, sheet |
+| `surface_high` | `#1D1D27` | status pill, icon buttons |
+| `stroke` | `#262635` | 1 dp bubble/button outlines |
+| `text_primary` | `#F4F4F8` | titles, assistant text |
+| `text_secondary` | `#9C9CAB` | subtitles, partial transcript |
+| `text_muted` | `#6C6C7A` | hints |
+| `accent_start` → `accent_end` | `#7C5CFF` → `#4EA1FF` | orb core, user bubble, brand dot, status dot |
+| `danger` | `#FF6B6B` | error hint |
+
+- Type: **Poppins** (bundled static 400/500/600/700), title 26 sp bold, greeting 23 sp bold,
+  body 15 sp, metadata 13 sp, uppercase subtitle 10 sp with tracking.
+- Corners: 22 dp bubbles with a 7 dp "tail" corner toward the speaker; 26 dp sheet top;
+  100 dp pills.
+- Motion: breathing orb, expanding rings while listening, rotating arc while thinking, soft pulse
+  while speaking. Bubble insert/change animations 110–180 ms. No decorative motion elsewhere.
+
+## States
+
+| State | Orb | Pill | Hint | Extra |
+| --- | --- | --- | --- | --- |
+| Idle | breathing gradient | hidden | "Tap to speak" | new-chat button |
+| Connecting | faster breathing | "Connecting" | "Tap to cancel" | — |
+| Listening | rings driven by mic RMS | hidden | "Tap to send" | partial transcript pill above |
+| Thinking | rotating arc, animated dots | "Thinking…" | "Tap to interrupt" | — |
+| Speaking | soft pulse | "Speaking" | "Tap to interrupt" | stop button visible |
+| Error | idle | hidden | error text in `danger` | tap orb retries |
+
+Push-to-talk: tap starts, tap again sends. Tapping while thinking/speaking interrupts and starts a
+new turn. Back behaves like the orb: cancel/send first, then leave the screen.
+
+## Implementation notes
+
+- `ConversationActivity` is `AppCompatActivity` with view binding; `MicOrbView` is a custom drawing
+  view with no external animation libraries.
+- Transcript is a `RecyclerView` + `ListAdapter`; assistant text is updated in place while it
+  streams, so it reads as one growing bubble rather than many.
+- Replies are split into sentences for TTS, with the next key fetched while the current sentence
+  plays, so gaps stay around 10 ms.
+- Edge-to-edge: `setDecorFitsSystemWindows(false)` plus an insets listener that pads the header and
+  the bottom bar.
+- Product rule going forward: new capabilities get a screen, sheet, or inline control that fits this
+  grammar. No debug buttons, no raw endpoint text, no default Material dialogs on the main surface.

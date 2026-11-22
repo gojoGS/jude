@@ -1,0 +1,59 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+}
+
+// All secrets live in local.properties, which is git-ignored and never committed.
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val backendUrl: String = localProps.getProperty("backend.url", "")
+val backendToken: String = localProps.getProperty("backend.token", "")
+
+android {
+    namespace = "dev.jude.assistant"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "dev.jude.assistant"
+        minSdk = 35
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildFeatures {
+        buildConfig = true
+        viewBinding = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        debug {
+            isMinifyEnabled = false
+            buildConfigField("String", "BACKEND_URL", "\"$backendUrl\"")
+            buildConfigField("String", "BACKEND_TOKEN", "\"$backendToken\"")
+        }
+        release {
+            isMinifyEnabled = false
+            // Release builds must obtain keys from the backend, never a bundled key.
+            buildConfigField("String", "BACKEND_URL", "\"\"")
+            buildConfigField("String", "BACKEND_TOKEN", "\"\"")
+        }
+    }
+}
+
+dependencies {
+    // OkHttp 5.5.x requires compileSdk 37; pin the stable 4.x line until we move compileSdk.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.2.2")
+    implementation("com.google.android.material:material:1.14.0")
+}
