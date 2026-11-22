@@ -4,6 +4,9 @@
  *
  * Keep these schemas in sync with `DeviceActions` on the phone. The phone validates again before
  * executing anything; this catalog is the model-facing contract, not the security boundary.
+ *
+ * A tool may set `confirm: true` to make the phone show its Allow / Cancel sheet before executing.
+ * The backend forwards the flag; a Cancel is returned to the model as a normal failed result.
  */
 export const PHONE_TOOLS = [
   {
@@ -110,5 +113,33 @@ export const PHONE_TOOLS = [
       required: ['id'],
       additionalProperties: false,
     },
+  },
+  {
+    name: 'request_confirmation',
+    description:
+      'Ask the user to approve a sensitive action. Shows an Allow / Cancel sheet on the phone and ' +
+      'waits for the answer (about two minutes). Use it before calls, SMS, sending mail, changing ' +
+      'the calendar, or creating files. Proceed only when allowed is true; if it is false, do not ' +
+      'perform the action. Safe actions like timers, alarms, flashlight, and volume do not need it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 80,
+          description: 'Short action title, e.g. "Call Anna".',
+        },
+        message: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 300,
+          description: 'One sentence telling the user what will happen.',
+        },
+      },
+      required: ['title', 'message'],
+      additionalProperties: false,
+    },
+    // Never confirmed again: this tool is the confirmation.
   },
 ]

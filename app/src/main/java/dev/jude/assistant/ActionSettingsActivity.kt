@@ -83,6 +83,7 @@ class ActionSettingsActivity : AppCompatActivity() {
             "device_status" to "Battery, network, volume, DND, screen state.",
             "list_reminders" to "Read the timers and alarms Jude scheduled.",
             "cancel_reminder" to "Cancel a scheduled timer or alarm.",
+            "request_confirmation" to "Ask before sensitive actions. Never disabled by the agent.",
         )
         for ((tool, label) in ActionSettings.TOOLS) {
             addSwitchRow(
@@ -90,6 +91,11 @@ class ActionSettingsActivity : AppCompatActivity() {
                 descriptions[tool] ?: "",
                 ActionSettings.isToolEnabled(this, tool),
             ) { enabled -> ActionSettings.setToolEnabled(this, tool, enabled) }
+        }
+
+        addSection("HISTORY")
+        addButtonRow("Action history", historySummary()) {
+            startActivity(Intent(this, ActionHistoryActivity::class.java))
         }
 
         addSection("APPS")
@@ -169,6 +175,15 @@ class ActionSettingsActivity : AppCompatActivity() {
         textSize = 12f
         setPadding(0, dp(2), dp(12), 0)
         typeface = resources.getFont(R.font.poppins_regular)
+    }
+
+    private fun historySummary(): String {
+        val count = EventLog.actionHistory(this).size
+        return if (count == 0) {
+            "No actions yet. Every phone action will be listed here."
+        } else {
+            "The last $count ${if (count == 1) "action" else "actions"} Jude took on this phone."
+        }
     }
 
     private fun blockedSummary(): String {

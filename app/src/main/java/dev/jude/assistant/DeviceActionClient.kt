@@ -26,7 +26,8 @@ class DeviceActionClient(
     private val baseUrl: String,
     private val token: String,
 ) {
-    private val actions = DeviceActions(context)
+    private val appContext = context.applicationContext
+    private val actions = DeviceActions(appContext)
     private val main = Handler(Looper.getMainLooper())
 
     private val client = OkHttpClient.Builder()
@@ -130,14 +131,51 @@ class DeviceActionClient(
         if (callId.isEmpty()) return
 
         main.post {
-            val result = try {
-                actions.execute(tool, args)
-            } catch (e: Throwable) {
-                ActionResult(false, "Action crashed: ${e.javaClass.simpleName}: ${e.message}")
+            when {
+                // The confirmation tool is the confirmation; never ask about asking.
+                tool == "request_confirmation" -> {
+                    actions.requestConfirmation(args) { result ->
+                        finishCall(callId, tool, result)
+                    }
+                }
+                event.optBoolean("confirm", false) -> askThenExecute(callId, tool, args)
+                else -> executeAndFinish(callId, tool, args)
             }
-            EventLog.add("Action $tool: ${if (result.ok) "ok" else "failed"} - ${result.message}")
-            postResult(callId, result)
         }
+    }
+
+    /** A `confirm: true` tool shows Allow / Cancel before the executor sees it. */
+    private fun askThenExecute(callId: String, tool: String, args: JSONObject) {
+        val copy = ActionCopy.confirmation(tool, args)
+        val shown = ConfirmationGate.request(copy.title, copy.detail) { allowed ->
+            if (allowed) {
+                executeAndFinish(callId, tool, args)
+            } else {
+                finishCall(callId, tool, ActionResult(false, "cancelled by user"))
+            }
+        }
+        if (!shown) {
+            finishCall(
+                callId,
+                tool,
+                ActionResult(false, "Confirmation needs the Jude conversation screen open."),
+            )
+        }
+    }
+
+    private fun executeAndFinish(callId: String, tool: String, args: JSONObject) {
+        val result = try {
+            actions.execute(tool, args)
+        } catch (e: Throwable) {
+            ActionResult(false, "Action crashed: ${e.javaClass.simpleName}: ${e.message}")
+        }
+        finishCall(callId, tool, result)
+    }
+
+    private fun finishCall(callId: String, tool: String, result: ActionResult) {
+        EventLog.addAction(appContext, tool, result.ok, result.message)
+        ActionEvents.emit(ActionEvent(tool, result.ok, result.message, result.data))
+        postResult(callId, result)
     }
 
     private fun postResult(callId: String, result: ActionResult) {
