@@ -62,13 +62,16 @@ A bottom sheet holds session actions: new conversation, developer tests, Phase 0
 | --- | --- | --- | --- | --- |
 | Idle | breathing gradient | hidden | "Tap to speak" | new-chat button |
 | Connecting | faster breathing | "Connecting" | "Tap to cancel" | — |
-| Listening | rings driven by mic RMS | hidden | "Tap to send" | partial transcript pill above |
+| Listening | rings driven by mic RMS | hidden | "Tap to send" (auto-send: "Pause to send · tap to finish") | partial transcript pill above |
 | Thinking | rotating arc, animated dots | "Thinking…" | "Tap to interrupt" | — |
 | Speaking | soft pulse | "Speaking" | "Tap to interrupt" | stop button visible; spoken replies only |
 | Error | idle | hidden | error text in `danger` | tap orb retries |
 
 Push-to-talk: tap starts, tap again sends. Tapping while thinking/speaking interrupts and starts a
-new turn. Back behaves like the orb: cancel/send first, then leave the screen.
+new turn. Back behaves like the orb: cancel/send first, then leave the screen. **Send after a pause**
+is off by default; enabling it under **Voice & input** ends the turn when Soniox reports an
+endpoint pause after speech. A pause before any speech keeps listening, and tapping still sends
+immediately.
 
 ## Implementation notes
 
