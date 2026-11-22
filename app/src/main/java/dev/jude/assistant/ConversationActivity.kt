@@ -586,7 +586,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         }
         view.findViewById<View>(R.id.rowActions).setOnClickListener {
             sheet.dismiss()
-            startActivity(android.content.Intent(this, ActionSettingsActivity::class.java))
+            startActivity(android.content.Intent(this, SettingsActivity::class.java))
         }
         view.findViewById<View>(R.id.rowDev).setOnClickListener {
             sheet.dismiss()

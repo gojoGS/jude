@@ -1,0 +1,98 @@
+package dev.jude.assistant
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.appcompat.app.AppCompatActivity
+import dev.jude.assistant.databinding.ActivitySettingsBinding
+
+/** The settings hub: each section opens a focused sub-screen. */
+class SettingsActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivitySettingsBinding
+    private lateinit var views: SettingsViews
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.setDecorFitsSystemWindows(false)
+        binding = ActivitySettingsBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        views = SettingsViews(
+            this,
+            binding.root,
+            binding.header,
+            binding.title,
+            binding.back,
+            binding.content,
+        )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Spotify, access grants, and the action list change outside this screen.
+        buildContent()
+    }
+
+    private fun buildContent() {
+        binding.content.removeAllViews()
+
+        views.section("VOICE & INPUT")
+        views.buttonRow(
+            "Voice & input",
+            "Spoken replies on - tap to send",
+        ) { open(VoiceSettingsActivity::class.java) }
+
+        views.section("INTEGRATIONS")
+        views.buttonRow(
+            "Integrations",
+            "${spotifySummary()} · Google Workspace via your laptop",
+        ) { open(IntegrationsActivity::class.java) }
+
+        views.section("ACTIONS")
+        views.buttonRow(
+            "Action permissions",
+            actionSummary(),
+        ) { open(ActionPermissionsActivity::class.java) }
+
+        views.section("HISTORY")
+        views.buttonRow("Action history", historySummary()) {
+            open(ActionHistoryActivity::class.java)
+        }
+
+        views.section("ABOUT")
+        views.infoRow("Version", "Jude ${BuildConfig.VERSION_NAME}")
+    }
+
+    private fun open(activity: Class<*>) {
+        startActivity(Intent(this, activity))
+    }
+
+    private fun spotifySummary(): String = when {
+        !SpotifyAuth.configured() -> "Spotify not configured"
+        SpotifyAuth.isConnected(this) -> "Spotify connected"
+        else -> "Spotify not connected"
+    }
+
+    private fun actionSummary(): String {
+        var missing = 0
+        if (!CapabilityState.notificationAccess(this)) missing++
+        if (!CapabilityState.dndAccess(this)) missing++
+        if (!CapabilityState.contactsGranted(this) || !CapabilityState.callGranted(this)) missing++
+        val access = when (missing) {
+            0 -> "All access granted"
+            1 -> "1 access item missing"
+            else -> "$missing access items missing"
+        }
+        val enabled = ActionSettings.TOOLS.keys.count { ActionSettings.isToolEnabled(this, it) }
+        val tools = if (enabled == 1) "1 tool enabled" else "$enabled tools enabled"
+        return "$access - $tools"
+    }
+
+    private fun historySummary(): String {
+        val count = EventLog.actionHistory(this).size
+        return if (count == 0) {
+            "No actions yet. Every phone action will be listed here."
+        } else {
+            "The last $count ${if (count == 1) "action" else "actions"} Jude took on this phone."
+        }
+    }
+}

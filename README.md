@@ -21,7 +21,7 @@ working with the screen off; Jude-owned reminders also survive a reboot.
 
 Phase 4b adds the notification listener and the first runtime permissions: active notifications and
 dismissal, media status and transport, Do Not Disturb, contact search, confirmed calls, prefilled
-SMS/email composers, and maps. Access is managed in **More → Action settings → Access**
+SMS/email composers, and maps. Access is managed in **More → Settings → Action permissions**
 (notification listener, DND policy, contacts and phone).
 
 Spotify control (Phase 3) is Spotify-specific and does not replace `media_control`. It uses the
@@ -105,9 +105,9 @@ Jude is thinking or speaking to interrupt and start a new turn. The stop square 
 the agent turn; the plus starts a new conversation. Action results appear inline as small chips
 ("Timer set · 10:00", "Flashlight on", "Timer failed · …"), including failures; successful pure
 reads such as `device_status` stay out of the transcript. The overflow menu (top right) opens a
-bottom sheet with **New conversation**, **Action settings** (master switch, per-tool switches,
-background bridge, capability **Access** rows, blocked apps, and **Action history** with the last 50
-results), **Developer tests** (speak tests and en/hu loopback tests), and **Phase 0 diagnostics**.
+bottom sheet with **New conversation**, **Settings** (a hub for voice & input, integrations, action
+permissions, and action history), **Developer tests** (speak tests and en/hu loopback tests), and
+**Phase 0 diagnostics**.
 
 ## Actions
 
@@ -147,7 +147,8 @@ Requirements: the phone must reach the backend (set `backend.url` in `local.prop
 volume, status, and Jude-owned timers/alarms work with the screen off; `open_app`, `open_url`,
 `compose_sms`, `compose_email`, and `open_maps` need the Jude screen visible because Android blocks
 background activity launches. Notifications, media transport, and DND need the user to enable
-notification access and DND access in the system screens linked from **Action settings → Access**;
+notification access and DND access in the system screens linked from **Settings → Action
+permissions**;
 contact search and calls need the contacts and phone runtime permissions. The bridge is a loopback
 MCP server (`127.0.0.1:8788`) plus an SSE device channel, kept alive by a foreground service and
 restarted after boot when enabled; see `docs/actions.md` for schemas, limits, and the action
@@ -186,7 +187,7 @@ Setup, once per machine:
 1. Open <https://developer.spotify.com/dashboard>, log in, and create an app.
 2. Add the exact redirect URI `jude://spotify-callback`.
 3. Add `spotify.clientId=<client id>` to `local.properties` and rebuild.
-4. Open **More → Action settings → Spotify → Connect Spotify** and approve access.
+4. Open **More → Settings → Integrations → Connect Spotify** and approve access.
 
 Playback control requires Spotify Premium and an active Spotify device. Without a client ID, or
 before connecting, `spotify_search` and `spotify_open` still open the installed app (search is

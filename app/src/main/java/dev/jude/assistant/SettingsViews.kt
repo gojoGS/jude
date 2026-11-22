@@ -1,0 +1,139 @@
+package dev.jude.assistant
+
+import android.app.Activity
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.view.updatePadding
+import com.google.android.material.switchmaterial.SwitchMaterial
+
+/**
+ * Shared row builders for the settings screens. Every settings screen uses the same header,
+ * scroll content, and row grammar, so a later option only adds a row instead of copying layout
+ * code.
+ */
+class SettingsViews(
+    private val activity: Activity,
+    root: View,
+    header: View,
+    title: TextView,
+    back: View,
+    private val content: LinearLayout,
+) {
+
+    init {
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
+            )
+            header.updatePadding(top = bars.top + dp(10))
+            insets
+        }
+        root.requestApplyInsets()
+        title.typeface = activity.resources.getFont(R.font.poppins_bold)
+        back.setOnClickListener { activity.finish() }
+    }
+
+    fun section(title: String) {
+        content.addView(
+            TextView(activity).apply {
+                text = title
+                setTextColor(activity.getColor(R.color.text_muted))
+                textSize = 10f
+                letterSpacing = 0.16f
+                typeface = activity.resources.getFont(R.font.poppins_semibold)
+                setPadding(0, dp(24), 0, dp(6))
+            },
+        )
+    }
+
+    fun titleView(text: String): TextView = TextView(activity).apply {
+        this.text = text
+        setTextColor(activity.getColor(R.color.text_primary))
+        textSize = 15f
+        typeface = activity.resources.getFont(R.font.poppins_medium)
+    }
+
+    fun subtitleView(text: String): TextView = TextView(activity).apply {
+        this.text = text
+        setTextColor(activity.getColor(R.color.text_secondary))
+        textSize = 12f
+        setPadding(0, dp(2), dp(12), 0)
+        typeface = activity.resources.getFont(R.font.poppins_regular)
+    }
+
+    /** Secondary body text for setup steps and section explanations. */
+    fun paragraph(text: String): TextView = TextView(activity).apply {
+        this.text = text
+        setTextColor(activity.getColor(R.color.text_secondary))
+        textSize = 12f
+        setPadding(0, dp(6), 0, 0)
+        setLineSpacing(dp(3).toFloat(), 1.15f)
+        typeface = activity.resources.getFont(R.font.poppins_regular)
+    }
+
+    fun switchRow(
+        title: String,
+        subtitle: String,
+        checked: Boolean,
+        onChange: (Boolean) -> Unit,
+    ) {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, dp(10))
+        }
+        val texts = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        texts.addView(titleView(title))
+        if (subtitle.isNotEmpty()) texts.addView(subtitleView(subtitle))
+        row.addView(texts)
+
+        val toggle = SwitchMaterial(activity).apply {
+            isChecked = checked
+            setOnCheckedChangeListener { _, value -> onChange(value) }
+        }
+        row.addView(toggle)
+        content.addView(row)
+    }
+
+    fun buttonRow(title: String, subtitle: String, onClick: () -> Unit) {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, dp(12))
+            isClickable = true
+            isFocusable = true
+        }
+        val selectable = TypedValue()
+        if (activity.theme.resolveAttribute(
+                android.R.attr.selectableItemBackground,
+                selectable,
+                true,
+            )
+        ) {
+            row.setBackgroundResource(selectable.resourceId)
+        }
+        row.addView(titleView(title))
+        row.addView(subtitleView(subtitle))
+        row.setOnClickListener { onClick() }
+        content.addView(row)
+    }
+
+    /** A row that reads like the others but is not tappable, for version and static facts. */
+    fun infoRow(title: String, subtitle: String) {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, dp(12))
+        }
+        row.addView(titleView(title))
+        row.addView(subtitleView(subtitle))
+        content.addView(row)
+    }
+
+    fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
+}
