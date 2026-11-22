@@ -673,6 +673,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         AppVisibility.visible = true
         ConfirmationGate.attach(this)
         ActionEvents.listener = { event -> onActionEvent(event) }
+        if (CapabilityState.notificationAccess(this) && !JudeNotificationListener.connected()) {
+            JudeNotificationListener.rebind(this)
+        }
     }
 
     override fun onPause() {

@@ -25,6 +25,16 @@ object ActionSettings {
         "device_status" to "Read device status",
         "list_reminders" to "List reminders",
         "cancel_reminder" to "Cancel reminders",
+        "list_notifications" to "Read notifications",
+        "dismiss_notification" to "Dismiss notifications",
+        "media_status" to "Now playing",
+        "media_control" to "Media controls",
+        "set_dnd" to "Do Not Disturb",
+        "search_contacts" to "Search contacts",
+        "call_contact" to "Calls",
+        "compose_sms" to "Compose messages",
+        "compose_email" to "Compose email",
+        "open_maps" to "Maps",
         "request_confirmation" to "Confirmation prompts",
     )
 

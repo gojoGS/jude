@@ -115,12 +115,163 @@ export const PHONE_TOOLS = [
     },
   },
   {
+    name: 'list_notifications',
+    description:
+      'List currently active phone notifications, newest first, with a key, app, title, and short ' +
+      'text. Needs notification access. One-time codes are redacted. Do not read every entry aloud; ' +
+      'summarize when the user asks.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 20,
+          description: 'Maximum notifications to return (default 10).',
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'dismiss_notification',
+    description:
+      'Dismiss one active, clearable notification by the key from list_notifications. Ongoing ' +
+      'notifications and unknown keys are rejected.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        key: { type: 'string', minLength: 1, maxLength: 500, description: 'Key from list_notifications.' },
+      },
+      required: ['key'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'media_status',
+    description:
+      'Report the current media session: app, title, artist, album, whether it is playing, and the ' +
+      'transport controls it offers. Returns "nothing is playing" when there is no session. Never ' +
+      'starts playback.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'media_control',
+    description:
+      'Control the current media session: play, pause, next, previous, or stop. Needs notification ' +
+      'access. Never start playback unless the user explicitly asks; a paused session is the normal ' +
+      'case. Returns the action taken and the resulting playing state.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['play', 'pause', 'next', 'previous', 'stop'] },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_dnd',
+    description:
+      'Set the Do Not Disturb mode: off, priority, alarms, or none (total silence). Needs ' +
+      'Do Not Disturb access and always asks for confirmation first. Returns the actual mode read ' +
+      'back from Android.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mode: { type: 'string', enum: ['off', 'priority', 'alarms', 'none'] },
+      },
+      required: ['mode'],
+      additionalProperties: false,
+    },
+    confirm: true,
+  },
+  {
+    name: 'search_contacts',
+    description:
+      'Search the phone address book by name or number. Returns display names with a few phone ' +
+      'numbers and email addresses. Needs contacts permission.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', minLength: 1, maxLength: 80 },
+        limit: { type: 'integer', minimum: 1, maximum: 10, description: 'Maximum contacts (default 5).' },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'call_contact',
+    description:
+      'Place a phone call. Provide a contact name, a number, or both. Resolves exactly one number; ' +
+      'if several contacts or numbers match it returns candidates and nothing is dialed. Always ' +
+      'asks for confirmation first and needs phone-call permission.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', minLength: 1, maxLength: 80, description: 'Contact name, e.g. "Anna".' },
+        number: { type: 'string', minLength: 1, maxLength: 40, description: 'Phone number as digits or +.' },
+      },
+      additionalProperties: false,
+    },
+    confirm: true,
+  },
+  {
+    name: 'compose_sms',
+    description:
+      'Open the SMS app with a recipient and body prefilled. Never sends the message; the user ' +
+      'presses send. Needs Jude open on screen. Optional name or number resolves the recipient; an ' +
+      'ambiguous name returns candidates.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: 80, description: 'Contact name to resolve.' },
+        number: { type: 'string', maxLength: 40, description: 'Phone number; use with or without a name.' },
+        body: { type: 'string', maxLength: 2000, description: 'Draft message body.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'compose_email',
+    description:
+      'Open the mail app with recipient, subject, and body prefilled. Never sends the email; the ' +
+      'user presses send. Needs Jude open on screen.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        to: { type: 'string', minLength: 3, maxLength: 254, description: 'Recipient email address.' },
+        subject: { type: 'string', maxLength: 200 },
+        body: { type: 'string', maxLength: 2000 },
+      },
+      required: ['to'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'open_maps',
+    description:
+      'Open a map search or place in the phone maps app, e.g. a shop, address, or "coffee near me". ' +
+      'Needs Jude open on screen. Jude cannot read the route back.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', minLength: 1, maxLength: 200 },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'request_confirmation',
     description:
-      'Ask the user to approve a sensitive action. Shows an Allow / Cancel sheet on the phone and ' +
-      'waits for the answer (about two minutes). Use it before calls, SMS, sending mail, changing ' +
-      'the calendar, or creating files. Proceed only when allowed is true; if it is false, do not ' +
-      'perform the action. Safe actions like timers, alarms, flashlight, and volume do not need it.',
+      'Ask the user to approve a Google write. Shows an Allow / Cancel sheet on the phone and waits ' +
+      'for the answer (about two minutes). Use it before sending mail, changing the calendar, or ' +
+      'creating a document. Do not use it before phone_call_contact or phone_set_dnd: those tools ' +
+      'show their own sheet automatically. Compose SMS/email tools only draft and never send, so ' +
+      'they need no confirmation. Proceed only when allowed is true; if it is false, do not perform ' +
+      'the action.',
     inputSchema: {
       type: 'object',
       properties: {
