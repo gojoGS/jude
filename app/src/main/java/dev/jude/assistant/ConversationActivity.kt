@@ -843,6 +843,19 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         turnGeneration++
         cancelDictation()
         stopEverything()
+        val current = ConversationStore.active(this)
+        // Swiping left on an untouched thread keeps it: no stack of empty conversations and no
+        // wasted backend session. The transcript is still reset so any stale bubble disappears.
+        if (current.messages.isEmpty()) {
+            activeConversationId = current.id
+            replyConversationId = current.id
+            replyText.setLength(0)
+            loadTranscript(current)
+            applyGreeting()
+            binding.emptyState.animate().alpha(1f).setDuration(180).start()
+            setState(UiState.IDLE)
+            return
+        }
         // A fresh id gets its own backend session on its first prompt; the old one is kept intact.
         val conversation = ConversationStore.create(this)
         activeConversationId = conversation.id
