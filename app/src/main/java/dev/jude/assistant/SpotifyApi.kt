@@ -282,7 +282,7 @@ object SpotifyApi {
         return when {
             reason == "NO_ACTIVE_DEVICE" ->
                 "Spotify has no active device. Open Spotify on the phone and start a song once, then try again."
-            reason == "PREMIUM_REQUIRED" || response.code == 403 ->
+            reason == "PREMIUM_REQUIRED" || message.contains("premium", ignoreCase = true) ->
                 "Spotify playback control needs Spotify Premium."
             response.code == 404 && message.isNotBlank() ->
                 "Spotify could not play that: ${message.take(140)}"
