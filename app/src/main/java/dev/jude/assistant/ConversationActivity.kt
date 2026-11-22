@@ -666,6 +666,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     override fun onStart() {
         super.onStart()
         if (backend.isConfigured && ActionSettings.actionsEnabled(this)) DeviceBridgeService.start(this)
+        if (SpotifyAuth.configured()) SpotifyAuth.warmUp(this)
     }
 
     override fun onResume() {

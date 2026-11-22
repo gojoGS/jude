@@ -12,6 +12,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
 import java.io.IOException
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
@@ -29,6 +30,11 @@ class DeviceActionClient(
     private val appContext = context.applicationContext
     private val actions = DeviceActions(appContext)
     private val main = Handler(Looper.getMainLooper())
+
+    // Network-backed actions (Spotify) must not block the main thread. One worker also keeps
+    // concurrent actions from interleaving their Spotify calls.
+    @Volatile
+    private var worker = Executors.newSingleThreadExecutor()
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -50,6 +56,7 @@ class DeviceActionClient(
 
     fun start() {
         if (running || baseUrl.isBlank() || token.isBlank()) return
+        if (worker.isShutdown) worker = Executors.newSingleThreadExecutor()
         running = true
         backoffMs = 1_000L
         connect()
@@ -60,6 +67,7 @@ class DeviceActionClient(
         main.removeCallbacks(reconnect)
         streamCall?.cancel()
         streamCall = null
+        worker.shutdownNow()
     }
 
     private fun connect() {
@@ -164,12 +172,18 @@ class DeviceActionClient(
     }
 
     private fun executeAndFinish(callId: String, tool: String, args: JSONObject) {
-        val result = try {
-            actions.execute(tool, args)
-        } catch (e: Throwable) {
-            ActionResult(false, "Action crashed: ${e.javaClass.simpleName}: ${e.message}")
+        try {
+            worker.execute {
+                val result = try {
+                    actions.execute(tool, args)
+                } catch (e: Throwable) {
+                    ActionResult(false, "Action crashed: ${e.javaClass.simpleName}: ${e.message}")
+                }
+                main.post { finishCall(callId, tool, result) }
+            }
+        } catch (e: Exception) {
+            finishCall(callId, tool, ActionResult(false, "Action worker is not available: ${e.message}"))
         }
-        finishCall(callId, tool, result)
     }
 
     private fun finishCall(callId: String, tool: String, result: ActionResult) {
