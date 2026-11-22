@@ -67,6 +67,11 @@ debug key were replaced by the Phase 2 backend.)
   Dictation never sends; voice turns and dictation cannot overlap. The composer rides above the IME.
 - Verified on-device: hub and all sub-screens, readback on/off (logcat shows SonioxTts only when
   on), typed send, dictation start/stop, keyboard insets, and the Settings hub summaries.
+- Voice capture starts on the orb tap with a 1.5 s pre-roll, so speech during the key fetch and
+  WebSocket handshake is kept. Silero VAD gates the session (default on, 15 s no-speech timeout):
+  a silent tap never fetches an STT key or opens Soniox. Gate off streams immediately; dictation
+  always streams. Verified: silent tap made no Soniox connection; a loopback phrase opened the gate,
+  connected, and transcribed from the first word.
 
 ### Phase 3 - Spotify - done and verified (2026-11-22)
 - Auth: Authorization Code + PKCE (`jude://spotify-callback`), Keystore-encrypted tokens,
