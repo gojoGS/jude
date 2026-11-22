@@ -13,7 +13,7 @@ audio or networking lives behind **More → Developer tests** or **More → Phas
 │                                    │
 │              (empty state)         │  time-aware greeting only when no messages
 │         Good evening.              │
-│   Tap the orb and tell me...       │
+│      Tap the orb, or type...       │
 │                                    │
 │                  ┌───────────────┐ │  user: gradient bubble, right aligned
 │                  │ Hello, Jude…  │ │
@@ -23,8 +23,10 @@ audio or networking lives behind **More → Developer tests** or **More → Phas
 │ └───────────────────────┘          │
 │            ● Speaking              │  status pill (connecting/thinking/speaking)
 │                                    │
-│        (stop)  ( orb )  ( new )    │  136 dp orb, flanking 44 dp actions
+│        (stop)  ( orb )  ( new )    │  112 dp orb, flanking 44 dp actions
 │              Tap to speak          │
+│  [ Message Jude             (mic)] │  rounded composer + dictate
+│                            (send)  │  48 dp gradient send button
 └────────────────────────────────────┘
 ```
 
@@ -73,6 +75,20 @@ is off by default; enabling it under **Voice & input** ends the turn when Soniox
 endpoint pause after speech. A pause before any speech keeps listening, and tapping still sends
 immediately.
 
+## Composer
+
+A rounded field under the orb accepts typed messages. The send button is a 48 dp gradient circle,
+dimmed and disabled while the field is empty; sending clears the field, hides the keyboard, and adds
+a normal user bubble before the reply streams. Enter keeps inserting newlines, so the button is the
+primary send action.
+
+The mic inside the field dictates into the composer rather than starting a voice turn. Partials
+replace the live transcript after any text already typed, and tapping the stop icon finalizes the
+segment into the field. Dictation never sends, even when **Send after a pause** is on. Tapping the
+orb during dictation cancels it and keeps the field text, so only one audio session runs at a time.
+Typed messages use the phone locale for TTS (English or Hungarian; anything else falls back to
+English).
+
 ## Implementation notes
 
 - `ConversationActivity` is `AppCompatActivity` with view binding; `MicOrbView` is a custom drawing
@@ -84,7 +100,8 @@ immediately.
   default) can turn readback off: replies then stream as text only, with no TTS key fetch and no
   Speaking state. Developer voice tests still speak because they are explicit actions.
 - Edge-to-edge: `setDecorFitsSystemWindows(false)` plus an insets listener that pads the header and
-  the bottom bar.
+  the bottom bar; the bar bottom padding uses the larger of the system bars and the IME inset, so the
+  composer sits above the keyboard.
 - The **Settings** hub opens **Action permissions**, which groups system grants under **ACCESS**:
   notification access, DND access, and contacts/phone. Each row shows granted/missing and opens the
   matching system screen (or the runtime permission prompt); returning to the screen refreshes the

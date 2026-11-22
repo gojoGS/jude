@@ -96,7 +96,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:gravity="center"
-            android:text="Tap the orb and tell me what you need."
+            android:text="Tap the orb, or type below."
             android:textColor="@color/text_secondary"
             android:textSize="15sp" />
     </LinearLayout>
@@ -195,8 +195,8 @@
 
             <dev.jude.assistant.MicOrbView
                 android:id="@+id/orb"
-                android:layout_width="136dp"
-                android:layout_height="136dp"
+                android:layout_width="112dp"
+                android:layout_height="112dp"
                 android:layout_gravity="center"
                 android:contentDescription="Talk" />
 
@@ -220,6 +220,62 @@
             android:text="Tap to speak"
             android:textColor="@color/text_muted"
             android:textSize="13sp" />
+
+        <LinearLayout
+            android:id="@+id/composer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_input">
+
+                <EditText
+                    android:id="@+id/input"
+                    style="@style/Jude.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@null"
+                    android:hint="Message Jude"
+                    android:importantForAutofill="no"
+                    android:inputType="textCapSentences|textMultiLine"
+                    android:maxLines="4"
+                    android:paddingStart="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="48dp"
+                    android:paddingBottom="12dp"
+                    android:scrollbars="vertical"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_muted"
+                    android:textSize="15sp" />
+
+                <ImageButton
+                    android:id="@+id/dictate"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="end|center_vertical"
+                    android:layout_marginEnd="2dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Dictate a message"
+                    android:src="@drawable/ic_mic" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/send"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:alpha="0.4"
+                android:background="@drawable/bg_send"
+                android:contentDescription="Send message"
+                android:enabled="false"
+                android:src="@drawable/ic_send" />
+        </LinearLayout>
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
