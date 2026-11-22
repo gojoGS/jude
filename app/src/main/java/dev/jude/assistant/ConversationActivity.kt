@@ -6,8 +6,11 @@ import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
@@ -16,6 +19,7 @@ import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import dev.jude.assistant.databinding.ActivityConversationBinding
 import java.util.Calendar
+import java.util.Locale
 
 /**
  * The assistant surface: transcript, animated orb, push-to-talk, streaming replies.
@@ -40,6 +44,20 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private var streamingMessageId: Long? = null
 
     private var listening = false
+
+    /**
+     * Dictation uses the same Soniox engine but a separate mode: partials fill the composer and the
+     * final segment is never sent as a voice turn.
+     */
+    private var dictating = false
+    private var dictationFinalizing = false
+    private var dictationEngineStarted = false
+    private var dictationGeneration = 0
+    private var dictationBase = ""
+
+    /** Set while the system microphone prompt is open, so the grant resumes the right action. */
+    private var wantsDictation = false
+
     private var awaitingReply = false
     private var replyComplete = true
     private var replyLanguage = "en"
@@ -66,6 +84,11 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             binding.statusText.text = "Thinking" + ".".repeat(dots)
             mainHandler.postDelayed(this, 340)
         }
+    }
+
+    /** Safety net when the stream never delivers a final segment after the mic is stopped. */
+    private val dictationFallback = Runnable {
+        if (dictating && dictationFinalizing) finishDictation(null)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -95,6 +118,15 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         binding.newChat.setOnClickListener { resetConversation() }
         binding.more.setOnClickListener { showMenu(it) }
 
+        binding.send.setOnClickListener { sendTypedMessage() }
+        binding.dictate.setOnClickListener { onDictateTap() }
+        binding.input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = updateSendState()
+        })
+        updateSendState()
+
         binding.orb.contentDescription = "Talk"
 
         if (!backend.isConfigured) {
@@ -109,6 +141,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                         stt?.cancel()
                         setState(UiState.IDLE)
                     }
+                    dictating -> stopDictation()
                     awaitingReply || speechActive || speechQueue.isNotEmpty() -> stopEverything()
                     else -> {
                         isEnabled = false
@@ -126,8 +159,10 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             val bars = insets.getInsets(
                 WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
             )
+            val ime = insets.getInsets(WindowInsets.Type.ime())
             binding.header.updatePadding(top = bars.top + dp(10))
-            binding.bottomBar.updatePadding(bottom = bars.bottom + dp(16))
+            // Lift the composer above the keyboard, but never below the system bars.
+            binding.bottomBar.updatePadding(bottom = maxOf(bars.bottom, ime.bottom) + dp(16))
             insets
         }
         binding.root.requestApplyInsets()
@@ -147,7 +182,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             else -> "Good evening"
         }
         binding.emptyTitle.text = "$part."
-        binding.emptySubtitle.text = "Tap the orb and tell me what you need."
+        binding.emptySubtitle.text = "Tap the orb, or type below."
     }
 
     // -------------------------------------------------------------- engines
@@ -165,7 +200,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         if (stt == null) {
             stt = SonioxSttEngine(object : SonioxSttEngine.Listener {
                 override fun onPartial(text: String) = runOnUiThread {
-                    updatePartial(text)
+                    if (dictating) applyDictationPartial(text) else updatePartial(text)
                 }
 
                 override fun onAudioLevel(level: Float) = runOnUiThread {
@@ -173,6 +208,11 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 }
 
                 override fun onSegment(text: String, language: String) = runOnUiThread {
+                    if (dictating) {
+                        // Dictation: the final transcript goes into the composer, never the agent.
+                        finishDictation(text)
+                        return@runOnUiThread
+                    }
                     listening = false
                     stt?.cancel()
                     updatePartial("")
@@ -181,6 +221,10 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 }
 
                 override fun onClosed() = runOnUiThread {
+                    if (dictating) {
+                        finishDictation(null)
+                        return@runOnUiThread
+                    }
                     if (listening) {
                         listening = false
                         updatePartial("")
@@ -191,6 +235,11 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 }
 
                 override fun onError(message: String) = runOnUiThread {
+                    if (dictating) {
+                        finishDictation(null)
+                        showError("Speech error: $message")
+                        return@runOnUiThread
+                    }
                     listening = false
                     updatePartial("")
                     showError("Speech error: $message")
@@ -204,6 +253,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     private fun onOrbTap() {
         binding.orb.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+        hideKeyboard()
         when (state) {
             UiState.LISTENING -> stopListening()
             UiState.CONNECTING -> {
@@ -220,6 +270,10 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     }
 
     private fun startListening() {
+        wantsDictation = false
+        hideKeyboard()
+        // A voice turn always wins: drop dictation and keep whatever the composer already holds.
+        cancelDictation()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
             return
@@ -257,6 +311,153 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         val trimmed = text.trim()
         binding.partial.text = trimmed
         binding.partial.visibility = if (trimmed.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    // -------------------------------------------------------------- composer
+
+    private fun updateSendState() {
+        val hasText = binding.input.text.isNotBlank()
+        binding.send.isEnabled = hasText
+        binding.send.alpha = if (hasText) 1f else 0.4f
+    }
+
+    /**
+     * Typed messages have no STT language identification. The backend owns conversation language,
+     * but TTS uses this hint: only English and Hungarian are supported, so any other system locale
+     * falls back to English. Hungarian typing on an English phone will read back in English.
+     */
+    private fun typedLanguage(): String {
+        val language = Locale.getDefault().language
+        return if (language == "en" || language == "hu") language else "en"
+    }
+
+    private fun sendTypedMessage() {
+        val text = binding.input.text.toString().trim()
+        if (text.isEmpty()) return
+        hideKeyboard()
+        cancelDictation()
+        // A typed turn interrupts an in-flight voice turn or spoken reply, like tapping the orb.
+        if (listening || awaitingReply || speechActive || speechQueue.isNotEmpty()) {
+            stopEverything(setIdle = false)
+        }
+        binding.input.setText("")
+        updateSendState()
+        addMessage(fromUser = true, text = text)
+        respond(text, typedLanguage())
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(binding.input.windowToken, 0)
+        binding.input.clearFocus()
+    }
+
+    private fun onDictateTap() {
+        binding.dictate.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+        if (dictating) {
+            stopDictation()
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            wantsDictation = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+            return
+        }
+        startDictation()
+    }
+
+    private fun startDictation() {
+        ensureEngines()
+        hideKeyboard()
+        // One audio session at a time: dictation replaces any voice turn or spoken reply.
+        stopEverything()
+        stt?.cancel()
+        updatePartial("")
+
+        dictating = true
+        dictationFinalizing = false
+        dictationEngineStarted = false
+        dictationBase = binding.input.text.toString()
+        val generation = ++dictationGeneration
+        setDictationUi(true)
+
+        tokens.fetch("stt") { result ->
+            runOnUiThread {
+                if (!dictating || generation != dictationGeneration) return@runOnUiThread
+                result.onSuccess { key ->
+                    if (!dictating || generation != dictationGeneration) return@runOnUiThread
+                    dictationEngineStarted = true
+                    // Never auto-send dictation, even when "Send after a pause" is on.
+                    stt?.start(key, autoEndpoint = false)
+                }.onFailure { e ->
+                    finishDictation(null)
+                    showError("Microphone key: ${e.message}")
+                }
+            }
+        }
+    }
+
+    private fun stopDictation() {
+        if (!dictating || dictationFinalizing) return
+        if (!dictationEngineStarted) {
+            // The key fetch has not finished, so there is no stream to finalize.
+            finishDictation(null)
+            return
+        }
+        dictationFinalizing = true
+        binding.input.contentDescription = "Finishing dictation"
+        mainHandler.postDelayed(dictationFallback, 1800)
+        stt?.finishInput()
+    }
+
+    /** Writes a final segment (or just clears the mode) without sending anything. */
+    private fun finishDictation(finalText: String?) {
+        if (!dictating) return
+        dictating = false
+        dictationFinalizing = false
+        dictationEngineStarted = false
+        dictationGeneration++
+        mainHandler.removeCallbacks(dictationFallback)
+        stt?.cancel()
+        if (finalText != null) {
+            val merged = mergeDictation(finalText.trim())
+            binding.input.setText(merged)
+            binding.input.setSelection(merged.length)
+        }
+        setDictationUi(false)
+    }
+
+    /** Hard stop for voice turns and lifecycle events; the composer keeps whatever text it has. */
+    private fun cancelDictation() {
+        if (!dictating) return
+        dictating = false
+        dictationFinalizing = false
+        dictationEngineStarted = false
+        dictationGeneration++
+        mainHandler.removeCallbacks(dictationFallback)
+        stt?.cancel()
+        setDictationUi(false)
+    }
+
+    private fun applyDictationPartial(text: String) {
+        val merged = mergeDictation(text.trim())
+        if (binding.input.text.toString() == merged) return
+        binding.input.setText(merged)
+        binding.input.setSelection(merged.length)
+    }
+
+    /** Dictation appends after text that was already typed when the mic was tapped. */
+    private fun mergeDictation(text: String): String {
+        if (text.isBlank()) return dictationBase
+        if (dictationBase.isBlank()) return text
+        return if (dictationBase.last().isWhitespace()) dictationBase + text else "$dictationBase $text"
+    }
+
+    private fun setDictationUi(active: Boolean) {
+        binding.dictate.setImageResource(if (active) R.drawable.ic_stop else R.drawable.ic_mic)
+        binding.dictate.contentDescription = if (active) "Stop dictation" else "Dictate a message"
+        binding.input.contentDescription = if (active) "Dictating. Tap stop to finish." else "Message Jude"
+        binding.input.setHint(if (active) "Listening… tap stop to finish" else "Message Jude")
     }
 
     // --------------------------------------------------------------- backend
@@ -324,6 +525,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     }
 
     private fun resetConversation() {
+        cancelDictation()
         stopEverything()
         backend.cancel(conversationId())
         backend.resetConversation(conversationId())
@@ -708,6 +910,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             listening = false
             stt?.finishInput()
         }
+        cancelDictation()
         super.onPause()
     }
 
@@ -761,6 +964,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     }
 
     override fun onDestroy() {
+        cancelDictation()
         mainHandler.removeCallbacksAndMessages(null)
         stt?.cancel()
         tts?.stop()
@@ -773,9 +977,13 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_MIC && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            startListening()
-        } else if (requestCode == REQUEST_MIC) {
+        if (requestCode != REQUEST_MIC) return
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        val forDictation = wantsDictation
+        wantsDictation = false
+        if (granted) {
+            if (forDictation) startDictation() else startListening()
+        } else {
             showError("Microphone permission is required.")
         }
     }
