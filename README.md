@@ -120,14 +120,18 @@ cleartext traffic for that reason.
 
 ## Controls
 
-`ConversationActivity` is the only product screen: tap the orb to talk, tap again to send, tap while
-Jude is thinking or speaking to interrupt and start a new turn. The stop square cancels playback and
-the agent turn; the plus starts a new conversation. Action results appear inline as small chips
+`ConversationActivity` is the only product screen. It opens in orb mode: tap the orb to talk, tap
+again to send, tap while Jude is thinking or speaking to interrupt. Swipe up from the bottom bar to
+swap the orb for the text composer (and up again to bring the orb back); the composer's inline mic
+dictates into the field and never sends. Swipe left for a new conversation, swipe right or tap the
+burger for the conversation list. The gear opens **Settings** (voice & input, integrations, action
+permissions, action history, developer tests, diagnostics).
+
+Conversations and their text transcripts are stored on the phone. The list shows titles (first user
+message), message counts, and timestamps; picking one restores its transcript and keeps using that
+conversation's backend session. Action results appear inline as small chips
 ("Timer set · 10:00", "Flashlight on", "Timer failed · …"), including failures; successful pure
-reads such as `device_status` stay out of the transcript. The overflow menu (top right) opens a
-bottom sheet with **New conversation**, **Settings** (a hub for voice & input, integrations, action
-permissions, and action history), **Developer tests** (speak tests and en/hu loopback tests), and
-**Phase 0 diagnostics**.
+reads such as `device_status` stay out of the transcript.
 
 ## Actions
 

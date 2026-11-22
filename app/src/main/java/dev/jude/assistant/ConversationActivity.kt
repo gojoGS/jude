@@ -258,7 +258,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             else -> "Good evening"
         }
         binding.emptyTitle.text = "$part."
-        binding.emptySubtitle.text = "Tap the orb, or type below."
+        binding.emptySubtitle.text = "Tap the orb, or swipe up to type."
     }
 
     // ------------------------------------------------------------ bottom mode
@@ -285,6 +285,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             binding.orbRow.visibility = View.VISIBLE
             binding.orbRow.alpha = if (animate) 0f else 1f
             if (animate) binding.orbRow.animate().alpha(1f).setDuration(MODE_FADE_MS).start()
+            if (state == UiState.IDLE) binding.hint.text = "Tap to speak · swipe up to type"
         }
     }
 
@@ -354,11 +355,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         if (dx < 0) newConversation() else openConversationList()
     }
 
-    /** The bottom ~260dp, and never above the bar itself, so transcript scrolling is unaffected. */
-    private fun startedInBottomBar(): Boolean {
-        val bottomZoneTop = binding.root.height - dp(VERTICAL_SWIPE_ZONE_DP)
-        return touchDownY >= bottomZoneTop && touchDownY >= yInWindow(binding.bottomBar)
-    }
+    /** Any upward swipe that starts on the bottom bar, including when the keyboard lifts it. */
+    private fun startedInBottomBar(): Boolean = touchDownY >= yInWindow(binding.bottomBar)
 
     private fun startedInComposer(): Boolean {
         if (binding.composer.visibility != View.VISIBLE) return false
@@ -1058,7 +1056,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         when (newState) {
             UiState.IDLE -> {
                 binding.orb.mode = MicOrbView.Mode.IDLE
-                binding.hint.text = "Tap to speak"
+                binding.hint.text = "Tap to speak · swipe up to type"
                 setPill(null)
                 binding.stopVoice.visibility = View.GONE
                 updatePartial("")
@@ -1342,7 +1340,6 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         private const val NO_SPEECH_TIMEOUT_MS = 15_000L
         private const val MODE_FADE_MS = 160L
         private const val VERTICAL_SWIPE_DP = 56
-        private const val VERTICAL_SWIPE_ZONE_DP = 260
         private const val VERTICAL_SWIPE_MS = 800L
         private const val HORIZONTAL_SWIPE_MS = 700L
         private const val HORIZONTAL_SWIPE_FRACTION = 0.22f
