@@ -35,6 +35,13 @@ object ActionSettings {
         "compose_sms" to "Compose messages",
         "compose_email" to "Compose email",
         "open_maps" to "Maps",
+        "spotify_status" to "Spotify status",
+        "spotify_search" to "Spotify search",
+        "spotify_play" to "Spotify playback",
+        "spotify_pause" to "Pause Spotify",
+        "spotify_next" to "Skip Spotify track",
+        "spotify_previous" to "Previous Spotify track",
+        "spotify_open" to "Open Spotify",
         "request_confirmation" to "Confirmation prompts",
     )
 

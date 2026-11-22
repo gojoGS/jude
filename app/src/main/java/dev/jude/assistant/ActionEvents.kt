@@ -56,6 +56,13 @@ object ActionCopy {
         "compose_sms" to "Message",
         "compose_email" to "Email",
         "open_maps" to "Maps",
+        "spotify_status" to "Spotify status",
+        "spotify_search" to "Spotify search",
+        "spotify_play" to "Spotify",
+        "spotify_pause" to "Spotify",
+        "spotify_next" to "Spotify",
+        "spotify_previous" to "Spotify",
+        "spotify_open" to "Spotify",
         "request_confirmation" to "Confirmation",
     )
 
@@ -65,6 +72,7 @@ object ActionCopy {
         "list_notifications",
         "media_status",
         "search_contacts",
+        "spotify_status",
     )
 
     fun label(tool: String): String = labels[tool] ?: "Action"
@@ -116,6 +124,20 @@ object ActionCopy {
             "compose_sms" -> "Message ready"
             "compose_email" -> "Email ready"
             "open_maps" -> "Maps opened"
+            "spotify_search" -> if (data?.optBoolean("opened", false) == true) {
+                "Spotify search opened"
+            } else {
+                val count = data?.optInt("count", 0) ?: 0
+                "Spotify · $count result${if (count == 1) "" else "s"}"
+            }
+            "spotify_play" -> {
+                val track = data?.optString("track").orEmpty()
+                if (track.isEmpty()) "Spotify playing" else "Spotify · $track"
+            }
+            "spotify_pause" -> "Spotify paused"
+            "spotify_next" -> "Next track"
+            "spotify_previous" -> "Previous track"
+            "spotify_open" -> "Spotify opened"
             "request_confirmation" -> if (data?.optBoolean("allowed", false) == true) {
                 "Allowed"
             } else {

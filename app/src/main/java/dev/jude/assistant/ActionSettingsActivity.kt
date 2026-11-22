@@ -63,6 +63,24 @@ class ActionSettingsActivity : AppCompatActivity() {
         val content = binding.content
         content.removeAllViews()
 
+        addSection("SPOTIFY")
+        addButtonRow("Spotify", spotifySummary()) { showSpotifySetup() }
+        if (SpotifyAuth.configured()) {
+            if (SpotifyAuth.isConnected(this)) {
+                addButtonRow(
+                    "Disconnect Spotify",
+                    "Forget the Spotify tokens stored on this phone.",
+                ) { disconnectSpotify() }
+            } else {
+                addButtonRow(
+                    "Connect Spotify",
+                    "Opens Spotify's sign-in page in your browser. Jude never sees your password.",
+                ) { connectSpotify() }
+            }
+        } else {
+            addSpotifySetup()
+        }
+
         addSection("CONTROL")
         addSwitchRow(
             "Allow actions",
@@ -132,6 +150,13 @@ class ActionSettingsActivity : AppCompatActivity() {
             "compose_sms" to "Open a prefilled message. Never sends it.",
             "compose_email" to "Open a prefilled email. Never sends it.",
             "open_maps" to "Open a map search (Jude must be visible).",
+            "spotify_status" to "Check the Spotify connection and the current track.",
+            "spotify_search" to "Search Spotify, or open its search screen when not connected.",
+            "spotify_play" to "Start a track, album, or artist. Needs a connected Spotify account.",
+            "spotify_pause" to "Pause whatever Spotify is playing.",
+            "spotify_next" to "Skip to the next Spotify track.",
+            "spotify_previous" to "Go back to the previous Spotify track.",
+            "spotify_open" to "Open the Spotify app or a Spotify search (Jude must be visible).",
             "request_confirmation" to "Ask before sensitive actions. Never disabled by the agent.",
         )
         for ((tool, label) in ActionSettings.TOOLS) {
@@ -336,6 +361,74 @@ class ActionSettingsActivity : AppCompatActivity() {
         } catch (e: Exception) {
             Toast.makeText(this, "This Android build has no screen for that setting.", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    // ----------------------------------------------------------------- spotify
+
+    private fun spotifySummary(): String {
+        if (!SpotifyAuth.configured()) {
+            return "NOT CONFIGURED · No spotify.clientId in local.properties. Tap for setup steps."
+        }
+        return if (SpotifyAuth.isConnected(this)) {
+            "CONNECTED · Search, playback, and the current track."
+        } else {
+            "NOT CONNECTED · Tap Connect Spotify to sign in."
+        }
+    }
+
+    private fun addSpotifySetup() {
+        val view = TextView(this).apply {
+            text = spotifySetupText()
+            setTextColor(getColor(R.color.text_secondary))
+            textSize = 12f
+            setLineSpacing(dp(3).toFloat(), 1.15f)
+            typeface = resources.getFont(R.font.poppins_regular)
+        }
+        binding.content.addView(view)
+    }
+
+    private fun spotifySetupText(): String = buildString {
+        append("To connect Spotify:\n")
+        append("1. Open developer.spotify.com/dashboard and log in.\n")
+        append("2. Create an app; the name and description can be anything.\n")
+        append("3. Add this exact redirect URI: jude://spotify-callback\n")
+        append("4. Copy the app's Client ID.\n")
+        append("5. Add spotify.clientId=<client id> to local.properties and rebuild Jude.\n")
+        append("\nPlayback control needs Spotify Premium. Without a client ID, Spotify search ")
+        append("still opens the installed Spotify app.")
+    }
+
+    private fun showSpotifySetup() {
+        val message = when {
+            !SpotifyAuth.configured() -> spotifySetupText()
+            SpotifyAuth.isConnected(this) ->
+                "Spotify is connected. Jude can search, start, pause, and skip playback, and read " +
+                    "the current track. Tap Disconnect to forget the stored tokens."
+            else ->
+                "The client ID is configured. Tap Connect Spotify and approve access in the " +
+                    "browser. The redirect returns to Jude automatically."
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Spotify")
+            .setMessage(message)
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    private fun connectSpotify() {
+        try {
+            startActivity(SpotifyAuth.authIntent(this))
+        } catch (e: SpotifyAuthException) {
+            Toast.makeText(this, e.message, Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "No browser is available to open Spotify sign-in.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun disconnectSpotify() {
+        SpotifyAuth.disconnect(this)
+        Toast.makeText(this, "Spotify disconnected.", Toast.LENGTH_SHORT).show()
+        buildContent()
     }
 
     private fun backendConfigured(): Boolean =
