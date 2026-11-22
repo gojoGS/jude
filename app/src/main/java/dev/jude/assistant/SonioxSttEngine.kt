@@ -133,8 +133,10 @@ class SonioxSttEngine(
             } catch (_: InterruptedException) {
                 return@thread
             }
-            // A new recording may have started while this timeout was sleeping.
+            // A new recording may have started while this timeout was sleeping, or the user may
+            // have cancelled the turn: in both cases there is nothing to deliver.
             if (finalizeSession != session) return@thread
+            if (!running) return@thread
             if (segmentDelivered) return@thread
             val text = finals.toString().trim()
             segmentDelivered = true
@@ -206,6 +208,9 @@ class SonioxSttEngine(
     }
 
     private fun handleMessage(text: String) {
+        // Messages can still arrive after cancel()/close(): never turn a discarded recording into a
+        // delivered segment or an agent turn.
+        if (!running) return
         val json = runCatching { JSONObject(text) }.getOrNull() ?: return
         if (json.has("error_code")) {
             val msg = json.optString("error_message", "Soniox error ${json.optInt("error_code")}")
@@ -262,6 +267,7 @@ class SonioxSttEngine(
     }
 
     private fun deliverSegment() {
+        if (!running) return
         if (segmentDelivered) return
         val text = finals.toString().trim()
         if (text.isBlank()) return
