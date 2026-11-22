@@ -208,6 +208,7 @@ class VoiceCapture(
         }
 
         try {
+            var levelTick = 0
             while (running && mySession == session) {
                 val read = record.read(samples, 0, samples.size)
                 if (read <= 0) {
@@ -218,7 +219,8 @@ class VoiceCapture(
                     }
                     continue
                 }
-                reportLevel(samples, read)
+                // ~10 UI updates per second is enough for the orb; 31 would just add main-thread churn.
+                if (levelTick++ % 3 == 0) reportLevel(samples, read)
                 val chunk = encode(samples, read, scratch)
                 deliver(chunk, samples, read, localVad)
             }
