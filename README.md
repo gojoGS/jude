@@ -19,10 +19,11 @@ app executes it and returns the result. Timers, alarms, flashlight, volume, open
 device status work without any new permission. The bridge runs in a foreground service, so it keeps
 working with the screen off; Jude-owned reminders also survive a reboot.
 
-Read-only Google Workspace access is wired into the same agent through the existing `workspace-mcp`
-server: Calendar, Contacts, Gmail, Tasks, Drive, Docs, Sheets, Slides, and Forms reads. Write tools
-are denied in `server/workspace/opencode.json`. The backend waits for MCP catalogs before its first
-turn so a cold start cannot answer "calendar isn't available".
+Google Workspace access is wired into the same agent through the existing `workspace-mcp`
+server: Calendar, Contacts, Gmail, Tasks, Drive, Docs, Sheets, Slides, and Forms reads, plus three
+confirmed writes (send mail, manage an event, create a Doc). Every other write tool is denied in
+`server/workspace/opencode.json`. The backend waits for MCP catalogs before its first turn so a cold
+start cannot answer "calendar isn't available".
 
 Phase 1 (voice loop) and Phase 0 (assistant role, background mic) remain in the repo as
 diagnostics.
@@ -124,8 +125,10 @@ Trust layer: `request_confirmation` shows an Allow / Cancel sheet and blocks the
 120 s, returning `{allowed: false}` on Cancel or timeout. A tool marked `confirm: true` in
 `server/phone-tools.mjs` shows the same sheet before its executor runs and returns
 `cancelled by user` on Cancel. The `jude` prompt requires `phone_request_confirmation` before calls,
-SMS, mail, calendar changes, and file creation, and requires the agent to report a denied action as
-not done. No current tool sets `confirm: true`; keep that flag for future writes.
+SMS, and every Google write (mail, calendar changes, Doc creation), and requires the agent to report
+a denied action as not done. No phone tool sets `confirm: true` yet; keep that flag for future
+phone-side writes. Google writes are laptop-side, so they rely on the prompt-level call instead;
+`server/workspace/opencode.json` still denies every non-allowlisted Google write by permission rule.
 
 MCP endpoint check (no phone needed):
 
@@ -137,20 +140,33 @@ Invoke-RestMethod http://127.0.0.1:8788/mcp -Method Post -ContentType applicatio
 ## Google Workspace
 
 The `jude` agent reuses the user's local `google-workspace` MCP server (`uvx workspace-mcp`) from
-the global OpenCode config; `server/workspace/opencode.json` only grants the agent read permissions.
-Try "what's on my calendar tomorrow?", "do I have a contact named …?", or "any unread email?".
-Jude answers with a short spoken summary, not full email bodies.
+the global OpenCode config. `server/workspace/opencode.json` grants reads and a three-tool write
+allowlist (ADR 0008). Try "what's on my calendar tomorrow?", "do I have a contact named …?", "any
+unread email?", "email me that with subject …", "put lunch in my calendar tomorrow at noon", or
+"create a doc called …". Jude answers with a short spoken summary, not full email bodies.
 
 | Allowed | Denied |
 | --- | --- |
-| Calendar events and calendars, contacts, Gmail search/read, Tasks, Drive search/read, Docs, Sheets, Slides, Forms, shareable links | Sending mail, creating or changing events, creating or editing files, contact changes, imports, Drive downloads to the laptop |
+| Calendar events and calendars, contacts, Gmail search/read, Tasks, Drive search/read, Docs, Sheets, Slides, Forms, shareable links | Every other write: Drive files/folders, Forms, Slides, Sheets, contacts, tasks, doc/sheet edits, imports, Drive downloads |
+| Confirmed writes: send mail (`send_gmail_message`), create/update/delete events (`manage_event`), create a Doc (`create_doc`) | — |
 
-Writes are denied by permission rules, not just by prompt text. The agent is pinned to
-`opencode-go/deepseek-v4.1-flash`. The backend waits up to 45 s for the phone and Google MCP servers
-to connect before the first prompt; without that wait, a cold start would give the model no Google
-tools and it would answer that calendar access is unavailable.
+The three write tools are allow rules placed after the broad deny rules, because the last matching
+rule wins. Before any of them the agent must call `phone_request_confirmation` with the critical
+facts (recipient + subject, event title + local time, or doc title) and proceed only when the phone
+returns `allowed: true`. Cancel or a timeout means no write and a plain "it was not done" reply.
+Email recipients are never invented; the exact address is repeated in the confirmation. Calendar
+times use local `Europe/Budapest` time with the timezone passed to Google. `manage_event` is one
+tool for create, update, and delete, so the permission cannot tell them apart — the confirmation is
+the only guard (see ADR 0008). After a calendar change the agent reads the event back with
+`get_events`.
+
+The agent is pinned to `opencode-go/deepseek-v4.1-flash`. The backend waits up to 45 s for the phone
+and Google MCP servers to connect before the first prompt; without that wait, a cold start would
+give the model no Google tools and it would answer that calendar access is unavailable.
 Google access lives on the laptop, so the phone needs the backend online but no Google account on
-the device. See `docs/actions.md` for verification notes and ADR 0007 for the read-only boundary.
+the device. Writes need the conversation screen open, because the confirmation sheet is hosted
+there. See `docs/actions.md` for verification notes, ADR 0007 for the read boundary, and ADR 0008
+for the write allowlist.
 
 ## Switch the default assistant (spike only)
 
