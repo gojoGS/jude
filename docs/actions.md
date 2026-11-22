@@ -182,7 +182,7 @@ grounding ("it's 22:40, battery 34%, media paused").
 | Foreground lifecycle | `app/.../DeviceBridgeService.kt`, `BootReceiver.kt` |
 | Executors + capability checks | `app/.../DeviceActions.kt`, `ActionSettings.kt` |
 | Reminders | `Reminder.kt`, `ReminderScheduler.kt`, `ReminderReceiver.kt` |
-| Settings UI | `ActionSettingsActivity.kt`, `activity_action_settings.xml` |
+| Settings UI | `ActionPermissionsActivity.kt`, `activity_action_permissions.xml` |
 
 Verified on the Redmi 12 over LAN:
 
@@ -200,7 +200,7 @@ Verified on the Redmi 12 over LAN:
   both tools return "turned off"/"blocked" errors while `device_status` kept working.
 - Agent path: a `/chat` turn called a phone tool, got the error result, and reported it instead of
   pretending.
-- **Action settings UI:** opened via **More → Action settings** on the device (1080×2400
+- **Action permissions UI:** opened via **More → Settings → Action permissions** on the device (1080×2400
   screenshot). All master/tool/background switches render, the list scrolls through reminders and
   the app blocklist, and the blocked-apps dialog lists installed packages without crashing.
 - **Reminder fire:** a one-shot timer fired, posted its notification, and removed itself from the
@@ -227,7 +227,7 @@ afterwards, and can require a person to tap Allow.
   `list_reminders`) produce no chip; failures always do. Chips are a `surface_high` pill with an
   accent dot and 11 sp muted text, so the orb and status pill are untouched.
 - **Action history.** `EventLog.addAction` writes the full line to logcat and persists only
-  `{at, tool, ok, summary}` (last 50) for **More → Action settings → Action history**. The screen
+  `{at, tool, ok, summary}` (last 50) for **More → Settings → Action history**. The screen
   groups newest first and has a Clear action that only clears the local list.
 - **`request_confirmation`.** MCP tool with `{title, message}` (validated again on the phone, 1-80
   and 1-300 characters). The app shows a dark Poppins bottom sheet with Allow / Cancel; the call
@@ -257,14 +257,14 @@ afterwards, and can require a person to tap Allow.
 | Address book | `ContactLookup.kt` (bounded name/number query, phone/email values) |
 | Executors | `DeviceActions.kt` (`list_notifications`, `dismiss_notification`, `media_status`, `media_control`, `set_dnd`, `search_contacts`, `call_contact`, `compose_sms`, `compose_email`, `open_maps`) |
 | Schemas | `server/phone-tools.mjs` (20 tools; `call_contact` and `set_dnd` set `confirm: true`) |
-| Settings UI | `ActionSettingsActivity.kt` **ACCESS** rows and runtime permission request |
+| Settings UI | `ActionPermissionsActivity.kt` **ACCESS** rows and runtime permission request |
 | Manifest | `CALL_PHONE`, `READ_CONTACTS`; no `SEND_SMS` |
 
 Access and safety rules:
 
 - Notification access is user-enabled in system settings (`Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`);
   Jude cannot grant it. The same access is required for `getActiveSessions`, so media transport fails
-  with a grant hint until it is enabled. On resume, `ConversationActivity` and the action settings
+  with a grant hint until it is enabled. On resume, `ConversationActivity` and the action permissions
   screen call `JudeNotificationListener.rebind` when access is granted but the listener is not yet
   connected, so returning from the settings screen usually binds without a manual toggle.
 - DND uses `ACCESS_NOTIFICATION_POLICY`.
@@ -427,7 +427,7 @@ transport path for every app.
 | Callback activity + `jude://spotify-callback` filter | `SpotifyCallbackActivity.kt`, `AndroidManifest.xml` |
 | Executors | `DeviceActions.kt` (`spotify_*`) |
 | Schemas | `server/phone-tools.mjs` (27 tools) |
-| Settings | `ActionSettingsActivity.kt` **SPOTIFY** section |
+| Settings | `IntegrationsActivity.kt` **SPOTIFY** section |
 | Agent prompt | `server/workspace/opencode.json` |
 
 Auth rules:
@@ -442,7 +442,7 @@ Auth rules:
   session and returns "Spotify sign-in expired". A failed refresh (`invalid_grant`/`invalid_client`)
   disconnects.
 - The callback activity validates `state` before exchanging the code. Missing or mismatched state
-  returns to Action settings with a short reason and stores nothing.
+  returns to Settings, Integrations, with a short reason and stores nothing.
 
 Tool behavior:
 
@@ -477,13 +477,13 @@ backend from this worktree, no TTS and no playback:
 - `spotify_search` `{query:"Daft Punk", limit:3}` → "Opened Spotify search for \"Daft Punk\"",
   `opened:true`; screenshot showed Spotify's search screen with the query filled.
 - `spotify_open` → `opened:true`, `package:com.spotify.music`; screenshot showed Spotify in front.
-- **Action settings** showed the SPOTIFY section: "NOT CONFIGURED · No spotify.clientId in
+- **Settings, Integrations** showed the SPOTIFY section: "NOT CONFIGURED · No spotify.clientId in
   local.properties", the five exact setup steps including `jude://spotify-callback`, and the
   Premium note. With a temporary placeholder client ID, the same row showed "NOT CONNECTED" and a
   **Connect Spotify** button; tapping it opened the Spotify accounts page in Firefox. The
   placeholder was removed, Jude rebuilt, and the final APK reports `configured:false`.
 - The exported callback accepted `jude://spotify-callback?code=fake&state=fake`, rejected the fake
-  state, and returned to Action settings without storing a session.
+  state, and returned to Settings, Integrations, without storing a session.
 - `device_status` still reported battery/network/volumes and `notificationAccess:true`;
   `media_status` still reported the paused Spotify track. `/health` stayed
   `{"ok":true,"opencode":true,"tools":true,"events":true,"phone":true,...}`. A `/chat` calendar
@@ -497,8 +497,8 @@ Blocker cleared (2026-11-22): a Spotify developer app exists now, `spotify.clien
 media volume at 0 for the whole run and no TTS:
 
 - `spotify_status` went `configured:true, authenticated:false` before consent, then
-  `authenticated:true` with `activeDevice` = `23030RAC7Y` after **Action settings - Spotify -
-  Connect Spotify**. Action settings showed "CONNECTED - Search, playback, and the current track"
+  `authenticated:true` with `activeDevice` = `23030RAC7Y` after **Settings, Integrations, Connect
+  Spotify**. Integrations showed "CONNECTED - Search, playback, and the current track"
   and swapped the button for **Disconnect Spotify**.
 - Fresh install starts with no active Spotify device; `spotify_status` says so and tells the user
   to open Spotify once. `spotify_open` worked once Jude was on screen, after which the Web API

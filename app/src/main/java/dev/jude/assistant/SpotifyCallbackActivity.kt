@@ -9,8 +9,8 @@ import androidx.appcompat.app.AppCompatActivity
 
 /**
  * Receives `jude://spotify-callback` from the browser, validates the OAuth state, exchanges the
- * code on a background thread, then returns to Action settings. The tokens go straight into the
- * Keystore-backed store; this screen never displays or logs them.
+ * code on a background thread, then returns to Settings, Integrations. The tokens go straight into
+ * the Keystore-backed store; this screen never displays or logs them.
  */
 class SpotifyCallbackActivity : AppCompatActivity() {
 
@@ -64,7 +64,7 @@ class SpotifyCallbackActivity : AppCompatActivity() {
 
     private fun openSettings() {
         startActivity(
-            Intent(this, ActionSettingsActivity::class.java)
+            Intent(this, IntegrationsActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )
         finish()

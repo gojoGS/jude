@@ -47,7 +47,22 @@
             android:launchMode="singleTask" />
 
         <activity
-            android:name=".ActionSettingsActivity"
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
+        <activity
+            android:name=".VoiceSettingsActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
+        <activity
+            android:name=".IntegrationsActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
+        <activity
+            android:name=".ActionPermissionsActivity"
             android:exported="false"
             android:launchMode="singleTask" />
 
