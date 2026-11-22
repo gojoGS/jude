@@ -40,6 +40,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ConversationListActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
         <!-- Phase 0 diagnostics; no longer the launcher. -->
         <activity
             android:name=".MainActivity"
