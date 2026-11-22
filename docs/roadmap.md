@@ -56,6 +56,18 @@ debug key were replaced by the Phase 2 backend.)
 - Design rule: new capabilities must fit this grammar (screen/sheet/inline control), not add debug
   buttons to the conversation surface.
 
+### Phase 2c - Conversation controls - done (2026-11-22)
+- Settings is a hub: **Voice & input**, **Integrations**, **Action permissions**, **History**, and
+  **About**. Each section is its own screen with one row grammar (`SettingsViews`).
+- Spoken replies are optional (default on). Off means replies stream into the transcript with no
+  TTS key fetch and no Speaking state; developer voice tests still speak.
+- Auto-send after a pause is opt-in (default off = tap-to-send). When on, Soniox's `<end>` ends the
+  turn once there is finalized text; a pause before speech keeps the mic open.
+- Text composer under the orb: type and send, or tap the mic inside the field to dictate into it.
+  Dictation never sends; voice turns and dictation cannot overlap. The composer rides above the IME.
+- Verified on-device: hub and all sub-screens, readback on/off (logcat shows SonioxTts only when
+  on), typed send, dictation start/stop, keyboard insets, and the Settings hub summaries.
+
 ### Phase 3 - Spotify - done and verified (2026-11-22)
 - Auth: Authorization Code + PKCE (`jude://spotify-callback`), Keystore-encrypted tokens,
   refresh-on-expiry and one refresh on 401. No client secret.
@@ -78,14 +90,15 @@ debug key were replaced by the Phase 2 backend.)
 - Phase 4a (no permissions): timers, alarms, torch, volume, open app/URL, device status.
   **Done (2026-11-21):** MCP server `server/mcp.mjs`, phone SSE bridge, `DeviceActions` with nine
   tools. The bridge runs in a `specialUse` foreground service (screen-off, boot restart), timers and
-  alarms are Jude-owned `AlarmManager` reminders, and **More → Action settings** controls the master
+  alarms are Jude-owned `AlarmManager` reminders, and **More → Settings → Action permissions** controls the master
   switch, per-tool switches, background bridge, and blocked apps. Verified volume/torch/app-launch/
   status and reminders end to end, including screen-off actions, the settings UI, and a real reboot
   (bridge restarted, repeating alarm survived and was cancelled).
 - Phase 4b (2026-11-22): notification listener (list/dismiss, media transport, DND status/change),
   contact lookup, confirmed calls, SMS/email compose, and maps. **Done and verified:** notification
   access, media read/control with no playback during tests, DND status, contact search, SMS/email
-  composers, maps, call confirmation Cancel path, and the ACCESS rows in Action settings. Calls and
+  composers, maps, call confirmation Cancel path, and the ACCESS rows in **Settings - Action
+  permissions**. Calls and
   DND use the app's own confirmation sheet; compose tools never send.
 - Capability matrix, limits, and safety classes: `docs/actions.md`.
 

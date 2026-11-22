@@ -44,5 +44,5 @@ instead of hanging or pretending.
 - Timers and alarms are owned by Jude (AlarmManager + notification), so they work in the background
   and can be listed and cancelled. Volume and device status read back state.
 - Action switches, a master switch, background bridge toggle, and an app blocklist live in
-  **More → Action settings**. They are enforced on the phone, not just described to the model.
+  **More → Settings → Action permissions**. They are enforced on the phone, not just described to the model.
 - Adding a capability is a schema entry plus an executor, not a new channel.

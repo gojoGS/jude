@@ -66,13 +66,17 @@ class SettingsViews(
     }
 
     /** Secondary body text for setup steps and section explanations. */
-    fun paragraph(text: String): TextView = TextView(activity).apply {
-        this.text = text
-        setTextColor(activity.getColor(R.color.text_secondary))
-        textSize = 12f
-        setPadding(0, dp(6), 0, 0)
-        setLineSpacing(dp(3).toFloat(), 1.15f)
-        typeface = activity.resources.getFont(R.font.poppins_regular)
+    fun paragraph(text: String): TextView {
+        val view = TextView(activity).apply {
+            this.text = text
+            setTextColor(activity.getColor(R.color.text_secondary))
+            textSize = 12f
+            setPadding(0, dp(6), 0, 0)
+            setLineSpacing(dp(3).toFloat(), 1.15f)
+            typeface = activity.resources.getFont(R.font.poppins_regular)
+        }
+        content.addView(view)
+        return view
     }
 
     fun switchRow(
