@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.widget.LinearLayout
@@ -16,6 +17,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Local conversation history. Rows are built in code so the screen keeps the settings grammar
@@ -24,6 +26,14 @@ import java.util.Locale
 class ConversationListActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityConversationListBinding
+
+    private val backend by lazy {
+        JudeBackend(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_TOKEN)
+    }
+
+    private var touchDownX = 0f
+    private var touchDownY = 0f
+    private var touchDownTime = 0L
 
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val dateFormat = SimpleDateFormat("MMM d", Locale.getDefault())
@@ -61,6 +71,48 @@ class ConversationListActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         render()
+        refreshTitles()
+    }
+
+    /** Newest OpenCode title wins; local first-message titles fill the gap until a session exists. */
+    private fun refreshTitles() {
+        if (BuildConfig.BACKEND_URL.isBlank() || BuildConfig.BACKEND_TOKEN.isBlank()) return
+        backend.sessionTitles { titles ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed || titles.isEmpty()) return@runOnUiThread
+                var changed = false
+                for ((id, title) in titles) {
+                    if (ConversationStore.updateTitle(this, id, title)) changed = true
+                }
+                if (changed) render()
+            }
+        }
+    }
+
+    /** The list lives one step left of the conversation: swiping left closes it. */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchDownX = ev.x
+                touchDownY = ev.y
+                touchDownTime = ev.eventTime
+            }
+            MotionEvent.ACTION_UP -> {
+                val width = binding.root.width
+                val dx = ev.x - touchDownX
+                val dy = ev.y - touchDownY
+                val duration = ev.eventTime - touchDownTime
+                if (width > 0 &&
+                    duration < SWIPE_MS &&
+                    dx <= -width * SWIPE_FRACTION &&
+                    abs(dx) > 1.6f * abs(dy)
+                ) {
+                    finish()
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun render() {
@@ -240,4 +292,9 @@ class ConversationListActivity : AppCompatActivity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val SWIPE_FRACTION = 0.22f
+        private const val SWIPE_MS = 700L
+    }
 }
