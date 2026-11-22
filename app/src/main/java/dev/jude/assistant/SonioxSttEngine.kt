@@ -51,6 +51,10 @@ class SonioxSttEngine(
     @Volatile
     private var running = false
 
+    /** True between the WebSocket handshake and close; audio can be flushed only then. */
+    @Volatile
+    private var socketOpen = false
+
     @Volatile
     private var finishing = false
 
@@ -92,6 +96,7 @@ class SonioxSttEngine(
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 EventLog.add("SonioxStt open code=${response.code}")
                 webSocket.send(config().toString())
+                socketOpen = true
                 listener.onOpen()
             }
 
@@ -128,8 +133,10 @@ class SonioxSttEngine(
             } catch (_: InterruptedException) {
                 return@thread
             }
-            // A new recording may have started while this timeout was sleeping.
+            // A new recording may have started while this timeout was sleeping, or the user may
+            // have cancelled the turn: in both cases there is nothing to deliver.
             if (finalizeSession != session) return@thread
+            if (!running) return@thread
             if (segmentDelivered) return@thread
             val text = finals.toString().trim()
             segmentDelivered = true
@@ -149,8 +156,12 @@ class SonioxSttEngine(
 
     fun isRunning(): Boolean = running
 
+    /** Audio can only be attached once the socket handshake completed. */
+    fun isOpen(): Boolean = socketOpen
+
     private fun close() {
         running = false
+        socketOpen = false
         val t = timeoutThread
         timeoutThread = null
         if (t != null && t != Thread.currentThread()) t.interrupt()
@@ -166,6 +177,7 @@ class SonioxSttEngine(
 
     private fun shutdownLocal() {
         running = false
+        socketOpen = false
     }
 
     private fun config(): JSONObject = JSONObject().apply {
@@ -196,6 +208,9 @@ class SonioxSttEngine(
     }
 
     private fun handleMessage(text: String) {
+        // Messages can still arrive after cancel()/close(): never turn a discarded recording into a
+        // delivered segment or an agent turn.
+        if (!running) return
         val json = runCatching { JSONObject(text) }.getOrNull() ?: return
         if (json.has("error_code")) {
             val msg = json.optString("error_message", "Soniox error ${json.optInt("error_code")}")
@@ -252,6 +267,7 @@ class SonioxSttEngine(
     }
 
     private fun deliverSegment() {
+        if (!running) return
         if (segmentDelivered) return
         val text = finals.toString().trim()
         if (text.isBlank()) return

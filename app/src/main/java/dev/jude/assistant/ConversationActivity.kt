@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
@@ -59,6 +60,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     private var listening = false
 
+    /** Capture is stopped, but the Soniox session stays open so resuming continues the turn. */
+    private var paused = false
+
     /** True once capture opened the gate for this turn (VAD or immediate when the gate is off). */
     private var speechStarted = false
 
@@ -91,7 +95,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private var keyFetching = false
     private var prefetchedKey: String? = null
 
-    private enum class UiState { IDLE, CONNECTING, LISTENING, THINKING, SPEAKING, ERROR }
+    private enum class UiState { IDLE, CONNECTING, LISTENING, PAUSED, THINKING, SPEAKING, ERROR }
 
     private var state = UiState.IDLE
     private var dots = 0
@@ -172,6 +176,17 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
         binding.orb.setOnClickListener { onOrbTap() }
         binding.stopVoice.setOnClickListener { stopEverything() }
+        binding.cancelTurn.setOnClickListener {
+            binding.cancelTurn.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            cancelVoiceTurn()
+        }
+        binding.pauseTurn.setOnClickListener {
+            binding.pauseTurn.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            togglePause()
+        }
+        binding.useText.setOnClickListener { editTranscriptAsText() }
+        binding.attachOrb.setOnClickListener { onAttachTap() }
+        binding.attachComposer.setOnClickListener { onAttachTap() }
         binding.burger.setOnClickListener { openConversationList() }
         binding.settings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -287,6 +302,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             if (animate) binding.orbRow.animate().alpha(1f).setDuration(MODE_FADE_MS).start()
             if (state == UiState.IDLE) binding.hint.text = "Tap to speak · swipe up to type"
         }
+        updateOrbControls()
     }
 
     private fun toggleMode(): Boolean {
@@ -427,8 +443,11 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                     when {
                         dictating -> attachVoice()
                         listening -> {
-                            setState(UiState.LISTENING)
-                            attachVoice()
+                            // A paused turn stays paused; resume attaches the fresh capture.
+                            if (!paused) {
+                                setState(UiState.LISTENING)
+                                attachVoice()
+                            }
                         }
                     }
                 }
@@ -439,6 +458,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                         finishDictation(text)
                         return@runOnUiThread
                     }
+                    paused = false
                     mainHandler.removeCallbacks(noSpeechTimeout)
                     speechStarted = false
                     voice?.stop()
@@ -451,6 +471,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 }
 
                 override fun onClosed() = runOnUiThread {
+                    paused = false
                     mainHandler.removeCallbacks(noSpeechTimeout)
                     speechStarted = false
                     voice?.stop()
@@ -469,6 +490,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 }
 
                 override fun onError(message: String) = runOnUiThread {
+                    paused = false
                     mainHandler.removeCallbacks(noSpeechTimeout)
                     speechStarted = false
                     voice?.stop()
@@ -496,6 +518,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         binding.orb.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
         hideKeyboard()
         when (state) {
+            UiState.PAUSED -> resumeListening()
             UiState.LISTENING -> stopListening()
             UiState.CONNECTING -> cancelVoiceTurn()
             UiState.THINKING, UiState.SPEAKING -> {
@@ -508,6 +531,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     /** Cancels a turn that has not reached the socket yet, including the waiting-for-speech state. */
     private fun cancelVoiceTurn() {
+        paused = false
         listening = false
         speechStarted = false
         mainHandler.removeCallbacks(noSpeechTimeout)
@@ -516,10 +540,91 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         stt?.cancel()
         updatePartial("")
         setState(UiState.IDLE)
+        EventLog.add("Voice turn discarded")
+    }
+
+    /** Stops the microphone but keeps the Soniox socket and its transcript alive. */
+    private fun pauseListening() {
+        if (!listening || paused) return
+        paused = true
+        mainHandler.removeCallbacks(noSpeechTimeout)
+        voice?.stop()
+        binding.orb.setLevel(0f)
+        setState(UiState.PAUSED)
+        EventLog.add("Listening paused")
+    }
+
+    private fun resumeListening() {
+        if (!listening || !paused) return
+        paused = false
+        if (speechStarted && stt?.isRunning() == true) {
+            // The socket exists: restart capture and keep feeding the same session.
+            if (voice?.start(gateOnSpeech = false) != true) {
+                showError("Microphone unavailable")
+                return
+            }
+            if (stt?.isOpen() == true) {
+                setState(UiState.LISTENING)
+                attachVoice()
+            } else {
+                setState(UiState.CONNECTING)
+            }
+            EventLog.add("Listening resumed, session kept")
+            return
+        }
+        // No session yet (paused during the VAD wait): start the turn over locally.
+        speechStarted = false
+        val gate = VoiceSettings.vadGate(this)
+        if (voice?.start(gateOnSpeech = gate) != true) {
+            showError("Microphone unavailable")
+            return
+        }
+        setState(UiState.CONNECTING)
+        if (gate) {
+            mainHandler.postDelayed(noSpeechTimeout, NO_SPEECH_TIMEOUT_MS)
+        } else {
+            onSpeechDetected()
+        }
+        EventLog.add("Listening resumed")
+    }
+
+    private fun togglePause() {
+        when (state) {
+            UiState.PAUSED -> resumeListening()
+            UiState.LISTENING, UiState.CONNECTING -> pauseListening()
+            else -> Unit
+        }
+    }
+
+    /** Stops the turn and drops the live transcript into the composer for editing. */
+    private fun editTranscriptAsText() {
+        val liveTurn = state == UiState.CONNECTING ||
+            state == UiState.LISTENING ||
+            state == UiState.PAUSED
+        if (!liveTurn) return
+        val transcript = binding.partial.text.toString().trim()
+        val existing = binding.input.text.toString()
+        cancelVoiceTurn()
+        applyMode(text = true, animate = true)
+        if (transcript.isNotEmpty()) {
+            val merged = when {
+                existing.isBlank() -> transcript
+                existing.last().isWhitespace() -> existing + transcript
+                else -> "$existing $transcript"
+            }
+            binding.input.setText(merged)
+            binding.input.setSelection(merged.length)
+        }
+        EventLog.add("Voice transcript moved to composer")
+    }
+
+    private fun onAttachTap() {
+        Toast.makeText(this, "Attachments are coming soon.", Toast.LENGTH_SHORT).show()
     }
 
     private fun startListening() {
         wantsDictation = false
+        paused = false
         hideKeyboard()
         // A voice turn always wins: drop dictation and keep whatever the composer already holds.
         cancelDictation()
@@ -565,7 +670,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             runOnUiThread {
                 if (!listening || !speechStarted) return@runOnUiThread
                 result.onSuccess { key ->
-                    setState(UiState.CONNECTING)
+                    // A paused turn must not be dragged back to Connecting by a late key fetch.
+                    if (!paused) setState(UiState.CONNECTING)
                     stt?.start(key, VoiceSettings.autoSend(this@ConversationActivity))
                 }.onFailure { e ->
                     listening = false
@@ -580,6 +686,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     private fun stopListening() {
         if (!listening) return
+        paused = false
         listening = false
         val hadSpeech = speechStarted
         speechStarted = false
@@ -1006,6 +1113,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     }
 
     private fun stopEverything(setIdle: Boolean = true) {
+        paused = false
         listening = false
         speechStarted = false
         mainHandler.removeCallbacks(noSpeechTimeout)
@@ -1071,14 +1179,12 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 binding.orb.mode = MicOrbView.Mode.IDLE
                 binding.hint.text = "Tap to speak · swipe up to type"
                 setPill(null)
-                binding.stopVoice.visibility = View.GONE
                 updatePartial("")
             }
             UiState.CONNECTING -> {
                 binding.orb.mode = MicOrbView.Mode.CONNECTING
                 binding.hint.text = "Tap to cancel"
                 setPill("Connecting")
-                binding.stopVoice.visibility = View.GONE
             }
             UiState.LISTENING -> {
                 binding.orb.mode = MicOrbView.Mode.LISTENING
@@ -1088,12 +1194,15 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                     "Tap to send"
                 }
                 setPill(null)
-                binding.stopVoice.visibility = View.GONE
+            }
+            UiState.PAUSED -> {
+                binding.orb.mode = MicOrbView.Mode.PAUSED
+                binding.hint.text = "Paused · tap orb to resume"
+                setPill(null)
             }
             UiState.THINKING -> {
                 binding.orb.mode = MicOrbView.Mode.THINKING
                 binding.hint.text = "Tap to interrupt"
-                binding.stopVoice.visibility = View.GONE
                 binding.statusText.text = "Thinking"
                 setPill("Thinking")
                 dots = 0
@@ -1103,20 +1212,45 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 binding.orb.mode = MicOrbView.Mode.SPEAKING
                 binding.hint.text = "Tap to interrupt"
                 setPill("Speaking")
-                binding.stopVoice.visibility = View.VISIBLE
             }
             UiState.ERROR -> {
                 binding.orb.mode = MicOrbView.Mode.IDLE
                 setPill(null)
-                binding.stopVoice.visibility = View.GONE
             }
         }
         binding.orb.contentDescription = when (newState) {
             UiState.LISTENING -> "Stop listening"
+            UiState.PAUSED -> "Resume listening"
             UiState.THINKING -> "Interrupt the assistant"
             UiState.SPEAKING -> "Talk to the assistant"
             else -> "Talk"
         }
+        updateOrbControls()
+    }
+
+    /**
+     * One action per orb slot: cancel/pause during a voice turn, stop during playback, and the
+     * attachment button only when the left slot is free.
+     */
+    private fun updateOrbControls() {
+        val voiceTurn = state == UiState.CONNECTING ||
+            state == UiState.LISTENING ||
+            state == UiState.PAUSED
+        binding.cancelTurn.visibility = if (voiceTurn) View.VISIBLE else View.GONE
+        binding.pauseTurn.visibility = if (voiceTurn) View.VISIBLE else View.GONE
+        binding.pauseTurn.setImageResource(
+            if (state == UiState.PAUSED) R.drawable.ic_play else R.drawable.ic_pause,
+        )
+        binding.pauseTurn.contentDescription =
+            if (state == UiState.PAUSED) "Resume listening" else "Pause listening"
+        binding.stopVoice.visibility = if (state == UiState.SPEAKING) View.VISIBLE else View.GONE
+        binding.attachOrb.visibility = if (voiceTurn || state == UiState.SPEAKING || textMode) {
+            View.GONE
+        } else {
+            View.VISIBLE
+        }
+        binding.useText.visibility = if (voiceTurn) View.VISIBLE else View.GONE
+        binding.orb.alpha = if (state == UiState.PAUSED) 0.55f else 1f
     }
 
     private fun setPill(text: String?) {
@@ -1133,6 +1267,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     }
 
     private fun showError(message: String) {
+        paused = false
         listening = false
         speechStarted = false
         mainHandler.removeCallbacks(noSpeechTimeout)
@@ -1148,7 +1283,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         binding.hint.setTextColor(getColor(R.color.danger))
         binding.hint.text = message
         setPill(null)
-        binding.stopVoice.visibility = View.GONE
+        updateOrbControls()
         EventLog.add(message)
     }
 
@@ -1251,6 +1386,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         mainHandler.removeCallbacks(noSpeechTimeout)
         if (listening) {
             val hadSpeech = speechStarted
+            paused = false
             listening = false
             speechStarted = false
             voice?.stop()
