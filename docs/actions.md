@@ -1,0 +1,261 @@
+# Android action surface (Phase 4 research)
+
+Status: Phase 4a implemented and verified on-device, 2026-11-21. Later phases are design only.
+
+Goal: let Jude do things on the phone — timers, alarms, volume, media, notifications, calls,
+messages, calendar — while the agent still runs in OpenCode on the laptop.
+
+## The core constraint
+
+The model and its tools execute on the laptop. Android APIs execute on the phone. There is no
+supported way to hand an Android API to a remote model, so an action bridge is unavoidable.
+
+```
+┌────────────┐   SSE /device/stream   ┌───────────────┐   MCP /mcp   ┌──────────────┐
+│ Jude app   │ ◄───────────────────── │ jude-backend  │ ◄─────────── │ OpenCode     │
+│ (phone)    │ ─────────────────────► │ (laptop)      │ ───────────► │ agent "jude" │
+└────────────┘   POST /device/result  └───────────────┘   tool call  └──────────────┘
+```
+
+The phone opens the connection outward, so no inbound port, no NAT traversal, no phone IP
+discovery, and the existing bearer token keeps working. SSE + POST avoids adding a WebSocket
+dependency to the backend.
+
+## What a normal app can actually do (no root)
+
+Three access tiers:
+
+1. **No permission** — plain intents and a few system APIs. Best UX: the system app owns the UI
+   and the state.
+2. **Runtime/special permission** — one-time grant, then workable.
+3. **User-enabled service access** — notification listener, accessibility, DND policy. Powerful
+   but hidden in Settings, and HyperOS adds extra friction.
+
+| Capability | Mechanism | Access | Limits / notes |
+| --- | --- | --- | --- |
+| Set timer | `AlarmClock.ACTION_SET_TIMER` (`EXTRA_LENGTH`, `EXTRA_MESSAGE`, `EXTRA_SKIP_UI`) | none | Clock app creates it. Jude cannot query or cancel timers reliably afterwards. |
+| Set alarm | `AlarmClock.ACTION_SET_ALARM` (hour, minute, days, label) | none | Same: delegated to Clock app, no read-back. |
+| Dismiss alarm/timer | `ACTION_DISMISS_ALARM` / `ACTION_DISMISS_TIMER` | none | Matching by label/search mode; only the Clock app knows the truth. |
+| Own reminders | `AlarmManager` + notification, or WorkManager | exact-alarm permission on 12+ | Only for things Jude itself owns; can be listed and cancelled. |
+| Torch | `CameraManager.setTorchMode` | none | Fails while another app holds the camera. Torch dies if Jude's process dies. |
+| Volume / ringer | `AudioManager.setStreamVolume` | none | Ringer changes can be blocked by DND policy on some OEM builds. |
+| Media transport (Spotify etc.) | `MediaSessionManager.getActiveSessions` + `MediaController` play/pause/next/seek | notification-listener access (or `MEDIA_CONTENT_CONTROL`, system only) | Controls whatever is playing; no search, no library access. Phase 3 Spotify SDK/Web API is still the right way to *start* specific music. |
+| Now playing | same media controller metadata | notification-listener access | Good verification path for "did it actually play". |
+| Read/dismiss notifications | `NotificationListenerService` | user enables listener | Full text of notifications; can dismiss; can reply via `RemoteInput` where the app supports it. Sensitive. |
+| Direct reply | notification listener + `RemoteInput.addResultsToIntent` | listener access | Works for WhatsApp/Telegram/SMS-style notifications; not every app exposes it. |
+| Do Not Disturb | `NotificationManager.setInterruptionFilter` | `ACCESS_NOTIFICATION_POLICY` (special access) | Also lets Jude read the current filter. |
+| Launch app | `PackageManager.getLaunchIntentForPackage` | `<queries>` or `QUERY_ALL_PACKAGES` | Android 11 package visibility: declare packages or the launcher intent shape. Sideloaded app can use the broad permission; Play would reject it. |
+| Open URL / web search | `ACTION_VIEW` / `ACTION_WEB_SEARCH` | none | Opens browser or Google app. |
+| Dial / call | `ACTION_DIAL` (no permission) vs `ACTION_CALL` (`CALL_PHONE`) | none / runtime | Prefer `ACTION_DIAL`: user presses call, no permission, no accidental calls. |
+| SMS compose | `ACTION_SENDTO smsto:` / `ACTION_SEND` | none | User presses send. Fully silent sending needs `SEND_SMS`. |
+| SMS send | `SmsManager` | `SEND_SMS` | Play-restricted for store apps; fine for personal sideload. Default-SMS role needed only to *read* messages. |
+| Email compose | `ACTION_SENDTO mailto:` | none | Prefer Gmail API (Phase 5) for reading/summarizing. |
+| Calendar event | `CalendarContract` insert | `WRITE_CALENDAR` | Or `ACTION_INSERT` to open the calendar UI pre-filled. Query needs `READ_CALENDAR`. |
+| Contacts lookup | `ContactsContract` query | `READ_CONTACTS` | Needed to resolve "call Mom" to a number. |
+| Maps / navigation | `geo:` URI, `google.navigation:q=` | none | Opens Maps; Jude cannot read the route. |
+| Share sheet | `ACTION_SEND` | none | Universal fallback for "send this to X". |
+| Settings panels | `Settings.Panel.ACTION_INTERNET_CONNECTIVITY`, `ACTION_WIFI`, `ACTION_BLUETOOTH`, `ACTION_VOLUME`, `ACTION_NFC` | none | Opens the panel; cannot toggle Wi-Fi/Bluetooth programmatically on API 29+. |
+| Battery / network / time / storage | `BatteryManager`, `ConnectivityManager`, `Calendar` | none | Cheap context for the agent. |
+| Screenshot / read screen | `AccessibilityService.takeScreenshot` (API 30+) or `MediaProjection` | accessibility / per-session consent | Accessibility on a sideloaded Android 13+ app needs "Allow restricted settings". |
+| Tap/type in other apps | `AccessibilityService` gestures | accessibility | Last resort; fragile, invasive, breaks with app updates. |
+| Clipboard | `ClipboardManager` | none to write; read only while focused/default IME | Avoid as an action target. |
+| Wi-Fi / Bluetooth / airplane toggle | — | — | Blocked for normal apps. Open the Settings panel instead. |
+| Read other apps' data, force-stop, silent install, unlock | — | — | Root/system only. Out of scope. |
+
+Key asymmetry: **intent-based actions are fire-and-forget**. The Clock app will not tell Jude
+whether the timer was created. Either accept "I asked the Clock app to set it", or own the state
+(e.g. Jude's own reminder store) so results can be verified. State verification matters more than
+the action itself for trust.
+
+## Proposed bridge
+
+### Backend
+
+- `GET /device/stream` (SSE, bearer auth): pushes `{type:"call", callId, tool, args}` to the
+  connected phone; heartbeats every 20 s.
+- `POST /device/result` (bearer): phone posts `{callId, ok, message, data}`.
+- Pending calls map with an 8 s timeout; if no phone is connected the MCP tool returns
+  `phone not connected` immediately.
+- One MCP server at `/mcp` (Streamable HTTP, loopback only) exposing the `phone_*` tools. The MCP
+  endpoint is unauthenticated because it binds `127.0.0.1` and OpenCode runs beside it; the
+  LAN/Tailscale surface (`/device/*`, `/chat`, `/soniox/key`) stays bearer-protected.
+  OpenCode config gets one remote MCP entry pointing at it; `codemode` can stay on.
+
+### Agent permissions
+
+Keep the deny-all base rule and add only:
+
+```jsonc
+{ "action": "phone_*", "resource": "*", "effect": "allow" }
+```
+
+No filesystem, shell, web, or subagent access. The persona prompt gains one sentence: actions
+are real, confirm what happened, never claim success you did not get back from a tool.
+
+### Phone
+
+- `DeviceActions`: tool name → executor. Non-UI actions run in the bridge service; UI intents (open
+  app, open URL) require a visible activity and fail with a clear message otherwise. Inputs are
+  validated again here, not only in the model-facing schema.
+- `DeviceBridgeService`: a `specialUse` foreground service that owns the SSE connection. It starts
+  from the conversation screen, survives screen-off/backgrounding, restarts with `START_STICKY`,
+  and is restarted by `BootReceiver` when background actions are enabled.
+- `DeviceActionClient`: connects, executes calls, posts results, reconnects with 1 s → 30 s
+  backoff; pending calls fail if the stream drops.
+- Actions append an `EventLog` entry ("Action set_volume: ok - ..."). A visible transcript meta
+  line ("Timer set · 10:00") is a later UI task.
+- Still to add: permission/access state per capability (`CapabilityStore`), so the agent can say
+  what to grant instead of hitting a generic failure.
+
+### Safety classes
+
+| Class | Examples | Policy |
+| --- | --- | --- |
+| Observe | device status, now playing, notifications, calendar query | execute immediately |
+| Act | timer, alarm, torch, volume, media transport, open app/URL | execute, then confirm in speech |
+| Commit / communicate | call, SMS send, calendar write, DND, dismiss notifications | open the system UI, or require an in-app confirmation chip; never silent |
+
+Rule of thumb: if undo is impossible or another person sees it, the user must press something.
+
+## First tool surface
+
+Ship a narrow set, all verifiable or harmless:
+
+| Tool | Args | Class |
+| --- | --- | --- |
+| `set_timer` | `seconds`, `label?` | act |
+| `set_alarm` | `hour`, `minute`, `label?`, `days?` | act |
+| `control_torch` | `on` | act |
+| `set_volume` | `stream` (`media`/`ring`/`alarm`/`notification`), `percent` | act |
+| `open_app` | `name` | act |
+| `open_url` | `url` | act |
+| `device_status` | — | observe |
+| `list_reminders` | — | observe |
+| `cancel_reminder` | `id` | act |
+
+Then: `media_control`, `now_playing`, `read_notifications`, `dismiss_notification`, `set_dnd`,
+`create_event`, `find_contact`, `call_contact`, `compose_message`, `navigate_to`.
+
+`device_status` is deliberately first: it doubles as a bridge health check and gives the model
+grounding ("it's 22:40, battery 34%, media paused").
+
+## Phasing
+
+- **4a — zero-permission tools — done (2026-11-21).** Timer, alarm, torch, volume, open app/URL,
+  device status. Proves the MCP ↔ phone bridge end to end without a single new permission.
+- **4b — notification listener.** Media transport, now playing, notification read/dismiss/reply,
+  DND policy. One Settings trip unlocks the most assistant-like behavior.
+- **4c — runtime permissions, lazily.** Contacts, calendar, dial/call, SMS compose. Ask only on
+  first use, with a spoken reason.
+- **4d — accessibility (only if needed).** Screen reading and UI automation behind an explicit
+  opt-in and a big warning. Fragile and the most invasive capability in the list.
+
+## Android 15 / HyperOS gotchas
+
+- Background activity launch is restricted: torch, volume, status, and Jude-owned reminders work
+  with the screen off; `open_app` and `open_url` return a clear error unless an activity is visible.
+- The action bridge runs as a `specialUse` foreground service. `dataSync` would be capped at six
+  hours, and `microphone` cannot start from `BOOT_COMPLETED`.
+- Package visibility hides other apps until declared in `<queries>`; "open Spotify" needs either
+  explicit package entries or `QUERY_ALL_PACKAGES`.
+- Reminders use `USE_EXACT_ALARM` for precise timing, fall back to an inexact alarm if Android
+  refuses, and re-arm after boot. Missed one-shots fire shortly after boot.
+- Sideloaded apps need "Allow restricted settings" before enabling accessibility on Android 13+.
+- HyperOS may block the boot receiver or background start; allow autostart for Jude if actions are
+  expected directly after a reboot.
+- Play Store policy is irrelevant for this personal sideload, which is why SMS/accessibility are
+  even on the table. If Jude is ever distributed, 4c/4d would need rethinking.
+
+## Phase 4a implemented
+
+| Piece | Where |
+| --- | --- |
+| MCP Streamable HTTP server | `server/mcp.mjs` (`initialize`, `tools/list`, `tools/call`, `ping`, notifications) |
+| Tool catalog / schemas | `server/phone-tools.mjs` |
+| Device SSE + result correlation, 8 s timeout | `server/jude-backend.mjs` (`/device/stream`, `/device/result`) |
+| Agent wiring | `server/workspace/opencode.json` (remote MCP `phone`; deny-all plus `phone_*` and Google read allowlists; pinned model) |
+| Phone bridge | `app/.../DeviceActionClient.kt` |
+| Foreground lifecycle | `app/.../DeviceBridgeService.kt`, `BootReceiver.kt` |
+| Executors + capability checks | `app/.../DeviceActions.kt`, `ActionSettings.kt` |
+| Reminders | `Reminder.kt`, `ReminderScheduler.kt`, `ReminderReceiver.kt` |
+| Settings UI | `ActionSettingsActivity.kt`, `activity_action_settings.xml` |
+
+Verified on the Redmi 12 over LAN:
+
+- Direct MCP `initialize` → server info `jude-phone`; `tools/list` returns all nine tools.
+- `device_status` returns time, battery, charging, Wi-Fi, volumes, ringer mode, DND access,
+  screen state, action/background switches, reminder count.
+- `set_volume` media 20% then 53%: both read back exact and `verified:true`.
+- `control_torch` on/off: accepted, no camera error.
+- `open_app` "Clock": resolved to `com.android.deskclock` and launched.
+- `set_timer` 600 s → `list_reminders` → `cancel_reminder`: exact alarm scheduled, listed, removed.
+- `set_alarm` 23:59 Mon/Wed → listed with the next occurrence → cancelled.
+- **Screen off:** service stayed connected, `device_status` reported `screenOn:false`, and
+  `control_torch` still worked. This was the main lifecycle gap.
+- Capability enforcement: disabling `control_torch` and blocking Clock in shared preferences made
+  both tools return "turned off"/"blocked" errors while `device_status` kept working.
+- Agent path: a `/chat` turn called a phone tool, got the error result, and reported it instead of
+  pretending.
+- **Action settings UI:** opened via **More → Action settings** on the device (1080×2400
+  screenshot). All master/tool/background switches render, the list scrolls through reminders and
+  the app blocklist, and the blocked-apps dialog lists installed packages without crashing.
+- **Reminder fire:** a one-shot timer fired, posted its notification, and removed itself from the
+  store. The test muted notification audio and set alarm volume to 0, but Android clamps alarm
+  volume at 20%, so one short low-volume chirp may have played. Volumes were restored.
+- **Real reboot:** scheduled a daily 06:00 repeating alarm, ran `adb reboot`. The device stream
+  dropped 15 s after the command and reconnected 109 s later without opening the app. The bridge
+  foreground service restarted, the alarm was still in the store with its next occurrence, and
+  `cancel_reminder` removed it. This closes the boot-receiver and background-restart gap.
+
+Not exercised: notification appearance without adb (`uiautomator`/screenshot after the reboot was
+not possible because Android disables Wireless debugging on boot), and missed one-shots firing
+after a long power-off.
+
+## Google Workspace (read-only)
+
+Jude reuses the user's existing `google-workspace` MCP server from the global OpenCode config
+(`uvx workspace-mcp`, OAuth credentials already present). No Google credentials or SDKs enter the
+Android app; the agent runs on the laptop and the phone only receives spoken summaries.
+
+- `server/workspace/opencode.json` allows `google-workspace_*` and then denies writes:
+  `send_gmail_message`, `manage_*`, `create_*`, `modify_*`, `import_*`, and
+  `get_drive_file_download_url`. Permission rules are enforced by OpenCode, so an over-eager model
+  cannot send mail or change an event.
+- The `jude` agent uses `opencode-go/deepseek-v4.1-flash`. The previous default (a small "mini"
+  model) fell into a degenerate loop, repeatedly calling `get_events` with `page_token:"ignored"`
+  and no `time_min`, then hitting the step limit. DeepSeek 4.1 Flash selects each tool once with
+  valid arguments and can chain two phone actions in one turn.
+- `server/jude-backend.mjs` waits for MCP catalogs (`/api/mcp`: `phone` required,
+  `google-workspace` optional) before the first prompt. If Google is configured but slow, the turn
+  waits up to 45 s; if it is not configured, phone-only use starts after 5 s. Without that gate the
+  first turn after a cold start had no Google tools and answered "calendar access isn't available".
+  `/health` exposes the state as `tools`.
+- The system prompt tells the model not to load skills, to call `get_events` once with
+  `calendar_id`, `time_min`, `time_max`, and `max_results`, and never to send `page_token`. In
+  practice it calls `device_status` first to get the phone's local date, then queries the right UTC
+  range.
+
+Verified through `/chat` on 2026-11-21:
+
+- "What is on my calendar tomorrow?" → `google-workspace_get_events` completed with
+  `2026-11-21T23:00Z`–`2026-11-22T23:00Z`, one-sentence answer, no events.
+- "Do I have a contact named Bartha?" → `google-workspace_search_contacts` completed, answer "No".
+- Cold start before the fix: no tool calls, "calendar access isn't available". After the readiness
+  gate: tools ready in ~15 s, both queries worked. A turn issued during startup waits instead of
+  failing.
+- Write tools were not exercised live; they are blocked by permission rules.
+
+Limitation: this depends on the laptop's global OpenCode config. If the `google-workspace` server is
+removed or unauthenticated, Jude still starts after the 15 s grace and simply lacks Google tools.
+
+## Next
+
+- 4b: notification listener (media transport, notifications, DND).
+- Google Workspace writes, if wanted: send mail, create/update events, create Docs. Start with a
+  small named allowlist and a spoken confirmation before sending or changing anything.
+- Add `CapabilityStore` for Android permission/access state (not the same as the action switches).
+- Add action meta lines in the transcript and an execution history.
+- Multi-client MCP tokens are deferred: there is exactly one agent/client (OpenCode `jude`), so a
+  per-agent token would not separate anything yet. If a second client or remote MCP access is added,
+  mint one token per client and require it on `/mcp`.
+- Consider batching several actions per turn; `steps: 6` already allows it.

@@ -1,0 +1,664 @@
+#!/usr/bin/env node
+/**
+ * Jude backend: OpenCode bridge + Soniox temporary key minter.
+ *
+ * Runs on the laptop, reachable over Tailscale only. The phone never holds the long-lived Soniox
+ * key and never sees the OpenCode server password.
+ *
+ *   phone ──HTTP(+bearer)──> jude-backend ──HTTP(basic)──> opencode serve (child, loopback)
+ *                            └──HTTP(bearer)──> api.soniox.com (temporary keys)
+ *
+ * Endpoints (bearer token except GET /health):
+ *   GET  /health
+ *   POST /soniox/key   { usageType: "stt" | "tts", clientRef? } -> { apiKey, expiresAt }
+ *   POST /chat         { conversationId?, text } -> text/event-stream {type:start|delta|done|error|cancelled}
+ *   POST /chat/cancel  { conversationId? }
+ *   POST /conversation/reset { conversationId? }
+ *   GET  /device/stream  phone opens this SSE channel; receives {type:"call",...}
+ *   POST /device/result  phone returns {callId, ok, message, data}
+ *   POST /mcp             MCP Streamable HTTP (loopback only) -> phone_* tools for OpenCode
+ *
+ * Config: server/config.json (git-ignored); see config.example.json.
+ */
+import { createServer } from 'node:http'
+import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { PHONE_TOOLS } from './phone-tools.mjs'
+import { handleMcpMessage } from './mcp.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const configPath = join(here, 'config.json')
+const statePath = join(here, 'state.json')
+
+if (!existsSync(configPath)) {
+  console.error(`missing ${configPath}; copy config.example.json and fill it in`)
+  process.exit(1)
+}
+
+const config = JSON.parse(readFileSync(configPath, 'utf8'))
+const PORT = Number(config.port ?? 8787)
+const BIND = config.bind ?? '127.0.0.1'
+const TOKEN = String(config.token ?? '')
+const WORKSPACE = config.workspace ?? process.cwd()
+const OC_PORT = Number(config.opencodePort ?? 4097)
+const OC_BASE = `http://127.0.0.1:${OC_PORT}`
+const MCP_PORT = Number(config.mcpPort ?? 8788)
+
+if (!TOKEN) {
+  console.error('config.token is required (shared secret the phone sends)')
+  process.exit(1)
+}
+
+const state = existsSync(statePath)
+  ? JSON.parse(readFileSync(statePath, 'utf8'))
+  : { conversations: {} }
+
+function saveState() {
+  writeFileSync(statePath, JSON.stringify(state, null, 2))
+}
+
+function log(...args) {
+  console.log(new Date().toISOString(), ...args)
+}
+
+// ---------------------------------------------------------------- Soniox key
+
+function longLivedSonioxKey() {
+  if (process.env.SONIOX_API_KEY) return process.env.SONIOX_API_KEY.trim()
+  const file = config.localProperties ?? join(here, '..', 'local.properties')
+  if (!existsSync(file)) return null
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*soniox\.apiKey\s*=\s*(.+)$/)
+    if (m) return m[1].trim()
+  }
+  return null
+}
+
+async function mintSonioxKey(usageType, clientRef) {
+  const key = longLivedSonioxKey()
+  if (!key) throw new Error('no long-lived Soniox key configured (SONIOX_API_KEY or local.properties)')
+  const usage = usageType === 'tts' ? 'tts_rt' : 'transcribe_websocket'
+  const body = {
+    usage_type: usage,
+    expires_in_seconds: 60,
+    single_use: true,
+    max_session_duration_seconds: usage === 'tts_rt' ? 300 : 300,
+  }
+  if (clientRef) body.client_reference_id = String(clientRef).slice(0, 200)
+  const res = await fetch('https://api.soniox.com/v1/auth/temporary-api-key', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const text = await res.text()
+  if (!res.ok) throw new Error(`Soniox ${res.status}: ${text.slice(0, 300)}`)
+  const json = JSON.parse(text)
+  return { apiKey: json.api_key, expiresAt: json.expires_at, usageType: usage }
+}
+
+// ------------------------------------------------------------ device channel
+
+/**
+ * One phone connection. SSE carries backend -> phone calls; the phone answers with
+ * POST /device/result. Nothing listens on the phone, so this survives NAT and mobile data.
+ */
+let device = null
+const pendingCalls = new Map()
+const CALL_TIMEOUT_MS = 8000
+
+function failPendingCalls(reason) {
+  for (const [callId, pending] of pendingCalls) {
+    clearTimeout(pending.timer)
+    pendingCalls.delete(callId)
+    pending.resolve({ ok: false, message: reason })
+  }
+}
+
+function openDeviceStream(req, res) {
+  if (device) {
+    log('replacing previous device stream')
+    try { device.res.end() } catch { /* ignore */ }
+    failPendingCalls('phone reconnected before answering')
+    device = null
+  }
+
+  res.writeHead(200, {
+    'content-type': 'text/event-stream',
+    'cache-control': 'no-cache',
+    connection: 'keep-alive',
+    'x-accel-buffering': 'no',
+  })
+  res.write(': connected\n\n')
+
+  const entry = { res, since: new Date().toISOString() }
+  device = entry
+  const send = (payload) => {
+    if (device !== entry) return false
+    try {
+      res.write(`data: ${JSON.stringify(payload)}\n\n`)
+      return true
+    } catch {
+      return false
+    }
+  }
+  send({ type: 'hello', server: 'jude-backend' })
+
+  const heartbeat = setInterval(() => {
+    if (device !== entry) return
+    try { res.write(': ping\n\n') } catch { /* close handler cleans up */ }
+  }, 20000)
+
+  res.on('close', () => {
+    clearInterval(heartbeat)
+    if (device === entry) device = null
+    log('device disconnected')
+    failPendingCalls('phone disconnected before answering')
+  })
+  log('device connected')
+}
+
+function callDeviceTool(tool, args) {
+  return new Promise((resolve) => {
+    if (!device) {
+      log(`device call ${tool}: phone not connected`)
+      return resolve({
+        ok: false,
+        message: 'Phone not connected. Open the Jude app on the phone and keep it in the foreground.',
+      })
+    }
+    log(`device call ${tool}`)
+    const callId = randomUUID()
+    const timer = setTimeout(() => {
+      pendingCalls.delete(callId)
+      resolve({ ok: false, message: `Phone did not answer ${tool} within ${CALL_TIMEOUT_MS / 1000} seconds.` })
+    }, CALL_TIMEOUT_MS)
+    pendingCalls.set(callId, { resolve, timer, tool })
+
+    let sent = false
+    try {
+      sent = device.res.write(
+        `data: ${JSON.stringify({ type: 'call', callId, tool, args })}\n\n`,
+      )
+    } catch {
+      sent = false
+    }
+    if (!sent) {
+      clearTimeout(timer)
+      pendingCalls.delete(callId)
+      resolve({ ok: false, message: 'Phone connection is not writable.' })
+    }
+  })
+}
+
+function finishDeviceCall(body) {
+  const callId = String(body.callId ?? '')
+  const pending = pendingCalls.get(callId)
+  if (!pending) return false
+  clearTimeout(pending.timer)
+  pendingCalls.delete(callId)
+  pending.resolve({
+    ok: body.ok === true,
+    message: String(body.message ?? ''),
+    data: body.data,
+  })
+  return true
+}
+
+// ---------------------------------------------------------- OpenCode server
+
+let ocPassword = null
+let ocChild = null
+let stopping = false
+let toolsReady = false
+
+function startOpencode() {
+  if (stopping) return
+  log(`starting opencode serve on 127.0.0.1:${OC_PORT} (cwd=${WORKSPACE})`)
+  // Pin the password instead of scraping it from stdout: newer builds omit the line in some
+  // modes, and a missing password makes every API call look like a dead server.
+  const password = randomUUID()
+  const child = spawn(
+    config.opencodeCommand ?? 'opencode',
+    ['serve', '--hostname', '127.0.0.1', '--port', String(OC_PORT)],
+    {
+      cwd: WORKSPACE,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, OPENCODE_PASSWORD: password, OPENCODE_SERVER_PASSWORD: password },
+    },
+  )
+  ocPassword = password
+  ocChild = child
+  connectEvents()
+  void waitForTools()
+  const onData = (buf) => {
+    const text = buf.toString()
+    for (const line of text.split(/\r?\n/)) {
+      if (line.trim()) log('[opencode]', line.trim())
+      const m = line.match(/server password (\S+)/)
+      // Older builds print a generated password; prefer it if it differs.
+      if (m) ocPassword = m[1]
+    }
+  }
+  child.stdout.on('data', onData)
+  child.stderr.on('data', onData)
+  child.on('exit', (code) => {
+    log(`opencode exited code=${code}`)
+    ocPassword = null
+    ocChild = null
+    toolsReady = false
+    if (!stopping) setTimeout(startOpencode, 2000)
+  })
+}
+
+function ocAuth() {
+  return 'Basic ' + Buffer.from(`opencode:${ocPassword}`).toString('base64')
+}
+
+async function oc(method, path, body) {
+  if (!ocPassword) throw new Error('OpenCode server not ready')
+  const res = await fetch(`${OC_BASE}${path}`, {
+    method,
+    headers: { authorization: ocAuth(), 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const text = await res.text()
+  let json = null
+  try { json = text ? JSON.parse(text) : null } catch { /* keep text */ }
+  return { ok: res.ok, status: res.status, json, text }
+}
+
+// The first prompt after a restart can land before MCP catalogs are loaded; the model then
+// sees no phone or Google tools and answers "not available". Wait for the servers the agent
+// needs instead of racing them.
+const REQUIRED_MCP = ['phone']
+const OPTIONAL_MCP = ['google-workspace']
+const OPTIONAL_MCP_GRACE_MS = 5000
+
+async function waitForTools(timeoutMs = 45000) {
+  if (toolsReady) return true
+  const started = Date.now()
+  const deadline = started + timeoutMs
+  while (Date.now() < deadline) {
+    if (!ocPassword) {
+      await new Promise((r) => setTimeout(r, 500))
+      continue
+    }
+    try {
+      const res = await oc('GET', '/api/mcp')
+      const servers = res.json?.data ?? []
+      const byName = new Map(servers.map((s) => [s.name, s]))
+      const requiredUp = REQUIRED_MCP.every(
+        (name) => byName.get(name)?.status?.status === 'connected',
+      )
+      if (requiredUp) {
+        const configured = OPTIONAL_MCP.filter((name) => byName.has(name))
+        const optionalUp = configured.every(
+          (name) => byName.get(name)?.status?.status === 'connected',
+        )
+        if (optionalUp) {
+          toolsReady = true
+          log(`MCP tools ready: ${[...REQUIRED_MCP, ...configured].join(', ')}`)
+          return true
+        }
+        // An optional server that is present but still connecting gets the full timeout;
+        // one that is not configured at all must not delay phone-only use.
+        if (configured.length === 0 && Date.now() - started >= OPTIONAL_MCP_GRACE_MS) {
+          toolsReady = true
+          log(`MCP tools ready: ${REQUIRED_MCP.join(', ')} (optional servers not configured)`)
+          return true
+        }
+      }
+    } catch {
+      // server may still be starting
+    }
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  if (!toolsReady) {
+    try {
+      const res = await oc('GET', '/api/mcp')
+      const servers = res.json?.data ?? []
+      const phoneUp = servers.find((s) => s.name === 'phone')?.status?.status === 'connected'
+      if (phoneUp) {
+        toolsReady = true
+        log('MCP phone tools ready; optional servers did not connect in time')
+        return true
+      }
+    } catch {
+      // fall through
+    }
+  }
+  log(`MCP tools not ready after ${timeoutMs}ms`)
+  return false
+}
+
+// ------------------------------------------------------------------- events
+
+let eventsConnected = false
+const activeTurns = new Map() // conversationId -> turn
+
+function sendSse(turn, payload) {
+  if (turn.closed) return
+  turn.res.write(`data: ${JSON.stringify(payload)}\n\n`)
+}
+
+function finishTurn(turn, payload) {
+  if (turn.closed) return
+  sendSse(turn, payload)
+  turn.closed = true
+  turn.res.end()
+  activeTurns.delete(turn.conversationId)
+  log(`turn done conversation=${turn.conversationId} session=${turn.sessionID} chars=${turn.text.length}`)
+}
+
+function onEvent(event) {
+  const data = event.data ?? {}
+  const sessionID = data.sessionID
+  if (!sessionID) return
+  for (const turn of activeTurns.values()) {
+    if (turn.sessionID !== sessionID || turn.closed) continue
+    switch (event.type) {
+      case 'session.text.delta':
+        if (typeof data.delta === 'string' && data.delta.length) {
+          turn.text += data.delta
+          sendSse(turn, { type: 'delta', text: data.delta })
+        }
+        break
+      case 'session.execution.succeeded':
+        finishTurn(turn, { type: 'done', text: turn.text })
+        break
+      case 'session.execution.failed':
+        finishTurn(turn, {
+          type: 'error',
+          message: data.error?.message ?? 'agent execution failed',
+          text: turn.text,
+        })
+        break
+      case 'session.execution.interrupted':
+        finishTurn(turn, { type: 'cancelled', text: turn.text })
+        break
+      default:
+        break
+    }
+  }
+}
+
+async function connectEvents() {
+  if (stopping) return
+  try {
+    const res = await fetch(`${OC_BASE}/api/event`, { headers: { authorization: ocAuth() } })
+    if (!res.ok) throw new Error(`event stream HTTP ${res.status}`)
+    eventsConnected = true
+    log('event stream connected')
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let idx
+      while ((idx = buffer.indexOf('\n\n')) >= 0) {
+        const frame = buffer.slice(0, idx)
+        buffer = buffer.slice(idx + 2)
+        const dataLines = frame
+          .split(/\r?\n/)
+          .filter((l) => l.startsWith('data:'))
+          .map((l) => l.slice(5).trimStart())
+        if (!dataLines.length) continue
+        try {
+          const event = JSON.parse(dataLines.join('\n'))
+          if (event && event.type) onEvent(event)
+        } catch {
+          // ignore malformed frames
+        }
+      }
+    }
+    throw new Error('event stream ended')
+  } catch (err) {
+    eventsConnected = false
+    if (!stopping) {
+      log(`event stream error: ${err.message}; reconnecting in 2s`)
+      setTimeout(connectEvents, 2000)
+    }
+  }
+}
+
+// ---------------------------------------------------------------- sessions
+
+const sessionLocks = new Map()
+
+async function ensureSession(conversationId) {
+  const existing = state.conversations[conversationId]?.sessionID
+  if (existing) return existing
+  if (sessionLocks.has(conversationId)) return sessionLocks.get(conversationId)
+
+  const pending = (async () => {
+    const res = await oc('POST', '/api/session', {
+      location: { directory: WORKSPACE },
+      agent: config.agent ?? 'jude',
+      title: `Jude voice (${conversationId})`,
+    })
+    if (!res.ok || !res.json?.data?.id) {
+      throw new Error(`session create failed: ${res.status} ${res.text.slice(0, 200)}`)
+    }
+    const sessionID = res.json.data.id
+    state.conversations[conversationId] = { sessionID, created: new Date().toISOString() }
+    saveState()
+    log(`created session ${sessionID} for conversation=${conversationId}`)
+    return sessionID
+  })()
+  sessionLocks.set(conversationId, pending)
+  try {
+    return await pending
+  } finally {
+    sessionLocks.delete(conversationId)
+  }
+}
+
+// ------------------------------------------------------------------- HTTP
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let body = ''
+    req.on('data', (chunk) => {
+      body += chunk
+      if (body.length > 1_000_000) {
+        reject(new Error('body too large'))
+        req.destroy()
+      }
+    })
+    req.on('end', () => {
+      if (!body) return resolve({})
+      try { resolve(JSON.parse(body)) } catch (err) { reject(err) }
+    })
+    req.on('error', reject)
+  })
+}
+
+function json(res, status, payload) {
+  const text = JSON.stringify(payload)
+  res.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(text) })
+  res.end(text)
+}
+
+function authorized(req) {
+  const header = req.headers.authorization ?? ''
+  return header === `Bearer ${TOKEN}`
+}
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`)
+  try {
+    if (req.method === 'GET' && url.pathname === '/health') {
+      return json(res, 200, {
+        ok: true,
+        opencode: Boolean(ocPassword),
+        tools: toolsReady,
+        events: eventsConnected,
+        phone: Boolean(device),
+        pendingCalls: pendingCalls.size,
+        conversations: Object.keys(state.conversations).length,
+      })
+    }
+
+    if (!authorized(req)) return json(res, 401, { error: 'unauthorized' })
+
+    if (req.method === 'GET' && url.pathname === '/device/stream') {
+      return openDeviceStream(req, res)
+    }
+
+    if (req.method === 'POST' && url.pathname === '/device/result') {
+      const body = await readJson(req)
+      const matched = finishDeviceCall(body)
+      return json(res, matched ? 200 : 404, matched ? { ok: true } : { error: 'unknown callId' })
+    }
+
+    if (req.method === 'POST' && url.pathname === '/soniox/key') {
+      const body = await readJson(req)
+      const minted = await mintSonioxKey(body.usageType, body.clientRef)
+      return json(res, 200, minted)
+    }
+
+    if (req.method === 'POST' && url.pathname === '/chat') {
+      const body = await readJson(req)
+      const conversationId = String(body.conversationId ?? 'default')
+      const text = String(body.text ?? '').trim()
+      if (!text) return json(res, 400, { error: 'text required' })
+      if (activeTurns.has(conversationId)) return json(res, 409, { error: 'turn already running' })
+
+      if (!(await waitForTools())) {
+        return json(res, 503, { error: 'assistant tools are still starting' })
+      }
+
+      const sessionID = await ensureSession(conversationId)
+      res.writeHead(200, {
+        'content-type': 'text/event-stream',
+        'cache-control': 'no-cache',
+        connection: 'keep-alive',
+      })
+      res.write(': connected\n\n')
+      const turn = { conversationId, sessionID, res, text: '', closed: false }
+      activeTurns.set(conversationId, turn)
+      sendSse(turn, { type: 'start', sessionID })
+
+      const prompt = await oc('POST', `/api/session/${sessionID}/prompt`, { text })
+      if (!prompt.ok) {
+        finishTurn(turn, {
+          type: 'error',
+          message: `prompt rejected: ${prompt.status} ${prompt.text.slice(0, 200)}`,
+        })
+      }
+      return
+    }
+
+    if (req.method === 'POST' && url.pathname === '/chat/cancel') {
+      const body = await readJson(req)
+      const conversationId = String(body.conversationId ?? 'default')
+      const turn = activeTurns.get(conversationId)
+      if (!turn) return json(res, 404, { error: 'no active turn' })
+      await oc('POST', `/api/session/${turn.sessionID}/interrupt`, {})
+      finishTurn(turn, { type: 'cancelled', text: turn.text })
+      return json(res, 200, { ok: true })
+    }
+
+    if (req.method === 'POST' && url.pathname === '/conversation/reset') {
+      const body = await readJson(req)
+      const conversationId = String(body.conversationId ?? 'default')
+      delete state.conversations[conversationId]
+      saveState()
+      return json(res, 200, { ok: true })
+    }
+
+    return json(res, 404, { error: 'not found' })
+  } catch (err) {
+    log(`request error: ${err.stack ?? err.message}`)
+    if (!res.headersSent) json(res, 500, { error: err.message })
+    else res.end()
+  }
+})
+
+// MCP endpoint is loopback-only: OpenCode runs beside this process, the phone never calls it.
+const mcpServer = createServer(async (req, res) => {
+  try {
+    // Loopback-only by design; reject browser origins and non-loopback Host headers so a web page
+    // cannot drive phone actions through CSRF or DNS rebinding.
+    if (req.headers.origin) return json(res, 403, { error: 'browser origins are not allowed' })
+    const host = String(req.headers.host ?? '')
+    if (host && !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) {
+      return json(res, 403, { error: 'loopback only' })
+    }
+    if (req.method === 'GET') {
+      res.writeHead(405, { allow: 'POST' })
+      return res.end()
+    }
+    if (req.method === 'DELETE') {
+      res.writeHead(200)
+      return res.end()
+    }
+    if (req.method !== 'POST') {
+      res.writeHead(405, { allow: 'POST' })
+      return res.end()
+    }
+    if (!String(req.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) {
+      return json(res, 415, { error: 'application/json required' })
+    }
+    let message
+    try {
+      message = await readJson(req)
+    } catch (err) {
+      return json(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: err.message } })
+    }
+    const outcome = await handleMcpMessage(message, {
+      tools: PHONE_TOOLS,
+      callTool: callDeviceTool,
+      serverInfo: { name: 'jude-phone', version: '0.1.0' },
+    })
+    if (outcome.status === 202) {
+      res.writeHead(202)
+      return res.end()
+    }
+    return json(res, outcome.status, outcome.body)
+  } catch (err) {
+    log(`mcp error: ${err.stack ?? err.message}`)
+    if (!res.headersSent) json(res, 500, { error: err.message })
+    else res.end()
+  }
+})
+
+server.listen(PORT, BIND, () => {
+  log(`jude-backend listening on http://${BIND}:${PORT}`)
+  log(`workspace=${WORKSPACE}`)
+})
+
+mcpServer.on('error', (err) => log(`MCP server error: ${err.message}`))
+
+mcpServer.listen(MCP_PORT, '127.0.0.1', () => {
+  log(`MCP phone tools on http://127.0.0.1:${MCP_PORT}/mcp (${PHONE_TOOLS.length} tools)`)
+})
+
+startOpencode()
+
+function shutdown() {
+  stopping = true
+  log('shutting down')
+  for (const turn of activeTurns.values()) {
+    try { finishTurn(turn, { type: 'error', message: 'backend shutting down' }) } catch { /* ignore */ }
+  }
+  server.close()
+  mcpServer.close()
+  if (ocChild) {
+    // Windows needs a tree kill; a plain kill orphans the Bun-based serve process and blocks the port.
+    if (process.platform === 'win32') {
+      spawn('taskkill', ['/pid', String(ocChild.pid), '/T', '/F'], { stdio: 'ignore' })
+    } else {
+      ocChild.kill()
+    }
+  }
+  setTimeout(() => process.exit(0), 800)
+}
+
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)
