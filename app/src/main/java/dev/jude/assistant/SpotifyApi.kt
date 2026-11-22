@@ -243,7 +243,7 @@ object SpotifyApi {
             response = send(method, url, body, token)
             if (response.code == 401) {
                 SpotifyAuth.clearSession(context)
-                throw ApiException("Spotify sign-in expired. Open Action settings and tap Connect Spotify.")
+                throw ApiException("Spotify sign-in expired. Open Settings, Integrations, and tap Connect Spotify.")
             }
         }
         if (response.code !in 200..299 && response.code != 204) {
