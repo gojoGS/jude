@@ -51,6 +51,10 @@ class SonioxSttEngine(
     @Volatile
     private var running = false
 
+    /** True between the WebSocket handshake and close; audio can be flushed only then. */
+    @Volatile
+    private var socketOpen = false
+
     @Volatile
     private var finishing = false
 
@@ -92,6 +96,7 @@ class SonioxSttEngine(
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 EventLog.add("SonioxStt open code=${response.code}")
                 webSocket.send(config().toString())
+                socketOpen = true
                 listener.onOpen()
             }
 
@@ -149,8 +154,12 @@ class SonioxSttEngine(
 
     fun isRunning(): Boolean = running
 
+    /** Audio can only be attached once the socket handshake completed. */
+    fun isOpen(): Boolean = socketOpen
+
     private fun close() {
         running = false
+        socketOpen = false
         val t = timeoutThread
         timeoutThread = null
         if (t != null && t != Thread.currentThread()) t.interrupt()
@@ -166,6 +175,7 @@ class SonioxSttEngine(
 
     private fun shutdownLocal() {
         running = false
+        socketOpen = false
     }
 
     private fun config(): JSONObject = JSONObject().apply {

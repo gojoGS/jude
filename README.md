@@ -127,6 +127,12 @@ dictates into the field and never sends. Swipe left for a new conversation, swip
 burger for the conversation list. The gear opens **Settings** (voice & input, integrations, action
 permissions, action history, developer tests, diagnostics).
 
+While a voice turn is listening, the orb is flanked by two controls: cancel (left) drops the turn
+and its audio without asking the assistant, and pause (right) stops the microphone but keeps the
+Soniox session alive; tap play or the orb to resume. **Edit as text** under the orb stops the turn
+and moves the live transcript into the composer for editing instead of sending it. The plus button
+in orb and text modes is the attachment entry point; attachments are not wired up yet.
+
 Conversations and their text transcripts are stored on the phone. The list shows titles (first user
 message), message counts, and timestamps; picking one restores its transcript and keeps using that
 conversation's backend session. Action results appear inline as small chips

@@ -30,7 +30,7 @@ class MicOrbView @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : View(context, attrs, defStyleAttr) {
 
-    enum class Mode { IDLE, CONNECTING, LISTENING, THINKING, SPEAKING }
+    enum class Mode { IDLE, CONNECTING, LISTENING, PAUSED, THINKING, SPEAKING }
 
     private val accentA = context.getColor(R.color.accent_start)
     private val accentB = context.getColor(R.color.accent_end)
@@ -99,6 +99,7 @@ class MicOrbView @JvmOverloads constructor(
             Mode.IDLE -> 0.10f + 0.03f * sin(t * 0.8f)
             Mode.CONNECTING -> 0.16f + 0.07f * sin(t * 2.4f)
             Mode.LISTENING -> 0.16f + 0.30f * level
+            Mode.PAUSED -> 0.09f
             Mode.THINKING -> 0.19f + 0.04f * sin(t * 1.2f)
             Mode.SPEAKING -> 0.16f + 0.09f * sin(t * 3.2f)
         }
@@ -141,6 +142,7 @@ class MicOrbView @JvmOverloads constructor(
             Mode.IDLE -> 0.015f * sin(t * 0.9f)
             Mode.CONNECTING -> 0.03f * sin(t * 2.4f)
             Mode.LISTENING -> 0.06f * level
+            Mode.PAUSED -> 0f
             Mode.THINKING -> 0f
             Mode.SPEAKING -> 0.02f * sin(t * 3.2f)
         } - if (pressed) 0.02f else 0f
