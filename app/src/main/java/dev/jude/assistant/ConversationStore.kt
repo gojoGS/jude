@@ -164,6 +164,22 @@ object ConversationStore {
         }
     }
 
+    /** Replaces the local title with the one OpenCode assigned. Returns true when it changed. */
+    fun updateTitle(context: Context, conversationId: String, title: String): Boolean {
+        val clean = title.trim()
+        if (clean.isEmpty()) return false
+        synchronized(lock) {
+            val state = read(context)
+            val index = state.conversations.indexOfFirst { it.id == conversationId }
+            if (index < 0) return false
+            val conversation = state.conversations[index]
+            if (conversation.title == clean) return false
+            val updated = conversation.copy(title = clean)
+            write(context, state.conversations.toMutableList().also { it[index] = updated }, state.activeId)
+            return true
+        }
+    }
+
     // ------------------------------------------------------------------ json
 
     private data class State(val conversations: List<Conversation>, val activeId: String)

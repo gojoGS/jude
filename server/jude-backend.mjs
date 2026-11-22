@@ -14,6 +14,7 @@
  *   POST /chat         { conversationId?, text } -> text/event-stream {type:start|delta|done|error|cancelled}
  *   POST /chat/cancel  { conversationId? }
  *   POST /conversation/reset { conversationId? }
+ *   GET  /conversations -> { conversations: [{ id, sessionID, title }] } (OpenCode titles)
  *   GET  /device/stream  phone opens this SSE channel; receives {type:"call",...}
  *   POST /device/result  phone returns {callId, ok, message, data}
  *   POST /mcp             MCP Streamable HTTP (loopback only) -> phone_* tools for OpenCode
@@ -445,7 +446,6 @@ async function ensureSession(conversationId) {
     const res = await oc('POST', '/api/session', {
       location: { directory: WORKSPACE },
       agent: config.agent ?? 'jude',
-      title: `Jude voice (${conversationId})`,
     })
     if (!res.ok || !res.json?.data?.id) {
       throw new Error(`session create failed: ${res.status} ${res.text.slice(0, 200)}`)
@@ -570,6 +570,22 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true })
     }
 
+    if (req.method === 'GET' && url.pathname === '/conversations') {
+      const entries = Object.entries(state.conversations)
+      const conversations = await Promise.all(
+        entries.map(async ([id, meta]) => {
+          let title = null
+          try {
+            const info = await oc('GET', `/api/session/${meta.sessionID}`)
+            if (info.ok) title = info.json?.data?.title ?? null
+          } catch {
+            // A missing OpenCode session should not hide the phone's local conversation.
+          }
+          return { id, sessionID: meta.sessionID ?? null, title }
+        }),
+      )
+      return json(res, 200, { conversations })
+    }
     if (req.method === 'POST' && url.pathname === '/conversation/reset') {
       const body = await readJson(req)
       const conversationId = String(body.conversationId ?? 'default')

@@ -152,6 +152,52 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
         })
     }
 
+    /**
+     * Fetches the OpenCode-assigned titles for the phone's conversation ids. Called when the list
+     * opens; failures are silent because local titles are already usable.
+     */
+    fun sessionTitles(callback: (Map<String, String>) -> Unit) {
+        if (!isConfigured) {
+            callback(emptyMap())
+            return
+        }
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/conversations")
+            .header("Authorization", "Bearer $token")
+            .get()
+            .build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                EventLog.add("Backend titles failure: ${e.message}")
+                callback(emptyMap())
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use { r ->
+                    if (!r.isSuccessful) {
+                        callback(emptyMap())
+                        return
+                    }
+                    val map = buildMap {
+                        val raw = runCatching { r.body?.string().orEmpty() }.getOrDefault("")
+                        val conversations = runCatching {
+                            JSONObject(raw).optJSONArray("conversations")
+                        }.getOrNull()
+                        if (conversations != null) {
+                            for (i in 0 until conversations.length()) {
+                                val item = conversations.optJSONObject(i) ?: continue
+                                val id = item.optString("id")
+                                val title = item.optString("title").trim()
+                                if (id.isNotEmpty() && title.isNotEmpty()) put(id, title)
+                            }
+                        }
+                    }
+                    callback(map)
+                }
+            }
+        })
+    }
+
     fun resetConversation(conversationId: String) {
         if (!isConfigured) return
         val payload = JSONObject().put("conversationId", conversationId).toString().toRequestBody(JSON)
