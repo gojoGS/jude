@@ -108,6 +108,9 @@ async function mintSonioxKey(usageType, clientRef) {
 let device = null
 const pendingCalls = new Map()
 const CALL_TIMEOUT_MS = 8000
+// Confirmation prompts are answered by a person, so they get the phone sheet's own ~120 s budget.
+const CONFIRM_TIMEOUT_MS = 125000
+const CONFIRM_TOOLS = new Set(['request_confirmation'])
 
 function failPendingCalls(reason) {
   for (const [callId, pending] of pendingCalls) {
@@ -169,18 +172,21 @@ function callDeviceTool(tool, args) {
         message: 'Phone not connected. Open the Jude app on the phone and keep it in the foreground.',
       })
     }
-    log(`device call ${tool}`)
+    const definition = PHONE_TOOLS.find((candidate) => candidate.name === tool)
+    const confirm = definition?.confirm === true
+    const timeoutMs = confirm || CONFIRM_TOOLS.has(tool) ? CONFIRM_TIMEOUT_MS : CALL_TIMEOUT_MS
+    log(`device call ${tool}${confirm ? ' (confirm)' : ''}`)
     const callId = randomUUID()
     const timer = setTimeout(() => {
       pendingCalls.delete(callId)
-      resolve({ ok: false, message: `Phone did not answer ${tool} within ${CALL_TIMEOUT_MS / 1000} seconds.` })
-    }, CALL_TIMEOUT_MS)
+      resolve({ ok: false, message: `Phone did not answer ${tool} within ${timeoutMs / 1000} seconds.` })
+    }, timeoutMs)
     pendingCalls.set(callId, { resolve, timer, tool })
 
     let sent = false
     try {
       sent = device.res.write(
-        `data: ${JSON.stringify({ type: 'call', callId, tool, args })}\n\n`,
+        `data: ${JSON.stringify({ type: 'call', callId, tool, args, confirm })}\n\n`,
       )
     } catch {
       sent = false

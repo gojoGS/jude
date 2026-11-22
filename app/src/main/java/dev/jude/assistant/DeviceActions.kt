@@ -60,9 +60,54 @@ class DeviceActions(context: Context) {
             "device_status" -> deviceStatus()
             "list_reminders" -> listReminders()
             "cancel_reminder" -> cancelReminder(args)
+            "request_confirmation" -> ActionResult(
+                false,
+                "Confirmation prompts must go through the bridge.",
+            )
             else -> ActionResult(false, "Unknown action: $tool")
         }
     }
+
+    /**
+     * Show the Allow / Cancel sheet and wait for the user. The MCP result is always
+     * `{ allowed }`; a timeout or an unavailable screen reports `allowed:false`.
+     */
+    fun requestConfirmation(args: JSONObject, done: (ActionResult) -> Unit) {
+        if (!ActionSettings.actionsEnabled(context)) {
+            return done(confirmationResult(false, "Actions are turned off in Jude settings."))
+        }
+        if (!ActionSettings.isToolEnabled(context, "request_confirmation")) {
+            return done(confirmationResult(false, "Confirmation prompts are turned off in Jude settings."))
+        }
+        val title = args.optString("title").trim()
+        val message = args.optString("message").trim()
+        if (title.isEmpty() || title.length > 80) {
+            return done(confirmationResult(false, "Confirmation title must be 1 to 80 characters."))
+        }
+        if (message.isEmpty() || message.length > 300) {
+            return done(confirmationResult(false, "Confirmation message must be 1 to 300 characters."))
+        }
+        val shown = ConfirmationGate.request(title, message) { allowed ->
+            done(
+                ActionResult(
+                    true,
+                    if (allowed) "The user allowed it." else "The user cancelled or did not answer.",
+                    JSONObject().put("allowed", allowed),
+                ),
+            )
+        }
+        if (!shown) {
+            done(
+                confirmationResult(
+                    false,
+                    "Jude needs the conversation screen open to ask for confirmation.",
+                ),
+            )
+        }
+    }
+
+    private fun confirmationResult(allowed: Boolean, message: String): ActionResult =
+        ActionResult(false, message, JSONObject().put("allowed", allowed))
 
     // ------------------------------------------------------------------ timers
 

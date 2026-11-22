@@ -5,4 +5,5 @@ data class Message(
     val id: Long,
     val fromUser: Boolean,
     val text: String,
+    val chip: ActionChip? = null,
 )

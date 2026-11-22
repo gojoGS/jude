@@ -89,10 +89,12 @@ cleartext traffic for that reason.
 
 `ConversationActivity` is the only product screen: tap the orb to talk, tap again to send, tap while
 Jude is thinking or speaking to interrupt and start a new turn. The stop square cancels playback and
-the agent turn; the plus starts a new conversation. The overflow menu (top right) opens a bottom
-sheet with **New conversation**, **Action settings** (master switch, per-tool switches, background
-bridge, blocked apps), **Developer tests** (speak tests and en/hu loopback tests), and
-**Phase 0 diagnostics**.
+the agent turn; the plus starts a new conversation. Action results appear inline as small chips
+("Timer set · 10:00", "Flashlight on", "Timer failed · …"), including failures; successful pure
+reads such as `device_status` stay out of the transcript. The overflow menu (top right) opens a
+bottom sheet with **New conversation**, **Action settings** (master switch, per-tool switches,
+background bridge, blocked apps, and **Action history** with the last 50 results), **Developer
+tests** (speak tests and en/hu loopback tests), and **Phase 0 diagnostics**.
 
 ## Actions
 
@@ -109,6 +111,7 @@ The agent can act while the conversation screen is open (`phone` in `/health` mu
 | `device_status` | "how much battery do I have?" |
 | `list_reminders` | "what timers do I have?" |
 | `cancel_reminder` | "cancel the pasta timer" |
+| `request_confirmation` | the agent asks before a sensitive action |
 
 Requirements: the phone must reach the backend (set `backend.url` in `local.properties`). Torch,
 volume, status, and Jude-owned timers/alarms work with the screen off; `open_app` and `open_url`
@@ -116,6 +119,13 @@ need the Jude screen visible because Android blocks background activity launches
 loopback MCP server (`127.0.0.1:8788`) plus an SSE device channel, kept alive by a foreground
 service and restarted after boot when enabled; see `docs/actions.md` for schemas, limits, and the
 action settings.
+
+Trust layer: `request_confirmation` shows an Allow / Cancel sheet and blocks the tool call for up to
+120 s, returning `{allowed: false}` on Cancel or timeout. A tool marked `confirm: true` in
+`server/phone-tools.mjs` shows the same sheet before its executor runs and returns
+`cancelled by user` on Cancel. The `jude` prompt requires `phone_request_confirmation` before calls,
+SMS, mail, calendar changes, and file creation, and requires the agent to report a denied action as
+not done. No current tool sets `confirm: true`; keep that flag for future writes.
 
 MCP endpoint check (no phone needed):
 
