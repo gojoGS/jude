@@ -5,24 +5,18 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
-import android.util.TypedValue
-import android.view.Gravity
-import android.view.WindowInsets
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.updatePadding
-import com.google.android.material.switchmaterial.SwitchMaterial
-import dev.jude.assistant.databinding.ActivityActionSettingsBinding
+import dev.jude.assistant.databinding.ActivityActionPermissionsBinding
 import java.util.Locale
 
-/** Product settings for what the agent may do on the phone. */
-class ActionSettingsActivity : AppCompatActivity() {
+/** What the agent may do on the phone: controls, system grants, tools, and blocked apps. */
+class ActionPermissionsActivity : AppCompatActivity() {
 
-    private lateinit var binding: ActivityActionSettingsBinding
+    private lateinit var binding: ActivityActionPermissionsBinding
+    private lateinit var views: SettingsViews
 
     private data class AppLabel(val label: String, val packageName: String)
 
@@ -36,18 +30,16 @@ class ActionSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
-        binding = ActivityActionSettingsBinding.inflate(layoutInflater)
+        binding = ActivityActionPermissionsBinding.inflate(layoutInflater)
         setContentView(binding.root)
-
-        binding.root.setOnApplyWindowInsetsListener { _, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            binding.header.updatePadding(top = bars.top + dp(10))
-            insets
-        }
-        binding.root.requestApplyInsets()
-
-        binding.title.typeface = resources.getFont(R.font.poppins_bold)
-        binding.back.setOnClickListener { finish() }
+        views = SettingsViews(
+            this,
+            binding.root,
+            binding.header,
+            binding.title,
+            binding.back,
+            binding.content,
+        )
     }
 
     override fun onResume() {
@@ -60,29 +52,10 @@ class ActionSettingsActivity : AppCompatActivity() {
     }
 
     private fun buildContent() {
-        val content = binding.content
-        content.removeAllViews()
+        binding.content.removeAllViews()
 
-        addSection("SPOTIFY")
-        addButtonRow("Spotify", spotifySummary()) { showSpotifySetup() }
-        if (SpotifyAuth.configured()) {
-            if (SpotifyAuth.isConnected(this)) {
-                addButtonRow(
-                    "Disconnect Spotify",
-                    "Forget the Spotify tokens stored on this phone.",
-                ) { disconnectSpotify() }
-            } else {
-                addButtonRow(
-                    "Connect Spotify",
-                    "Opens Spotify's sign-in page in your browser. Jude never sees your password.",
-                ) { connectSpotify() }
-            }
-        } else {
-            addSpotifySetup()
-        }
-
-        addSection("CONTROL")
-        addSwitchRow(
+        views.section("CONTROL")
+        views.switchRow(
             "Allow actions",
             "When off, Jude can still talk but cannot change anything.",
             ActionSettings.actionsEnabled(this),
@@ -94,7 +67,7 @@ class ActionSettingsActivity : AppCompatActivity() {
                 DeviceBridgeService.stop(this)
             }
         }
-        addSwitchRow(
+        views.switchRow(
             "Keep actions in background",
             "Keeps the bridge connected when the screen is off. Uses a low-priority notification.",
             ActionSettings.backgroundEnabled(this),
@@ -107,8 +80,8 @@ class ActionSettingsActivity : AppCompatActivity() {
             }
         }
 
-        addSection("ACCESS")
-        addButtonRow(
+        views.section("ACCESS")
+        views.buttonRow(
             "Notification access",
             accessSummary(
                 granted = CapabilityState.notificationAccess(this),
@@ -116,7 +89,7 @@ class ActionSettingsActivity : AppCompatActivity() {
                 missingText = "Tap to enable Jude in system notification access.",
             ),
         ) { openSystemSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }
-        addButtonRow(
+        views.buttonRow(
             "Do Not Disturb access",
             accessSummary(
                 granted = CapabilityState.dndAccess(this),
@@ -124,12 +97,12 @@ class ActionSettingsActivity : AppCompatActivity() {
                 missingText = "Tap to allow Jude to change Do Not Disturb.",
             ),
         ) { openSystemSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) }
-        addButtonRow(
+        views.buttonRow(
             "Contacts and phone",
             contactsPhoneSummary(),
         ) { requestContactsAndPhone() }
 
-        addSection("TOOLS")
+        views.section("TOOLS")
         val descriptions = mapOf(
             "set_timer" to "Countdowns, with a notification when they finish.",
             "set_alarm" to "One-time or repeating alarms.",
@@ -160,104 +133,18 @@ class ActionSettingsActivity : AppCompatActivity() {
             "request_confirmation" to "Ask before sensitive actions. Never disabled by the agent.",
         )
         for ((tool, label) in ActionSettings.TOOLS) {
-            addSwitchRow(
+            views.switchRow(
                 label,
                 descriptions[tool] ?: "",
                 ActionSettings.isToolEnabled(this, tool),
             ) { enabled -> ActionSettings.setToolEnabled(this, tool, enabled) }
         }
 
-        addSection("HISTORY")
-        addButtonRow("Action history", historySummary()) {
-            startActivity(Intent(this, ActionHistoryActivity::class.java))
-        }
-
-        addSection("APPS")
-        addButtonRow(
+        views.section("APPS")
+        views.buttonRow(
             "Blocked apps",
             blockedSummary(),
         ) { showBlockedApps() }
-    }
-
-    private fun addSection(title: String) {
-        val label = TextView(this).apply {
-            text = title
-            setTextColor(getColor(R.color.text_muted))
-            textSize = 10f
-            letterSpacing = 0.16f
-            typeface = resources.getFont(R.font.poppins_semibold)
-            setPadding(0, dp(24), 0, dp(6))
-        }
-        binding.content.addView(label)
-    }
-
-    private fun addSwitchRow(
-        title: String,
-        subtitle: String,
-        checked: Boolean,
-        onChange: (Boolean) -> Unit,
-    ) {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10), 0, dp(10))
-        }
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        texts.addView(titleView(title))
-        if (subtitle.isNotEmpty()) texts.addView(subtitleView(subtitle))
-        row.addView(texts)
-
-        val toggle = SwitchMaterial(this).apply {
-            isChecked = checked
-            setOnCheckedChangeListener { _, value -> onChange(value) }
-        }
-        row.addView(toggle)
-        binding.content.addView(row)
-    }
-
-    private fun addButtonRow(title: String, subtitle: String, onClick: () -> Unit) {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(12), 0, dp(12))
-            isClickable = true
-            isFocusable = true
-        }
-        val selectable = TypedValue()
-        if (theme.resolveAttribute(android.R.attr.selectableItemBackground, selectable, true)) {
-            row.setBackgroundResource(selectable.resourceId)
-        }
-        row.addView(titleView(title))
-        val sub = subtitleView(subtitle)
-        row.addView(sub)
-        row.setOnClickListener { onClick() }
-        binding.content.addView(row)
-    }
-
-    private fun titleView(text: String): TextView = TextView(this).apply {
-        this.text = text
-        setTextColor(getColor(R.color.text_primary))
-        textSize = 15f
-        typeface = resources.getFont(R.font.poppins_medium)
-    }
-
-    private fun subtitleView(text: String): TextView = TextView(this).apply {
-        this.text = text
-        setTextColor(getColor(R.color.text_secondary))
-        textSize = 12f
-        setPadding(0, dp(2), dp(12), 0)
-        typeface = resources.getFont(R.font.poppins_regular)
-    }
-
-    private fun historySummary(): String {
-        val count = EventLog.actionHistory(this).size
-        return if (count == 0) {
-            "No actions yet. Every phone action will be listed here."
-        } else {
-            "The last $count ${if (count == 1) "action" else "actions"} Jude took on this phone."
-        }
     }
 
     private fun blockedSummary(): String {
@@ -341,10 +228,10 @@ class ActionSettingsActivity : AppCompatActivity() {
 
     private fun requestContactsAndPhone() {
         val missing = buildList {
-            if (!CapabilityState.contactsGranted(this@ActionSettingsActivity)) {
+            if (!CapabilityState.contactsGranted(this@ActionPermissionsActivity)) {
                 add(Manifest.permission.READ_CONTACTS)
             }
-            if (!CapabilityState.callGranted(this@ActionSettingsActivity)) {
+            if (!CapabilityState.callGranted(this@ActionPermissionsActivity)) {
                 add(Manifest.permission.CALL_PHONE)
             }
         }
@@ -363,76 +250,6 @@ class ActionSettingsActivity : AppCompatActivity() {
         }
     }
 
-    // ----------------------------------------------------------------- spotify
-
-    private fun spotifySummary(): String {
-        if (!SpotifyAuth.configured()) {
-            return "NOT CONFIGURED · No spotify.clientId in local.properties. Tap for setup steps."
-        }
-        return if (SpotifyAuth.isConnected(this)) {
-            "CONNECTED · Search, playback, and the current track."
-        } else {
-            "NOT CONNECTED · Tap Connect Spotify to sign in."
-        }
-    }
-
-    private fun addSpotifySetup() {
-        val view = TextView(this).apply {
-            text = spotifySetupText()
-            setTextColor(getColor(R.color.text_secondary))
-            textSize = 12f
-            setLineSpacing(dp(3).toFloat(), 1.15f)
-            typeface = resources.getFont(R.font.poppins_regular)
-        }
-        binding.content.addView(view)
-    }
-
-    private fun spotifySetupText(): String = buildString {
-        append("To connect Spotify:\n")
-        append("1. Open developer.spotify.com/dashboard and log in.\n")
-        append("2. Create an app; the name and description can be anything.\n")
-        append("3. Add this exact redirect URI: jude://spotify-callback\n")
-        append("4. Copy the app's Client ID.\n")
-        append("5. Add spotify.clientId=<client id> to local.properties and rebuild Jude.\n")
-        append("\nPlayback control needs Spotify Premium. Without a client ID, Spotify search ")
-        append("still opens the installed Spotify app.")
-    }
-
-    private fun showSpotifySetup() {
-        val message = when {
-            !SpotifyAuth.configured() -> spotifySetupText()
-            SpotifyAuth.isConnected(this) ->
-                "Spotify is connected. Jude can search, start, pause, and skip playback, and read " +
-                    "the current track. Tap Disconnect to forget the stored tokens."
-            else ->
-                "The client ID is configured. Tap Connect Spotify and approve access in the " +
-                    "browser. The redirect returns to Jude automatically."
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Spotify")
-            .setMessage(message)
-            .setPositiveButton("Close", null)
-            .show()
-    }
-
-    private fun connectSpotify() {
-        try {
-            startActivity(SpotifyAuth.authIntent(this))
-        } catch (e: SpotifyAuthException) {
-            Toast.makeText(this, e.message, Toast.LENGTH_LONG).show()
-        } catch (e: Exception) {
-            Toast.makeText(this, "No browser is available to open Spotify sign-in.", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun disconnectSpotify() {
-        SpotifyAuth.disconnect(this)
-        Toast.makeText(this, "Spotify disconnected.", Toast.LENGTH_SHORT).show()
-        buildContent()
-    }
-
     private fun backendConfigured(): Boolean =
         BuildConfig.BACKEND_URL.isNotBlank() && BuildConfig.BACKEND_TOKEN.isNotBlank()
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

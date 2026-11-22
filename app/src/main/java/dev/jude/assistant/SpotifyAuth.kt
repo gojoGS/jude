@@ -69,7 +69,7 @@ object SpotifyAuth {
         "Spotify is not configured: add spotify.clientId to local.properties and rebuild Jude."
 
     fun notConnectedMessage(): String =
-        "Spotify is not connected: open Jude, More, Action settings, and tap Connect Spotify."
+        "Spotify is not connected: open Jude, More, Settings, Integrations, and tap Connect Spotify."
 
     /** Opens the Spotify consent page. The redirect returns to [SpotifyCallbackActivity]. */
     @Throws(SpotifyAuthException::class)
@@ -107,7 +107,7 @@ object SpotifyAuth {
         val verifier = store.get(KEY_PENDING_VERIFIER)
         try {
             if (verifier.isNullOrBlank() || expectedState.isNullOrBlank()) {
-                throw SpotifyAuthException("Start the Spotify connection again from Action settings.")
+                throw SpotifyAuthException("Start the Spotify connection again from Settings, Integrations.")
             }
             if (!constantTimeEquals(expectedState, state)) {
                 throw SpotifyAuthException("Spotify sign-in state did not match. Try connecting again.")
@@ -209,7 +209,7 @@ object SpotifyAuth {
                 store.clear()
                 throw SpotifyAuthException(
                     if (refreshing) {
-                        "Spotify sign-in expired. Open Action settings and tap Connect Spotify."
+                        "Spotify sign-in expired. Open Settings, Integrations, and tap Connect Spotify."
                     } else {
                         "Spotify rejected the sign-in. Check the client ID and redirect URI, then try again."
                     },
