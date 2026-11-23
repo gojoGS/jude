@@ -10,77 +10,93 @@
     android:paddingBottom="26dp">
 
     <View
+        android:id="@+id/confirmHandle"
         android:layout_width="38dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginBottom="20dp"
-        android:background="@drawable/bg_sheet_handle" />
+        android:background="@drawable/bg_sheet_handle"
+        android:clickable="true"
+        android:focusable="true" />
 
-    <TextView
-        android:id="@+id/confirmKind"
-        style="@style/Jude.Meta"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:letterSpacing="0.16"
-        android:text="Phone action"
-        android:textColor="@color/text_muted"
-        android:textSize="10sp" />
-
-    <TextView
-        android:id="@+id/confirmTitle"
-        style="@style/Jude.Headline"
+    <dev.jude.assistant.MaxHeightScrollView
+        android:id="@+id/confirmScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:text="Allow this action?"
-        android:textSize="21sp" />
+        android:scrollbars="none">
 
-    <TextView
-        android:id="@+id/confirmMessage"
-        style="@style/Jude.Body"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:lineSpacingMultiplier="1.2"
-        android:textColor="@color/text_secondary"
-        android:textSize="13sp" />
-
-    <LinearLayout
-        android:id="@+id/confirmFields"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="18dp"
-        android:background="@drawable/bg_confirm_fields"
-        android:orientation="vertical" />
-
-    <LinearLayout
-        android:id="@+id/confirmNote"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:gravity="top"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <ImageView
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_marginTop="2dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_info"
-            android:tint="@color/text_muted" />
-
-        <TextView
-            android:id="@+id/confirmNoteText"
-            style="@style/Jude.Body"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:lineSpacingMultiplier="1.2"
-            android:textColor="@color/text_muted"
-            android:textSize="12sp" />
-    </LinearLayout>
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/confirmKind"
+                style="@style/Jude.Meta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.16"
+                android:text="Phone action"
+                android:textColor="@color/text_muted"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/confirmTitle"
+                style="@style/Jude.Headline"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Allow this action?"
+                android:textSize="21sp" />
+
+            <TextView
+                android:id="@+id/confirmMessage"
+                style="@style/Jude.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingMultiplier="1.2"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/confirmFields"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:background="@drawable/bg_confirm_fields"
+                android:orientation="vertical" />
+
+            <LinearLayout
+                android:id="@+id/confirmNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="top"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_marginTop="2dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_info"
+                    android:tint="@color/text_muted" />
+
+                <TextView
+                    android:id="@+id/confirmNoteText"
+                    style="@style/Jude.Body"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:lineSpacingMultiplier="1.2"
+                    android:textColor="@color/text_muted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </dev.jude.assistant.MaxHeightScrollView>
 
     <LinearLayout
         android:layout_width="match_parent"
