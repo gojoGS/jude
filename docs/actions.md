@@ -79,10 +79,11 @@ the action itself for trust.
 - `POST /device/result` (bearer): phone posts `{callId, ok, message, data}`.
 - Pending calls map with an 8 s timeout; if no phone is connected the MCP tool returns
   `phone not connected` immediately.
-- One MCP server at `/mcp` (Streamable HTTP, loopback only) exposing the `phone_*` tools. The MCP
-  endpoint is unauthenticated because it binds `127.0.0.1` and OpenCode runs beside it; the
-  LAN/Tailscale surface (`/device/*`, `/chat`, `/soniox/key`) stays bearer-protected.
-  OpenCode config gets one remote MCP entry pointing at it; `codemode` can stay on.
+- Two loopback MCP servers (Streamable HTTP over `/mcp`): port 8788 exposes the `phone_*` tools,
+  and port 8789 exposes the `feedback_*` tools. Neither endpoint is authenticated because both bind
+  `127.0.0.1` and OpenCode runs beside them; the LAN/Tailscale surface (`/device/*`, `/chat`,
+  `/soniox/key`) stays bearer-protected. OpenCode config gets one remote MCP entry per server;
+  `codemode` can stay on.
 
 ### Agent permissions
 
@@ -233,7 +234,8 @@ afterwards, and can require a person to tap Allow.
   and 1-300 characters). The app shows a dark Poppins bottom sheet with Allow / Cancel; the call
   blocks (backend timeout 125 s, sheet timeout 120 s). Result data is `{allowed}` with
   `allowed:false` for Cancel, timeout, or no visible screen. This tool never sets `confirm`, and the
-  prompt uses it only for Google writes.
+  prompt uses it only for Google writes. The feedback MCP calls it internally before every GitHub
+  issue, so `feedback_file_issue` needs no separate prompt-level confirmation.
 - **`confirm` protocol.** A catalog entry with `confirm: true` is forwarded in the device-call
   frame. The app asks first; Cancel returns `ok:false, message:"cancelled by user"` and never
   reaches the executor. Confirmation text is generated from the tool and args, not from raw JSON.
