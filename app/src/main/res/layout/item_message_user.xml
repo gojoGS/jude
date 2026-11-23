@@ -19,6 +19,7 @@
         android:paddingEnd="17dp"
         android:paddingBottom="12dp"
         android:textColor="#FFFFFFFF"
+        android:textIsSelectable="true"
         android:textSize="15sp" />
 
     <LinearLayout
