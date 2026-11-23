@@ -173,6 +173,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
         conversationId: String,
         text: String,
         attachment: ChatAttachment? = null,
+        language: String? = null,
         listener: Listener,
     ) {
         if (!isConfigured) {
@@ -182,6 +183,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
         val payload = JSONObject()
             .put("conversationId", conversationId)
             .put("text", text)
+        if (!language.isNullOrBlank()) payload.put("language", language)
         if (attachment != null) {
             val json = JSONObject()
                 .put("name", attachment.name)
