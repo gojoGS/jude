@@ -80,7 +80,11 @@ While a turn is connecting or listening, the orb is flanked by **cancel** (disca
 audio; the agent is never called) and **pause** (stop the microphone but keep the Soniox session
 open, so play or the orb resumes into the same transcript). A paused orb dims and stops its rings.
 **Edit as text** stops the turn and moves whatever transcript exists into the composer instead of
-sending it. Attachments have a plus button in both modes; the picker is not wired up yet.
+sending it. The plus button in both modes opens the system picker (images, PDFs, text, JSON; 8 MB
+cap). A removable chip above the orb/composer shows the selected file, and it rides the next spoken
+or typed turn. Attachments are Base64-encoded in memory and sent inline to OpenCode as a data URL;
+the phone and the laptop keep no uploaded copy. Only text, PNG/JPEG/GIF/WebP, and PDF are visible to
+the model; OpenCode substitutes a note for other types.
 
 **Wait for speech** under **Voice & input** is on by default. The orb tap starts local capture at
 once, Silero VAD watches the 32 ms frames, and Soniox is contacted only after the first speech
@@ -96,8 +100,8 @@ subject to the gate.
 A rounded field under the orb accepts typed messages. The send button is a 48 dp gradient circle,
 dimmed and disabled while the field is empty; sending clears the field, hides the keyboard, and adds
 a normal user bubble before the reply streams. Enter keeps inserting newlines, so the button is the
-primary send action. A plus button to its left is the attachment entry point; the picker is not
-wired up yet.
+primary send action. A plus button to its left opens the same picker; a pending file can be sent with
+or without text, and appears as a small "Attached · filename" line under the user bubble.
 
 The mic inside the field dictates into the composer rather than starting a voice turn. Partials
 replace the live transcript after any text already typed, and tapping the stop icon finalizes the

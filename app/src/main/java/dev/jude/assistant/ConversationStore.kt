@@ -6,7 +6,12 @@ import org.json.JSONObject
 import java.util.UUID
 
 /** One stored transcript entry. Action chips are UI affordances and are never stored. */
-data class StoredMessage(val fromUser: Boolean, val text: String)
+data class StoredMessage(
+    val fromUser: Boolean,
+    val text: String,
+    /** File name at send time; the attachment bytes are not persisted on the phone. */
+    val attachment: String? = null,
+)
 
 /** A conversation's metadata and its text transcript. */
 data class Conversation(
@@ -120,19 +125,30 @@ object ConversationStore {
     }
 
     /** Appends a user turn and titles the conversation from its first user message. */
-    fun appendUser(context: Context, conversationId: String, text: String) {
+    fun appendUser(
+        context: Context,
+        conversationId: String,
+        text: String,
+        attachment: String? = null,
+    ) {
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() && attachment.isNullOrBlank()) return
         synchronized(lock) {
             val state = read(context)
             val index = state.conversations.indexOfFirst { it.id == conversationId }
             if (index < 0) return
             val conversation = state.conversations[index]
             val firstUserMessage = conversation.messages.none { it.fromUser }
+            val title = when {
+                !firstUserMessage -> conversation.title
+                trimmed.isNotEmpty() -> titleFor(trimmed)
+                else -> titleFor(attachment.orEmpty())
+            }
             val updated = conversation.copy(
-                title = if (firstUserMessage) titleFor(trimmed) else conversation.title,
+                title = title,
                 updatedAt = System.currentTimeMillis(),
-                messages = (conversation.messages + StoredMessage(true, trimmed)).takeLast(MAX_MESSAGES),
+                messages = (conversation.messages + StoredMessage(true, trimmed, attachment))
+                    .takeLast(MAX_MESSAGES),
             )
             write(context, state.conversations.toMutableList().also { it[index] = updated }, state.activeId)
         }
@@ -207,7 +223,10 @@ object ConversationStore {
                 messages.put(
                     JSONObject()
                         .put("fromUser", message.fromUser)
-                        .put("text", message.text),
+                        .put("text", message.text)
+                        .apply {
+                            if (message.attachment != null) put("attachment", message.attachment)
+                        },
                 )
             }
             array.put(
@@ -256,8 +275,9 @@ object ConversationStore {
                 for (index in 0 until array.length()) {
                     val item = array.optJSONObject(index) ?: continue
                     val text = item.optString("text")
-                    if (text.isEmpty()) continue
-                    add(StoredMessage(item.optBoolean("fromUser", false), text))
+                    val attachment = item.optString("attachment").takeIf { it.isNotBlank() }
+                    if (text.isEmpty() && attachment == null) continue
+                    add(StoredMessage(item.optBoolean("fromUser", false), text, attachment))
                 }
             }
         } catch (e: Exception) {

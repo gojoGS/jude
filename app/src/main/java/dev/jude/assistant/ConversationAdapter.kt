@@ -1,6 +1,7 @@
 package dev.jude.assistant
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
@@ -33,7 +34,21 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         val message = getItem(position)
         when (holder) {
-            is UserHolder -> holder.binding.text.text = message.text
+            is UserHolder -> {
+                // An attachment-only turn still deserves a real bubble, so the file name becomes
+                // the bubble text instead of an orphan label under an invisible bubble.
+                val attachmentOnly = message.text.isBlank() && !message.attachment.isNullOrBlank()
+                val displayText = if (attachmentOnly) {
+                    "Attached · ${message.attachment}"
+                } else {
+                    message.text
+                }
+                holder.binding.text.text = displayText
+                holder.binding.text.visibility = if (displayText.isBlank()) View.GONE else View.VISIBLE
+                holder.binding.attachment.text = "Attached · ${message.attachment.orEmpty()}"
+                holder.binding.attachment.visibility =
+                    if (attachmentOnly || message.attachment.isNullOrBlank()) View.GONE else View.VISIBLE
+            }
             is AssistantHolder -> holder.binding.text.text = message.text
             is ActionHolder -> {
                 val chip = message.chip ?: return

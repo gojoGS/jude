@@ -4,24 +4,28 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.Base64
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
-import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.activity.OnBackPressedCallback
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import dev.jude.assistant.databinding.ActivityConversationBinding
+import java.io.ByteArrayOutputStream
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
@@ -44,6 +48,14 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private var tts: SonioxTtsEngine? = null
     private lateinit var tokens: TokenProvider
     private lateinit var backend: JudeBackend
+
+    /** File selected with the plus button; sent with the next typed or spoken turn. */
+    private var pendingAttachment: ChatAttachment? = null
+
+    private val pickAttachment =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) loadAttachment(uri)
+        }
 
     private val messages = mutableListOf<Message>()
     private var nextMessageId = 0L
@@ -185,8 +197,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             togglePause()
         }
         binding.useText.setOnClickListener { editTranscriptAsText() }
-        binding.attachOrb.setOnClickListener { onAttachTap() }
-        binding.attachComposer.setOnClickListener { onAttachTap() }
+        binding.attachOrb.setOnClickListener { chooseAttachment() }
+        binding.attachComposer.setOnClickListener { chooseAttachment() }
+        binding.removeAttachment.setOnClickListener { clearAttachment() }
         binding.burger.setOnClickListener { openConversationList() }
         binding.settings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -465,9 +478,16 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                     listening = false
                     stt?.cancel()
                     updatePartial("")
-                    addMessage(fromUser = true, text = text)
-                    ConversationStore.appendUser(this@ConversationActivity, activeConversationId, text)
-                    respond(text, language)
+                    val attachment = pendingAttachment
+                    addMessage(fromUser = true, text = text, attachment = attachment?.name)
+                    ConversationStore.appendUser(
+                        this@ConversationActivity,
+                        activeConversationId,
+                        text,
+                        attachment?.name,
+                    )
+                    clearAttachment()
+                    respond(text, language, attachment)
                 }
 
                 override fun onClosed() = runOnUiThread {
@@ -618,8 +638,84 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         EventLog.add("Voice transcript moved to composer")
     }
 
-    private fun onAttachTap() {
-        Toast.makeText(this, "Attachments are coming soon.", Toast.LENGTH_SHORT).show()
+    // ---------------------------------------------------------- attachments
+
+    private fun chooseAttachment() {
+        try {
+            pickAttachment.launch(arrayOf("image/*", "application/pdf", "text/*", "application/json"))
+        } catch (e: Exception) {
+            showError("No file picker available")
+        }
+    }
+
+    /**
+     * Reads the chosen document on a worker thread. The bytes are Base64 encoded once and kept in
+     * memory only, so the phone never persists a copy and the backend can build a `data:` URL.
+     */
+    private fun loadAttachment(uri: Uri) {
+        Thread {
+            val result = runCatching { readAttachment(uri) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.onSuccess { attachment ->
+                    pendingAttachment = attachment
+                    updateAttachmentUi()
+                    updateSendState()
+                }.onFailure { e ->
+                    showError(e.message ?: "Could not read attachment")
+                }
+            }
+        }.start()
+    }
+
+    private fun readAttachment(uri: Uri): ChatAttachment {
+        var name = "attachment"
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0) {
+                        cursor.getString(index)?.takeIf { it.isNotBlank() }?.let { name = it }
+                    }
+                }
+            }
+        val mime = contentResolver.getType(uri) ?: "application/octet-stream"
+        val input = contentResolver.openInputStream(uri)
+            ?: throw IllegalArgumentException("Could not open attachment")
+        val bytes = input.use { stream ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            var total = 0
+            while (true) {
+                val read = stream.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > MAX_ATTACHMENT_BYTES) {
+                    throw IllegalArgumentException("Attachment is too large (max 8 MB)")
+                }
+                out.write(buffer, 0, read)
+            }
+            out.toByteArray()
+        }
+        if (bytes.isEmpty()) throw IllegalArgumentException("The selected file is empty")
+        return ChatAttachment(
+            name = name.take(120),
+            mime = mime,
+            base64 = Base64.encodeToString(bytes, Base64.NO_WRAP),
+        )
+    }
+
+    private fun updateAttachmentUi() {
+        val attachment = pendingAttachment
+        binding.pendingAttachment.visibility =
+            if (attachment == null) View.GONE else View.VISIBLE
+        binding.pendingAttachmentName.text = attachment?.name.orEmpty()
+    }
+
+    private fun clearAttachment() {
+        pendingAttachment = null
+        updateAttachmentUi()
+        updateSendState()
     }
 
     private fun startListening() {
@@ -715,9 +811,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     // -------------------------------------------------------------- composer
 
     private fun updateSendState() {
-        val hasText = binding.input.text.isNotBlank()
-        binding.send.isEnabled = hasText
-        binding.send.alpha = if (hasText) 1f else 0.4f
+        val hasContent = binding.input.text.isNotBlank() || pendingAttachment != null
+        binding.send.isEnabled = hasContent
+        binding.send.alpha = if (hasContent) 1f else 0.4f
     }
 
     /**
@@ -732,7 +828,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     private fun sendTypedMessage() {
         val text = binding.input.text.toString().trim()
-        if (text.isEmpty()) return
+        val attachment = pendingAttachment
+        if (text.isEmpty() && attachment == null) return
         hideKeyboard()
         cancelDictation()
         // A typed turn interrupts an in-flight voice turn or spoken reply, like tapping the orb.
@@ -740,10 +837,10 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             stopEverything(setIdle = false)
         }
         binding.input.setText("")
-        updateSendState()
-        addMessage(fromUser = true, text = text)
-        ConversationStore.appendUser(this, activeConversationId, text)
-        respond(text, typedLanguage())
+        addMessage(fromUser = true, text = text, attachment = attachment?.name)
+        ConversationStore.appendUser(this, activeConversationId, text, attachment?.name)
+        clearAttachment()
+        respond(text, typedLanguage(), attachment)
     }
 
     private fun hideKeyboard() {
@@ -877,7 +974,11 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     // --------------------------------------------------------------- backend
 
-    private fun respond(userText: String, language: String) {
+    private fun respond(
+        userText: String,
+        language: String,
+        attachment: ChatAttachment? = null,
+    ) {
         val generation = ++turnGeneration
         replyConversationId = activeConversationId
         replyLanguage = language
@@ -888,7 +989,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         replyComplete = false
         setState(UiState.THINKING)
 
-        backend.chat(conversationId(), userText, object : JudeBackend.Listener {
+        backend.chat(conversationId(), userText, attachment, object : JudeBackend.Listener {
             override fun onStart() = runOnUiThread {
                 if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
                 setState(UiState.THINKING)
@@ -950,6 +1051,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         turnGeneration++
         cancelDictation()
         stopEverything()
+        clearAttachment()
         val current = ConversationStore.active(this)
         // Swiping left on an untouched thread keeps it: no stack of empty conversations and no
         // wasted backend session. The transcript is still reset so any stale bubble disappears.
@@ -981,6 +1083,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         turnGeneration++
         cancelDictation()
         stopEverything()
+        clearAttachment()
         ConversationStore.select(this, id)
         activeConversationId = id
         replyConversationId = id
@@ -994,7 +1097,14 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         messages.clear()
         nextMessageId = 0
         for (stored in conversation.messages) {
-            messages.add(Message(nextMessageId++, stored.fromUser, stored.text))
+            messages.add(
+                Message(
+                    id = nextMessageId++,
+                    fromUser = stored.fromUser,
+                    text = stored.text,
+                    attachment = stored.attachment,
+                ),
+            )
         }
         streamingMessageId = null
         submitMessages()
@@ -1136,8 +1246,13 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     // ------------------------------------------------------------- transcript
 
-    private fun addMessage(fromUser: Boolean, text: String, chip: ActionChip? = null): Long {
-        val message = Message(nextMessageId++, fromUser, text, chip)
+    private fun addMessage(
+        fromUser: Boolean,
+        text: String,
+        chip: ActionChip? = null,
+        attachment: String? = null,
+    ): Long {
+        val message = Message(nextMessageId++, fromUser, text, chip, attachment)
         messages.add(message)
         submitMessages()
         return message.id
@@ -1492,5 +1607,6 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         private const val VERTICAL_SWIPE_MS = 800L
         private const val HORIZONTAL_SWIPE_MS = 700L
         private const val HORIZONTAL_SWIPE_FRACTION = 0.22f
+        private const val MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
     }
 }
