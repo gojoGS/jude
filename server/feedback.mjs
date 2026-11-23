@@ -282,22 +282,45 @@ export function renderIssueBody(issue, deviceContext = {}, now = new Date()) {
   return parts.join('\n').trim() + '\n'
 }
 
+function confirmationFields(issue) {
+  const fields = []
+  const add = (label, value) => {
+    const text = String(value ?? '').trim()
+    if (text) fields.push({ label, value: text.slice(0, 160) })
+  }
+  add('Area', issue.area)
+  if (issue.kind === 'bug') {
+    add('Summary', issue.summary)
+    add('Steps', issue.steps)
+    add('Expected', issue.expected)
+    add('Actual', issue.actual)
+    add('Frequency', issue.frequency)
+    add('Severity', issue.severity)
+  } else if (issue.kind === 'feature') {
+    add('Problem', issue.summary)
+    add('Proposal', issue.proposal)
+    add('Use case', issue.useCase)
+    add('Alternatives', issue.alternatives)
+    add('Importance', issue.importance)
+  } else {
+    add('Feedback', issue.summary)
+  }
+  add('Context', issue.context)
+  return fields.slice(0, 8)
+}
+
+/**
+ * Builds the phone's Allow / Cancel sheet as a structured form. The issue title is the sheet title,
+ * the kind names the action, and each report section becomes its own label/value row.
+ */
 function confirmationPrompt(issue, repo) {
   const kindLabel = KINDS[issue.kind]
-  const title = singleLine(issue.title, 80)
-  const meta = [
-    singleLine(issue.area, 40),
-    issue.kind === 'bug' ? `${issue.severity} severity` : null,
-    issue.kind === 'bug' ? `${issue.frequency}` : null,
-    issue.kind === 'feature' ? `${issue.importance} importance` : null,
-  ]
-    .filter(Boolean)
-    .join(', ')
-  const head = `File ${kindLabel} in ${repo}: "${title}" (${meta}). `
-  const summary = singleLine(issue.summary, 120)
   return {
-    title: `File ${kindLabel}`.slice(0, 80),
-    message: `${head}"${summary}"`.slice(0, 300),
+    title: singleLine(issue.title, 80),
+    kind: kindLabel.replace(/^./, (char) => char.toUpperCase()).slice(0, 24),
+    message: `Files this ${kindLabel} on ${repo} after you allow it.`.slice(0, 300),
+    fields: confirmationFields(issue),
+    allowLabel: 'File issue',
   }
 }
 

@@ -84,8 +84,10 @@ order:
 2. Check that a GitHub token and repo are configured.
 3. Collect device context.
 4. Compose the issue body.
-5. Call `phone_request_confirmation` with the report kind, title, area, and key severity or
-   importance fields, plus a summary excerpt.
+5. Call `phone_request_confirmation` with the issue title, a kind (`Bug report`, `Feature
+   request`, or `Feedback`), one structured field per report section (problem, proposal, use
+   case, importance, steps, expected, actual, frequency, severity, context), and `File issue` as
+   the allow label. Values are clipped to the phone's 160-character field limit.
 6. Only when the phone answers `{ "allowed": true }`, POST to the GitHub issues API.
 7. A decline, timeout, or missing phone connection returns `ok: false`; no HTTP request is made.
 

@@ -1,6 +1,7 @@
 package dev.jude.server
 
 import dev.jude.contracts.ToolOutcome
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -304,16 +305,56 @@ fun renderIssueBody(issue: Issue, deviceContext: JsonObject, now: Instant): Stri
 private fun JsonObject.string(key: String): String? =
     (this[key] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
 
-private fun confirmationPrompt(issue: Issue): JsonObject {
-    val meta = listOfNotNull(
-        singleLine(issue.area, 40),
-        issue.severity?.let { "$it severity" },
-        issue.frequency,
-        issue.importance?.let { "$it importance" },
-    ).joinToString(", ")
-    val head = "File ${issue.kind.label}: \"${singleLine(issue.title, 80)}\" ($meta). "
-    return buildJsonObject {
-        put("title", "File ${issue.kind.label}".take(80))
-        put("message", "$head\"${singleLine(issue.summary, 120)}\"".take(300))
+/**
+ * Builds the phone's Allow / Cancel sheet as a structured form: the issue title is the sheet title,
+ * the kind names the action, and each report section becomes its own label/value row. Keeping the
+ * facts in fields (instead of a prose message) is what selects the form layout on the phone.
+ */
+internal fun confirmationPrompt(issue: Issue): JsonObject = buildJsonObject {
+    put("title", singleLine(issue.title, 80))
+    put("kind", issue.kind.label.replaceFirstChar { it.uppercase() }.take(24))
+    put("message", "Files this ${issue.kind.label} on GitHub after you allow it.")
+    put(
+        "fields",
+        JsonArray(
+            confirmationFields(issue).map { (label, value) ->
+                buildJsonObject {
+                    put("label", label)
+                    put("value", value)
+                }
+            },
+        ),
+    )
+    put("allowLabel", "File issue")
+}
+
+private fun confirmationFields(issue: Issue): List<Pair<String, String>> {
+    val fields = mutableListOf<Pair<String, String>>()
+    fun add(label: String, value: String?) {
+        val text = value?.trim().orEmpty()
+        if (text.isNotEmpty()) fields += label to text.take(160)
     }
+    add("Area", issue.area)
+    when (issue.kind) {
+        Kind.Bug -> {
+            add("Summary", issue.summary)
+            add("Steps", issue.steps)
+            add("Expected", issue.expected)
+            add("Actual", issue.actual)
+            add("Frequency", issue.frequency)
+            add("Severity", issue.severity)
+        }
+
+        Kind.Feature -> {
+            add("Problem", issue.summary)
+            add("Proposal", issue.proposal)
+            add("Use case", issue.useCase)
+            add("Alternatives", issue.alternatives)
+            add("Importance", issue.importance)
+        }
+
+        Kind.Feedback -> add("Feedback", issue.summary)
+    }
+    add("Context", issue.context)
+    return fields.take(8)
 }
