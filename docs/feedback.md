@@ -1,8 +1,8 @@
 # Feedback MCP
 
 Structured bug reports, feature requests, and general feedback from the `jude` agent to the
-repository's GitHub issues. The MCP server runs inside `server/jude-backend.mjs` on a loopback
-port, so the GitHub token stays on the laptop.
+repository's GitHub issues. The MCP server runs inside the Kotlin/JVM backend on a loopback port,
+so the GitHub token stays on the laptop.
 
 The phone files the same structure that the repository issue forms use. Templates live in
 `.github/ISSUE_TEMPLATE`: `bug.yml`, `feature.yml`, and `feedback.yml`. Manual filing uses the
@@ -77,8 +77,8 @@ the report still proceeds with `unknown` values.
 
 ## Permission gate
 
-Every call asks the user, every time. `fileFeedbackIssue` in `server/feedback.mjs` enforces the
-order:
+Every call asks the user, every time. `FeedbackService.fileIssue` in
+`backend/src/main/kotlin/dev/jude/server/Feedback.kt` enforces the order:
 
 1. Validate the input.
 2. Check that a GitHub token and repo are configured.
@@ -131,10 +131,10 @@ general feedback to keep its label; create it once in the repository settings.
 
 ## Tests
 
-`server/feedback.test.mjs` covers structured parsing, required kind-specific fields, denial,
-missing configuration, body rendering, automatic context, label mapping, payload shape, and that
-GitHub errors do not echo the token:
+`backend/src/test/kotlin/dev/jude/server/FeedbackTest.kt` covers structured parsing, required
+kind-specific fields, body rendering, automatic context, structured confirmation fields, and label
+mapping:
 
 ```powershell
-node --test server/feedback.test.mjs
+gradle :server:test --tests "dev.jude.server.FeedbackTest"
 ```

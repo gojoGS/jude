@@ -1,6 +1,6 @@
 # ADR 0005 — Backend bridge for OpenCode and Soniox keys
 
-Status: accepted, implemented in `server/jude-backend.mjs`.
+Status: accepted; original Node implementation replaced by the JVM backend in `backend/`.
 Date: 2026-11-21.
 
 ## Context
@@ -20,7 +20,8 @@ semantics).
 
 ## Decision
 
-Run a small Node service on the laptop (`server/jude-backend.mjs`) that:
+The original implementation ran a small Node service on the laptop. The JVM backend keeps the same
+contract and does the following:
 
 1. spawns its own `opencode serve` child on `127.0.0.1:4097` with a generated password in
    `OPENCODE_PASSWORD`, so it never has to scrape unreliable startup output, and speaks to it with
@@ -41,8 +42,10 @@ Endpoints:
 | POST | `/chat/cancel` | interrupt the running turn |
 | POST | `/conversation/reset` | drop the conversation -> OpenCode session mapping |
 
-Conversation state (OpenCode session ID) is persisted in `server/state.json`, so app or backend
-restarts keep context. OpenCode sessions run in `server/workspace` with a dedicated `jude` agent
+Conversation state (OpenCode session ID) is persisted in SQLite (`server/state.db`), so app or
+backend restarts keep context. The removed Node implementation used `server/state.json`; the JVM
+backend imports it once on an empty database. OpenCode sessions run in `server/workspace` with a
+dedicated `jude` agent
 (`server/workspace/opencode.json`): voice-appropriate system prompt, `steps: 6`, a deny-all
 permission base, `phone_*` actions, and read-only Google Workspace access.
 

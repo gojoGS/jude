@@ -74,11 +74,11 @@ See `docs/roadmap.md`.
 English + Hungarian. Long-lived key stays on the laptop; the app gets single-use keys valid for
 60 s. Audio leaves the device for transcription/synthesis.
 
-**Backend (ADR 0005):** `server/jude-backend.mjs` runs OpenCode `serve` as a child process on
-loopback with a generated `OPENCODE_PASSWORD` (no startup-output scraping), exposes `/chat` (SSE),
+**Backend (ADR 0005):** the Kotlin/JVM backend (`backend/`, module `:server`) runs OpenCode `serve`
+as a child process on loopback with a generated `OPENCODE_PASSWORD`, exposes `/chat` (SSE),
 `/soniox/key`, `/health`, `/device/stream`, `/device/result`, and loopback-only MCP endpoints on port
-8788 (phone tools) and 8789 (feedback tools), and keeps conversation state in `server/state.json`.
-The LAN/Tailscale endpoints are behind a bearer token.
+8788 (phone tools) and 8789 (feedback tools), and keeps conversation state in SQLite
+(`server/state.db`). The LAN/Tailscale endpoints are behind a bearer token.
 
 ## Toolchain
 
@@ -94,9 +94,6 @@ The LAN/Tailscale endpoints are behind a bearer token.
 
 ```powershell
 # backend (laptop): OpenCode child + Soniox keys
-node server\jude-backend.mjs
-
-# JVM backend (migration in progress): same config, spare port until parity
 gradle :server:run
 
 # app
@@ -107,17 +104,15 @@ adb shell pm grant dev.jude.assistant android.permission.RECORD_AUDIO
 adb logcat -s JUDE:*
 ```
 
-The JVM backend (`backend/`, module `:server`) is at feature parity with the Node backend: Ktor on
-Netty, SQLite for conversations and attachment metadata, the device SSE channel, both loopback MCP
-servers, chat turns with cancel and idle timeout, attachment upload/download, Soniox key minting, and
-one coroutine scope that owns ordered shutdown. `:contracts` holds the wire DTOs and tool schemas the
-app will share. It reads the same `server/config.json`.
+The JVM backend uses Ktor on Netty, SQLite for conversations and attachment metadata, the device SSE
+channel, both loopback MCP servers, chat turns with cancel and idle timeout, attachment
+upload/download, Soniox key minting, and one coroutine scope that owns ordered shutdown. `:contracts`
+holds the wire DTOs and tool schemas shared with the app. It reads `server/config.json`; check that
+`GET /health` reports `opencode`, `events`, and `tools` true after startup.
 
-Cutover: stop `server/jude-backend.mjs`, run `gradle :server:run`, and check `GET /health` reports
-`opencode`, `events`, and `tools` true. On a first start with an empty database it imports
-`server/state.json` (conversations, sessions, attachment metadata) and copies attachment bytes, so the
-old backend can stay on disk. Attachment ids remain valid because both backends use the SHA-256 of the
-bytes.
+On a first start with an empty database it still imports a legacy `server/state.json`
+(conversations, sessions, attachment metadata) and copies attachment bytes. That file is no longer
+produced by the backend; it only exists on machines migrated from the old Node service.
 
 `local.properties` (git-ignored) carries everything machine-specific:
 
@@ -224,7 +219,7 @@ Trust layer: `request_confirmation` shows a form-style Allow / Cancel sheet and 
 for up to 120 s, returning `{allowed: false}` on Cancel or timeout. The sheet renders a category,
 title, optional summary, one label/value row per field, an optional note, and an action verb on the
 button (`kind`, `fields`, `note`, `allowLabel`); `message` alone still works. A tool marked
-`confirm: true` in `server/phone-tools.mjs` shows the same sheet, built from its arguments, before
+`confirm = true` in `contracts/.../PhoneTools.kt` shows the same sheet, built from its arguments, before
 its executor runs and returns `cancelled by user` on Cancel. The `jude` prompt requires
 `phone_request_confirmation` before every Google write (mail, calendar changes, Doc creation) and
 requires the agent to report a denied action as not done. Phone-side actions use the catalog flag
