@@ -251,7 +251,8 @@ fun Application.module(app: AppContext) {
                         runCatching { sink(TurnEvent.Failed("turn already running")) }
                         return@respondTextWriter
                     }
-                    val promptText = text.ifEmpty { "Please look at the attached file." }
+                    val message = text.ifEmpty { "Please look at the attached file." }
+                    val promptText = replyLanguageDirective(body.language)?.let { "$it $message" } ?: message
                     try {
                         turn.send(TurnEvent.Start(sessionID))
                         val prompt = app.bridge.prompt(sessionID, promptText, files)
@@ -308,6 +309,9 @@ fun Application.module(app: AppContext) {
                     return@put call.respond(HttpStatusCode.BadRequest, ErrorBody(err.message ?: "invalid snapshot"))
                 }
                 val (applied, updatedAt) = app.database.putSnapshot(id, snapshot)
+                // A brand-new conversation is pushed with no messages. Clearing the session mapping
+                // guarantees it gets its own OpenCode session even if the id was used before.
+                if (applied && snapshot.messages.isEmpty()) app.database.clearSession(id)
                 call.respond(HttpStatusCode.OK, SnapshotAck(ok = true, applied = applied, id = id, updatedAt = updatedAt))
             }
 

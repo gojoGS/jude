@@ -31,13 +31,16 @@ class ChatRouteTest {
     private class FakeGateway(private val turns: TurnRegistry) : OcGateway {
         var prompts = 0
         var interrupts = 0
+        var sessions = 0
+        val promptTexts = mutableListOf<String>()
 
         override suspend fun waitForTools(timeoutMs: Long) = true
 
-        override suspend fun createSession(): String = "sess-1"
+        override suspend fun createSession(): String = "sess-${++sessions}"
 
         override suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse {
             prompts++
+            promptTexts += text
             turns.onEvent("session.text.delta", delta(sessionId, "Hello "))
             turns.onEvent("session.text.delta", delta(sessionId, "world"))
             turns.onEvent("session.execution.succeeded", buildJsonObject { put("sessionID", sessionId) })
@@ -136,6 +139,39 @@ class ChatRouteTest {
     }
 
     @Test
+    fun `reply language is pinned in the prompt`() = withApp { builder, _, gateway, _ ->
+        val response = builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"check my mail","language":"en"}""")
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        val sent = gateway.promptTexts.single()
+        assertTrue(sent.startsWith("[Language: reply in English."), sent)
+        assertTrue(sent.endsWith("check my mail"), sent)
+    }
+
+    @Test
+    fun `hungarian turn pins hungarian`() = withApp { builder, _, gateway, _ ->
+        val response = builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"nézd meg a leveleimet","language":"hu"}""")
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        val sent = gateway.promptTexts.single()
+        assertTrue(sent.startsWith("[Language: reply in Hungarian."), sent)
+    }
+
+    @Test
+    fun `missing language leaves the prompt untouched`() = withApp { builder, _, gateway, _ ->
+        val response = builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"hi"}""")
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("hi", gateway.promptTexts.single())
+    }
+
+    @Test
     fun `a second turn for the same conversation is refused`() = withApp { builder, _, gateway, turns ->
         turns.register(Turn("busy", "other") { })
         val response = builder.client.post("/chat") {
@@ -182,6 +218,40 @@ class ChatRouteTest {
     }
 
     @Test
+    fun `an empty conversation snapshot starts a fresh session`() = withApp { builder, ctx, _, _ ->
+        builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"hi"}""")
+        }
+        assertEquals("sess-1", ctx.database.sessionId("c1"))
+
+        // The phone pushes a brand-new conversation with no messages; the id must not keep its
+        // old session even when it was used before (reinstall, restored backup).
+        builder.client.putSnapshot("c1", 5_000, "New conversation")
+
+        builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"fresh start"}""")
+        }
+        assertEquals("sess-2", ctx.database.sessionId("c1"))
+    }
+
+    @Test
+    fun `a repeated conversation keeps its session`() = withApp { builder, ctx, _, _ ->
+        builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"hi"}""")
+        }
+        builder.client.putSnapshot("c1", 5_000, "continued", """[{"fromUser":true,"text":"hi"}]""")
+
+        builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"again"}""")
+        }
+        assertEquals("sess-1", ctx.database.sessionId("c1"))
+    }
+
+    @Test
     fun `health reports readiness without auth`() = withApp { builder, _, _, _ ->        val response = builder.client.get("/health")
         assertEquals(HttpStatusCode.OK, response.status)
         val health = JudeJson.decodeFromString<JsonObject>(response.bodyAsText())
@@ -199,10 +269,15 @@ class ChatRouteTest {
         assertEquals("OpenCode title", list[0].jsonObject["title"]!!.jsonPrimitive.content)
     }
 
-    private suspend fun HttpClient.putSnapshot(id: String, updatedAt: Long, title: String): JsonObject {
+    private suspend fun HttpClient.putSnapshot(
+        id: String,
+        updatedAt: Long,
+        title: String,
+        messages: String = "[]",
+    ): JsonObject {
         val response = put("/conversations/$id") {
             authorize(this)
-            setBody("""{"title":"$title","updatedAt":$updatedAt,"messages":[]}""")
+            setBody("""{"title":"$title","updatedAt":$updatedAt,"messages":$messages}""")
         }
         return JudeJson.decodeFromString(response.bodyAsText())
     }

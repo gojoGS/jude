@@ -42,8 +42,11 @@ object ConversationStore {
     private const val KEY_CONVERSATIONS = "conversations"
     private const val KEY_ACTIVE = "active_id"
 
-    /** The pre-existing conversation id, kept so the current backend session survives the update. */
+    /** Legacy id from before per-conversation sessions; only used as an empty-store fallback. */
     const val INITIAL_ID = "main"
+
+    /** Every conversation gets a new id, so the backend can never hand it an older session. */
+    private fun newId(): String = "conv-" + UUID.randomUUID()
 
     private const val INITIAL_TITLE = "New conversation"
     private const val MAX_CONVERSATIONS = 50
@@ -62,7 +65,7 @@ object ConversationStore {
                 return fallback
             }
             val initial = Conversation(
-                id = INITIAL_ID,
+                id = newId(),
                 title = INITIAL_TITLE,
                 updatedAt = System.currentTimeMillis(),
                 messages = emptyList(),
@@ -86,7 +89,7 @@ object ConversationStore {
         synchronized(lock) {
             val state = read(context)
             val conversation = Conversation(
-                id = "conv-" + UUID.randomUUID(),
+                id = newId(),
                 title = INITIAL_TITLE,
                 updatedAt = System.currentTimeMillis(),
                 messages = emptyList(),

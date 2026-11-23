@@ -56,6 +56,20 @@ class Database private constructor(private val connection: Connection) : AutoClo
         }
     }
 
+    /**
+     * Drops the OpenCode mapping but keeps the transcript row. An empty conversation snapshot
+     * calls this so a reused id (app reinstall, restored backup) cannot resume an old session.
+     */
+    suspend fun clearSession(conversationId: String) = read { conn ->
+        conn.prepareStatement(
+            "UPDATE conversations SET session_id = NULL WHERE id = ?",
+        ).use { st ->
+            st.setString(1, conversationId)
+            st.executeUpdate()
+        }
+        Unit
+    }
+
     suspend fun deleteConversation(conversationId: String) = read { conn ->
         conn.prepareStatement("DELETE FROM conversations WHERE id = ?").use { st ->
             st.setString(1, conversationId)

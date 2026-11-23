@@ -29,6 +29,8 @@ data class AttachmentInfo(
 data class ChatRequest(
     val conversationId: String = "default",
     val text: String = "",
+    /** Language of this user message ("en" or "hu"); pins the reply language for the turn. */
+    val language: String? = null,
     val attachmentId: String? = null,
     val attachment: AttachmentPayload? = null,
     /** Client-generated id so a retried request is not submitted twice. */
