@@ -513,6 +513,13 @@ class DeviceActions(context: Context) {
         intent: Intent,
         successMessage: String,
         data: () -> JSONObject,
+    ): ActionResult = launch(listOf(intent), successMessage, data)
+
+    /** Tries each intent in order, skipping handlers the phone does not have. */
+    private fun launch(
+        intents: List<Intent>,
+        successMessage: String,
+        data: () -> JSONObject,
     ): ActionResult {
         if (!AppVisibility.visible) {
             return ActionResult(
@@ -520,16 +527,19 @@ class DeviceActions(context: Context) {
                 "That needs Jude open on screen. Android blocks background app launches.",
             )
         }
-        return try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            ActionResult(true, successMessage, data())
-        } catch (e: ActivityNotFoundException) {
-            ActionResult(false, "No app on the phone can handle that action.")
-        } catch (e: SecurityException) {
-            ActionResult(false, "Android blocked that action: ${e.message}")
-        } catch (e: Exception) {
-            ActionResult(false, "Could not start the action: ${e.message}")
+        for (intent in intents) {
+            try {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return ActionResult(true, successMessage, data())
+            } catch (e: ActivityNotFoundException) {
+                continue
+            } catch (e: SecurityException) {
+                return ActionResult(false, "Android blocked that action: ${e.message}")
+            } catch (e: Exception) {
+                return ActionResult(false, "Could not start the action: ${e.message}")
+            }
         }
+        return ActionResult(false, "No app on the phone can handle that action.")
     }
 
     // ----------------------------------------------------------- notifications
@@ -998,12 +1008,54 @@ class DeviceActions(context: Context) {
     private fun openMaps(args: JSONObject): ActionResult {
         val query = args.optString("query").trim()
         if (query.isEmpty() || query.length > 200) {
-            return ActionResult(false, "A map search needs 1 to 200 characters.")
+            return ActionResult(false, "A map search or destination needs 1 to 200 characters.")
         }
-        val uri = Uri.parse("geo:0,0?q=" + Uri.encode(query))
-        return launch(Intent(Intent.ACTION_VIEW, uri), "Opened maps for \"$query\".", {
-            JSONObject().put("query", query)
-        })
+        val navigate = args.optBoolean("navigate", false)
+        val mode = args.optString("mode", "driving").trim().lowercase(Locale.US).ifEmpty { "driving" }
+        if (navigate && mode !in mapModes) {
+            return ActionResult(false, "Travel mode must be driving, walking, cycling, or transit.")
+        }
+        val data = JSONObject().put("query", query)
+        if (!navigate) {
+            val uri = Uri.parse("geo:0,0?q=" + Uri.encode(query))
+            return launch(Intent(Intent.ACTION_VIEW, uri), "Opened maps for \"$query\".", { data })
+        }
+        data.put("navigate", true).put("mode", mode)
+        return launch(navigationIntents(query, mode), "Opened $mode navigation to \"$query\".", { data })
+    }
+
+    /**
+     * Navigation intents in preference order. `google.navigation:` starts turn-by-turn driving or
+     * walking navigation in Google Maps directly; the directions URL covers transit and the case
+     * where Maps is not installed and another maps app or browser has to handle the route.
+     */
+    private fun navigationIntents(query: String, mode: String): List<Intent> {
+        val encoded = Uri.encode(query)
+        val intents = ArrayList<Intent>(3)
+        val appMode = when (mode) {
+            "driving" -> "d"
+            "walking" -> "w"
+            "cycling" -> "b"
+            else -> null
+        }
+        if (appMode != null) {
+            val uri = Uri.parse("google.navigation:q=$encoded&mode=$appMode")
+            intents.add(Intent(Intent.ACTION_VIEW, uri).setPackage(GOOGLE_MAPS_PACKAGE))
+        }
+        val travelMode = when (mode) {
+            "walking" -> "walking"
+            "cycling" -> "bicycling"
+            "transit" -> "transit"
+            else -> "driving"
+        }
+        val route = Uri.parse(
+            "https://www.google.com/maps/dir/?api=1&destination=$encoded" +
+                "&travelmode=$travelMode&dir_action=navigate",
+        )
+        intents.add(Intent(Intent.ACTION_VIEW, route).setPackage(GOOGLE_MAPS_PACKAGE))
+        // If Google Maps is missing or disabled, let any maps app or browser open the route.
+        intents.add(Intent(Intent.ACTION_VIEW, route))
+        return intents
     }
 
     private fun ambiguousRecipient(verb: String, candidates: List<Pair<String, String>>): ActionResult {
@@ -1495,6 +1547,8 @@ class DeviceActions(context: Context) {
 
     companion object {
         private const val SPOTIFY_PACKAGE = "com.spotify.music"
+        private const val GOOGLE_MAPS_PACKAGE = "com.google.android.apps.maps"
+        private val mapModes = setOf("driving", "walking", "cycling", "transit")
     }
 }
 

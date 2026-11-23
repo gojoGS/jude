@@ -199,7 +199,7 @@ The agent can act while the conversation screen is open (`phone` in `/health` mu
 | `call_contact` | "call Mama" |
 | `compose_sms` | "text Anna that I'm late" |
 | `compose_email` | "email me a note" |
-| `open_maps` | "show coffee near me" |
+| `open_maps` | "show coffee near me" or "navigate to the mall" |
 | `spotify_status` | "is Spotify connected?" |
 | `spotify_search` | "find Daft Punk on Spotify" |
 | `spotify_play` | "play One More Time" |

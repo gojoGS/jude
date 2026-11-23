@@ -55,7 +55,7 @@ Three access tiers:
 | Email compose | `ACTION_SENDTO mailto:` | none | Prefer Gmail API (Phase 5) for reading/summarizing. |
 | Calendar event | `CalendarContract` insert | `WRITE_CALENDAR` | Or `ACTION_INSERT` to open the calendar UI pre-filled. Query needs `READ_CALENDAR`. |
 | Contacts lookup | `ContactsContract` query | `READ_CONTACTS` | Needed to resolve "call Mom" to a number. |
-| Maps / navigation | `geo:` URI, `google.navigation:q=` | none | Opens Maps; Jude cannot read the route. |
+| Maps / navigation | `geo:` URI for search; `google.navigation:q=` and the Maps directions URL for navigation | none | `navigate: true` starts turn-by-turn navigation; Jude cannot read the route. |
 | Share sheet | `ACTION_SEND` | none | Universal fallback for "send this to X". |
 | Settings panels | `Settings.Panel.ACTION_INTERNET_CONNECTIVITY`, `ACTION_WIFI`, `ACTION_BLUETOOTH`, `ACTION_VOLUME`, `ACTION_NFC` | none | Opens the panel; cannot toggle Wi-Fi/Bluetooth programmatically on API 29+. |
 | Battery / network / time / storage | `BatteryManager`, `ConnectivityManager`, `Calendar` | none | Cheap context for the agent. |
@@ -294,7 +294,14 @@ Access and safety rules:
   is dialed. `ACTION_CALL` plus `CALL_PHONE` is used only after the confirmation sheet is allowed.
 - `compose_sms` opens `ACTION_SENDTO smsto:` with `sms_body`; `compose_email` opens
   `ACTION_SENDTO mailto:` with subject and body. Neither sends. Both need a visible Jude activity.
-- `open_maps` opens `geo:0,0?q=...` with `ACTION_VIEW` and also needs a visible activity.
+- `open_maps` opens `geo:0,0?q=...` with `ACTION_VIEW` and also needs a visible activity. With
+  `navigate: true` it targets Google Maps, starts `google.navigation:q=...&mode=d|w|b` for driving,
+  walking, or cycling, and falls back to a `google.com/maps/dir/?api=1&...&dir_action=navigate`
+  route (transit uses that URL directly). If Maps is missing, any maps app or browser can take the
+  route. Verified on the Redmi 12 (Android 15) on 2026-11-23: `open_maps` with
+  `navigate: true, mode: "driving"` opened Google Maps directly in active turn-by-turn navigation
+  with no chooser or Directions tap; an invalid mode returned a clean error, and the same tool
+  without `navigate` still opened search results.
 - `device_status` now reports `notificationAccess`, `dndAccess`, the current `dnd` mode,
   `contactsAccess`, and `callAccess`, so the agent can tell the user what is missing.
 

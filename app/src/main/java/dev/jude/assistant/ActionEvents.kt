@@ -131,7 +131,11 @@ object ActionCopy {
             }
             "compose_sms" -> "Message ready"
             "compose_email" -> "Email ready"
-            "open_maps" -> "Maps opened"
+            "open_maps" -> if (data?.optBoolean("navigate", false) == true) {
+                "Navigation started"
+            } else {
+                "Maps opened"
+            }
             "spotify_search" -> if (data?.optBoolean("opened", false) == true) {
                 "Spotify search opened"
             } else {

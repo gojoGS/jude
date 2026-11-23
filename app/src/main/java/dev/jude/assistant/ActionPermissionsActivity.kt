@@ -122,7 +122,7 @@ class ActionPermissionsActivity : AppCompatActivity() {
             "call_contact" to "Place a call after you approve it.",
             "compose_sms" to "Open a prefilled message. Never sends it.",
             "compose_email" to "Open a prefilled email. Never sends it.",
-            "open_maps" to "Open a map search (Jude must be visible).",
+            "open_maps" to "Open a map search or start navigation (Jude must be visible).",
             "spotify_status" to "Check the Spotify connection and the current track.",
             "spotify_search" to "Search Spotify, or open its search screen when not connected.",
             "spotify_play" to "Start a track, album, or artist. Needs a connected Spotify account.",
