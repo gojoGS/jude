@@ -26,6 +26,7 @@ object ActionSettings {
         "list_reminders" to "List reminders",
         "cancel_reminder" to "Cancel reminders",
         "list_notifications" to "Read notifications",
+        "read_sms" to "Read texts",
         "dismiss_notification" to "Dismiss notifications",
         "media_status" to "Now playing",
         "media_control" to "Media controls",

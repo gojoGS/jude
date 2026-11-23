@@ -1,14 +1,20 @@
 package dev.jude.assistant
 
+import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
+import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationCompat
 import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Holds the notification-listener connection so [DeviceActions] can list and dismiss
  * notifications and read media sessions without copying them into a database.
+ *
+ * It also copies texts from the default SMS app's notifications into [SmsMessageStore], which is
+ * the only SMS inbox access that needs no READ_SMS permission and no default-SMS-app role.
  *
  * Android binds this service only after the user enables Jude in the system notification-access
  * screen. There is no runtime permission and no way for the app to grant it silently.
@@ -19,6 +25,86 @@ class JudeNotificationListener : NotificationListenerService() {
         instance = this
         notifyConnectionChanged()
         EventLog.add("Notification listener connected")
+        // Active MessagingStyle notifications carry recent messages, so the inbox is useful at once.
+        seedActiveSms()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn == null) return
+        if (!isSmsPackage(sbn.packageName)) return
+        val messages = smsMessages(sbn)
+        if (messages.isEmpty()) return
+        // Only the adb seam may collapse reposts; the real SMS app keeps stable timestamps.
+        SmsMessageStore.addAll(
+            this,
+            messages,
+            collapseReposts = collapseRepostsFor(sbn.packageName),
+        )
+    }
+
+    /** Copies what is on screen now, so a fresh install does not start with an empty inbox. */
+    private fun seedActiveSms() {
+        val active = try {
+            activeNotifications?.toList()
+        } catch (e: Exception) {
+            null
+        } ?: return
+        for (notification in active) {
+            if (!isSmsPackage(notification.packageName)) continue
+            val messages = smsMessages(notification)
+            if (messages.isEmpty()) continue
+            SmsMessageStore.addAll(
+                this,
+                messages,
+                collapseReposts = collapseRepostsFor(notification.packageName),
+            )
+        }
+    }
+
+    /**
+     * Only the debug adb seam may collapse a repost that carries a fresh timestamp. Real SMS
+     * notifications keep stable per-message timestamps, so normal posts and seeds stay exact.
+     */
+    private fun collapseRepostsFor(packageName: String): Boolean =
+        BuildConfig.DEBUG && packageName == SHELL_TEST_PACKAGE
+
+    /**
+     * Production accepts only the default SMS app, never WhatsApp, Telegram, or another messenger.
+     * Debug also accepts `com.android.shell` so `adb shell cmd notification post -S messaging`
+     * can exercise this exact extraction path; that package cannot post a MessagingStyle
+     * notification on a production build, and the check is compiled out of release behavior.
+     */
+    private fun isSmsPackage(packageName: String): Boolean {
+        if (BuildConfig.DEBUG && packageName == SHELL_TEST_PACKAGE) return true
+        return try {
+            packageName == Telephony.Sms.getDefaultSmsPackage(this)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Sender, body, and time for every incoming message in a MessagingStyle notification. */
+    private fun smsMessages(notification: StatusBarNotification): List<SmsMessage> {
+        // The framework extractor is hidden from the public SDK; AndroidX reads the same extras.
+        val style = try {
+            NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification.notification)
+        } catch (e: Exception) {
+            null
+        } ?: return emptyList()
+        val fallbackSender = style.conversationTitle?.toString()?.takeIf { it.isNotBlank() }
+            ?: notification.notification.extras
+                ?.getCharSequence(Notification.EXTRA_TITLE)
+                ?.toString()
+                ?.takeIf { it.isNotBlank() }
+        return buildList {
+            for (message in style.messages) {
+                // A null person marks the user's own reply in MessagingStyle, not an incoming text.
+                val person = message.person ?: continue
+                val from = person.name?.toString()?.takeIf { it.isNotBlank() } ?: fallbackSender
+                val at = if (message.timestamp > 0L) message.timestamp else notification.postTime
+                SmsInbox.message(from, message.text?.toString(), at)?.let { add(it) }
+            }
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -43,6 +129,9 @@ class JudeNotificationListener : NotificationListenerService() {
 
         /** Ignore repeat rebind requests for this long; the system may still be binding. */
         private const val REBIND_THROTTLE_MS = 10_000L
+
+        /** Debug-only test seam for adb-posted MessagingStyle notifications. */
+        private const val SHELL_TEST_PACKAGE = "com.android.shell"
 
         @Volatile
         private var instance: JudeNotificationListener? = null

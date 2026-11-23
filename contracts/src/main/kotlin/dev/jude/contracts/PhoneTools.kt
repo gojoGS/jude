@@ -117,6 +117,33 @@ object PhoneTools {
             ),
         ),
         ToolDefinition(
+            name = "read_sms",
+            description =
+                "Read recent texts that arrived as notifications while notification access was on. It " +
+                    "cannot read the full inbox or messages from before access was granted, and it never " +
+                    "sends. Optional contact filters by sender name or number and query searches the text. " +
+                    "Stored texts stay on the phone; do not read them aloud verbatim unless the user asks.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "contact" to Schemas.str(
+                        minLength = 1,
+                        maxLength = 80,
+                        description = "Sender name or number to match, ignoring case.",
+                    ),
+                    "query" to Schemas.str(
+                        minLength = 1,
+                        maxLength = 100,
+                        description = "Keyword to find in the message text, ignoring case.",
+                    ),
+                    "limit" to Schemas.int(
+                        minimum = 1,
+                        maximum = 30,
+                        description = "Maximum messages to return (default 10).",
+                    ),
+                ),
+            ),
+        ),
+        ToolDefinition(
             name = "dismiss_notification",
             description =
                 "Dismiss one active, clearable notification by the key from list_notifications. Ongoing " +

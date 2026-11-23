@@ -138,8 +138,8 @@ Ship a narrow set, all verifiable or harmless:
 | `list_reminders` | — | observe |
 | `cancel_reminder` | `id` | act |
 
-Then: `media_control`, `media_status`, `list_notifications`, `dismiss_notification`, `set_dnd`,
-`search_contacts`, `call_contact`, `compose_sms`, `compose_email`, `open_maps`.
+Then: `media_control`, `media_status`, `list_notifications`, `dismiss_notification`, `read_sms`,
+`set_dnd`, `search_contacts`, `call_contact`, `compose_sms`, `compose_email`, `open_maps`.
 
 `device_status` is deliberately first: it doubles as a bridge health check and gives the model
 grounding ("it's 22:40, battery 34%, media paused").
@@ -263,13 +263,14 @@ afterwards, and can require a person to tap Allow.
 
 | Piece | Where |
 | --- | --- |
-| Notification listener | `JudeNotificationListener.kt` (`BIND_NOTIFICATION_LISTENER_SERVICE`) |
+| Notification listener | `JudeNotificationListener.kt` (`BIND_NOTIFICATION_LISTENER_SERVICE`; also captures SMS) |
 | Access checks | `CapabilityState.kt` (notification access, DND policy, contacts, calls) |
 | Address book | `ContactLookup.kt` (bounded name/number query, phone/email values) |
-| Executors | `DeviceActions.kt` (`list_notifications`, `dismiss_notification`, `media_status`, `media_control`, `set_dnd`, `search_contacts`, `call_contact`, `compose_sms`, `compose_email`, `open_maps`) |
-| Schemas | `contracts/.../PhoneTools.kt` (20 tools; `call_contact` and `set_dnd` set `confirm = true`) |
+| Executors | `DeviceActions.kt` (`list_notifications`, `read_sms`, `dismiss_notification`, `media_status`, `media_control`, `set_dnd`, `search_contacts`, `call_contact`, `compose_sms`, `compose_email`, `open_maps`) |
+| Schemas | `contracts/.../PhoneTools.kt` (28 tools; `call_contact` and `set_dnd` set `confirm = true`) |
+| SMS store | `SmsInbox.kt` (pure merge/filter/group), `SmsMessageStore.kt` (prefs `jude_sms`) |
 | Settings UI | `ActionPermissionsActivity.kt` **ACCESS** rows and runtime permission request |
-| Manifest | `CALL_PHONE`, `READ_CONTACTS`; no `SEND_SMS` |
+| Manifest | `CALL_PHONE`, `READ_CONTACTS`; no `READ_SMS` or `SEND_SMS` |
 
 Access and safety rules:
 
@@ -290,6 +291,20 @@ Access and safety rules:
   verification, or password.
 - `dismiss_notification` only accepts a key from the current active list and refuses ongoing
   notifications; unknown keys are rejected.
+- `read_sms` reads only what the notification listener copied from the default SMS app, so it needs
+  notification access and cannot see the full inbox or texts that arrived before access was granted.
+  The store is local to the phone (`jude_sms` prefs), newest first, capped at 300 messages, and
+  deduped by exact sender, text, and timestamp: a MessagingStyle update keeps its per-message
+  timestamps, so it does not duplicate, while two genuine identical texts stay separate rows. Only
+  the debug `com.android.shell` test seam collapses an identical repost with a fresh timestamp
+  inside two minutes, both when the notification is posted and when active notifications are seeded,
+  because adb cannot reuse the original message time.
+  `contact` matches the sender name or number and `query` the text, both case-insensitive; `limit`
+  returns at most 30 (default 10). The result includes newest-first `messages` with local
+  `yyyy-MM-dd HH:mm` times plus `conversations` grouping senders with last time and count. It never
+  sends, never asks for `READ_SMS`, and never becomes the default SMS app. OTP codes stay in stored
+  texts because checking a one-time message is a supported use case; the agent must not read
+  messages aloud verbatim unless asked.
 - `media_control` operates one existing session, preferring the playing one. It never starts
   playback on its own; the agent may only play when the user asks. Unsupported controls return a
   clean error instead of pretending.
@@ -453,7 +468,7 @@ transport path for every app.
 | Web API + player parsing | `app/.../SpotifyApi.kt` |
 | Callback activity + `jude://spotify-callback` filter | `SpotifyCallbackActivity.kt`, `AndroidManifest.xml` |
 | Executors | `DeviceActions.kt` (`spotify_*`) |
-| Schemas | `contracts/.../PhoneTools.kt` (27 tools) |
+| Schemas | `contracts/.../PhoneTools.kt` (28 tools) |
 | Settings | `IntegrationsActivity.kt` **SPOTIFY** section |
 | Agent prompt | `server/workspace/opencode.json` |
 
