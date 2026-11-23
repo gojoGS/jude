@@ -121,7 +121,7 @@ class DeviceActions(context: Context) {
         if (allowLabel.length > 24) {
             return done(confirmationResult(false, "Confirmation button label can be at most 24 characters."))
         }
-        val fields = ArrayList<ConfirmationField>()
+        val fields = ArrayList<DetailFact>()
         val rawFields = args.optJSONArray("fields")
         if (rawFields != null) {
             if (rawFields.length() > 8) {
@@ -140,7 +140,7 @@ class DeviceActions(context: Context) {
                         ),
                     )
                 }
-                fields.add(ConfirmationField(label, value))
+                fields.add(DetailFact(label, value))
             }
         }
         if (message.isEmpty() && fields.isEmpty()) {

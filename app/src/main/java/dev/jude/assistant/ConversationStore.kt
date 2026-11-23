@@ -5,11 +5,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** One stored action badge: what ran or what the user approved, plus its expandable detail. */
+/** One stored action badge: what ran or what the user approved, plus its structured detail. */
 data class StoredChip(
     val text: String,
     val ok: Boolean,
-    val detail: String? = null,
+    val detail: ActionDetail? = null,
 )
 
 /** One stored transcript entry. Chips are action badges kept inline with the text turns. */
@@ -239,11 +239,11 @@ object ConversationStore {
         conversationId: String,
         text: String,
         ok: Boolean,
-        detail: String? = null,
+        detail: ActionDetail? = null,
     ) {
         val cleanText = text.trim()
         if (cleanText.isEmpty()) return
-        val cleanDetail = detail?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanDetail = detail?.takeIf { !it.isEmpty() }
         synchronized(lock) {
             val state = read(context)
             val index = state.conversations.indexOfFirst { it.id == conversationId }
@@ -354,9 +354,7 @@ object ConversationStore {
                                 JSONObject()
                                     .put("text", chip.text)
                                     .put("ok", chip.ok)
-                                    .apply {
-                                        if (chip.detail != null) put("detail", chip.detail)
-                                    },
+                                    .apply { putDetail(chip.detail) },
                             )
                         }
                     },
@@ -367,6 +365,23 @@ object ConversationStore {
             .put("title", conversation.title)
             .put("updatedAt", conversation.updatedAt)
             .put("messages", messages)
+    }
+
+    private fun JSONObject.putDetail(detail: ActionDetail?) {
+        if (detail == null) return
+        if (detail.kind.isNotBlank()) put("kind", detail.kind)
+        if (detail.summary.isNotBlank()) put("summary", detail.summary)
+        if (detail.fields.isNotEmpty()) {
+            put(
+                "fields",
+                JSONArray(
+                    detail.fields.map {
+                        JSONObject().put("label", it.label).put("value", it.value)
+                    },
+                ),
+            )
+        }
+        if (detail.note.isNotBlank()) put("note", detail.note)
     }
 
     /** Current snapshot for the sync client; null once the conversation is gone. */
@@ -497,8 +512,31 @@ object ConversationStore {
         if (item == null) return null
         val text = item.optString("text").trim()
         if (text.isEmpty()) return null
-        val detail = item.optString("detail").trim().takeIf { it.isNotEmpty() }
-        return StoredChip(text, item.optBoolean("ok", false), detail)
+        return StoredChip(text, item.optBoolean("ok", false), parseDetail(item))
+    }
+
+    /**
+     * Reads the structured detail, falling back to the `detail` paragraph older transcripts used,
+     * so existing conversations stay expandable after the upgrade.
+     */
+    private fun parseDetail(item: JSONObject): ActionDetail? {
+        val kind = item.optString("kind").trim()
+        val summary = item.optString("summary").trim()
+        val note = item.optString("note").trim()
+        val fields = buildList {
+            val raw = item.optJSONArray("fields") ?: return@buildList
+            for (index in 0 until raw.length()) {
+                val field = raw.optJSONObject(index) ?: continue
+                val label = field.optString("label").trim()
+                val value = field.optString("value").trim()
+                if (label.isNotEmpty() && value.isNotEmpty()) add(DetailFact(label, value))
+            }
+        }
+        if (kind.isEmpty() && summary.isEmpty() && fields.isEmpty() && note.isEmpty()) {
+            val legacy = item.optString("detail").trim()
+            return legacy.takeIf { it.isNotEmpty() }?.let { ActionDetail(summary = it) }
+        }
+        return ActionDetail(kind, summary, fields, note).takeIf { !it.isEmpty() }
     }
 
     // ----------------------------------------------------------------- title

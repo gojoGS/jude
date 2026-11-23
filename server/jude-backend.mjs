@@ -65,6 +65,12 @@ const MAX_MESSAGES = 200
 const MAX_MESSAGE_CHARS = 20000
 const MAX_TITLE_CHARS = 200
 const MAX_CHIP_CHARS = 400
+const MAX_CHIP_KIND_CHARS = 24
+const MAX_CHIP_SUMMARY_CHARS = 300
+const MAX_CHIP_FIELDS = 8
+const MAX_CHIP_FIELD_LABEL_CHARS = 24
+const MAX_CHIP_FIELD_VALUE_CHARS = 160
+const MAX_CHIP_NOTE_CHARS = 200
 mkdirSync(ATTACHMENTS_DIR, { recursive: true })
 
 if (!TOKEN) {
@@ -118,8 +124,27 @@ function sanitizeMessage(raw) {
     const chipText = boundedString(raw.chip.text, MAX_CHIP_CHARS).trim()
     if (chipText) {
       chip = { text: chipText, ok: raw.chip.ok === true }
+      // Legacy paragraph detail from transcripts written before structured chip details.
       const detail = boundedString(raw.chip.detail, MAX_CHIP_CHARS).trim()
       if (detail) chip.detail = detail
+      const kind = boundedString(raw.chip.kind, MAX_CHIP_KIND_CHARS).trim()
+      if (kind) chip.kind = kind
+      const summary = boundedString(raw.chip.summary, MAX_CHIP_SUMMARY_CHARS).trim()
+      if (summary) chip.summary = summary
+      if (Array.isArray(raw.chip.fields)) {
+        const fields = raw.chip.fields
+          .slice(0, MAX_CHIP_FIELDS)
+          .map((field) => {
+            if (!field || typeof field !== 'object') return null
+            const label = boundedString(field.label, MAX_CHIP_FIELD_LABEL_CHARS).trim()
+            const value = boundedString(field.value, MAX_CHIP_FIELD_VALUE_CHARS).trim()
+            return label && value ? { label, value } : null
+          })
+          .filter(Boolean)
+        if (fields.length) chip.fields = fields
+      }
+      const note = boundedString(raw.chip.note, MAX_CHIP_NOTE_CHARS).trim()
+      if (note) chip.note = note
     }
   }
   if (!text.trim() && !name && !chip) return null

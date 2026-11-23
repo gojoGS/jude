@@ -79,7 +79,7 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
             is ActionHolder -> {
                 val chip = message.chip ?: return
                 val context = holder.binding.root.context
-                val detail = chip.detail?.takeIf { it.isNotBlank() }
+                val detail = chip.detail?.takeIf { !it.isEmpty() }
                 val expanded = detail != null && message.id in expandedChips
                 holder.binding.text.text = chip.text
                 holder.binding.text.setTextColor(
@@ -93,8 +93,19 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
                 )
                 holder.binding.expand.visibility = if (detail == null) View.GONE else View.VISIBLE
                 holder.binding.expand.rotation = if (expanded) 180f else 0f
-                holder.binding.detail.text = detail.orEmpty()
                 holder.binding.detail.visibility = if (expanded) View.VISIBLE else View.GONE
+                if (expanded && detail != null) {
+                    holder.binding.detailKind.visibility =
+                        if (detail.kind.isBlank()) View.GONE else View.VISIBLE
+                    holder.binding.detailKind.text = detail.kind.uppercase(Locale.getDefault())
+                    holder.binding.detailSummary.visibility =
+                        if (detail.summary.isBlank()) View.GONE else View.VISIBLE
+                    holder.binding.detailSummary.text = detail.summary
+                    DetailViews.renderFields(holder.binding.detailFields, detail.fields)
+                    holder.binding.detailNote.visibility =
+                        if (detail.note.isBlank()) View.GONE else View.VISIBLE
+                    holder.binding.detailNoteText.text = detail.note
+                }
                 holder.binding.chip.isClickable = detail != null
                 holder.binding.chip.isFocusable = detail != null
                 holder.binding.chip.setOnClickListener {
