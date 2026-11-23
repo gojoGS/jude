@@ -278,6 +278,10 @@ Access and safety rules:
   with a grant hint until it is enabled. On resume, `ConversationActivity` and the action permissions
   screen call `JudeNotificationListener.rebind` when access is granted but the listener is not yet
   connected, so returning from the settings screen usually binds without a manual toggle.
+  `list_notifications` and `dismiss_notification` also reconnect on demand: when access is granted
+  but the listener is missing, the call requests one rebind and waits up to 2.5 s for the system to
+  bind it before reporting the listener as unavailable. This covers a cold start, where the bridge
+  accepts tool calls before the system delivers `onListenerConnected`.
 - DND uses `ACCESS_NOTIFICATION_POLICY`.
 - `list_notifications` caps the list at 20 (default 10), title at 120 characters and text at 240.
   A standalone 4–8 digit code is replaced with `••••` when the notification mentions a code, OTP,
@@ -338,7 +342,9 @@ Verified on the Redmi 12 (Android 15) on 2026-11-22, with direct MCP calls on 87
 
 Limits: media/notification results depend on the listener staying bound. After a force-stop with
 access granted, HyperOS's autostart manager rejected the system bind even though
-`JudeNotificationListener.rebind` ran and logged; re-allowing the listener fixed it. Contacts and
+`JudeNotificationListener.rebind` ran and logged; re-allowing the listener fixed it. When Jude is not
+allowed to autostart, the system can defer that bind by about 10 s, which is longer than the on-demand
+wait; allowing autostart for Jude makes it connect promptly. Contacts and
 calls were granted with `adb shell pm grant` for testing, not through the in-app buttons; the
 permission launcher and refresh path are implemented but not exercised end to end.
 

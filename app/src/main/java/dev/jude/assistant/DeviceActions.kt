@@ -552,11 +552,11 @@ class DeviceActions(context: Context) {
         if (!CapabilityState.notificationAccess(context)) {
             return ActionResult(false, notificationAccessHint())
         }
+        if (!JudeNotificationListener.ensureConnected(context)) {
+            return ActionResult(false, listenerNotConnectedMessage)
+        }
         val active = JudeNotificationListener.activeNotifications()
-            ?: return ActionResult(
-                false,
-                "Notification access is enabled, but the listener is not connected yet. Open Jude once, then try again.",
-            )
+            ?: return ActionResult(false, listenerNotConnectedMessage)
         if (active.isEmpty()) {
             return ActionResult(
                 true,
@@ -600,11 +600,11 @@ class DeviceActions(context: Context) {
         if (!CapabilityState.notificationAccess(context)) {
             return ActionResult(false, notificationAccessHint())
         }
+        if (!JudeNotificationListener.ensureConnected(context)) {
+            return ActionResult(false, listenerNotConnectedMessage)
+        }
         val active = JudeNotificationListener.activeNotifications()
-            ?: return ActionResult(
-                false,
-                "Notification access is enabled, but the listener is not connected yet. Open Jude once, then try again.",
-            )
+            ?: return ActionResult(false, listenerNotConnectedMessage)
         val target = active.firstOrNull { it.key == key }
             ?: return ActionResult(false, "No active notification has that key.")
         if (!target.isClearable) {
@@ -623,6 +623,9 @@ class DeviceActions(context: Context) {
 
     private fun notificationAccessHint(): String =
         "Notification access is not granted. Open Jude settings, Actions, Access, and turn on notification access for Jude."
+
+    private val listenerNotConnectedMessage =
+        "Notification access is enabled, but the listener is not connected yet. Open Jude once, then try again."
 
     private fun safeNotificationText(value: CharSequence?, limit: Int): String {
         if (value == null) return ""
