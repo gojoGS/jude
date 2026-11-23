@@ -86,8 +86,25 @@ data class DeviceResult(
 
 // ------------------------------------------------------------------ conversations
 
+/** One labelled fact in an action badge's expanded detail. */
 @Serializable
-data class Chip(val text: String, val ok: Boolean = false, val detail: String? = null)
+data class ChipField(val label: String, val value: String)
+
+/**
+ * Inline action badge. The structured detail mirrors the confirmation sheet: optional category,
+ * summary, label/value facts, and a caution note. [detail] remains for transcripts written before
+ * structured details, so old conversations stay expandable.
+ */
+@Serializable
+data class Chip(
+    val text: String,
+    val ok: Boolean = false,
+    val detail: String? = null,
+    val kind: String = "",
+    val summary: String = "",
+    val fields: List<ChipField> = emptyList(),
+    val note: String = "",
+)
 
 /** Flat attachment fields mirror what the app already persists, so snapshots round-trip. */
 @Serializable

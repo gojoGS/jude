@@ -8,6 +8,12 @@ private const val MAX_MESSAGES = 200
 private const val MAX_MESSAGE_CHARS = 20_000
 private const val MAX_TITLE_CHARS = 200
 private const val MAX_CHIP_CHARS = 400
+private const val MAX_CHIP_KIND_CHARS = 24
+private const val MAX_CHIP_SUMMARY_CHARS = 300
+private const val MAX_CHIP_FIELDS = 8
+private const val MAX_CHIP_FIELD_LABEL_CHARS = 24
+private const val MAX_CHIP_FIELD_VALUE_CHARS = 160
+private const val MAX_CHIP_NOTE_CHARS = 200
 private const val MAX_CONVERSATION_ID_CHARS = 128
 
 /**
@@ -31,7 +37,22 @@ private fun sanitizeMessage(raw: ChatMessage): ChatMessage? {
     val name = raw.attachment?.trim()?.take(120).orEmpty()
     val chip = raw.chip?.let { candidate ->
         val chipText = candidate.text.take(MAX_CHIP_CHARS).trim()
-        if (chipText.isEmpty()) null else candidate.copy(text = chipText, detail = candidate.detail?.take(MAX_CHIP_CHARS))
+        if (chipText.isEmpty()) {
+            null
+        } else {
+            candidate.copy(
+                text = chipText,
+                detail = candidate.detail?.take(MAX_CHIP_CHARS)?.trim()?.ifEmpty { null },
+                kind = candidate.kind.take(MAX_CHIP_KIND_CHARS).trim(),
+                summary = candidate.summary.take(MAX_CHIP_SUMMARY_CHARS).trim(),
+                fields = candidate.fields.take(MAX_CHIP_FIELDS).mapNotNull { field ->
+                    val label = field.label.take(MAX_CHIP_FIELD_LABEL_CHARS).trim()
+                    val value = field.value.take(MAX_CHIP_FIELD_VALUE_CHARS).trim()
+                    if (label.isEmpty() || value.isEmpty()) null else field.copy(label = label, value = value)
+                },
+                note = candidate.note.take(MAX_CHIP_NOTE_CHARS).trim(),
+            )
+        }
     }
     if (text.isBlank() && name.isEmpty() && chip == null) return null
 

@@ -17,12 +17,12 @@ data class ActionEvent(
 
 /**
  * A compact transcript chip: mutating actions get one, pure reads stay quiet.
- * [detail] is revealed when the badge is tapped, so an approval can say exactly what it covered.
+ * [detail] is revealed when the badge is tapped, so an approval can show its structured request.
  */
 data class ActionChip(
     val text: String,
     val ok: Boolean,
-    val detail: String? = null,
+    val detail: ActionDetail? = null,
 )
 
 /**
@@ -152,31 +152,37 @@ object ActionCopy {
     }
 
     /**
-     * Approval badges keep the summary in the collapsed state and the full request behind a tap,
-     * because "Allowed" alone says nothing about what the user actually approved.
+     * Approval badges keep the summary in the collapsed state and the structured request behind
+     * a tap, because "Allowed" alone says nothing about what the user actually approved.
      */
     private fun confirmationChip(data: JSONObject?): ActionChip {
         val allowed = data?.optBoolean("allowed", false) == true
         val title = data?.optString("title").orEmpty().trim()
         val status = if (allowed) "Allowed" else "Declined"
         val text = if (title.isEmpty()) status else "$status · ${clip(title, 44)}"
-        val detail = buildList {
-            if (!allowed) add("You declined this action, so nothing was run.")
-            val summary = data?.optString("message").orEmpty().trim()
-            if (summary.isNotEmpty()) add(summary)
-            val fields = data?.optJSONArray("fields")
-            if (fields != null) {
-                for (index in 0 until fields.length()) {
-                    val field = fields.optJSONObject(index) ?: continue
+        val rawFields = data?.optJSONArray("fields")
+        val fields = buildList {
+            if (rawFields != null) {
+                for (index in 0 until rawFields.length()) {
+                    val field = rawFields.optJSONObject(index) ?: continue
                     val label = field.optString("label").trim()
                     val value = field.optString("value").trim()
-                    if (label.isNotEmpty() && value.isNotEmpty()) add("$label: $value")
+                    if (label.isNotEmpty() && value.isNotEmpty()) add(DetailFact(label, value))
                 }
             }
-            val note = data?.optString("note").orEmpty().trim()
-            if (note.isNotEmpty()) add(note)
-        }.joinToString("\n").ifEmpty { null }
-        return ActionChip(text, allowed, detail)
+        }
+        val note = buildList {
+            if (!allowed) add("You declined this action, so nothing was run.")
+            val caution = data?.optString("note").orEmpty().trim()
+            if (caution.isNotEmpty()) add(caution)
+        }.joinToString(" ")
+        val detail = ActionDetail(
+            kind = data?.optString("kind").orEmpty().trim(),
+            summary = data?.optString("message").orEmpty().trim(),
+            fields = fields,
+            note = note,
+        )
+        return ActionChip(text, allowed, detail.takeIf { !it.isEmpty() })
     }
 
     /**
@@ -313,10 +319,10 @@ object ActionCopy {
     }
 
     /** Drops blank pairs so the sheet never shows an empty row. */
-    private fun fields(vararg pairs: Pair<String, String?>): List<ConfirmationField> =
+    private fun fields(vararg pairs: Pair<String, String?>): List<DetailFact> =
         pairs.mapNotNull { (label, value) ->
             val text = value?.trim().orEmpty()
-            if (text.isEmpty()) null else ConfirmationField(label, text)
+            if (text.isEmpty()) null else DetailFact(label, text)
         }
 
     private fun alarmDays(args: JSONObject): String {
