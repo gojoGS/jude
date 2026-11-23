@@ -57,6 +57,9 @@ A bottom sheet holds session actions: new conversation, developer tests, Phase 0
   copies the whole bubble rather than only the highlighted range.
 - Confirmations: the same sheet grammar (26 dp top, dark surface, handle) with a 21 sp title,
   14 sp secondary body, and Cancel / Allow pills. No system-styled dialog on the main surface.
+  Long requests scroll between the handle and the pill row, so Allow / Cancel stay visible. The
+  sheet opens expanded; drag it down (or tap the handle) to minimize to a 96 dp header peek and
+  drag up to expand again. Dragging never dismisses it — the decision stays pending.
 - Motion: breathing orb, expanding rings while listening, rotating arc while thinking, soft pulse
   while speaking. Bubble insert/change animations 110–180 ms. No decorative motion elsewhere.
 

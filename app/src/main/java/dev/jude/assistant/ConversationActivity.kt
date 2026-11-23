@@ -1898,6 +1898,26 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
         ConfirmationSheet.populate(view, request)
 
+        // Long requests scroll inside the sheet so the Allow / Cancel row stays visible.
+        view.findViewById<MaxHeightScrollView>(R.id.confirmScroll).maxHeight =
+            (resources.displayMetrics.heightPixels - dp(320)).coerceAtLeast(dp(220))
+
+        // The sheet starts expanded, can be dragged down to a small header, and never dismisses
+        // by drag: the decision stays pending until the user taps Allow or Cancel.
+        val behavior = sheet.behavior
+        behavior.isFitToContents = true
+        behavior.isHideable = false
+        behavior.skipCollapsed = false
+        behavior.peekHeight = dp(96)
+        view.findViewById<View>(R.id.confirmHandle).setOnClickListener {
+            behavior.state =
+                if (behavior.state == com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED) {
+                    com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+                } else {
+                    com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED
+                }
+        }
+
         var answered = false
         fun answer(allowed: Boolean) {
             if (answered) return
@@ -1916,6 +1936,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         }
         confirmationSheet = sheet
         sheet.show()
+        behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
     }
 
     override fun dismissConfirmation() {
