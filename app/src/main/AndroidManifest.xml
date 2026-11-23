@@ -91,6 +91,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Cached attachment copies are shared with external viewers read-only. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- Keeps the action bridge alive with the screen off. -->
         <service
             android:name=".DeviceBridgeService"

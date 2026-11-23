@@ -10,11 +10,15 @@
  *
  * Endpoints (bearer token except GET /health):
  *   GET  /health
+ *   POST /attachments  { name, mime, data(base64) } -> { id, name, mime, size }
+ *   GET  /attachments/:id -> the stored bytes
  *   POST /soniox/key   { usageType: "stt" | "tts", clientRef? } -> { apiKey, expiresAt }
- *   POST /chat         { conversationId?, text, attachment?: {name,mime,data} } -> SSE
+ *   POST /chat         { conversationId?, text, attachmentId? | attachment?: {name,mime,data} } -> SSE
  *   POST /chat/cancel  { conversationId? }
  *   POST /conversation/reset { conversationId? }
- *   GET  /conversations -> { conversations: [{ id, sessionID, title }] } (OpenCode titles)
+ *   GET  /conversations -> { conversations: [{ id, sessionID, title, updatedAt, messages }] }
+ *   PUT  /conversations/:id  phone pushes its transcript snapshot (last-writer-wins by updatedAt)
+ *   DELETE /conversations/:id removes the transcript and OpenCode session mapping
  *   GET  /device/stream  phone opens this SSE channel; receives {type:"call",...}
  *   POST /device/result  phone returns {callId, ok, message, data}
  *   POST /mcp             MCP Streamable HTTP (loopback only) -> phone_* tools for OpenCode
@@ -24,8 +28,8 @@
  */
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PHONE_TOOLS } from './phone-tools.mjs'
@@ -52,6 +56,16 @@ const MCP_PORT = Number(config.mcpPort ?? 8788)
 const FEEDBACK_MCP_PORT = Number(config.feedbackMcpPort ?? 8789)
 const FEEDBACK_REPO = String(config.feedbackRepo ?? 'gojoGS/jude')
 const GITHUB_TOKEN = String(process.env.GITHUB_TOKEN ?? config.githubToken ?? '').trim()
+const ATTACHMENTS_DIR = String(config.attachmentsDir ?? join(here, 'attachments'))
+const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
+// Transcript snapshots mirror the phone's ConversationStore caps, so a pull can never grow past
+// what the app itself keeps locally.
+const MAX_CONVERSATION_ID_CHARS = 128
+const MAX_MESSAGES = 200
+const MAX_MESSAGE_CHARS = 20000
+const MAX_TITLE_CHARS = 200
+const MAX_CHIP_CHARS = 400
+mkdirSync(ATTACHMENTS_DIR, { recursive: true })
 
 if (!TOKEN) {
   console.error('config.token is required (shared secret the phone sends)')
@@ -61,9 +75,81 @@ if (!TOKEN) {
 const state = existsSync(statePath)
   ? JSON.parse(readFileSync(statePath, 'utf8'))
   : { conversations: {} }
+if (!state.attachments) state.attachments = {}
 
 function saveState() {
   writeFileSync(statePath, JSON.stringify(state, null, 2))
+}
+
+// ------------------------------------------------------- transcript snapshots
+
+function boundedString(value, max) {
+  return typeof value === 'string' ? value.slice(0, max) : ''
+}
+
+/**
+ * Accepts the flat message JSON the phone already writes (`attachment` name plus the
+ * attachmentMime/Size/Id siblings), so a snapshot round-trips without schema translation.
+ */
+function sanitizeMessage(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const text = boundedString(raw.text, MAX_MESSAGE_CHARS)
+
+  let name = ''
+  let mime = ''
+  let size = 0
+  let attachmentId = ''
+  if (typeof raw.attachment === 'string') {
+    name = raw.attachment.trim()
+    mime = boundedString(raw.attachmentMime, 120)
+    size = Number(raw.attachmentSize)
+    attachmentId = boundedString(raw.attachmentId, 64)
+  } else if (raw.attachment && typeof raw.attachment === 'object') {
+    name = String(raw.attachment.name ?? '').trim()
+    mime = boundedString(raw.attachment.mime, 120)
+    size = Number(raw.attachment.size)
+    attachmentId = boundedString(raw.attachment.id, 64)
+  }
+  name = name.slice(0, 120)
+  if (!Number.isFinite(size) || size < 0) size = 0
+
+  let chip = null
+  if (raw.chip && typeof raw.chip === 'object') {
+    const chipText = boundedString(raw.chip.text, MAX_CHIP_CHARS).trim()
+    if (chipText) {
+      chip = { text: chipText, ok: raw.chip.ok === true }
+      const detail = boundedString(raw.chip.detail, MAX_CHIP_CHARS).trim()
+      if (detail) chip.detail = detail
+    }
+  }
+  if (!text.trim() && !name && !chip) return null
+
+  const message = { fromUser: raw.fromUser === true, text }
+  if (name) {
+    message.attachment = name
+    if (mime) message.attachmentMime = mime
+    if (size > 0) message.attachmentSize = Math.trunc(size)
+    // Only content-addressed ids resolve through GET /attachments/:id.
+    if (/^[a-f0-9]{64}$/.test(attachmentId)) message.attachmentId = attachmentId
+  }
+  if (chip) message.chip = chip
+  return message
+}
+
+function normalizeConversation(id, body) {
+  const source =
+    body && typeof body === 'object' && body.conversation && typeof body.conversation === 'object'
+      ? body.conversation
+      : body
+  if (!source || typeof source !== 'object') throw new Error('conversation snapshot required')
+  const updatedAt = Number(source.updatedAt)
+  if (!Number.isFinite(updatedAt) || updatedAt <= 0) throw new Error('updatedAt required')
+  const title = boundedString(source.title, MAX_TITLE_CHARS).trim() || 'New conversation'
+  const messages = (Array.isArray(source.messages) ? source.messages : [])
+    .slice(-MAX_MESSAGES)
+    .map(sanitizeMessage)
+    .filter(Boolean)
+  return { id, title, updatedAt: Math.trunc(updatedAt), messages }
 }
 
 function log(...args) {
@@ -540,6 +626,58 @@ const server = createServer(async (req, res) => {
 
     if (!authorized(req)) return json(res, 401, { error: 'unauthorized' })
 
+    if (req.method === 'POST' && url.pathname === '/attachments') {
+      const body = await readJson(req)
+      const name = String(body.name ?? 'attachment').slice(0, 120)
+      const mime = String(body.mime ?? 'application/octet-stream').slice(0, 120)
+      const data = String(body.data ?? '')
+      if (!data) return json(res, 400, { error: 'attachment data required' })
+      if (data.length > 12 * 1024 * 1024) return json(res, 413, { error: 'attachment too large' })
+      if (!/^[A-Za-z0-9+/]*={0,2}$/.test(data)) {
+        return json(res, 400, { error: 'attachment data must be base64' })
+      }
+      const bytes = Buffer.from(data, 'base64')
+      if (!bytes.length) return json(res, 400, { error: 'attachment is empty' })
+      if (bytes.length > MAX_ATTACHMENT_BYTES) return json(res, 413, { error: 'attachment too large' })
+
+      // Content-addressed: re-sending the same file (or from a second device) costs no storage.
+      const id = createHash('sha256').update(bytes).digest('hex')
+      let meta = state.attachments[id]
+      if (!meta) {
+        writeFileSync(join(ATTACHMENTS_DIR, id), bytes)
+        meta = {
+          id,
+          name,
+          mime,
+          size: bytes.length,
+          sha256: id,
+          created: new Date().toISOString(),
+        }
+        state.attachments[id] = meta
+        saveState()
+        log(`stored attachment ${id} (${bytes.length} bytes)`)
+      }
+      return json(res, 200, { id: meta.id, name: meta.name, mime: meta.mime, size: meta.size })
+    }
+
+    if (req.method === 'GET' && url.pathname.startsWith('/attachments/')) {
+      const id = decodeURIComponent(url.pathname.slice('/attachments/'.length))
+      if (!/^[a-f0-9]{64}$/.test(id)) return json(res, 400, { error: 'bad attachment id' })
+      const meta = state.attachments[id]
+      if (!meta) return json(res, 404, { error: 'attachment not found' })
+      const filePath = join(ATTACHMENTS_DIR, id)
+      if (!existsSync(filePath)) return json(res, 410, { error: 'attachment bytes missing' })
+      const stat = statSync(filePath)
+      const safeName = String(meta.name).replace(/["\\\r\n]/g, '_')
+      res.writeHead(200, {
+        'content-type': meta.mime,
+        'content-length': stat.size,
+        'content-disposition': `inline; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
+        'cache-control': 'private, max-age=31536000, immutable',
+      })
+      return createReadStream(filePath).pipe(res)
+    }
+
     if (req.method === 'GET' && url.pathname === '/device/stream') {
       return openDeviceStream(req, res)
     }
@@ -561,10 +699,19 @@ const server = createServer(async (req, res) => {
       const conversationId = String(body.conversationId ?? 'default')
       const text = String(body.text ?? '').trim()
 
-      // Attachments are inlined as a data URL: OpenCode reads them before admitting the prompt,
-      // so the phone never uploads to disk and the backend keeps no copy.
+      // Attachments are addressed by id when uploaded ahead of the turn; legacy clients may still
+      // inline Base64. OpenCode receives a data URL either way and keeps no file of its own.
       let attachment = null
-      if (body.attachment && typeof body.attachment === 'object') {
+      if (body.attachmentId) {
+        const id = String(body.attachmentId)
+        if (!/^[a-f0-9]{64}$/.test(id)) return json(res, 400, { error: 'bad attachment id' })
+        const meta = state.attachments[id]
+        if (!meta) return json(res, 404, { error: 'attachment not found' })
+        const filePath = join(ATTACHMENTS_DIR, id)
+        if (!existsSync(filePath)) return json(res, 410, { error: 'attachment bytes missing' })
+        const data = readFileSync(filePath).toString('base64')
+        attachment = { uri: `data:${meta.mime};base64,${data}`, name: meta.name }
+      } else if (body.attachment && typeof body.attachment === 'object') {
         const name = String(body.attachment.name ?? 'attachment').slice(0, 120)
         const mime = String(body.attachment.mime ?? 'application/octet-stream').slice(0, 120)
         const data = String(body.attachment.data ?? '')
@@ -622,17 +769,69 @@ const server = createServer(async (req, res) => {
       const entries = Object.entries(state.conversations)
       const conversations = await Promise.all(
         entries.map(async ([id, meta]) => {
-          let title = null
-          try {
-            const info = await oc('GET', `/api/session/${meta.sessionID}`)
-            if (info.ok) title = info.json?.data?.title ?? null
-          } catch {
-            // A missing OpenCode session should not hide the phone's local conversation.
+          // The phone's pushed title is the fallback; OpenCode's title wins once a session exists.
+          let title = typeof meta.title === 'string' && meta.title ? meta.title : null
+          if (meta.sessionID) {
+            try {
+              const info = await oc('GET', `/api/session/${meta.sessionID}`)
+              if (info.ok) title = info.json?.data?.title ?? title
+            } catch {
+              // A missing OpenCode session should not hide the phone's local conversation.
+            }
           }
-          return { id, sessionID: meta.sessionID ?? null, title }
+          return {
+            id,
+            sessionID: meta.sessionID ?? null,
+            title,
+            updatedAt: Number.isFinite(meta.updatedAt) ? meta.updatedAt : 0,
+            messages: Array.isArray(meta.messages) ? meta.messages : [],
+          }
         }),
       )
       return json(res, 200, { conversations })
+    }
+
+    const conversationPath = url.pathname.match(/^\/conversations\/([^/]+)$/)
+    if (conversationPath && req.method === 'PUT') {
+      const id = decodeURIComponent(conversationPath[1]).trim()
+      if (!id || id.length > MAX_CONVERSATION_ID_CHARS) {
+        return json(res, 400, { error: 'invalid conversation id' })
+      }
+      const body = await readJson(req)
+      let snapshot
+      try {
+        snapshot = normalizeConversation(id, body)
+      } catch (err) {
+        return json(res, 400, { error: err.message })
+      }
+      // The state entry also holds sessionID/created; the spread preserves the OpenCode mapping.
+      const existing = state.conversations[id] ?? {}
+      const storedAt = Number.isFinite(existing.updatedAt) ? existing.updatedAt : 0
+      if (storedAt > 0 && snapshot.updatedAt < storedAt) {
+        // Last-writer-wins by client clock: an older snapshot is acknowledged but not applied.
+        return json(res, 200, { ok: true, applied: false, id, updatedAt: storedAt })
+      }
+      state.conversations[id] = {
+        ...existing,
+        title: snapshot.title,
+        updatedAt: snapshot.updatedAt,
+        messages: snapshot.messages,
+      }
+      saveState()
+      return json(res, 200, { ok: true, applied: true, id, updatedAt: snapshot.updatedAt })
+    }
+
+    if (conversationPath && req.method === 'DELETE') {
+      const id = decodeURIComponent(conversationPath[1]).trim()
+      if (!id || id.length > MAX_CONVERSATION_ID_CHARS) {
+        return json(res, 400, { error: 'invalid conversation id' })
+      }
+      // Same semantics as /conversation/reset: the transcript and its session mapping go together.
+      if (state.conversations[id]) {
+        delete state.conversations[id]
+        saveState()
+      }
+      return json(res, 200, { ok: true, id })
     }
     if (req.method === 'POST' && url.pathname === '/conversation/reset') {
       const body = await readJson(req)

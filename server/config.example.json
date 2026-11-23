@@ -8,5 +8,6 @@
   "feedbackMcpPort": 8789,
   "feedbackRepo": "gojoGS/jude",
   "githubToken": "",
+  "attachmentsDir": null,
   "localProperties": null
 }
