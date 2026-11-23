@@ -91,6 +91,16 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
                 holder.binding.dot.setBackgroundResource(
                     if (chip.ok) R.drawable.bg_action_dot_ok else R.drawable.bg_action_dot_fail,
                 )
+                holder.binding.chip.setBackgroundResource(
+                    if (expanded) R.drawable.bg_action_badge else R.drawable.bg_action_chip,
+                )
+                val chipParams = holder.binding.chip.layoutParams
+                val chipWidth =
+                    if (expanded) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
+                if (chipParams.width != chipWidth) {
+                    chipParams.width = chipWidth
+                    holder.binding.chip.layoutParams = chipParams
+                }
                 holder.binding.expand.visibility = if (detail == null) View.GONE else View.VISIBLE
                 holder.binding.expand.rotation = if (expanded) 180f else 0f
                 holder.binding.detail.visibility = if (expanded) View.VISIBLE else View.GONE

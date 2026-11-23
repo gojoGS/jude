@@ -227,9 +227,9 @@ afterwards, and can require a person to tap Allow.
   reminder, confirmation allowed/declined. Successful pure reads (`device_status`,
   `list_reminders`) produce no chip; failures always do. Chips are a `surface_high` pill with an
   accent dot and 11 sp muted text, so the orb and status pill are untouched. Approval badges keep
-  the structured request (`kind`, `summary`, `fields`, `note`) and expand into the same label/value
-  card as the sheet; the old string-only `detail` is still parsed for existing transcripts, and
-  both backends preserve the structured shape on sync.
+  the structured request (`kind`, `summary`, `fields`, `note`) and expand in place into a form panel
+  inside the badge container; the old string-only `detail` is still parsed for existing transcripts,
+  and both backends preserve the structured shape on sync.
 - **Action history.** `EventLog.addAction` writes the full line to logcat and persists only
   `{at, tool, ok, summary}` (last 50) for **More → Settings → Action history**. The screen
   groups newest first and has a Clear action that only clears the local list.
