@@ -28,6 +28,9 @@ object CapabilityState {
 
     fun callGranted(context: Context): Boolean = granted(context, Manifest.permission.CALL_PHONE)
 
+    /** SMS inbox access. Restricted permission: normally granted by adb or the SMS role. */
+    fun smsGranted(context: Context): Boolean = granted(context, Manifest.permission.READ_SMS)
+
     fun listenerComponent(context: Context): ComponentName =
         ComponentName(context.applicationContext, JudeNotificationListener::class.java)
 

@@ -101,6 +101,14 @@ class ActionPermissionsActivity : AppCompatActivity() {
             "Contacts and phone",
             contactsPhoneSummary(),
         ) { requestContactsAndPhone() }
+        views.buttonRow(
+            "SMS access",
+            accessSummary(
+                granted = CapabilityState.smsGranted(this),
+                grantedText = "Jude can read SMS inbox history. It never sends texts.",
+                missingText = "Tap to allow. Android may require: adb shell pm grant dev.jude.assistant android.permission.READ_SMS",
+            ),
+        ) { requestSmsAccess() }
 
         views.section("TOOLS")
         val descriptions = mapOf(
@@ -114,7 +122,7 @@ class ActionPermissionsActivity : AppCompatActivity() {
             "list_reminders" to "Read the timers and alarms Jude scheduled.",
             "cancel_reminder" to "Cancel a scheduled timer or alarm.",
             "list_notifications" to "Read active notifications. Needs notification access.",
-            "read_sms" to "Read recent texts captured from notifications. Never sends.",
+            "read_sms" to "Read the SMS inbox (needs SMS access) or texts captured from notifications. Never sends.",
             "dismiss_notification" to "Dismiss a clearable notification. Needs notification access.",
             "media_status" to "See what is playing and which controls it offers.",
             "media_control" to "Play, pause, skip, or stop the current media session.",
@@ -241,6 +249,16 @@ class ActionPermissionsActivity : AppCompatActivity() {
             return
         }
         permissionsLauncher.launch(missing.toTypedArray())
+    }
+
+    private fun requestSmsAccess() {
+        if (CapabilityState.smsGranted(this)) {
+            Toast.makeText(this, "SMS access is already granted.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        // Restricted permission: some builds show a dialog, most personal sideloads need the adb
+        // grant shown on the row. Either way the row reflects the real grant state afterwards.
+        permissionsLauncher.launch(arrayOf(Manifest.permission.READ_SMS))
     }
 
     private fun openSystemSettings(action: String) {

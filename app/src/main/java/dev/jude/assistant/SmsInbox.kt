@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import java.text.Normalizer
 import java.util.Locale
 
 /** One text captured from an SMS notification. */
@@ -63,18 +64,22 @@ object SmsInbox {
         return merged.sortedByDescending { it.at }.take(cap)
     }
 
-    /** Case-insensitive substring match on sender and text; blank filters match everything. */
+    /**
+     * Accent- and case-insensitive substring match on sender and text; blank filters match
+     * everything. Hungarian texts often mix accents (ö/ő, á/à), so folding both sides matches
+     * "idopont" to "idöpont" and "pszichiátria" to "Pszichiàtria".
+     */
     fun filter(
         messages: List<SmsMessage>,
         contact: String? = null,
         query: String? = null,
     ): List<SmsMessage> {
-        val who = contact?.trim().orEmpty()
-        val words = query?.trim().orEmpty()
+        val who = fold(contact.orEmpty())
+        val words = fold(query.orEmpty())
         return messages
             .asSequence()
-            .filter { who.isEmpty() || it.from.contains(who, ignoreCase = true) }
-            .filter { words.isEmpty() || it.text.contains(words, ignoreCase = true) }
+            .filter { who.isEmpty() || fold(it.from).contains(who) }
+            .filter { words.isEmpty() || fold(it.text).contains(words) }
             .sortedByDescending { it.at }
             .toList()
     }
@@ -106,4 +111,11 @@ object SmsInbox {
 
     private fun collapse(value: String?): String =
         value?.replace(whitespace, " ")?.trim().orEmpty()
+
+    private val marks = Regex("\\p{M}+")
+
+    private fun fold(value: String): String =
+        Normalizer.normalize(value.trim(), Normalizer.Form.NFD)
+            .replace(marks, "")
+            .lowercase(Locale.US)
 }

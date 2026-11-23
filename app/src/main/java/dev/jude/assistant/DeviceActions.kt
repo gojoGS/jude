@@ -965,9 +965,9 @@ class DeviceActions(context: Context) {
     // -------------------------------------------------------- SMS, mail, maps
 
     /**
-     * Reads what the notification listener captured. No SMS permission is involved, so the result
-     * can never include the full inbox or texts from before access was granted. OTP codes are kept:
-     * reading a one-time message is an explicit use case, unlike the notification list summary.
+     * Reads recent texts. With SMS access this is the real inbox (newest first); otherwise it falls
+     * back to what the notification listener captured, so older history is invisible until access
+     * is granted. OTP codes are kept: reading a one-time message is an explicit use case.
      */
     private fun readSms(args: JSONObject): ActionResult {
         val contact = args.optString("contact").trim()
@@ -982,7 +982,9 @@ class DeviceActions(context: Context) {
         if (limit !in 1..30) {
             return ActionResult(false, "SMS limit must be between 1 and 30.")
         }
-        val all = SmsMessageStore.all(context)
+        val inboxAccess = SmsInboxReader.hasAccess(context)
+        val all = if (inboxAccess) SmsInboxReader.recent(context) else SmsMessageStore.all(context)
+        val source = if (inboxAccess) "inbox" else "notifications"
         val conversations = JSONArray()
         for (conversation in SmsInbox.conversations(all)) {
             conversations.put(
@@ -993,17 +995,27 @@ class DeviceActions(context: Context) {
                     .put("count", conversation.count),
             )
         }
-        if (all.isEmpty()) {
-            return ActionResult(
-                true,
-                "No texts have been captured yet. Jude reads new texts from notifications, so " +
-                    "notification access must be on and a text must arrive while it is.",
-                JSONObject()
-                    .put("messages", JSONArray())
-                    .put("conversations", conversations)
-                    .put("matched", 0)
-                    .put("total", 0),
+        val base = JSONObject()
+            .put("messages", JSONArray())
+            .put("conversations", conversations)
+            .put("matched", 0)
+            .put("total", 0)
+            .put("source", source)
+        if (!inboxAccess) {
+            base.put(
+                "note",
+                "SMS access is not granted, so only texts captured from notifications are visible. " +
+                    "Grant READ_SMS to read the inbox.",
             )
+        }
+        if (all.isEmpty()) {
+            val summary = if (inboxAccess) {
+                "The SMS inbox has no readable texts."
+            } else {
+                "No texts have been captured yet. Without SMS access Jude only sees texts that " +
+                    "arrive as notifications while notification access is on."
+            }
+            return ActionResult(true, summary, base)
         }
         val matched = SmsInbox.filter(all, contact, query)
         val messages = JSONArray()
@@ -1016,23 +1028,26 @@ class DeviceActions(context: Context) {
                     .put("time", smsTime(message.at)),
             )
         }
+        val label = if (inboxAccess) "inbox texts" else "captured texts"
+        val filtered = contact.isNotEmpty() || query.isNotEmpty()
         val summary = when {
+            matched.isNotEmpty() && matched.size > messages.length() ->
+                "Showing ${messages.length()} of ${matched.size} " +
+                    (if (filtered) "matching " else "") +
+                    "${if (inboxAccess) "inbox" else "captured"} " +
+                    "text${if (matched.size == 1) "" else "s"}, newest first."
             matched.isNotEmpty() ->
-                "Found ${matched.size} matching text${if (matched.size == 1) "" else "s"}, newest first."
-            contact.isNotEmpty() && query.isNotEmpty() ->
-                "No captured texts match that contact and keyword."
-            contact.isNotEmpty() -> "No captured texts from ${ActionCopy.clip(contact, 60)}."
-            else -> "No captured texts contain ${ActionCopy.clip(query, 60)}."
+                "Found ${matched.size} ${if (filtered) "matching " else ""}" +
+                    "text${if (matched.size == 1) "" else "s"}, newest first."
+            contact.isNotEmpty() && query.isNotEmpty() -> "No $label match that contact and keyword."
+            contact.isNotEmpty() -> "No $label from ${ActionCopy.clip(contact, 60)}."
+            else -> "No $label contain ${ActionCopy.clip(query, 60)}."
         }
-        return ActionResult(
-            true,
-            summary,
-            JSONObject()
-                .put("messages", messages)
-                .put("conversations", conversations)
-                .put("matched", matched.size)
-                .put("total", all.size),
-        )
+        base.put("messages", messages)
+            .put("matched", matched.size)
+            .put("shown", messages.length())
+            .put("total", all.size)
+        return ActionResult(true, summary, base)
     }
 
     private fun smsTime(at: Long): String =

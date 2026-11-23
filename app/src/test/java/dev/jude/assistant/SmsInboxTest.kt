@@ -79,6 +79,18 @@ class SmsInboxTest {
     }
 
     @Test
+    fun `keyword filter ignores accents and case`() {
+        val messages = listOf(
+            message("Rendelo", "Pszichiátria időpont 2027. január 19.", 300L),
+            message("Bob", "Running late", 200L),
+        )
+
+        assertEquals(listOf("Rendelo"), SmsInbox.filter(messages, query = "pszichiatria").map { it.from })
+        assertEquals(listOf("Rendelo"), SmsInbox.filter(messages, query = "idopont").map { it.from })
+        assertEquals(listOf("Rendelo"), SmsInbox.filter(messages, query = "JANUAR").map { it.from })
+    }
+
+    @Test
     fun `contact and keyword filters combine`() {
         val messages = listOf(
             message("Alice", "See you at six", 300L),
