@@ -96,7 +96,8 @@ export const PHONE_TOOLS = [
     name: 'device_status',
     description:
       'Read the phone state: local time, battery, charging, network, volumes, ringer mode, ' +
-      'Do Not Disturb, and screen state. Use this before guessing device context.',
+      'Do Not Disturb, screen state, device model, Android version, Jude version, and locale. ' +
+      'Use this before guessing device context.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
