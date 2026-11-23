@@ -1,0 +1,58 @@
+name: Feedback
+description: General feedback, usability notes, or anything that is not a bug or feature request
+title: "[Feedback]: "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        General feedback about Jude. For defects use the bug template; for new capabilities use
+        the feature request template. The Jude assistant files the same structure automatically
+        from the phone.
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      description: Which feature or screen is the feedback about?
+      placeholder: Voice input, timers, notifications, Spotify, settings...
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feedback
+      description: What should be better, and why?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      description: Optional.
+      placeholder: Device model, Android version
+    validations:
+      required: false
+  - type: input
+    id: judeVersion
+    attributes:
+      label: Jude version
+      description: Optional.
+      placeholder: 0.1.0
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Screenshots, examples, or related issues.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for similar feedback.
+          required: true
+        - label: I removed secrets, tokens, phone numbers, and other private data.
+          required: true

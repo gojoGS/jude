@@ -1,0 +1,89 @@
+name: Feature request
+description: Suggest a new capability or improvement for Jude
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem and the behavior you want. The Jude assistant files the same
+        structure automatically from the phone.
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      description: Which feature or screen is affected?
+      placeholder: Voice input, timers, notifications, Spotify, settings...
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem or need
+      description: What is missing or difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: What should Jude do instead?
+    validations:
+      required: true
+  - type: textarea
+    id: useCase
+    attributes:
+      label: Use case
+      description: A concrete situation where this helps.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds or other designs you have tried.
+    validations:
+      required: false
+  - type: dropdown
+    id: importance
+    attributes:
+      label: Importance
+      description: How important is this to you?
+      options:
+        - critical
+        - important
+        - nice-to-have
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      description: Optional, but useful for platform-specific requests.
+      placeholder: Device model, Android version
+    validations:
+      required: false
+  - type: input
+    id: judeVersion
+    attributes:
+      label: Jude version
+      description: Optional.
+      placeholder: 0.1.0
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Screenshots, related issues, or extra details.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for the same request.
+          required: true
+        - label: I removed secrets, tokens, phone numbers, and other private data.
+          required: true

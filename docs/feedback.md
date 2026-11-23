@@ -1,14 +1,19 @@
 # Feedback MCP
 
-Let the `jude` agent file bug reports and feature requests on GitHub without leaving the
-conversation. The MCP server runs inside `server/jude-backend.mjs` on a loopback port, so the
-GitHub token stays on the laptop.
+Structured bug reports, feature requests, and general feedback from the `jude` agent to the
+repository's GitHub issues. The MCP server runs inside `server/jude-backend.mjs` on a loopback
+port, so the GitHub token stays on the laptop.
+
+The phone files the same structure that the repository issue forms use. Templates live in
+`.github/ISSUE_TEMPLATE`: `bug.yml`, `feature.yml`, and `feedback.yml`. Manual filing uses the
+forms; the assistant uses the MCP tool and the server composes the matching body.
 
 ## Why a separate server
 
 The phone MCP server (`phone_*`) executes actions on the device and cannot create GitHub issues.
-The feedback server is the laptop-side write path: it owns the GitHub credentials and the
-permission gate, and OpenCode sees one extra tool named `feedback_file_issue`.
+The feedback server is the laptop-side write path: it owns the GitHub credentials, the per-report
+permission gate, and the structured body. OpenCode sees one extra tool named
+`feedback_file_issue`.
 
 Both servers are started by the backend:
 
@@ -22,28 +27,53 @@ other tools stay under the existing default-deny rule.
 
 ## Tool contract
 
-`feedback_file_issue` takes:
+`feedback_file_issue` requires `kind`, `title`, `summary`, and `area` for every kind. Bug reports
+add the reproduction fields; feature requests add the proposal fields.
 
-| Field | Type | Limits |
+| Field | Kind | Limits |
 | --- | --- | --- |
-| `kind` | `"bug"` or `"feature"` | required |
-| `title` | string | 1-120 characters after trimming |
-| `body` | Markdown string | 1-8000 characters after trimming |
+| `kind` | all | `bug`, `feature`, or `feedback` |
+| `title` | all | 5-120 characters |
+| `summary` | all | 10-2000 characters |
+| `area` | all | 2-60 characters |
+| `steps` | bug | 10-3000 characters, required |
+| `expected` | bug | 5-1000 characters, required |
+| `actual` | bug | 5-1000 characters, required |
+| `frequency` | bug | `always`, `often`, `sometimes`, `once` |
+| `severity` | bug | `low`, `medium`, `high`, `blocker` |
+| `proposal` | feature | 10-3000 characters, required |
+| `useCase` | feature | 10-2000 characters, required |
+| `alternatives` | feature | optional, up to 2000 characters |
+| `importance` | feature | `nice-to-have`, `important`, `critical` |
+| `context` | all | optional, up to 2000 characters |
 
-The server trims both strings, rejects unknown fields, and maps the kind to a label: `bug` becomes
-`bug`, `feature` becomes `enhancement`. If the repository does not define those labels, the server
-retries once without labels so the report is still filed. It returns:
+Strings are trimmed. Empty required fields, unknown kinds, missing kind-specific fields, and
+oversized values fail before the confirmation sheet. There is no free-form `body` argument, so a
+model cannot skip the required sections.
 
-```json
-{
-  "ok": true,
-  "message": "Filed bug report #42.",
-  "data": { "number": 42, "url": "https://github.com/owner/repo/issues/42", "repo": "owner/repo", "kind": "bug" }
-}
-```
+The server composes Markdown with fixed headings:
 
-On failure, `ok` is false and `message` explains why. The model must not claim an issue was filed
-unless `ok` is true.
+- Bug: Area, Summary, Steps to reproduce, Expected behavior, Actual behavior, Frequency, Severity,
+  Environment, and optional Additional context.
+- Feature: Area, Problem or need, Proposed behavior, Use case, optional Alternatives considered,
+  Importance, Environment, and optional Additional context.
+- Feedback: Area, Feedback, Environment, and optional Additional context.
+
+Labels map to `bug`, `enhancement`, and `feedback`. If the repository lacks a label, the server
+retries once without labels so the report is still filed.
+
+## Automatic context
+
+Before the confirmation sheet, the backend calls the phone's `device_status` tool and attaches:
+
+- device model
+- Android release and API level
+- Jude version and version code
+- locale
+- report timestamp
+
+The model is told not to invent or duplicate environment details. If the phone status call fails,
+the report still proceeds with `unknown` values.
 
 ## Permission gate
 
@@ -52,18 +82,19 @@ order:
 
 1. Validate the input.
 2. Check that a GitHub token and repo are configured.
-3. Call `phone_request_confirmation` with a short title and a one-line message that includes the
-   issue title and repository.
-4. Only when the phone answers `{ "allowed": true }`, POST to the GitHub issues API.
-5. A decline, timeout, or missing phone connection returns `ok: false`; no HTTP request is made.
+3. Collect device context.
+4. Compose the issue body.
+5. Call `phone_request_confirmation` with the report kind, title, area, and key severity or
+   importance fields, plus a summary excerpt.
+6. Only when the phone answers `{ "allowed": true }`, POST to the GitHub issues API.
+7. A decline, timeout, or missing phone connection returns `ok: false`; no HTTP request is made.
 
-There is no `confirmed` or `skipPermission` argument. A model cannot bypass the sheet by changing
-the tool arguments, and a retry after a decline asks again instead of silently filing.
+There is no `confirmed` or `skipPermission` argument. A retry after a decline asks again instead
+of silently filing.
 
 The confirmation uses the existing `phone_request_confirmation` path, so it needs Jude open on the
-phone and respects the **Confirmation prompts** action setting. The `jude` system prompt also says
-not to call `phone_request_confirmation` manually before `feedback_file_issue`, because the tool
-already does it.
+phone and respects the **Confirmation prompts** action setting. The `jude` system prompt tells the
+agent to gather missing required fields with one short follow-up and never invent them.
 
 ## Configuration
 
@@ -82,24 +113,25 @@ target repository with **Issues: write**. The token is only sent to `api.github.
 appears in the confirmation sheet, tool result, issue body, phone, or logs.
 
 `GET /health` reports `"feedback": true` when a token is configured. Without a token the tool
-returns a configuration error and does not prompt the user.
+returns a configuration error and does not prompt the user. The `feedback` label must exist for
+general feedback to keep its label; create it once in the repository settings.
 
 ## Security notes
 
 - The MCP listener binds to `127.0.0.1` and rejects browser origins and non-loopback `Host`
   headers, so a web page cannot drive it through CSRF or DNS rebinding.
-- The tool body is capped at 8000 characters and the title at 120, keeping a spoken report small
-  enough to review in the confirmation sheet.
+- Field limits keep a spoken report small enough to review and prevent oversized payloads.
 - The model is told never to include secrets, tokens, phone numbers, addresses, full email
-  contents, or other private data in an issue. The server cannot reliably redact free-form text,
-  so the permission sheet is the backstop.
+  contents, or other private data. The server cannot reliably redact free-form text, so the
+  permission sheet is the backstop.
 - Filing is not idempotent by design. If GitHub times out, the agent may retry, but every retry
   asks the user again; the tool does not invent a "maybe filed" success.
 
 ## Tests
 
-`server/feedback.test.mjs` covers parsing, denial, missing configuration, label mapping, payload
-shape, and that GitHub errors do not echo the token:
+`server/feedback.test.mjs` covers structured parsing, required kind-specific fields, denial,
+missing configuration, body rendering, automatic context, label mapping, payload shape, and that
+GitHub errors do not echo the token:
 
 ```powershell
 node --test server/feedback.test.mjs
