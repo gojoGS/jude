@@ -250,7 +250,11 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
     }
 
     private class UserHolder(val binding: ItemMessageUserBinding) :
-        RecyclerView.ViewHolder(binding.root)
+        RecyclerView.ViewHolder(binding.root) {
+        init {
+            MessageCopy.install(binding.text)
+        }
+    }
 
     private fun attachmentDetail(attachment: AttachmentMeta, hasStoredCopy: Boolean): String {
         val facts = mutableListOf("File · ${attachment.name}")
@@ -272,7 +276,11 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
     }
 
     private class AssistantHolder(val binding: ItemMessageAssistantBinding) :
-        RecyclerView.ViewHolder(binding.root)
+        RecyclerView.ViewHolder(binding.root) {
+        init {
+            MessageCopy.install(binding.text)
+        }
+    }
 
     private class ActionHolder(val binding: ItemActionChipBinding) :
         RecyclerView.ViewHolder(binding.root) {

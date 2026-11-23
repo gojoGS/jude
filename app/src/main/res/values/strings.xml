@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">Jude</string>
     <string name="mic_channel">Jude mic probe</string>
+    <string name="copy_message">Copy message</string>
+    <string name="message_copied">Message copied</string>
 </resources>
