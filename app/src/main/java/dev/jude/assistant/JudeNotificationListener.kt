@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Holds the notification-listener connection so [DeviceActions] can list and dismiss
@@ -16,24 +17,76 @@ class JudeNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
+        notifyConnectionChanged()
         EventLog.add("Notification listener connected")
     }
 
     override fun onListenerDisconnected() {
         if (instance === this) instance = null
+        notifyConnectionChanged()
         EventLog.add("Notification listener disconnected")
     }
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        notifyConnectionChanged()
         super.onDestroy()
     }
 
     companion object {
+        /** How long one tool call waits for the system to bind the listener after a cold start. */
+        const val CONNECT_TIMEOUT_MS = 2500L
+
         @Volatile
         private var instance: JudeNotificationListener? = null
 
+        private val connectionLock = ReentrantLock()
+        private val connectionChanged = connectionLock.newCondition()
+
         fun connected(): Boolean = instance != null
+
+        /**
+         * Wait until the system binds the listener, up to [timeoutMs]. Blocking, so call it only
+         * from a worker thread.
+         */
+        fun awaitConnection(timeoutMs: Long): Boolean {
+            if (instance != null) return true
+            val deadline = ListenerConnectDeadline(timeoutMs)
+            connectionLock.lock()
+            try {
+                while (instance == null) {
+                    val remaining = deadline.remainingNanos()
+                    if (remaining <= 0L) return false
+                    connectionChanged.awaitNanos(remaining)
+                }
+                return true
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return instance != null
+            } finally {
+                connectionLock.unlock()
+            }
+        }
+
+        /**
+         * True when the listener is connected. If access is granted but the system has not bound it
+         * yet, requests one rebind and waits up to [timeoutMs] for onListenerConnected. Never
+         * requests a rebind when already connected.
+         */
+        fun ensureConnected(context: Context, timeoutMs: Long = CONNECT_TIMEOUT_MS): Boolean {
+            if (instance != null) return true
+            rebind(context)
+            return awaitConnection(timeoutMs)
+        }
+
+        private fun notifyConnectionChanged() {
+            connectionLock.lock()
+            try {
+                connectionChanged.signalAll()
+            } finally {
+                connectionLock.unlock()
+            }
+        }
 
         /** Null when access is missing or the system has not bound the listener yet. */
         fun activeNotifications(): List<StatusBarNotification>? {
