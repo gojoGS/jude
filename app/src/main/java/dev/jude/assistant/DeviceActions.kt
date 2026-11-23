@@ -66,6 +66,7 @@ class DeviceActions(context: Context) {
             "list_reminders" -> listReminders()
             "cancel_reminder" -> cancelReminder(args)
             "list_notifications" -> listNotifications(args)
+            "read_sms" -> readSms(args)
             "dismiss_notification" -> dismissNotification(args)
             "media_status" -> mediaStatus()
             "media_control" -> mediaControl(args)
@@ -962,6 +963,80 @@ class DeviceActions(context: Context) {
     }
 
     // -------------------------------------------------------- SMS, mail, maps
+
+    /**
+     * Reads what the notification listener captured. No SMS permission is involved, so the result
+     * can never include the full inbox or texts from before access was granted. OTP codes are kept:
+     * reading a one-time message is an explicit use case, unlike the notification list summary.
+     */
+    private fun readSms(args: JSONObject): ActionResult {
+        val contact = args.optString("contact").trim()
+        val query = args.optString("query").trim()
+        val limit = if (args.has("limit")) args.optInt("limit", 0) else 10
+        if (contact.length > SmsInbox.MAX_FROM_CHARS) {
+            return ActionResult(false, "SMS contact filter can be at most ${SmsInbox.MAX_FROM_CHARS} characters.")
+        }
+        if (query.length > 100) {
+            return ActionResult(false, "SMS search can be at most 100 characters.")
+        }
+        if (limit !in 1..30) {
+            return ActionResult(false, "SMS limit must be between 1 and 30.")
+        }
+        val all = SmsMessageStore.all(context)
+        val conversations = JSONArray()
+        for (conversation in SmsInbox.conversations(all)) {
+            conversations.put(
+                JSONObject()
+                    .put("from", conversation.from)
+                    .put("lastAt", conversation.lastAt)
+                    .put("time", smsTime(conversation.lastAt))
+                    .put("count", conversation.count),
+            )
+        }
+        if (all.isEmpty()) {
+            return ActionResult(
+                true,
+                "No texts have been captured yet. Jude reads new texts from notifications, so " +
+                    "notification access must be on and a text must arrive while it is.",
+                JSONObject()
+                    .put("messages", JSONArray())
+                    .put("conversations", conversations)
+                    .put("matched", 0)
+                    .put("total", 0),
+            )
+        }
+        val matched = SmsInbox.filter(all, contact, query)
+        val messages = JSONArray()
+        for (message in matched.take(limit)) {
+            messages.put(
+                JSONObject()
+                    .put("from", message.from)
+                    .put("text", message.text)
+                    .put("at", message.at)
+                    .put("time", smsTime(message.at)),
+            )
+        }
+        val summary = when {
+            matched.isNotEmpty() ->
+                "Found ${matched.size} matching text${if (matched.size == 1) "" else "s"}, newest first."
+            contact.isNotEmpty() && query.isNotEmpty() ->
+                "No captured texts match that contact and keyword."
+            contact.isNotEmpty() -> "No captured texts from ${ActionCopy.clip(contact, 60)}."
+            else -> "No captured texts contain ${ActionCopy.clip(query, 60)}."
+        }
+        return ActionResult(
+            true,
+            summary,
+            JSONObject()
+                .put("messages", messages)
+                .put("conversations", conversations)
+                .put("matched", matched.size)
+                .put("total", all.size),
+        )
+    }
+
+    private fun smsTime(at: Long): String =
+        if (at <= 0L) "" else SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(at))
 
     private fun composeSms(args: JSONObject): ActionResult {
         val body = args.optString("body").trim()

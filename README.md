@@ -186,6 +186,7 @@ The agent can act while the conversation screen is open (`phone` in `/health` mu
 | `list_reminders` | "what timers do I have?" |
 | `cancel_reminder` | "cancel the pasta timer" |
 | `list_notifications` | "any notifications?" |
+| `read_sms` | "did anyone text me about the appointment?" |
 | `dismiss_notification` | "clear that notification" |
 | `media_status` | "what's playing?" |
 | `media_control` | "pause the music" |
@@ -210,7 +211,9 @@ volume, status, and Jude-owned timers/alarms work with the screen off; `open_app
 background activity launches. Notifications, media transport, and DND need the user to enable
 notification access and DND access in the system screens linked from **Settings → Action
 permissions**;
-contact search and calls need the contacts and phone runtime permissions. The bridge is a loopback
+contact search and calls need the contacts and phone runtime permissions. `read_sms` needs only
+notification access: it reads texts captured from the default SMS app's notifications, never the
+full inbox, and never sends. The bridge is a loopback
 MCP server (`127.0.0.1:8788`) plus an SSE device channel, kept alive by a foreground service and
 restarted after boot when enabled; see `docs/actions.md` for schemas, limits, and the action
 settings.

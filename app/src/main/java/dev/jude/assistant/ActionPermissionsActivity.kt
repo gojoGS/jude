@@ -114,6 +114,7 @@ class ActionPermissionsActivity : AppCompatActivity() {
             "list_reminders" to "Read the timers and alarms Jude scheduled.",
             "cancel_reminder" to "Cancel a scheduled timer or alarm.",
             "list_notifications" to "Read active notifications. Needs notification access.",
+            "read_sms" to "Read recent texts captured from notifications. Never sends.",
             "dismiss_notification" to "Dismiss a clearable notification. Needs notification access.",
             "media_status" to "See what is playing and which controls it offers.",
             "media_control" to "Play, pause, skip, or stop the current media session.",

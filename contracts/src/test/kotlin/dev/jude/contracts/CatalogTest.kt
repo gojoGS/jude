@@ -59,7 +59,7 @@ class CatalogTest {
 
     @Test
     fun `catalog sizes match the phone action surface`() {
-        assertEquals(27, PhoneTools.all.size)
+        assertEquals(28, PhoneTools.all.size)
         assertEquals(listOf("file_issue"), FeedbackTools.all.map { it.name })
     }
 }
