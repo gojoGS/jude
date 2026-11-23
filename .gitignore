@@ -9,7 +9,12 @@ captures/
 .cxx/
 server/config.json
 server/state.json
+server/state.db
+server/state.db-*
 server/attachments/
+backend/state.db
+backend/state.db-*
+backend/attachments/
 node_modules/
 .kotlin/
 *.apk
