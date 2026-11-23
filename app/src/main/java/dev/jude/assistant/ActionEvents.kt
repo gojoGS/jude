@@ -15,8 +15,15 @@ data class ActionEvent(
     val data: JSONObject? = null,
 )
 
-/** A compact transcript chip: mutating actions get one, pure reads stay quiet. */
-data class ActionChip(val text: String, val ok: Boolean)
+/**
+ * A compact transcript chip: mutating actions get one, pure reads stay quiet.
+ * [detail] is revealed when the badge is tapped, so an approval can say exactly what it covered.
+ */
+data class ActionChip(
+    val text: String,
+    val ok: Boolean,
+    val detail: String? = null,
+)
 
 /**
  * Process-local action bus. The bridge service and the conversation screen share a process, so a
@@ -83,6 +90,7 @@ object ActionCopy {
             return ActionChip("${label(event.tool)} failed · ${clip(event.message)}", ok = false)
         }
         if (event.tool in readOnly) return null
+        if (event.tool == "request_confirmation") return confirmationChip(event.data)
         val data = event.data
         val text = when (event.tool) {
             "set_timer" -> timeLabel("Timer set", data?.optLong("triggerAt", 0L) ?: 0L)
@@ -138,14 +146,26 @@ object ActionCopy {
             "spotify_next" -> "Next track"
             "spotify_previous" -> "Previous track"
             "spotify_open" -> "Spotify opened"
-            "request_confirmation" -> if (data?.optBoolean("allowed", false) == true) {
-                "Allowed"
-            } else {
-                "Declined"
-            }
             else -> null
         } ?: return null
         return ActionChip(text, ok = true)
+    }
+
+    /**
+     * Approval badges keep the summary in the collapsed state and the full request behind a tap,
+     * because "Allowed" alone says nothing about what the user actually approved.
+     */
+    private fun confirmationChip(data: JSONObject?): ActionChip {
+        val allowed = data?.optBoolean("allowed", false) == true
+        val title = data?.optString("title").orEmpty().trim()
+        val message = data?.optString("message").orEmpty().trim()
+        val status = if (allowed) "Allowed" else "Declined"
+        val text = if (title.isEmpty()) status else "$status · ${clip(title, 44)}"
+        val detail = buildList {
+            if (!allowed) add("You declined this action, so nothing was run.")
+            if (message.isNotEmpty()) add(message)
+        }.joinToString("\n\n").ifEmpty { null }
+        return ActionChip(text, allowed, detail)
     }
 
     /** Title and detail shown in the Allow / Cancel sheet before a `confirm: true` tool runs. */

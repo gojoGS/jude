@@ -8,11 +8,19 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** A file queued with the next chat turn, already Base64 encoded for the backend. */
-data class ChatAttachment(val name: String, val mime: String, val base64: String)
+data class ChatAttachment(
+    val name: String,
+    val mime: String,
+    val size: Long,
+    val base64: String,
+    /** Backend id once uploaded; null means upload before the first chat that uses it. */
+    val id: String? = null,
+)
 
 /**
  * Thin client for the Jude backend (`server/jude-backend.mjs`).
@@ -48,6 +56,119 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
 
     val isConfigured: Boolean get() = baseUrl.isNotBlank() && token.isNotBlank()
 
+    /** Uploads the bytes once; the returned id is content-addressed and safe to cache. */
+    fun uploadAttachment(attachment: ChatAttachment, onResult: (Result<String>) -> Unit) {
+        if (!isConfigured) {
+            onResult(Result.failure(IllegalStateException("Backend not configured in this build")))
+            return
+        }
+        val payload = JSONObject()
+            .put("name", attachment.name)
+            .put("mime", attachment.mime)
+            .put("data", attachment.base64)
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/attachments")
+            .header("Authorization", "Bearer $token")
+            .post(payload.toString().toRequestBody(JSON))
+            .build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (call.isCanceled()) return
+                onResult(Result.failure(IOException(e.message ?: "attachment upload failed", e)))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use { r ->
+                    val body = runCatching { r.body?.string().orEmpty() }.getOrDefault("")
+                    if (!r.isSuccessful) {
+                        onResult(
+                            Result.failure(
+                                IOException("backend HTTP ${r.code}: ${body.take(160)}"),
+                            ),
+                        )
+                        return
+                    }
+                    val id = runCatching { JSONObject(body).optString("id") }.getOrNull()
+                    if (id.isNullOrBlank()) {
+                        onResult(Result.failure(IOException("backend returned no attachment id")))
+                    } else {
+                        onResult(Result.success(id))
+                    }
+                }
+            }
+        })
+    }
+
+    /**
+     * Fetches the stored bytes for a content-addressed attachment id and writes them to `target`.
+     * Runs on an OkHttp thread; callers must post the result to the UI thread themselves.
+     */
+    fun downloadAttachment(id: String, target: File, onResult: (Result<Unit>) -> Unit) {
+        if (!isConfigured) {
+            onResult(Result.failure(IllegalStateException("Backend not configured in this build")))
+            return
+        }
+        if (id.isBlank()) {
+            onResult(Result.failure(IllegalArgumentException("Missing attachment id")))
+            return
+        }
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/attachments/$id")
+            .header("Authorization", "Bearer $token")
+            .get()
+            .build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (call.isCanceled()) return
+                onResult(Result.failure(IOException(e.message ?: "attachment download failed", e)))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use { r ->
+                    if (!r.isSuccessful) {
+                        val body = runCatching { r.body?.string().orEmpty() }.getOrDefault("")
+                        onResult(
+                            Result.failure(
+                                IOException("backend HTTP ${r.code}: ${body.take(160)}"),
+                            ),
+                        )
+                        return
+                    }
+                    val body = r.body
+                    if (body == null) {
+                        onResult(Result.failure(IOException("empty attachment response")))
+                        return
+                    }
+                    val written = runCatching {
+                        target.parentFile?.mkdirs()
+                        // Write beside the target, then rename: a half-written file never looks
+                        // like a finished cache hit.
+                        val temp = File(target.parentFile, target.name + ".part")
+                        try {
+                            body.byteStream().use { input ->
+                                temp.outputStream().use { output -> input.copyTo(output) }
+                            }
+                            if (temp.length() <= 0L) throw IOException("attachment is empty")
+                            if (!temp.renameTo(target)) {
+                                target.delete()
+                                if (!temp.renameTo(target)) {
+                                    throw IOException("could not store attachment")
+                                }
+                            }
+                        } catch (e: IOException) {
+                            temp.delete()
+                            throw e
+                        }
+                    }
+                    written.fold(
+                        onSuccess = { onResult(Result.success(Unit)) },
+                        onFailure = { onResult(Result.failure(it)) },
+                    )
+                }
+            }
+        })
+    }
+
     fun chat(
         conversationId: String,
         text: String,
@@ -62,13 +183,15 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
             .put("conversationId", conversationId)
             .put("text", text)
         if (attachment != null) {
-            payload.put(
-                "attachment",
-                JSONObject()
-                    .put("name", attachment.name)
-                    .put("mime", attachment.mime)
-                    .put("data", attachment.base64),
-            )
+            val json = JSONObject()
+                .put("name", attachment.name)
+                .put("mime", attachment.mime)
+            if (!attachment.id.isNullOrBlank()) {
+                payload.put("attachmentId", attachment.id)
+            } else {
+                json.put("data", attachment.base64)
+                payload.put("attachment", json)
+            }
         }
         val body = payload.toString().toRequestBody(JSON)
         val request = Request.Builder()

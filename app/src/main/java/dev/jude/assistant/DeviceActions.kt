@@ -113,8 +113,16 @@ class DeviceActions(context: Context) {
             done(
                 ActionResult(
                     true,
-                    if (allowed) "The user allowed it." else "The user cancelled or did not answer.",
-                    JSONObject().put("allowed", allowed),
+                    if (allowed) {
+                        "The user allowed \"$title\"."
+                    } else {
+                        "The user declined \"$title\" or did not answer."
+                    },
+                    // Echo the request back so the transcript badge can show what was approved.
+                    JSONObject()
+                        .put("allowed", allowed)
+                        .put("title", title)
+                        .put("message", message),
                 ),
             )
         }

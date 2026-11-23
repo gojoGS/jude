@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- AttachmentCache keeps downloaded bytes here; nothing else is exposed. -->
+    <files-path
+        name="attachments"
+        path="attachments/" />
+</paths>
