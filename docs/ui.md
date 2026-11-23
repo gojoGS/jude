@@ -21,7 +21,7 @@ audio or networking lives behind **More → Developer tests** or **More → Phas
 │ ┌───────────────────────┐          │  assistant: dark surface bubble, left aligned
 │ │ Hello! Loud and clear │          │
 │ └───────────────────────┘          │
-│            ● Speaking              │  status pill (connecting/thinking/speaking)
+│            ● Speaking              │  status pill (sending/thinking/tool/speaking)
 │                                    │
 │        (stop)  ( orb )  ( new )    │  112 dp orb, flanking 44 dp actions
 │              Tap to speak          │
@@ -53,6 +53,8 @@ A bottom sheet holds session actions: new conversation, developer tests, Phase 0
 - Action chips: left-aligned `surface_high` pill with a 5 dp accent dot, 11 sp muted text, 4 dp
   vertical spacing. Failures switch the dot/text to `danger`. They sit in the transcript flow and
   never touch the orb, status pill, or header.
+- Message text supports long-press selection. The selection menu also has **Copy message**, which
+  copies the whole bubble rather than only the highlighted range.
 - Confirmations: the same sheet grammar (26 dp top, dark surface, handle) with a 21 sp title,
   14 sp secondary body, and Cancel / Allow pills. No system-styled dialog on the main surface.
 - Motion: breathing orb, expanding rings while listening, rotating arc while thinking, soft pulse
@@ -66,7 +68,9 @@ A bottom sheet holds session actions: new conversation, developer tests, Phase 0
 | Connecting | faster breathing | "Connecting" | "Tap to cancel" | cancel + pause, "Edit as text" |
 | Listening | rings driven by mic RMS | hidden | "Tap to send" (auto-send: "Pause to send · tap to finish") | cancel + pause, "Edit as text", partial transcript pill above |
 | Paused | dimmed, no rings | hidden | "Paused · tap orb to resume" | cancel + resume, "Edit as text" |
+| Sending | rotating arc, animated dots | "Sending…" | "Tap to interrupt" | until the backend accepts the turn |
 | Thinking | rotating arc, animated dots | "Thinking…" | "Tap to interrupt" | attach button |
+| Tool | rotating arc, animated dots | friendly label, e.g. "Using Spotify…", "Searching the web…" | "Tap to interrupt" | only user-understandable tools; unknown names stay "Thinking" |
 | Speaking | soft pulse | "Speaking" | "Tap to interrupt" | stop button visible; spoken replies only |
 | Error | idle | hidden | error text in `danger` | tap orb retries |
 
