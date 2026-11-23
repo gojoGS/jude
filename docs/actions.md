@@ -562,14 +562,22 @@ media volume at 0 for the whole run and no TTS:
 
 ## Local VAD gate
 
-Voice capture now starts on the orb tap, before any network work. A local Silero VAD
+Voice capture now starts on the orb tap, before any network work. The orb shows an armed state with
+mic-driven rings while the turn is local only; a local Silero VAD
 (`com.github.gkonovalov.android-vad:silero`, 16 kHz, 512-sample frames) decides only *when to open
 the Soniox session*: with **Wait for speech** on (default), the STT key is fetched and the WebSocket
-opened after the first speech frame. The ~1.5 s pre-roll is flushed oldest-first on socket open, so
-words spoken during the key fetch and handshake reach Soniox. A silent tap never contacts the
-backend or Soniox and ends after 15 s. With the gate off, the session opens immediately and the
-pre-roll still covers connect. Soniox endpointing is unchanged and still decides auto-send
-(**Send after a pause**); the VAD never ends a turn or truncates audio.
+opened after the first speech frame. The ~5 s pre-roll is flushed oldest-first on socket open, so
+words spoken during the key fetch and handshake reach Soniox; a failed fetch is retried once after
+700 ms while the ring keeps buffering. A silent tap never contacts the backend or Soniox and ends
+after 15 s. With the gate off, the session opens immediately and the pre-roll still covers connect.
+Soniox endpointing is unchanged and still decides auto-send (**Send after a pause**); the VAD never
+ends a turn or truncates audio.
+
+`/health` is probed every 15 s while the conversation screen is visible. A failed probe turns the
+idle hint into "Laptop offline · tap to type" and blocks the orb from starting a turn whose key fetch
+would fail; the key fetch itself fails fast (2.5 s connect) and reports "Laptop offline" instead of
+a raw socket message. Until the first probe returns the app proceeds optimistically, and a blocked
+tap re-probes immediately so a laptop that just came back is usable without waiting for the timer.
 
 ## Next
 

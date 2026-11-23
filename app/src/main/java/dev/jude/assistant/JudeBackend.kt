@@ -59,6 +59,39 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
 
     val isConfigured: Boolean get() = baseUrl.isNotBlank() && token.isNotBlank()
 
+    /** Short timeouts: this runs every few seconds while the conversation screen is visible. */
+    private val probeClient = OkHttpClient.Builder()
+        .connectTimeout(1500, TimeUnit.MILLISECONDS)
+        .readTimeout(2000, TimeUnit.MILLISECONDS)
+        .callTimeout(4, TimeUnit.SECONDS)
+        .build()
+
+    /**
+     * Cheap `/health` probe (unauthenticated liveness). The result only drives UI hints: a failed
+     * probe never blocks a real turn, it just stops the app from promising a voice turn it cannot
+     * complete because the laptop or Tailscale is down.
+     */
+    fun probe(callback: (Boolean) -> Unit) {
+        if (!isConfigured) {
+            callback(false)
+            return
+        }
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/health")
+            .header("Authorization", "Bearer $token")
+            .get()
+            .build()
+        probeClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                callback(false)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use { callback(it.isSuccessful) }
+            }
+        })
+    }
+
     /** Uploads the bytes once; the returned id is content-addressed and safe to cache. */
     fun uploadAttachment(attachment: ChatAttachment, onResult: (Result<String>) -> Unit) {
         if (!isConfigured) {

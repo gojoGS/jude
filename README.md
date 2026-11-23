@@ -16,12 +16,17 @@ Jude sends the turn when Soniox reports an endpoint pause after speech; a pause 
 anything keeps the mic open.
 
 **Wait for speech** (also under Voice & input, on by default) is the local Silero VAD gate: the orb
-tap starts microphone capture immediately, which is buffered as a ~1.5 s pre-roll, and the Soniox
-key fetch and socket open only after speech is confirmed. The pre-roll is flushed as soon as the
-socket opens, so the first words are not lost to connection latency. A silent tap never contacts
-Soniox and returns to idle after a 15 s no-speech timeout. Turning the gate off fetches the key and
-streams immediately; the pre-roll still covers the handshake. Dictation always uses the pre-roll and
-never waits for the gate.
+tap starts microphone capture immediately, which is buffered as a ~5 s pre-roll, and the Soniox
+key fetch and socket open only after speech is confirmed. The orb shows an armed state with mic-driven
+rings while the turn is still local; the "Connecting" pill appears only once the key fetch starts. The
+pre-roll is flushed as soon as the socket opens, so the first words are not lost to connection latency,
+and a failed key fetch is retried once. A silent tap never contacts Soniox and returns to idle after a
+15 s no-speech timeout. Turning the gate off fetches the key and streams immediately; the pre-roll
+still covers the handshake. Dictation always uses the pre-roll and never waits for the gate.
+
+The conversation screen probes `/health` every 15 s. When the laptop is unreachable the idle hint
+says "Laptop offline · tap to type" and an orb tap explains the offline state instead of recording
+speech that cannot be transcribed; a recovered probe restores the normal hint.
 
 The UI is a product surface (see `docs/ui.md`): animated orb, chat bubbles, streaming replies,
 status pill, bottom-sheet actions. Diagnostics and audio test tools live behind the overflow menu.

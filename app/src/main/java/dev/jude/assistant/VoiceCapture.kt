@@ -16,9 +16,9 @@ import kotlin.math.sqrt
  * Client-side microphone capture with a pre-roll ring buffer and an optional Silero VAD gate.
  *
  * Capture starts on the orb tap, long before the Soniox key fetch and WebSocket handshake finish.
- * Frames are kept in a ~1.5 s ring; [attach] flushes that ring oldest-first once the socket opens,
- * so the words spoken during connect are not lost. When the gate is on, nothing is attached (and
- * Soniox is never contacted) until Silero confirms speech.
+ * Frames are kept in a ~5 s ring; [attach] flushes that ring oldest-first once the socket opens,
+ * so the words spoken during connect (including a key-fetch retry) are not lost. When the gate is
+ * on, nothing is attached (and Soniox is never contacted) until Silero confirms speech.
  *
  * The audio thread owns AudioRecord. VAD inference happens there too, never on the main thread.
  */
@@ -310,6 +310,11 @@ class VoiceCapture(
     companion object {
         private const val SAMPLE_RATE = 16000
         private const val FRAME_SAMPLES = 512
-        private const val PRE_ROLL_FRAMES = 48
+        /**
+         * 160 frames is 5.1 s of audio. The ring only fills while no sender is attached, so a fast
+         * connect flushes just the handshake window, while a slow or retried key fetch still keeps
+         * the whole utterance.
+         */
+        private const val PRE_ROLL_FRAMES = 160
     }
 }
