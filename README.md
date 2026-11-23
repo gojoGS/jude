@@ -96,6 +96,9 @@ The LAN/Tailscale endpoints are behind a bearer token.
 # backend (laptop): OpenCode child + Soniox keys
 node server\jude-backend.mjs
 
+# JVM backend (migration in progress): same config, spare port until parity
+gradle :server:run
+
 # app
 gradle :app:assembleDebug
 adb connect 100.91.114.120:<wireless-debug-port>
@@ -103,6 +106,18 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 adb shell pm grant dev.jude.assistant android.permission.RECORD_AUDIO
 adb logcat -s JUDE:*
 ```
+
+The JVM backend (`backend/`, module `:server`) is at feature parity with the Node backend: Ktor on
+Netty, SQLite for conversations and attachment metadata, the device SSE channel, both loopback MCP
+servers, chat turns with cancel and idle timeout, attachment upload/download, Soniox key minting, and
+one coroutine scope that owns ordered shutdown. `:contracts` holds the wire DTOs and tool schemas the
+app will share. It reads the same `server/config.json`.
+
+Cutover: stop `server/jude-backend.mjs`, run `gradle :server:run`, and check `GET /health` reports
+`opencode`, `events`, and `tools` true. On a first start with an empty database it imports
+`server/state.json` (conversations, sessions, attachment metadata) and copies attachment bytes, so the
+old backend can stay on disk. Attachment ids remain valid because both backends use the SHA-256 of the
+bytes.
 
 `local.properties` (git-ignored) carries everything machine-specific:
 
