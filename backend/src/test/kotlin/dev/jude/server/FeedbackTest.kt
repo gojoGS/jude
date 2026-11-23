@@ -1,6 +1,9 @@
 package dev.jude.server
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.time.Instant
 import kotlin.test.Test
@@ -89,4 +92,50 @@ class FeedbackTest {
         val issue = parseIssue(bugArgs())
         assertTrue(renderIssueBody(issue, buildJsonObject { }, Instant.EPOCH).length < 20_000)
     }
+
+    @Test
+    fun `feature confirmation is a structured form`() {
+        val issue = parseIssue(
+            buildJsonObject {
+                put("kind", "feature")
+                put("title", "Add a sleep timer")
+                put("summary", "Fade playback out after a delay.")
+                put("area", "spotify")
+                put("proposal", "Let Jude pause Spotify after N minutes.")
+                put("useCase", "Falling asleep to a podcast.")
+                put("alternatives", "Pause it by hand.")
+                put("importance", "important")
+                put("context", "Used at night.")
+            },
+        )
+        val prompt = confirmationPrompt(issue)
+        assertEquals("Add a sleep timer", prompt["title"]?.jsonPrimitive?.content)
+        assertEquals("Feature request", prompt["kind"]?.jsonPrimitive?.content)
+        assertEquals("File issue", prompt["allowLabel"]?.jsonPrimitive?.content)
+        val fields = prompt.fields()
+        assertEquals("spotify", fields["Area"])
+        assertEquals("Fade playback out after a delay.", fields["Problem"])
+        assertEquals("Let Jude pause Spotify after N minutes.", fields["Proposal"])
+        assertEquals("Falling asleep to a podcast.", fields["Use case"])
+        assertEquals("Pause it by hand.", fields["Alternatives"])
+        assertEquals("important", fields["Importance"])
+        assertEquals("Used at night.", fields["Context"])
+    }
+
+    @Test
+    fun `bug confirmation fits the phone field limit`() {
+        val prompt = confirmationPrompt(parseIssue(bugArgs()))
+        val fields = prompt.fields()
+        assertEquals(7, fields.size)
+        assertEquals("timers", fields["Area"])
+        assertEquals("always", fields["Frequency"])
+        assertEquals("high", fields["Severity"])
+    }
+
+    private fun JsonObject.fields(): Map<String, String> =
+        (this["fields"] as JsonArray).associate {
+            val field = it as JsonObject
+            field["label"]?.jsonPrimitive?.content.orEmpty() to
+                field["value"]?.jsonPrimitive?.content.orEmpty()
+        }
 }

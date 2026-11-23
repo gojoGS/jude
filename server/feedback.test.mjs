@@ -108,7 +108,7 @@ test('rejects an old free-form report that has no structured fields', () => {
   assert.match(parsed.message, /summary is required/)
 })
 
-test('denial files nothing and the confirmation summarises the report', async () => {
+test('denial files nothing and the confirmation carries the report form', async () => {
   let fetched = false
   const prompts = []
   const result = await fileFeedbackIssue({
@@ -128,12 +128,48 @@ test('denial files nothing and the confirmation summarises the report', async ()
   assert.equal(result.ok, false)
   assert.match(result.message, /did not allow/)
   assert.equal(prompts.length, 1)
-  assert.match(prompts[0].message, /Timer stops/)
-  assert.match(prompts[0].message, /Timers/)
-  assert.match(prompts[0].message, /high severity/)
-  assert.match(prompts[0].message, /always/)
-  assert.match(prompts[0].message, /never rings/)
+  assert.equal(prompts[0].title, 'Timer stops when the screen turns off')
+  assert.equal(prompts[0].kind, 'Bug report')
+  assert.equal(prompts[0].allowLabel, 'File issue')
+  const fields = Object.fromEntries(prompts[0].fields.map(({ label, value }) => [label, value]))
+  assert.equal(fields.Area, 'Timers')
+  assert.match(fields.Summary, /never rings/)
+  assert.match(fields.Steps, /Start a 30 second timer/)
+  assert.equal(fields.Frequency, 'always')
+  assert.equal(fields.Severity, 'high')
   assert.equal(fetched, false)
+})
+
+test('feature confirmation is a structured form', async () => {
+  const prompts = []
+  const result = await fileFeedbackIssue({
+    args: featureArgs,
+    repo: 'gojoGS/jude',
+    token: 'token',
+    collectContext: async () => device,
+    confirm: async (prompt) => {
+      prompts.push(prompt)
+      return { allowed: false }
+    },
+    fetchImpl: async () => {
+      throw new Error('must not call GitHub')
+    },
+    now,
+  })
+  assert.equal(result.ok, false)
+  assert.equal(prompts.length, 1)
+  assert.equal(prompts[0].title, 'Repeat the last answer aloud')
+  assert.equal(prompts[0].kind, 'Feature request')
+  assert.equal(prompts[0].allowLabel, 'File issue')
+  const fields = Object.fromEntries(prompts[0].fields.map(({ label, value }) => [label, value]))
+  assert.equal(fields.Area, 'Voice output')
+  assert.equal(fields.Problem, featureArgs.summary)
+  assert.equal(fields.Proposal, featureArgs.proposal)
+  assert.equal(fields['Use case'], featureArgs.useCase)
+  assert.equal(fields.Alternatives, featureArgs.alternatives)
+  assert.equal(fields.Importance, featureArgs.importance)
+  assert.ok(prompts[0].fields.length <= 8)
+  assert.ok(prompts[0].fields.every(({ label, value }) => label.length <= 24 && value.length <= 160))
 })
 
 test('missing GitHub token fails before asking the user or reading the phone', async () => {
