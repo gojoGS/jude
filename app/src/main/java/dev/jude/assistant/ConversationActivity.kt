@@ -1307,7 +1307,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             )
         }
         streamingMessageId = null
-        submitMessages()
+        // Opening or switching conversations always starts at the newest message.
+        submitMessages(follow = true)
     }
 
     // --------------------------------------------------------------- speaking
@@ -1474,12 +1475,30 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         submitMessages()
     }
 
-    private fun submitMessages() {
-        adapter.submitList(messages.toList())
+    /**
+     * Publishes the in-memory transcript to the adapter. [follow] is read before submitting
+     * because ListAdapter diffs asynchronously: only the committed list describes where the user is.
+     */
+    private fun submitMessages(follow: Boolean = isPinnedToBottom()) {
+        adapter.submitList(messages.toList()) {
+            if (follow) scrollToNewestMessage()
+        }
         binding.emptyState.animate()
             .alpha(if (messages.isEmpty()) 1f else 0f)
             .setDuration(160)
             .start()
+    }
+
+    private fun isPinnedToBottom(): Boolean {
+        val layoutManager = binding.messages.layoutManager as? LinearLayoutManager ?: return true
+        return TranscriptScrollPolicy.shouldFollow(
+            lastVisiblePosition = layoutManager.findLastVisibleItemPosition(),
+            itemCount = adapter.itemCount,
+        )
+    }
+
+    /** Called after the diff commit; the post lets the new rows lay out before scrolling. */
+    private fun scrollToNewestMessage() {
         binding.messages.post {
             val count = adapter.itemCount
             if (count > 0) binding.messages.scrollToPosition(count - 1)

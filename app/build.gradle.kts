@@ -62,4 +62,6 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")
     implementation("com.google.android.material:material:1.14.0")
     implementation("com.github.gkonovalov.android-vad:silero:2.0.10")
+
+    testImplementation("junit:junit:4.13.2")
 }
