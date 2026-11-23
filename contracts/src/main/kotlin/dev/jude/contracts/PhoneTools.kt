@@ -119,10 +119,11 @@ object PhoneTools {
         ToolDefinition(
             name = "read_sms",
             description =
-                "Read recent texts that arrived as notifications while notification access was on. It " +
-                    "cannot read the full inbox or messages from before access was granted, and it never " +
-                    "sends. Optional contact filters by sender name or number and query searches the text. " +
-                    "Stored texts stay on the phone; do not read them aloud verbatim unless the user asks.",
+                "Read recent texts, newest first. With SMS access it reads the device SMS inbox; " +
+                    "without it, only texts captured from notifications while notification access was on, " +
+                    "so older history may be missing. Optional contact filters by sender name or number " +
+                    "and query searches the text. It never sends. Stored texts stay on the phone; do not " +
+                    "read them aloud verbatim unless the user asks.",
             inputSchema = Schemas.obj(
                 properties = mapOf(
                     "contact" to Schemas.str(

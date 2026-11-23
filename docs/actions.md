@@ -268,9 +268,9 @@ afterwards, and can require a person to tap Allow.
 | Address book | `ContactLookup.kt` (bounded name/number query, phone/email values) |
 | Executors | `DeviceActions.kt` (`list_notifications`, `read_sms`, `dismiss_notification`, `media_status`, `media_control`, `set_dnd`, `search_contacts`, `call_contact`, `compose_sms`, `compose_email`, `open_maps`) |
 | Schemas | `contracts/.../PhoneTools.kt` (28 tools; `call_contact` and `set_dnd` set `confirm = true`) |
-| SMS store | `SmsInbox.kt` (pure merge/filter/group), `SmsMessageStore.kt` (prefs `jude_sms`) |
+| SMS access | `SmsInboxReader.kt` (inbox query), `SmsInbox.kt` (pure merge/filter/group), `SmsMessageStore.kt` (notification fallback, prefs `jude_sms`) |
 | Settings UI | `ActionPermissionsActivity.kt` **ACCESS** rows and runtime permission request |
-| Manifest | `CALL_PHONE`, `READ_CONTACTS`; no `READ_SMS` or `SEND_SMS` |
+| Manifest | `CALL_PHONE`, `READ_CONTACTS`, `READ_SMS` (restricted, adb-granted); no `SEND_SMS` |
 
 Access and safety rules:
 
@@ -291,20 +291,26 @@ Access and safety rules:
   verification, or password.
 - `dismiss_notification` only accepts a key from the current active list and refuses ongoing
   notifications; unknown keys are rejected.
-- `read_sms` reads only what the notification listener copied from the default SMS app, so it needs
-  notification access and cannot see the full inbox or texts that arrived before access was granted.
-  The store is local to the phone (`jude_sms` prefs), newest first, capped at 300 messages, and
-  deduped by exact sender, text, and timestamp: a MessagingStyle update keeps its per-message
-  timestamps, so it does not duplicate, while two genuine identical texts stay separate rows. Only
-  the debug `com.android.shell` test seam collapses an identical repost with a fresh timestamp
-  inside two minutes, both when the notification is posted and when active notifications are seeded,
-  because adb cannot reuse the original message time.
+- `read_sms` reads the device SMS inbox (`content://sms/inbox`) when `READ_SMS` is granted, newest
+  first, with contact names resolved through the address book. `READ_SMS` is restricted: it is not
+  requested through the normal runtime dialog on most builds, so the supported personal-sideload
+  route is `adb shell pm grant dev.jude.assistant android.permission.READ_SMS` (the Action
+  permissions screen shows the grant state and offers the request). Without it the tool falls back
+  to what the notification listener copied from the default SMS app, which needs notification access
+  and cannot see history from before access was granted; the result then carries `source:
+  "notifications"` and a note explaining the limitation. The fallback store is local to the phone
+  (`jude_sms` prefs), newest first, capped at 300 messages, and deduped by exact sender, text, and
+  timestamp: a MessagingStyle update keeps its per-message timestamps, so it does not duplicate,
+  while two genuine identical texts stay separate rows. Only the debug `com.android.shell` test seam
+  collapses an identical repost with a fresh timestamp inside two minutes, both when the notification
+  is posted and when active notifications are seeded, because adb cannot reuse the original message
+  time.
   `contact` matches the sender name or number and `query` the text, both case-insensitive; `limit`
-  returns at most 30 (default 10). The result includes newest-first `messages` with local
-  `yyyy-MM-dd HH:mm` times plus `conversations` grouping senders with last time and count. It never
-  sends, never asks for `READ_SMS`, and never becomes the default SMS app. OTP codes stay in stored
-  texts because checking a one-time message is a supported use case; the agent must not read
-  messages aloud verbatim unless asked.
+  returns at most 30 (default 10). The result includes `source` (`inbox` or `notifications`),
+  newest-first `messages` with local `yyyy-MM-dd HH:mm` times, and `conversations` grouping senders
+  with last time and count. It never sends and never asks for the SMS role or `SEND_SMS`; the app
+  never becomes the default SMS app. OTP codes stay in the result because checking a one-time message
+  is a supported use case; the agent must not read messages aloud verbatim unless asked.
 - `media_control` operates one existing session, preferring the playing one. It never starts
   playback on its own; the agent may only play when the user asks. Unsupported controls return a
   clean error instead of pretending.

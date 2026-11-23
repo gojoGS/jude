@@ -216,9 +216,7 @@ volume, status, and Jude-owned timers/alarms work with the screen off; `open_app
 background activity launches. Notifications, media transport, and DND need the user to enable
 notification access and DND access in the system screens linked from **Settings → Action
 permissions**;
-contact search and calls need the contacts and phone runtime permissions. `read_sms` needs only
-notification access: it reads texts captured from the default SMS app's notifications, never the
-full inbox, and never sends. The bridge is a loopback
+contact search and calls need the contacts and phone runtime permissions. `read_sms` reads the SMS inbox when the restricted `READ_SMS` grant is provided (adb `pm grant` on a personal sideload); without it, it falls back to texts captured from the default SMS app's notifications. It never sends. The bridge is a loopback
 MCP server (`127.0.0.1:8788`) plus an SSE device channel, kept alive by a foreground service and
 restarted after boot when enabled; see `docs/actions.md` for schemas, limits, and the action
 settings.
