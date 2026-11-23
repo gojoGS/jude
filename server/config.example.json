@@ -5,5 +5,8 @@
   "workspace": "C:\\path\\to\\agent-workspace",
   "opencodePort": 4097,
   "mcpPort": 8788,
+  "feedbackMcpPort": 8789,
+  "feedbackRepo": "gojoGS/jude",
+  "githubToken": "",
   "localProperties": null
 }

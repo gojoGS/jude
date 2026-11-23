@@ -18,6 +18,7 @@
  *   GET  /device/stream  phone opens this SSE channel; receives {type:"call",...}
  *   POST /device/result  phone returns {callId, ok, message, data}
  *   POST /mcp             MCP Streamable HTTP (loopback only) -> phone_* tools for OpenCode
+ *   POST /mcp             MCP Streamable HTTP on feedbackMcpPort -> feedback_* tools
  *
  * Config: server/config.json (git-ignored); see config.example.json.
  */
@@ -28,6 +29,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PHONE_TOOLS } from './phone-tools.mjs'
+import { FEEDBACK_TOOLS, fileFeedbackIssue } from './feedback.mjs'
 import { handleMcpMessage } from './mcp.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -47,6 +49,9 @@ const WORKSPACE = config.workspace ?? process.cwd()
 const OC_PORT = Number(config.opencodePort ?? 4097)
 const OC_BASE = `http://127.0.0.1:${OC_PORT}`
 const MCP_PORT = Number(config.mcpPort ?? 8788)
+const FEEDBACK_MCP_PORT = Number(config.feedbackMcpPort ?? 8789)
+const FEEDBACK_REPO = String(config.feedbackRepo ?? 'gojoGS/jude')
+const GITHUB_TOKEN = String(process.env.GITHUB_TOKEN ?? config.githubToken ?? '').trim()
 
 if (!TOKEN) {
   console.error('config.token is required (shared secret the phone sends)')
@@ -214,6 +219,27 @@ function finishDeviceCall(body) {
   return true
 }
 
+function callFeedbackTool(name, args) {
+  if (name !== 'file_issue') {
+    return Promise.resolve({ ok: false, message: `unknown feedback tool: ${name}` })
+  }
+  log(`feedback call ${name} kind=${String(args?.kind ?? '?')}`)
+  return fileFeedbackIssue({
+    args,
+    repo: FEEDBACK_REPO,
+    token: GITHUB_TOKEN || null,
+    // The GitHub write gets its own Allow / Cancel sheet every time. A missing phone is a
+    // decline, not an implicit allow.
+    confirm: async (prompt) => {
+      const outcome = await callDeviceTool('request_confirmation', prompt)
+      return {
+        allowed: outcome?.data?.allowed === true,
+        message: outcome?.ok ? '' : outcome?.message,
+      }
+    },
+  })
+}
+
 // ---------------------------------------------------------- OpenCode server
 
 let ocPassword = null
@@ -281,7 +307,7 @@ async function oc(method, path, body) {
 // sees no phone or Google tools and answers "not available". Wait for the servers the agent
 // needs instead of racing them.
 const REQUIRED_MCP = ['phone']
-const OPTIONAL_MCP = ['google-workspace']
+const OPTIONAL_MCP = ['google-workspace', 'feedback']
 const OPTIONAL_MCP_GRACE_MS = 5000
 
 async function waitForTools(timeoutMs = 45000) {
@@ -505,6 +531,7 @@ const server = createServer(async (req, res) => {
         tools: toolsReady,
         events: eventsConnected,
         phone: Boolean(device),
+        feedback: Boolean(GITHUB_TOKEN),
         pendingCalls: pendingCalls.size,
         conversations: Object.keys(state.conversations).length,
       })
@@ -602,53 +629,75 @@ const server = createServer(async (req, res) => {
   }
 })
 
-// MCP endpoint is loopback-only: OpenCode runs beside this process, the phone never calls it.
-const mcpServer = createServer(async (req, res) => {
-  try {
-    // Loopback-only by design; reject browser origins and non-loopback Host headers so a web page
-    // cannot drive phone actions through CSRF or DNS rebinding.
-    if (req.headers.origin) return json(res, 403, { error: 'browser origins are not allowed' })
-    const host = String(req.headers.host ?? '')
-    if (host && !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) {
-      return json(res, 403, { error: 'loopback only' })
-    }
-    if (req.method === 'GET') {
-      res.writeHead(405, { allow: 'POST' })
-      return res.end()
-    }
-    if (req.method === 'DELETE') {
-      res.writeHead(200)
-      return res.end()
-    }
-    if (req.method !== 'POST') {
-      res.writeHead(405, { allow: 'POST' })
-      return res.end()
-    }
-    if (!String(req.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) {
-      return json(res, 415, { error: 'application/json required' })
-    }
-    let message
+// MCP endpoints are loopback-only: OpenCode runs beside this process, the phone never calls them.
+function mcpRequestHandler({ tools, callTool, serverInfo, instructions }) {
+  return async (req, res) => {
     try {
-      message = await readJson(req)
+      // Loopback-only by design; reject browser origins and non-loopback Host headers so a web
+      // page cannot drive actions through CSRF or DNS rebinding.
+      if (req.headers.origin) return json(res, 403, { error: 'browser origins are not allowed' })
+      const host = String(req.headers.host ?? '')
+      if (host && !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) {
+        return json(res, 403, { error: 'loopback only' })
+      }
+      if (req.method === 'GET') {
+        res.writeHead(405, { allow: 'POST' })
+        return res.end()
+      }
+      if (req.method === 'DELETE') {
+        res.writeHead(200)
+        return res.end()
+      }
+      if (req.method !== 'POST') {
+        res.writeHead(405, { allow: 'POST' })
+        return res.end()
+      }
+      if (!String(req.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) {
+        return json(res, 415, { error: 'application/json required' })
+      }
+      let message
+      try {
+        message = await readJson(req)
+      } catch (err) {
+        return json(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: err.message } })
+      }
+      const outcome = await handleMcpMessage(message, { tools, callTool, serverInfo, instructions })
+      if (outcome.status === 202) {
+        res.writeHead(202)
+        return res.end()
+      }
+      return json(res, outcome.status, outcome.body)
     } catch (err) {
-      return json(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: err.message } })
+      log(`mcp error: ${err.stack ?? err.message}`)
+      if (!res.headersSent) json(res, 500, { error: err.message })
+      else res.end()
     }
-    const outcome = await handleMcpMessage(message, {
-      tools: PHONE_TOOLS,
-      callTool: callDeviceTool,
-      serverInfo: { name: 'jude-phone', version: '0.1.0' },
-    })
-    if (outcome.status === 202) {
-      res.writeHead(202)
-      return res.end()
-    }
-    return json(res, outcome.status, outcome.body)
-  } catch (err) {
-    log(`mcp error: ${err.stack ?? err.message}`)
-    if (!res.headersSent) json(res, 500, { error: err.message })
-    else res.end()
   }
-})
+}
+
+const mcpServer = createServer(
+  mcpRequestHandler({
+    tools: PHONE_TOOLS,
+    callTool: callDeviceTool,
+    serverInfo: { name: 'jude-phone', version: '0.1.0' },
+    instructions:
+      'These tools act on the user\'s Android phone. Every call returns a status: only claim ' +
+      'success when ok is true. Timers, alarms, app launches and URLs are accepted by the system ' +
+      'rather than verified; volume and device_status are read back.',
+  }),
+)
+
+const feedbackMcpServer = createServer(
+  mcpRequestHandler({
+    tools: FEEDBACK_TOOLS,
+    callTool: callFeedbackTool,
+    serverInfo: { name: 'jude-feedback', version: '0.1.0' },
+    instructions:
+      'This tool files bug reports and feature requests as GitHub issues on the Jude repository. ' +
+      'The user must allow each issue on the phone; file nothing after a decline. Only claim an ' +
+      'issue was filed when ok is true, and use the returned issue URL or number.',
+  }),
+)
 
 server.listen(PORT, BIND, () => {
   log(`jude-backend listening on http://${BIND}:${PORT}`)
@@ -661,6 +710,15 @@ mcpServer.listen(MCP_PORT, '127.0.0.1', () => {
   log(`MCP phone tools on http://127.0.0.1:${MCP_PORT}/mcp (${PHONE_TOOLS.length} tools)`)
 })
 
+feedbackMcpServer.on('error', (err) => log(`feedback MCP server error: ${err.message}`))
+
+feedbackMcpServer.listen(FEEDBACK_MCP_PORT, '127.0.0.1', () => {
+  log(
+    `MCP feedback tools on http://127.0.0.1:${FEEDBACK_MCP_PORT}/mcp ` +
+      `(${FEEDBACK_TOOLS.length} tool, repo=${FEEDBACK_REPO}, github=${GITHUB_TOKEN ? 'configured' : 'missing token'})`,
+  )
+})
+
 startOpencode()
 
 function shutdown() {
@@ -671,6 +729,7 @@ function shutdown() {
   }
   server.close()
   mcpServer.close()
+  feedbackMcpServer.close()
   if (ocChild) {
     // Windows needs a tree kill; a plain kill orphans the Bun-based serve process and blocks the port.
     if (process.platform === 'win32') {
