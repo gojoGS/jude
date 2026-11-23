@@ -18,5 +18,6 @@
         android:paddingEnd="17dp"
         android:paddingBottom="12dp"
         android:textColor="@color/text_primary"
+        android:textIsSelectable="true"
         android:textSize="15sp" />
 </FrameLayout>
