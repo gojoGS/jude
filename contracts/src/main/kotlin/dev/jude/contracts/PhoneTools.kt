@@ -1,0 +1,360 @@
+package dev.jude.contracts
+
+/**
+ * Catalog exposed to the `jude` agent over MCP as `phone_<name>`. Shared with the app so the schemas
+ * the model reads cannot drift from the actions the phone validates. A tool with [ToolDefinition.confirm]
+ * asks the phone for an Allow / Cancel sheet before executing.
+ */
+object PhoneTools {
+    val all: List<ToolDefinition> = listOf(
+        ToolDefinition(
+            name = "set_timer",
+            description =
+                "Start a countdown timer owned by Jude. It fires with a notification even when the app is in " +
+                    "the background or the screen is off. Returns a reminder id for cancellation.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "seconds" to Schemas.int(description = "Timer length in seconds.", minimum = 1, maximum = 86400),
+                    "label" to Schemas.str(description = "Optional short label, e.g. \"pasta\".", maxLength = 80),
+                ),
+                required = listOf("seconds"),
+            ),
+        ),
+        ToolDefinition(
+            name = "set_alarm",
+            description =
+                "Create a Jude-owned alarm with a notification. Uses 24-hour local time. Optional days repeat " +
+                    "the alarm; 1=Sunday, 2=Monday, ... 7=Saturday (Calendar constants). Works in the background.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "hour" to Schemas.int(minimum = 0, maximum = 23),
+                    "minute" to Schemas.int(minimum = 0, maximum = 59),
+                    "label" to Schemas.str(maxLength = 80),
+                    "days" to Schemas.intArray(
+                        description = "Repeat days; omit for a one-time alarm.",
+                        minimum = 1,
+                        maximum = 7,
+                    ),
+                ),
+                required = listOf("hour", "minute"),
+            ),
+        ),
+        ToolDefinition(
+            name = "control_torch",
+            description = "Turn the phone flashlight on or off.",
+            inputSchema = Schemas.obj(
+                properties = mapOf("on" to Schemas.bool()),
+                required = listOf("on"),
+            ),
+        ),
+        ToolDefinition(
+            name = "set_volume",
+            description =
+                "Set a phone volume stream as a percentage of its maximum. Streams: media, ring, alarm, " +
+                    "notification. Reads the level back, so the result reflects the actual level.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "stream" to Schemas.str(enum = listOf("media", "ring", "alarm", "notification")),
+                    "percent" to Schemas.int(minimum = 0, maximum = 100),
+                ),
+                required = listOf("stream", "percent"),
+            ),
+        ),
+        ToolDefinition(
+            name = "open_app",
+            description =
+                "Open an installed app by its visible name, e.g. \"Spotify\", \"YouTube\", \"Settings\". If the name " +
+                    "matches several apps the tool returns candidates instead of guessing.",
+            inputSchema = Schemas.obj(
+                properties = mapOf("name" to Schemas.str(minLength = 1, maxLength = 80)),
+                required = listOf("name"),
+            ),
+        ),
+        ToolDefinition(
+            name = "open_url",
+            description = "Open an http or https URL in the phone browser.",
+            inputSchema = Schemas.obj(
+                properties = mapOf("url" to Schemas.str(description = "Absolute http(s) URL.")),
+                required = listOf("url"),
+            ),
+        ),
+        ToolDefinition(
+            name = "device_status",
+            description =
+                "Read the phone state: local time, battery, charging, network, volumes, ringer mode, " +
+                    "Do Not Disturb, screen state, device model, Android version, Jude version, and locale. " +
+                    "Use this before guessing device context.",
+            inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
+            name = "list_reminders",
+            description = "List the timers and alarms Jude has scheduled, with ids and trigger times.",
+            inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
+            name = "cancel_reminder",
+            description =
+                "Cancel a timer or alarm by the id returned from set_timer, set_alarm, or list_reminders.",
+            inputSchema = Schemas.obj(
+                properties = mapOf("id" to Schemas.int(description = "Reminder id.")),
+                required = listOf("id"),
+            ),
+        ),
+        ToolDefinition(
+            name = "list_notifications",
+            description =
+                "List currently active phone notifications, newest first, with a key, app, title, and short " +
+                    "text. Needs notification access. One-time codes are redacted. Do not read every entry aloud; " +
+                    "summarize when the user asks.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "limit" to Schemas.int(
+                        minimum = 1,
+                        maximum = 20,
+                        description = "Maximum notifications to return (default 10).",
+                    ),
+                ),
+            ),
+        ),
+        ToolDefinition(
+            name = "dismiss_notification",
+            description =
+                "Dismiss one active, clearable notification by the key from list_notifications. Ongoing " +
+                    "notifications and unknown keys are rejected.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "key" to Schemas.str(
+                        minLength = 1,
+                        maxLength = 500,
+                        description = "Key from list_notifications.",
+                    ),
+                ),
+                required = listOf("key"),
+            ),
+        ),
+        ToolDefinition(
+            name = "media_status",
+            description =
+                "Report the current media session: app, title, artist, album, whether it is playing, and the " +
+                    "transport controls it offers. Returns \"nothing is playing\" when there is no session. Never " +
+                    "starts playback.",
+            inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
+            name = "media_control",
+            description =
+                "Control the current media session: play, pause, next, previous, or stop. Needs notification " +
+                    "access. Never start playback unless the user explicitly asks; a paused session is the normal " +
+                    "case. Returns the action taken and the resulting playing state.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "action" to Schemas.str(enum = listOf("play", "pause", "next", "previous", "stop")),
+                ),
+                required = listOf("action"),
+            ),
+        ),
+        ToolDefinition(
+            name = "set_dnd",
+            description =
+                "Set the Do Not Disturb mode: off, priority, alarms, or none (total silence). Needs " +
+                    "Do Not Disturb access and always asks for confirmation first. Returns the actual mode read " +
+                    "back from Android.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "mode" to Schemas.str(enum = listOf("off", "priority", "alarms", "none")),
+                ),
+                required = listOf("mode"),
+            ),
+            confirm = true,
+        ),
+        ToolDefinition(
+            name = "search_contacts",
+            description =
+                "Search the phone address book by name or number. Returns display names with a few phone " +
+                    "numbers and email addresses. Needs contacts permission.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "query" to Schemas.str(minLength = 1, maxLength = 80),
+                    "limit" to Schemas.int(
+                        minimum = 1,
+                        maximum = 10,
+                        description = "Maximum contacts (default 5).",
+                    ),
+                ),
+                required = listOf("query"),
+            ),
+        ),
+        ToolDefinition(
+            name = "call_contact",
+            description =
+                "Place a phone call. Provide a contact name, a number, or both. Resolves exactly one number; " +
+                    "if several contacts or numbers match it returns candidates and nothing is dialed. Always " +
+                    "asks for confirmation first and needs phone-call permission.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "name" to Schemas.str(minLength = 1, maxLength = 80, description = "Contact name, e.g. \"Anna\"."),
+                    "number" to Schemas.str(
+                        minLength = 1,
+                        maxLength = 40,
+                        description = "Phone number as digits or +.",
+                    ),
+                ),
+            ),
+            confirm = true,
+        ),
+        ToolDefinition(
+            name = "compose_sms",
+            description =
+                "Open the SMS app with a recipient and body prefilled. Never sends the message; the user " +
+                    "presses send. Needs Jude open on screen. Optional name or number resolves the recipient; an " +
+                    "ambiguous name returns candidates.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "name" to Schemas.str(maxLength = 80, description = "Contact name to resolve."),
+                    "number" to Schemas.str(
+                        maxLength = 40,
+                        description = "Phone number; use with or without a name.",
+                    ),
+                    "body" to Schemas.str(maxLength = 2000, description = "Draft message body."),
+                ),
+            ),
+        ),
+        ToolDefinition(
+            name = "compose_email",
+            description =
+                "Open the mail app with recipient, subject, and body prefilled. Never sends the email; the " +
+                    "user presses send. Needs Jude open on screen.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "to" to Schemas.str(
+                        minLength = 3,
+                        maxLength = 254,
+                        description = "Recipient email address.",
+                    ),
+                    "subject" to Schemas.str(maxLength = 200),
+                    "body" to Schemas.str(maxLength = 2000),
+                ),
+                required = listOf("to"),
+            ),
+        ),
+        ToolDefinition(
+            name = "open_maps",
+            description =
+                "Open a map search or place in the phone maps app, e.g. a shop, address, or \"coffee near me\". " +
+                    "Needs Jude open on screen. Jude cannot read the route back.",
+            inputSchema = Schemas.obj(
+                properties = mapOf("query" to Schemas.str(minLength = 1, maxLength = 200)),
+                required = listOf("query"),
+            ),
+        ),
+        ToolDefinition(
+            name = "spotify_status",
+            description =
+                "Report the Spotify integration state: configured (client ID present), authenticated, the " +
+                    "active playback device, current track, artist, album, and whether it is playing. Never " +
+                    "changes playback or makes sound.",
+            inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
+            name = "spotify_search",
+            description =
+                "Search Spotify for a track, album, artist, or playlist. When Spotify is connected, returns " +
+                    "matching names, artists, Spotify URIs, and ids. When it is not configured or not " +
+                    "authenticated, opens the installed Spotify app on the search screen and says so, so the " +
+                    "user can pick a result. Never starts playback.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "query" to Schemas.str(minLength = 1, maxLength = 200),
+                    "type" to Schemas.str(enum = listOf("track", "album", "artist", "playlist")),
+                    "limit" to Schemas.int(
+                        minimum = 1,
+                        maximum = 10,
+                        description = "Results per type (default 5).",
+                    ),
+                ),
+                required = listOf("query"),
+            ),
+        ),
+        ToolDefinition(
+            name = "spotify_play",
+            description =
+                "Start Spotify playback for a search query or an explicit Spotify URI. Resolves the query " +
+                    "to the top matching track, then album, then artist, sends the play command, and reads the " +
+                    "player back before reporting success. Requires a connected Spotify account; when Spotify " +
+                    "is not configured or not authenticated it returns a clear error and plays nothing. Only " +
+                    "use it when the user explicitly asks to play something.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "query" to Schemas.str(maxLength = 200, description = "Track, album, or artist to play."),
+                    "uri" to Schemas.str(
+                        maxLength = 300,
+                        description = "Explicit spotify: URI, e.g. spotify:track:…",
+                    ),
+                ),
+            ),
+        ),
+        ToolDefinition(
+            name = "spotify_pause",
+            description =
+                "Pause the current Spotify playback through the Web API and verify the player state. " +
+                    "Requires a connected account and an active device.",
+            inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
+            name = "spotify_next",
+            description =
+                "Skip to the next Spotify track and read the player back to verify the track changed. " +
+                    "Requires a connected account and an active device.",
+            inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
+            name = "spotify_previous",
+            description =
+                "Go back to the previous Spotify track and read the player back to verify the track " +
+                    "changed. Requires a connected account and an active device.",
+            inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
+            name = "spotify_open",
+            description =
+                "Open the Spotify app, or its search screen for a query. Only opens the app; it never " +
+                    "starts playback. Needs Jude open on screen.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "query" to Schemas.str(maxLength = 200, description = "Optional search to prefill."),
+                ),
+            ),
+        ),
+        ToolDefinition(
+            name = "request_confirmation",
+            description =
+                "Ask the user to approve a Google write. Shows an Allow / Cancel sheet on the phone and waits " +
+                    "for the answer (about two minutes). Use it before sending mail, changing the calendar, or " +
+                    "creating a document. Do not use it before phone_call_contact or phone_set_dnd: those tools " +
+                    "show their own sheet automatically. Compose SMS/email tools only draft and never send, so " +
+                    "they need no confirmation. Proceed only when allowed is true; if it is false, do not perform " +
+                    "the action.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "title" to Schemas.str(
+                        minLength = 1,
+                        maxLength = 80,
+                        description = "Short action title, e.g. \"Call Anna\".",
+                    ),
+                    "message" to Schemas.str(
+                        minLength = 1,
+                        maxLength = 300,
+                        description = "One sentence telling the user what will happen.",
+                    ),
+                ),
+                required = listOf("title", "message"),
+            ),
+            // Never confirmed again: this tool is the confirmation.
+        ),
+    )
+
+    val instructions: String =
+        "These tools act on the user's Android phone. Every call returns a status: only claim " +
+            "success when ok is true. Timers, alarms, app launches and URLs are accepted by the system " +
+            "rather than verified; volume and device_status are read back."
+}

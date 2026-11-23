@@ -1,0 +1,109 @@
+package dev.jude.server
+
+import dev.jude.contracts.ToolOutcome
+import io.modelcontextprotocol.kotlin.sdk.server.mcpStatelessStreamableHttp
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.slf4j.LoggerFactory
+import java.nio.file.Files
+
+/**
+ * Process entry point: config -> database -> HTTP. OpenCode supervision and the device channel
+ * attach to the same AppContext scope as they land, so shutdown stays a single ordered sequence.
+ */
+fun main(args: Array<String>) {
+    val log = LoggerFactory.getLogger("jude.main")
+    val config = try {
+        ServerConfig.load(args.firstOrNull())
+    } catch (err: Throwable) {
+        log.error("configuration error: {}", err.message)
+        kotlin.system.exitProcess(1)
+    }
+
+    Files.createDirectories(config.attachmentsDir)
+    val database = Database.open(config.databaseFile)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val readiness = Readiness()
+    val device = DeviceChannel()
+    val attachments = Attachments(config.attachmentsDir, database)
+    val soniox = SonioxKeys(config)
+    val bridge = OpencodeBridge(config, readiness, scope)
+    val sessions = Sessions(database, bridge)
+    val turns = TurnRegistry()
+    bridge.onEvent = turns::onEvent
+    val app = AppContext(
+        config = config,
+        database = database,
+        readiness = readiness,
+        device = device,
+        bridge = bridge,
+        sessions = sessions,
+        turns = turns,
+        attachments = attachments,
+        soniox = soniox,
+        limits = Limits(),
+        scope = scope,
+    )
+
+    kotlinx.coroutines.runBlocking {
+        LegacyStateImport(config, database, attachments).run()
+        attachments.prune()
+    }
+
+    val server = embeddedServer(Netty, port = config.port, host = config.bind) { module(app) }
+
+    // Phone tools are served on loopback only: OpenCode runs next to this process, the phone never
+    // reaches these ports.
+    val mcpStoppers = mutableListOf<() -> Unit>()
+    val phoneMcp = phoneToolServer { name, args -> device.call(name, args) }.server
+    val phoneEngine = embeddedServer(Netty, port = config.mcpPort, host = "127.0.0.1") {
+        mcpStatelessStreamableHttp { phoneMcp }
+    }
+    phoneEngine.start(wait = false)
+    mcpStoppers += { phoneEngine.stop(1_000, 5_000) }
+    log.info("phone MCP on http://127.0.0.1:{}/mcp ({} tools)", config.mcpPort, dev.jude.contracts.PhoneTools.all.size)
+
+    val feedback = FeedbackService(config.feedbackRepo, config.githubToken, device)
+    val feedbackMcp = feedbackToolServer { name, args ->
+        if (name != "file_issue") ToolOutcome(false, "unknown feedback tool: $name") else feedback.fileIssue(args)
+    }.server
+    val feedbackEngine = embeddedServer(Netty, port = config.feedbackMcpPort, host = "127.0.0.1") {
+        mcpStatelessStreamableHttp { feedbackMcp }
+    }
+    feedbackEngine.start(wait = false)
+    mcpStoppers += { feedbackEngine.stop(1_000, 5_000) }
+    log.info(
+        "feedback MCP on http://127.0.0.1:{}/mcp (repo={}, github={})",
+        config.feedbackMcpPort,
+        config.feedbackRepo,
+        if (config.githubToken != null) "configured" else "missing token",
+    )
+
+    // Started after the MCP endpoints exist so OpenCode's catalog discovery has something to reach.
+    bridge.start()
+
+    Runtime.getRuntime().addShutdownHook(
+        Thread {
+            log.info("shutting down")
+            bridge.stop()
+            scope.cancel()
+            mcpStoppers.forEach { runCatching { it() } }
+            server.stop(gracePeriodMillis = 2_000, timeoutMillis = 10_000)
+            database.close()
+        },
+    )
+
+    log.info(
+        "jude backend {} on http://{}:{} (config={}, workspace={})",
+        AppContext.Version,
+        config.bind,
+        config.port,
+        config.configFile,
+        config.workspace,
+    )
+    server.start(wait = true)
+}

@@ -31,7 +31,8 @@ A phone app that:
 
 Done so far: `ConversationActivity` (tap-to-talk, transcript, stop voice), `SonioxSttEngine`,
 `SonioxTtsEngine` and speaker loopback tests in English and Hungarian. Soniox language
-identification drives the reply and TTS language. (The Phase 1 placeholder agent and the static
+identification selects the TTS voice, and the app sends the same language code with the turn so the
+backend pins the reply language for that message. (The Phase 1 placeholder agent and the static
 debug key were replaced by the Phase 2 backend.)
 
 ### Phase 2 — OpenCode backend + Soniox credentials — done (2026-11-21)

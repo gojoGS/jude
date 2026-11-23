@@ -31,7 +31,9 @@ the message appears as a normal user bubble, and the reply streams as usual. The
 dictates into the composer instead of starting a voice turn: partial text fills the box after
 anything already typed, tapping it again finalizes the transcript, and dictation never sends, even
 with **Send after a pause** on. Typed turns pick the TTS voice from the phone's locale (English or
-Hungarian; anything else falls back to English).
+Hungarian; anything else falls back to English). Every turn also sends that language to the backend,
+which pins the reply language in the prompt, so an English message gets an English answer even when
+earlier turns or tool results are Hungarian.
 
 Both bottom-bar plus buttons attach a file to the next turn. The picker accepts images, PDFs, text,
 and JSON up to 8 MB; the chosen file appears in a removable chip and is sent with the next typed or
@@ -152,7 +154,9 @@ Conflicts are last-writer-wins by each conversation's `updatedAt`; the backend i
 snapshot and the phone merges a remote one only when it is newer, so offline conversations survive
 until they are first pushed. The list shows titles (first user message), message counts, and
 timestamps; picking one restores its transcript and keeps using that conversation's backend
-session. Action results and attachments
+session. Every conversation gets its own OpenCode session, and a brand-new (empty) conversation
+snapshot clears any stale session mapping for that id, so a fresh conversation never inherits older
+turns. Action results and attachments
 appear inline as small badges that expand when tapped; successful pure reads such as
 `device_status` stay out of the transcript.
 

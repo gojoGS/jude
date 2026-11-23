@@ -899,9 +899,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     }
 
     /**
-     * Typed messages have no STT language identification. The backend owns conversation language,
-     * but TTS uses this hint: only English and Hungarian are supported, so any other system locale
-     * falls back to English. Hungarian typing on an English phone will read back in English.
+     * Typed messages have no STT language identification. The same hint pins the reply language
+     * and picks the TTS voice: only English and Hungarian are supported, so any other system
+     * locale falls back to English. Hungarian typing on an English phone reads back in English.
      */
     private fun typedLanguage(): String {
         val language = Locale.getDefault().language
@@ -1119,7 +1119,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         replyComplete = false
         setState(UiState.THINKING)
 
-        backend.chat(conversationId(), userText, attachment, object : JudeBackend.Listener {
+        backend.chat(conversationId(), userText, attachment, language, object : JudeBackend.Listener {
             override fun onStart() = runOnUiThread {
                 if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
                 setState(UiState.THINKING)

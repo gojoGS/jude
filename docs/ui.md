@@ -108,7 +108,7 @@ replace the live transcript after any text already typed, and tapping the stop i
 segment into the field. Dictation never sends, even when **Send after a pause** is on. Tapping the
 orb during dictation cancels it and keeps the field text, so only one audio session runs at a time.
 Typed messages use the phone locale for TTS (English or Hungarian; anything else falls back to
-English).
+English). The same language code goes to the backend, which pins the reply language for that turn.
 
 ## Implementation notes
 
