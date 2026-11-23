@@ -46,9 +46,7 @@ export async function handleMcpMessage(message, ctx) {
             capabilities: { tools: { listChanged: false } },
             serverInfo: ctx.serverInfo,
             instructions:
-              'These tools act on the user\'s Android phone. Every call returns a status: only ' +
-              'claim success when ok is true. Timers, alarms, app launches and URLs are accepted ' +
-              'by the system rather than verified; volume and device_status are read back.',
+              ctx.instructions ?? 'Every call returns a status: only claim success when ok is true.',
           }),
         }
 

@@ -74,9 +74,9 @@ English + Hungarian. Long-lived key stays on the laptop; the app gets single-use
 
 **Backend (ADR 0005):** `server/jude-backend.mjs` runs OpenCode `serve` as a child process on
 loopback with a generated `OPENCODE_PASSWORD` (no startup-output scraping), exposes `/chat` (SSE),
-`/soniox/key`, `/health`, `/device/stream`, `/device/result`, and a loopback-only MCP endpoint on port
-8788, and keeps conversation state in `server/state.json`. The LAN/Tailscale endpoints are behind a
-bearer token.
+`/soniox/key`, `/health`, `/device/stream`, `/device/result`, and loopback-only MCP endpoints on port
+8788 (phone tools) and 8789 (feedback tools), and keeps conversation state in `server/state.json`.
+The LAN/Tailscale endpoints are behind a bearer token.
 
 ## Toolchain
 
@@ -114,14 +114,16 @@ spotify.clientId=...       # optional; enables Spotify search and playback
 
 `server/config.json` (git-ignored, copy from `config.example.json`) holds `bind`, `port`, `token`,
 `workspace`, `opencodePort`, optional `mcpPort` (default 8788; keep `server/workspace/opencode.json`
-in sync if changed), and the optional `agent` name. The backend resolves the Soniox key from
-`SONIOX_API_KEY` or the repo's `local.properties`.
+in sync if changed), optional `feedbackMcpPort` (default 8789), `feedbackRepo`, `githubToken`, and
+the optional `agent` name. The backend resolves the Soniox key from `SONIOX_API_KEY` or the repo's
+`local.properties`, and the GitHub token from `GITHUB_TOKEN` or `githubToken`.
 
 `GET /health` should report
-`{"ok":true,"opencode":true,"tools":true,"events":true,"phone":true,"pendingCalls":0,...}`; `tools`
-becomes true once the agent's MCP catalogs (phone and Google Workspace) are loaded, and `phone` is
-true while the device stream is connected. Plain HTTP is used on LAN/Tailscale; the manifest enables
-cleartext traffic for that reason.
+`{"ok":true,"opencode":true,"tools":true,"events":true,"phone":true,"feedback":true,"pendingCalls":0,...}`;
+`tools` becomes true once the agent's MCP catalogs (phone, feedback, and Google Workspace) are
+loaded, `phone` is true while the device stream is connected, and `feedback` is true when a GitHub
+token is configured. Plain HTTP is used on LAN/Tailscale; the manifest enables cleartext traffic for
+that reason.
 
 ## Controls
 
@@ -207,6 +209,26 @@ MCP endpoint check (no phone needed):
 Invoke-RestMethod http://127.0.0.1:8788/mcp -Method Post -ContentType application/json `
   -Body '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+## Feedback
+
+The `jude` agent can file bug reports and feature requests on the repo's GitHub issues. It calls
+`feedback_file_issue` with `kind` (`bug` or `feature`), a short title, and a plain-language body;
+the backend shows an Allow / Cancel sheet on the phone and sends nothing unless the user allows it.
+The permission prompt is enforced on every call, not by prompt wording alone: a decline, timeout, or
+missing phone connection returns `ok: false` and no GitHub request happens. Labels are applied
+automatically (`bug` or `enhancement`).
+
+Setup, once per laptop:
+
+1. Create a GitHub fine-grained token limited to this repository with **Issues: write**.
+2. Put it in the environment (`GITHUB_TOKEN`) or `server/config.json` (`githubToken`); the token
+   never goes to the phone, OpenCode, or the issue body.
+3. Keep `feedbackRepo` set to `owner/repo` (default `gojoGS/jude`) and restart the backend.
+4. Confirm `GET /health` reports `"feedback": true`.
+
+Without a token the tool returns a clear "not configured" error and does not ask the user. See
+`docs/feedback.md` for the tool contract, permission flow, and failure modes.
 
 ## Spotify
 
