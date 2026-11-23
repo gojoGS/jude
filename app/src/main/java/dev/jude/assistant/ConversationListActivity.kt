@@ -70,8 +70,14 @@ class ConversationListActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Local cache first, then the authoritative backend list. A pull that changed anything
+        // is rendered again; either way OpenCode titles are adopted after the merge.
         render()
-        refreshTitles()
+        ConversationSync.pullAll(this) { _ ->
+            if (isFinishing || isDestroyed) return@pullAll
+            render()
+            refreshTitles()
+        }
     }
 
     /** Newest OpenCode title wins; local first-message titles fill the gap until a session exists. */
@@ -259,7 +265,7 @@ class ConversationListActivity : AppCompatActivity() {
     // ------------------------------------------------------------- contents
 
     private fun summary(conversation: Conversation): String {
-        val count = conversation.messages.size
+        val count = conversation.messages.count { it.chip == null }
         val turns = when (count) {
             0 -> "No messages"
             1 -> "1 message"

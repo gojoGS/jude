@@ -10,8 +10,18 @@ import androidx.recyclerview.widget.RecyclerView
 import dev.jude.assistant.databinding.ItemActionChipBinding
 import dev.jude.assistant.databinding.ItemMessageAssistantBinding
 import dev.jude.assistant.databinding.ItemMessageUserBinding
+import java.util.Locale
 
 class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) {
+
+    /** Chips the user opened, keyed by message id so a rebind keeps the expanded state. */
+    private val expandedChips = mutableSetOf<Long>()
+
+    /** Attachment badges the user opened, same idea. */
+    private val expandedAttachments = mutableSetOf<Long>()
+
+    /** Set by the Activity: downloads (if needed) and opens the stored copy. */
+    var onOpenAttachment: ((AttachmentMeta) -> Unit)? = null
 
     override fun getItemViewType(position: Int): Int {
         val message = getItem(position)
@@ -35,24 +45,42 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
         val message = getItem(position)
         when (holder) {
             is UserHolder -> {
-                // An attachment-only turn still deserves a real bubble, so the file name becomes
-                // the bubble text instead of an orphan label under an invisible bubble.
-                val attachmentOnly = message.text.isBlank() && !message.attachment.isNullOrBlank()
-                val displayText = if (attachmentOnly) {
-                    "Attached · ${message.attachment}"
+                val attachment = message.attachment
+                holder.binding.text.text = message.text
+                holder.binding.text.visibility = if (message.text.isBlank()) View.GONE else View.VISIBLE
+                holder.binding.attachmentOpen.setOnClickListener(null)
+                if (attachment == null) {
+                    holder.binding.attachmentRow.visibility = View.GONE
+                    holder.binding.attachmentDetail.visibility = View.GONE
+                    holder.binding.attachmentOpen.visibility = View.GONE
                 } else {
-                    message.text
+                    val expanded = message.id in expandedAttachments
+                    val hasStoredCopy = AttachmentCache.isValidId(attachment.id)
+                    holder.binding.attachmentRow.visibility = View.VISIBLE
+                    holder.binding.attachmentText.text = "Attached · ${attachment.name}"
+                    holder.binding.attachmentExpand.rotation = if (expanded) 180f else 0f
+                    holder.binding.attachmentDetail.text =
+                        attachmentDetail(attachment, hasStoredCopy)
+                    holder.binding.attachmentDetail.visibility =
+                        if (expanded) View.VISIBLE else View.GONE
+                    holder.binding.attachmentOpen.visibility =
+                        if (expanded && hasStoredCopy) View.VISIBLE else View.GONE
+                    holder.binding.attachmentOpen.setOnClickListener {
+                        onOpenAttachment?.invoke(attachment)
+                    }
+                    holder.binding.attachmentRow.setOnClickListener {
+                        if (!expandedAttachments.add(message.id)) expandedAttachments.remove(message.id)
+                        val position = holder.bindingAdapterPosition
+                        if (position != RecyclerView.NO_POSITION) notifyItemChanged(position)
+                    }
                 }
-                holder.binding.text.text = displayText
-                holder.binding.text.visibility = if (displayText.isBlank()) View.GONE else View.VISIBLE
-                holder.binding.attachment.text = "Attached · ${message.attachment.orEmpty()}"
-                holder.binding.attachment.visibility =
-                    if (attachmentOnly || message.attachment.isNullOrBlank()) View.GONE else View.VISIBLE
             }
             is AssistantHolder -> holder.binding.text.text = message.text
             is ActionHolder -> {
                 val chip = message.chip ?: return
                 val context = holder.binding.root.context
+                val detail = chip.detail?.takeIf { it.isNotBlank() }
+                val expanded = detail != null && message.id in expandedChips
                 holder.binding.text.text = chip.text
                 holder.binding.text.setTextColor(
                     ContextCompat.getColor(
@@ -63,12 +91,43 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
                 holder.binding.dot.setBackgroundResource(
                     if (chip.ok) R.drawable.bg_action_dot_ok else R.drawable.bg_action_dot_fail,
                 )
+                holder.binding.expand.visibility = if (detail == null) View.GONE else View.VISIBLE
+                holder.binding.expand.rotation = if (expanded) 180f else 0f
+                holder.binding.detail.text = detail.orEmpty()
+                holder.binding.detail.visibility = if (expanded) View.VISIBLE else View.GONE
+                holder.binding.chip.isClickable = detail != null
+                holder.binding.chip.isFocusable = detail != null
+                holder.binding.chip.setOnClickListener {
+                    if (detail == null) return@setOnClickListener
+                    if (!expandedChips.add(message.id)) expandedChips.remove(message.id)
+                    val position = holder.bindingAdapterPosition
+                    if (position != RecyclerView.NO_POSITION) notifyItemChanged(position)
+                }
             }
         }
     }
 
     private class UserHolder(val binding: ItemMessageUserBinding) :
         RecyclerView.ViewHolder(binding.root)
+
+    private fun attachmentDetail(attachment: AttachmentMeta, hasStoredCopy: Boolean): String {
+        val facts = mutableListOf("File · ${attachment.name}")
+        if (!attachment.mime.isNullOrBlank()) facts += "Type · ${attachment.mime}"
+        if (attachment.size > 0L) facts += "Size · ${attachmentSize(attachment.size)}"
+        facts += if (hasStoredCopy) {
+            "Stored on the Jude backend; not kept on this phone."
+        } else {
+            "No stored copy of this file is available."
+        }
+        return facts.joinToString("\n")
+    }
+
+    private fun attachmentSize(bytes: Long): String = when {
+        bytes >= 1024L * 1024L ->
+            String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+        bytes >= 1024L -> "${bytes / 1024} KB"
+        else -> "$bytes B"
+    }
 
     private class AssistantHolder(val binding: ItemMessageAssistantBinding) :
         RecyclerView.ViewHolder(binding.root)
