@@ -1,6 +1,7 @@
 package dev.jude.assistant
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -17,15 +18,18 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import dev.jude.assistant.databinding.ActivityConversationBinding
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
@@ -51,6 +55,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     /** File selected with the plus button; sent with the next typed or spoken turn. */
     private var pendingAttachment: ChatAttachment? = null
+
+    /** Attachment ids with a download in flight, so repeated taps do not fetch twice. */
+    private val downloadingAttachments = mutableSetOf<String>()
 
     private val pickAttachment =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -167,6 +174,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         applyWindowInsets()
 
         adapter = ConversationAdapter()
+        adapter.onOpenAttachment = { attachment -> openAttachment(attachment) }
         binding.messages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.messages.adapter = adapter
         binding.messages.itemAnimator = DefaultItemAnimator().apply {
@@ -240,6 +248,23 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 devTestsShown = true
                 showDeveloperTests()
             }
+        }
+
+        // The local transcript is already on screen; pull remote changes without blocking startup.
+        pullRemoteConversations()
+    }
+
+    /**
+     * Merges newer backend snapshots into the store, then reloads only when this screen is idle:
+     * a streaming reply keeps ownership of its bubbles until it finishes.
+     */
+    private fun pullRemoteConversations() {
+        ConversationSync.pullAll(this) { changed ->
+            if (!changed || isFinishing || isDestroyed) return@pullAll
+            if (awaitingReply) return@pullAll
+            val conversation = ConversationStore.snapshot(this, activeConversationId)
+                ?: return@pullAll
+            loadTranscript(conversation)
         }
     }
 
@@ -479,12 +504,12 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                     stt?.cancel()
                     updatePartial("")
                     val attachment = pendingAttachment
-                    addMessage(fromUser = true, text = text, attachment = attachment?.name)
+                    addMessage(fromUser = true, text = text, attachment = attachment?.toMeta())
                     ConversationStore.appendUser(
                         this@ConversationActivity,
                         activeConversationId,
                         text,
-                        attachment?.name,
+                        attachment?.toMeta(),
                     )
                     clearAttachment()
                     respond(text, language, attachment)
@@ -701,8 +726,62 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         return ChatAttachment(
             name = name.take(120),
             mime = mime,
+            size = bytes.size.toLong(),
             base64 = Base64.encodeToString(bytes, Base64.NO_WRAP),
         )
+    }
+
+    /**
+     * Opens the cached copy when one exists; otherwise downloads it once, then opens it. The bytes
+     * are the only thing this screen ever writes to disk, under an id the backend already owns.
+     */
+    private fun openAttachment(attachment: AttachmentMeta) {
+        val cached = AttachmentCache.existing(this, attachment)
+        if (cached != null) {
+            openCachedAttachment(cached, attachment)
+            return
+        }
+        val target = AttachmentCache.fileFor(this, attachment)
+        val id = attachment.id
+        if (target == null || id == null) {
+            Toast.makeText(this, "No stored copy of this file is available", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!downloadingAttachments.add(id)) return
+        Toast.makeText(this, "Downloading…", Toast.LENGTH_SHORT).show()
+        ensureEngines()
+        backend.downloadAttachment(id, target) { result ->
+            runOnUiThread {
+                downloadingAttachments.remove(id)
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.onSuccess {
+                    val file = AttachmentCache.existing(this, attachment)
+                    if (file == null) {
+                        showError("Could not download attachment: the stored file is empty")
+                    } else {
+                        openCachedAttachment(file, attachment)
+                    }
+                }.onFailure { e ->
+                    EventLog.add("Attachment download failed: ${e.message}")
+                    showError("Could not download attachment: ${e.message}")
+                }
+            }
+        }
+    }
+
+    /** Hands the cached file to an external viewer through a read-only FileProvider URI. */
+    private fun openCachedAttachment(file: File, attachment: AttachmentMeta) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        val mime = attachment.mime?.takeIf { it.isNotBlank() } ?: "application/octet-stream"
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        EventLog.add("Opening attachment ${AttachmentCache.displayName(attachment)}")
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            showError("No app can open this file")
+        }
     }
 
     private fun updateAttachmentUi() {
@@ -717,6 +796,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         updateAttachmentUi()
         updateSendState()
     }
+
+    /** Only the display metadata is stored with the transcript, never the file bytes. */
+    private fun ChatAttachment.toMeta(): AttachmentMeta = AttachmentMeta(name, mime, size, id)
 
     private fun startListening() {
         wantsDictation = false
@@ -837,8 +919,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             stopEverything(setIdle = false)
         }
         binding.input.setText("")
-        addMessage(fromUser = true, text = text, attachment = attachment?.name)
-        ConversationStore.appendUser(this, activeConversationId, text, attachment?.name)
+        addMessage(fromUser = true, text = text, attachment = attachment?.toMeta())
+        ConversationStore.appendUser(this, activeConversationId, text, attachment?.toMeta())
         clearAttachment()
         respond(text, typedLanguage(), attachment)
     }
@@ -979,6 +1061,54 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         language: String,
         attachment: ChatAttachment? = null,
     ) {
+        if (attachment == null || !attachment.id.isNullOrBlank()) {
+            respondNow(userText, language, attachment)
+            return
+        }
+        // Store the file on the backend before the turn, so the transcript only needs its id.
+        val generation = ++turnGeneration
+        replyConversationId = activeConversationId
+        replyLanguage = language
+        replyText.setLength(0)
+        replyBuffer.setLength(0)
+        streamingMessageId = null
+        awaitingReply = true
+        replyComplete = false
+        setState(UiState.THINKING)
+        backend.uploadAttachment(attachment) { result ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
+                result.onSuccess { id ->
+                    val stored = attachment.copy(id = id)
+                    ConversationStore.setAttachmentId(this, replyConversationId, id)
+                    updateUploadedAttachment(stored, replyConversationId)
+                    respondNow(userText, language, stored)
+                }.onFailure { e ->
+                    awaitingReply = false
+                    replyComplete = true
+                    EventLog.add("Attachment upload failed: ${e.message}")
+                    showError("Could not upload attachment: ${e.message}")
+                    setState(UiState.IDLE)
+                }
+            }
+        }
+    }
+
+    /** Replaces the local badge metadata once the upload returned a backend id. */
+    private fun updateUploadedAttachment(attachment: ChatAttachment, conversationId: String) {
+        if (conversationId != activeConversationId) return
+        val index = messages.indexOfLast { it.fromUser }
+        if (index < 0) return
+        messages[index] = messages[index].copy(attachment = attachment.toMeta())
+        submitMessages()
+    }
+
+    private fun respondNow(
+        userText: String,
+        language: String,
+        attachment: ChatAttachment? = null,
+    ) {
         val generation = ++turnGeneration
         replyConversationId = activeConversationId
         replyLanguage = language
@@ -1102,6 +1232,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                     id = nextMessageId++,
                     fromUser = stored.fromUser,
                     text = stored.text,
+                    chip = stored.chip?.let { ActionChip(it.text, it.ok, it.detail) },
                     attachment = stored.attachment,
                 ),
             )
@@ -1250,7 +1381,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         fromUser: Boolean,
         text: String,
         chip: ActionChip? = null,
-        attachment: String? = null,
+        attachment: AttachmentMeta? = null,
     ): Long {
         val message = Message(nextMessageId++, fromUser, text, chip, attachment)
         messages.add(message)
@@ -1262,6 +1393,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private fun onActionEvent(event: ActionEvent) {
         val chip = ActionCopy.chip(event) ?: return
         addMessage(fromUser = false, text = "", chip = chip)
+        // Persist the badge with the transcript so it survives a restart, like text turns do.
+        val target = if (awaitingReply) replyConversationId else activeConversationId
+        ConversationStore.appendChip(this, target, chip.text, chip.ok, chip.detail)
     }
 
     private fun updateMessage(id: Long, text: String) {

@@ -9,6 +9,7 @@ captures/
 .cxx/
 server/config.json
 server/state.json
+server/attachments/
 node_modules/
 .kotlin/
 *.apk

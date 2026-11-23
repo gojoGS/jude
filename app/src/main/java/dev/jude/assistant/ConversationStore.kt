@@ -5,12 +5,20 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** One stored transcript entry. Action chips are UI affordances and are never stored. */
+/** One stored action badge: what ran or what the user approved, plus its expandable detail. */
+data class StoredChip(
+    val text: String,
+    val ok: Boolean,
+    val detail: String? = null,
+)
+
+/** One stored transcript entry. Chips are action badges kept inline with the text turns. */
 data class StoredMessage(
     val fromUser: Boolean,
     val text: String,
-    /** File name at send time; the attachment bytes are not persisted on the phone. */
-    val attachment: String? = null,
+    /** Attachment metadata at send time; the bytes are not persisted on the phone. */
+    val attachment: AttachmentMeta? = null,
+    val chip: StoredChip? = null,
 )
 
 /** A conversation's metadata and its text transcript. */
@@ -59,7 +67,7 @@ object ConversationStore {
                 updatedAt = System.currentTimeMillis(),
                 messages = emptyList(),
             )
-            write(context, listOf(initial), initial.id)
+            write(context, listOf(initial), initial.id, initial.id)
             return initial
         }
     }
@@ -94,7 +102,7 @@ object ConversationStore {
                     .toSet()
                 conversations = conversations.filterNot { it.id in drop }
             }
-            write(context, conversations, conversation.id)
+            write(context, conversations, conversation.id, conversation.id)
             return conversation
         }
     }
@@ -104,7 +112,7 @@ object ConversationStore {
             val state = read(context)
             if (state.activeId == id) return
             if (state.conversations.none { it.id == id }) return
-            write(context, state.conversations, id)
+            write(context, state.conversations, id, id)
         }
     }
 
@@ -121,6 +129,7 @@ object ConversationStore {
                 remaining.firstOrNull()?.id ?: INITIAL_ID
             }
             write(context, remaining, activeId)
+            ConversationSync.delete(context, id)
         }
     }
 
@@ -129,10 +138,10 @@ object ConversationStore {
         context: Context,
         conversationId: String,
         text: String,
-        attachment: String? = null,
+        attachment: AttachmentMeta? = null,
     ) {
         val trimmed = text.trim()
-        if (trimmed.isEmpty() && attachment.isNullOrBlank()) return
+        if (trimmed.isEmpty() && attachment == null) return
         synchronized(lock) {
             val state = read(context)
             val index = state.conversations.indexOfFirst { it.id == conversationId }
@@ -142,7 +151,7 @@ object ConversationStore {
             val title = when {
                 !firstUserMessage -> conversation.title
                 trimmed.isNotEmpty() -> titleFor(trimmed)
-                else -> titleFor(attachment.orEmpty())
+                else -> titleFor(attachment?.name.orEmpty())
             }
             val updated = conversation.copy(
                 title = title,
@@ -150,13 +159,19 @@ object ConversationStore {
                 messages = (conversation.messages + StoredMessage(true, trimmed, attachment))
                     .takeLast(MAX_MESSAGES),
             )
-            write(context, state.conversations.toMutableList().also { it[index] = updated }, state.activeId)
+            write(
+                context,
+                state.conversations.toMutableList().also { it[index] = updated },
+                state.activeId,
+                conversationId,
+            )
         }
     }
 
     /**
      * Stores the assistant text for a turn. Streaming bubbles call this only at the end of the
      * reply, so repeated calls replace the pending assistant message instead of appending.
+     * Action chips are already stored as they happen, so they are kept after the reply text.
      */
     fun upsertAssistant(context: Context, conversationId: String, text: String) {
         val trimmed = text.trim()
@@ -166,17 +181,85 @@ object ConversationStore {
             val index = state.conversations.indexOfFirst { it.id == conversationId }
             if (index < 0) return
             val conversation = state.conversations[index]
-            val last = conversation.messages.lastOrNull()
-            val messages = if (last != null && !last.fromUser) {
-                conversation.messages.dropLast(1) + StoredMessage(false, trimmed)
+            val trailingChips = conversation.messages.takeLastWhile { it.chip != null }
+            val before = conversation.messages.dropLast(trailingChips.size)
+            val last = before.lastOrNull()
+            val messages = if (last != null && !last.fromUser && last.chip == null) {
+                before.dropLast(1) + StoredMessage(false, trimmed) + trailingChips
             } else {
-                conversation.messages + StoredMessage(false, trimmed)
+                before + StoredMessage(false, trimmed) + trailingChips
             }
             val updated = conversation.copy(
                 updatedAt = System.currentTimeMillis(),
                 messages = messages.takeLast(MAX_MESSAGES),
             )
-            write(context, state.conversations.toMutableList().also { it[index] = updated }, state.activeId)
+            write(
+                context,
+                state.conversations.toMutableList().also { it[index] = updated },
+                state.activeId,
+                conversationId,
+            )
+        }
+    }
+
+    /** Records the backend id on the newest user turn's attachment after a successful upload. */
+    fun setAttachmentId(context: Context, conversationId: String, attachmentId: String) {
+        val id = attachmentId.trim()
+        if (id.isEmpty()) return
+        synchronized(lock) {
+            val state = read(context)
+            val index = state.conversations.indexOfFirst { it.id == conversationId }
+            if (index < 0) return
+            val conversation = state.conversations[index]
+            val messages = conversation.messages.toMutableList()
+            val messageIndex = messages.indexOfLast {
+                it.fromUser && it.attachment != null && it.attachment.id == null
+            }
+            if (messageIndex < 0) return
+            val attachment = messages[messageIndex].attachment ?: return
+            messages[messageIndex] = messages[messageIndex].copy(
+                attachment = attachment.copy(id = id),
+            )
+            val updated = conversation.copy(messages = messages)
+            write(
+                context,
+                state.conversations.toMutableList().also { it[index] = updated },
+                state.activeId,
+                conversationId,
+            )
+        }
+    }
+
+    /** Appends an action badge to the transcript, in the order the phone executed it. */
+    fun appendChip(
+        context: Context,
+        conversationId: String,
+        text: String,
+        ok: Boolean,
+        detail: String? = null,
+    ) {
+        val cleanText = text.trim()
+        if (cleanText.isEmpty()) return
+        val cleanDetail = detail?.trim()?.takeIf { it.isNotEmpty() }
+        synchronized(lock) {
+            val state = read(context)
+            val index = state.conversations.indexOfFirst { it.id == conversationId }
+            if (index < 0) return
+            val conversation = state.conversations[index]
+            val updated = conversation.copy(
+                updatedAt = System.currentTimeMillis(),
+                messages = (conversation.messages + StoredMessage(
+                    fromUser = false,
+                    text = "",
+                    chip = StoredChip(cleanText, ok, cleanDetail),
+                )).takeLast(MAX_MESSAGES),
+            )
+            write(
+                context,
+                state.conversations.toMutableList().also { it[index] = updated },
+                state.activeId,
+                conversationId,
+            )
         }
     }
 
@@ -191,7 +274,12 @@ object ConversationStore {
             val conversation = state.conversations[index]
             if (conversation.title == clean) return false
             val updated = conversation.copy(title = clean)
-            write(context, state.conversations.toMutableList().also { it[index] = updated }, state.activeId)
+            write(
+                context,
+                state.conversations.toMutableList().also { it[index] = updated },
+                state.activeId,
+                conversationId,
+            )
             return true
         }
     }
@@ -215,32 +303,136 @@ object ConversationStore {
         return State(conversations, activeId)
     }
 
-    private fun write(context: Context, conversations: List<Conversation>, activeId: String) {
+    /**
+     * Writes the store and, when `changedId` is set, schedules a background push of that
+     * conversation. Remote merges pass no id, so a pull never echoes back to the backend.
+     */
+    private fun write(
+        context: Context,
+        conversations: List<Conversation>,
+        activeId: String,
+        changedId: String? = null,
+    ) {
         val array = JSONArray()
-        for (conversation in conversations) {
-            val messages = JSONArray()
-            for (message in conversation.messages) {
-                messages.put(
-                    JSONObject()
-                        .put("fromUser", message.fromUser)
-                        .put("text", message.text)
-                        .apply {
-                            if (message.attachment != null) put("attachment", message.attachment)
-                        },
-                )
-            }
-            array.put(
-                JSONObject()
-                    .put("id", conversation.id)
-                    .put("title", conversation.title)
-                    .put("updatedAt", conversation.updatedAt)
-                    .put("messages", messages),
-            )
-        }
+        for (conversation in conversations) array.put(toJson(conversation))
         prefs(context).edit()
             .putString(KEY_CONVERSATIONS, array.toString())
             .putString(KEY_ACTIVE, activeId)
             .apply()
+        if (changedId != null) {
+            conversations.firstOrNull { it.id == changedId }?.let { changed ->
+                ConversationSync.push(context, changed)
+            }
+        }
+    }
+
+    /** The exact object shape stored locally and sent to PUT /conversations/:id. */
+    internal fun toJson(conversation: Conversation): JSONObject {
+        val messages = JSONArray()
+        for (message in conversation.messages) {
+            messages.put(
+                JSONObject()
+                    .put("fromUser", message.fromUser)
+                    .put("text", message.text)
+                    .apply {
+                        message.attachment?.let { attachment ->
+                            put("attachment", attachment.name)
+                            attachment.mime?.takeIf { it.isNotBlank() }?.let {
+                                put("attachmentMime", it)
+                            }
+                            if (attachment.size > 0L) put("attachmentSize", attachment.size)
+                            attachment.id?.takeIf { it.isNotBlank() }?.let {
+                                put("attachmentId", it)
+                            }
+                        }
+                        message.chip?.let { chip ->
+                            put(
+                                "chip",
+                                JSONObject()
+                                    .put("text", chip.text)
+                                    .put("ok", chip.ok)
+                                    .apply {
+                                        if (chip.detail != null) put("detail", chip.detail)
+                                    },
+                            )
+                        }
+                    },
+            )
+        }
+        return JSONObject()
+            .put("id", conversation.id)
+            .put("title", conversation.title)
+            .put("updatedAt", conversation.updatedAt)
+            .put("messages", messages)
+    }
+
+    /** Current snapshot for the sync client; null once the conversation is gone. */
+    fun snapshot(context: Context, id: String): Conversation? = synchronized(lock) {
+        read(context).conversations.firstOrNull { it.id == id }
+    }
+
+    /**
+     * Parses the backend's `{ conversations: [...] }` response. Session-only entries without a
+     * usable timestamp are skipped, and malformed JSON yields an empty list.
+     */
+    fun parseRemote(raw: String?): List<Conversation> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val array = JSONObject(raw).optJSONArray("conversations") ?: return emptyList()
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val conversation = parseConversation(item) ?: continue
+                    if (conversation.updatedAt <= 0L) continue
+                    add(conversation)
+                }
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Last-writer-wins merge of backend transcripts: a remote conversation replaces the local
+     * one only when its `updatedAt` is newer. Conversations created offline are left untouched
+     * because the backend has never seen them.
+     */
+    fun mergeRemote(context: Context, remote: List<Conversation>): Boolean {
+        val incoming = remote
+            .filter { it.id.isNotBlank() && it.updatedAt > 0L }
+            .groupBy { it.id }
+            .mapNotNull { (_, copies) -> copies.maxByOrNull { it.updatedAt } }
+        if (incoming.isEmpty()) return false
+        synchronized(lock) {
+            val state = read(context)
+            val byId = state.conversations.associateBy { it.id }.toMutableMap()
+            var changed = false
+            for (conversation in incoming) {
+                val local = byId[conversation.id]
+                if (local != null && conversation.updatedAt <= local.updatedAt) continue
+                byId[conversation.id] = conversation.copy(
+                    messages = conversation.messages.takeLast(MAX_MESSAGES),
+                )
+                changed = true
+            }
+            if (!changed) return false
+            var merged = byId.values.sortedByDescending { it.updatedAt }
+            val excess = merged.size - MAX_CONVERSATIONS
+            if (excess > 0) {
+                // Keep the active thread even if it is one of the oldest, like create() does.
+                val drop = merged
+                    .filter { it.id != state.activeId }
+                    .sortedBy { it.updatedAt }
+                    .take(excess)
+                    .map { it.id }
+                    .toSet()
+                merged = merged.filterNot { it.id in drop }
+            }
+            ConversationSync.suppress {
+                write(context, merged, state.activeId)
+            }
+            return true
+        }
     }
 
     /** Malformed JSON is treated as an empty store, never a crash. */
@@ -251,21 +443,22 @@ object ConversationStore {
             buildList {
                 for (index in 0 until array.length()) {
                     val item = array.optJSONObject(index) ?: continue
-                    val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
-                    add(
-                        Conversation(
-                            id = id,
-                            title = item.optString("title").ifBlank { INITIAL_TITLE },
-                            updatedAt = item.optLong("updatedAt", 0L),
-                            messages = parseMessages(item.optJSONArray("messages"))
-                                .takeLast(MAX_MESSAGES),
-                        ),
-                    )
+                    parseConversation(item)?.let { add(it) }
                 }
             }
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    private fun parseConversation(item: JSONObject): Conversation? {
+        val id = item.optString("id").takeIf { it.isNotBlank() } ?: return null
+        return Conversation(
+            id = id,
+            title = item.optString("title").ifBlank { INITIAL_TITLE },
+            updatedAt = item.optLong("updatedAt", 0L),
+            messages = parseMessages(item.optJSONArray("messages")).takeLast(MAX_MESSAGES),
+        )
     }
 
     private fun parseMessages(array: JSONArray?): List<StoredMessage> {
@@ -275,14 +468,34 @@ object ConversationStore {
                 for (index in 0 until array.length()) {
                     val item = array.optJSONObject(index) ?: continue
                     val text = item.optString("text")
-                    val attachment = item.optString("attachment").takeIf { it.isNotBlank() }
-                    if (text.isEmpty() && attachment == null) continue
-                    add(StoredMessage(item.optBoolean("fromUser", false), text, attachment))
+                    val attachment = item.optString("attachment")
+                        .takeIf { it.isNotBlank() }
+                        ?.let { name ->
+                            AttachmentMeta(
+                                name = name,
+                                mime = item.optString("attachmentMime")
+                                    .takeIf { it.isNotBlank() },
+                                size = item.optLong("attachmentSize", 0L),
+                                id = item.optString("attachmentId")
+                                    .takeIf { it.isNotBlank() },
+                            )
+                        }
+                    val chip = parseChip(item.optJSONObject("chip"))
+                    if (chip == null && text.isEmpty() && attachment == null) continue
+                    add(StoredMessage(item.optBoolean("fromUser", false), text, attachment, chip))
                 }
             }
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    private fun parseChip(item: JSONObject?): StoredChip? {
+        if (item == null) return null
+        val text = item.optString("text").trim()
+        if (text.isEmpty()) return null
+        val detail = item.optString("detail").trim().takeIf { it.isNotEmpty() }
+        return StoredChip(text, item.optBoolean("ok", false), detail)
     }
 
     // ----------------------------------------------------------------- title

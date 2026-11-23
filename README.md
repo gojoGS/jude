@@ -114,9 +114,10 @@ spotify.clientId=...       # optional; enables Spotify search and playback
 
 `server/config.json` (git-ignored, copy from `config.example.json`) holds `bind`, `port`, `token`,
 `workspace`, `opencodePort`, optional `mcpPort` (default 8788; keep `server/workspace/opencode.json`
-in sync if changed), optional `feedbackMcpPort` (default 8789), `feedbackRepo`, `githubToken`, and
-the optional `agent` name. The backend resolves the Soniox key from `SONIOX_API_KEY` or the repo's
-`local.properties`, and the GitHub token from `GITHUB_TOKEN` or `githubToken`.
+in sync if changed), optional `feedbackMcpPort` (default 8789), `feedbackRepo`, `githubToken`,
+optional `attachmentsDir` (default `server/attachments`, git-ignored), and the optional `agent` name.
+The backend resolves the Soniox key from `SONIOX_API_KEY` or the repo's `local.properties`, and the
+GitHub token from `GITHUB_TOKEN` or `githubToken`.
 
 `GET /health` should report
 `{"ok":true,"opencode":true,"tools":true,"events":true,"phone":true,"feedback":true,"pendingCalls":0,...}`;
@@ -138,13 +139,22 @@ While a voice turn is listening, the orb is flanked by two controls: cancel (lef
 and its audio without asking the assistant, and pause (right) stops the microphone but keeps the
 Soniox session alive; tap play or the orb to resume. **Edit as text** under the orb stops the turn
 and moves the live transcript into the composer for editing instead of sending it. The plus button
-in orb and text modes is the attachment entry point; attachments are not wired up yet.
+in orb and text modes is the attachment entry point. Picked files upload to the backend before the
+turn (`POST /attachments`, content-addressed by SHA-256) and the transcript keeps only the attachment
+metadata and backend id; the phone does not retain the bytes. `GET /attachments/:id` serves a stored
+file to any authorized device.
 
-Conversations and their text transcripts are stored on the phone. The list shows titles (first user
-message), message counts, and timestamps; picking one restores its transcript and keeps using that
-conversation's backend session. Action results appear inline as small chips
-("Timer set · 10:00", "Flashlight on", "Timer failed · …"), including failures; successful pure
-reads such as `device_status` stay out of the transcript.
+Conversations and their text transcripts are cached on the phone, and the backend is the shared
+source of truth across devices on the same token. Local edits push to `PUT /conversations/:id` on a
+short debounce, the app pulls `GET /conversations` when the conversation screen or list opens, and
+`DELETE /conversations/:id` removes the backend copy so it is not pulled onto another device.
+Conflicts are last-writer-wins by each conversation's `updatedAt`; the backend ignores an older
+snapshot and the phone merges a remote one only when it is newer, so offline conversations survive
+until they are first pushed. The list shows titles (first user message), message counts, and
+timestamps; picking one restores its transcript and keeps using that conversation's backend
+session. Action results and attachments
+appear inline as small badges that expand when tapped; successful pure reads such as
+`device_status` stay out of the transcript.
 
 ## Actions
 
