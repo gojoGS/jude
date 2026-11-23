@@ -144,6 +144,16 @@ class JudeNotificationListener : NotificationListenerService() {
         fun connected(): Boolean = instance != null
 
         /**
+         * Re-reads the active SMS notifications on demand, so `read_sms` includes messages that
+         * arrived before the listener's last connect. No-op when the listener is not bound.
+         */
+        fun seedSmsNow(): Boolean {
+            val service = instance ?: return false
+            service.seedActiveSms()
+            return true
+        }
+
+        /**
          * Wait until the system binds the listener, up to [timeoutMs]. Blocking, so call it only
          * from a worker thread.
          */

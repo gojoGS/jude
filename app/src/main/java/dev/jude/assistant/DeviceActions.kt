@@ -983,6 +983,10 @@ class DeviceActions(context: Context) {
             return ActionResult(false, "SMS limit must be between 1 and 30.")
         }
         val inboxAccess = SmsInboxReader.hasAccess(context)
+        if (!inboxAccess && CapabilityState.notificationAccess(context)) {
+            // Refresh from the notifications on screen: the fallback only knows what they carry.
+            JudeNotificationListener.seedSmsNow()
+        }
         val all = if (inboxAccess) SmsInboxReader.recent(context) else SmsMessageStore.all(context)
         val source = if (inboxAccess) "inbox" else "notifications"
         val conversations = JSONArray()
@@ -1004,16 +1008,17 @@ class DeviceActions(context: Context) {
         if (!inboxAccess) {
             base.put(
                 "note",
-                "SMS access is not granted, so only texts captured from notifications are visible. " +
-                    "Grant READ_SMS to read the inbox.",
+                "SMS inbox access is not granted. This only includes texts captured from " +
+                    "notifications while notification access was on; older inbox history is " +
+                    "invisible. Grant READ_SMS with Shizuku or adb to read the inbox.",
             )
         }
         if (all.isEmpty()) {
             val summary = if (inboxAccess) {
                 "The SMS inbox has no readable texts."
             } else {
-                "No texts have been captured yet. Without SMS access Jude only sees texts that " +
-                    "arrive as notifications while notification access is on."
+                "SMS inbox access is not granted, and no texts have been captured from " +
+                    "notifications. Jude cannot read inbox history without SMS access."
             }
             return ActionResult(true, summary, base)
         }
@@ -1030,15 +1035,16 @@ class DeviceActions(context: Context) {
         }
         val label = if (inboxAccess) "inbox texts" else "captured texts"
         val filtered = contact.isNotEmpty() || query.isNotEmpty()
+        val limitation = if (inboxAccess) "" else " SMS inbox access is not granted, so older texts are invisible."
         val summary = when {
             matched.isNotEmpty() && matched.size > messages.length() ->
                 "Showing ${messages.length()} of ${matched.size} " +
                     (if (filtered) "matching " else "") +
                     "${if (inboxAccess) "inbox" else "captured"} " +
-                    "text${if (matched.size == 1) "" else "s"}, newest first."
+                    "text${if (matched.size == 1) "" else "s"}, newest first.$limitation"
             matched.isNotEmpty() ->
                 "Found ${matched.size} ${if (filtered) "matching " else ""}" +
-                    "text${if (matched.size == 1) "" else "s"}, newest first."
+                    "text${if (matched.size == 1) "" else "s"}, newest first.$limitation"
             contact.isNotEmpty() && query.isNotEmpty() -> "No $label match that contact and keyword."
             contact.isNotEmpty() -> "No $label from ${ActionCopy.clip(contact, 60)}."
             else -> "No $label contain ${ActionCopy.clip(query, 60)}."
