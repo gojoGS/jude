@@ -1,8 +1,13 @@
 package dev.jude.assistant
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AccelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -78,6 +83,11 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
             is AssistantHolder -> holder.binding.text.text = message.text
             is ActionHolder -> {
                 val chip = message.chip ?: return
+                holder.animator?.let {
+                    holder.animator = null
+                    it.cancel()
+                }
+                holder.binding.expand.animate().cancel()
                 val context = holder.binding.root.context
                 val detail = chip.detail?.takeIf { !it.isEmpty() }
                 val expanded = detail != null && message.id in expandedChips
@@ -91,41 +101,152 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
                 holder.binding.dot.setBackgroundResource(
                     if (chip.ok) R.drawable.bg_action_dot_ok else R.drawable.bg_action_dot_fail,
                 )
-                holder.binding.chip.setBackgroundResource(
-                    if (expanded) R.drawable.bg_action_badge else R.drawable.bg_action_chip,
-                )
-                val chipParams = holder.binding.chip.layoutParams
-                val chipWidth =
-                    if (expanded) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
-                if (chipParams.width != chipWidth) {
-                    chipParams.width = chipWidth
-                    holder.binding.chip.layoutParams = chipParams
-                }
                 holder.binding.expand.visibility = if (detail == null) View.GONE else View.VISIBLE
                 holder.binding.expand.rotation = if (expanded) 180f else 0f
-                holder.binding.detail.visibility = if (expanded) View.VISIBLE else View.GONE
-                if (expanded && detail != null) {
-                    holder.binding.detailKind.visibility =
-                        if (detail.kind.isBlank()) View.GONE else View.VISIBLE
-                    holder.binding.detailKind.text = detail.kind.uppercase(Locale.getDefault())
-                    holder.binding.detailSummary.visibility =
-                        if (detail.summary.isBlank()) View.GONE else View.VISIBLE
-                    holder.binding.detailSummary.text = detail.summary
-                    DetailViews.renderFields(holder.binding.detailFields, detail.fields)
-                    holder.binding.detailNote.visibility =
-                        if (detail.note.isBlank()) View.GONE else View.VISIBLE
-                    holder.binding.detailNoteText.text = detail.note
-                }
+                if (expanded && detail != null) bindDetail(holder, detail)
+                applyChipState(holder, expanded)
                 holder.binding.chip.isClickable = detail != null
                 holder.binding.chip.isFocusable = detail != null
                 holder.binding.chip.setOnClickListener {
                     if (detail == null) return@setOnClickListener
-                    if (!expandedChips.add(message.id)) expandedChips.remove(message.id)
-                    val position = holder.bindingAdapterPosition
-                    if (position != RecyclerView.NO_POSITION) notifyItemChanged(position)
+                    toggleChip(holder, message.id, detail)
                 }
             }
         }
+    }
+
+    private fun bindDetail(holder: ActionHolder, detail: ActionDetail) {
+        val binding = holder.binding
+        binding.detailKind.visibility =
+            if (detail.kind.isBlank()) View.GONE else View.VISIBLE
+        binding.detailKind.text = detail.kind.uppercase(Locale.getDefault())
+        binding.detailSummary.visibility =
+            if (detail.summary.isBlank()) View.GONE else View.VISIBLE
+        binding.detailSummary.text = detail.summary
+        DetailViews.renderFields(binding.detailFields, detail.fields)
+        binding.detailNote.visibility =
+            if (detail.note.isBlank()) View.GONE else View.VISIBLE
+        binding.detailNoteText.text = detail.note
+    }
+
+    private fun applyChipState(holder: ActionHolder, expanded: Boolean) {
+        val binding = holder.binding
+        binding.detail.visibility = if (expanded) View.VISIBLE else View.GONE
+        binding.detail.alpha = 1f
+        binding.detail.layoutParams = binding.detail.layoutParams.apply {
+            height = ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+        binding.chip.setBackgroundResource(
+            if (expanded) R.drawable.bg_action_badge else R.drawable.bg_action_chip,
+        )
+        binding.chip.layoutParams = binding.chip.layoutParams.apply {
+            width = if (expanded) {
+                ViewGroup.LayoutParams.MATCH_PARENT
+            } else {
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            }
+        }
+    }
+
+    /**
+     * Expands the detail inside the badge itself: the chip grows to the available width and its
+     * detail height animates from zero. Collapsing reverses the same motion, so the surrounding
+     * transcript scrolls with the badge instead of jumping.
+     */
+    private fun toggleChip(
+        holder: ActionHolder,
+        messageId: Long,
+        detail: ActionDetail,
+    ) {
+        val binding = holder.binding
+        val expanding = messageId !in expandedChips
+        if (expanding) expandedChips.add(messageId) else expandedChips.remove(messageId)
+
+        holder.animator?.let {
+            holder.animator = null
+            it.cancel()
+        }
+        if (expanding) bindDetail(holder, detail)
+
+        val targetWidth: Int
+        val targetHeight: Int
+        if (expanding) {
+            binding.chip.setBackgroundResource(R.drawable.bg_action_badge)
+            binding.detail.visibility = View.VISIBLE
+            binding.detail.alpha = 0f
+            targetWidth = binding.root.width.coerceAtLeast(binding.chip.width)
+            val innerWidth = (
+                targetWidth - binding.chip.paddingStart - binding.chip.paddingEnd
+                ).coerceAtLeast(1)
+            binding.detail.measure(
+                View.MeasureSpec.makeMeasureSpec(innerWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            )
+            targetHeight = binding.detail.measuredHeight
+        } else {
+            targetWidth = collapsedChipWidth(holder)
+            targetHeight = 0
+        }
+
+        val startWidth = binding.chip.width
+        val startHeight = binding.detail.height
+        val startAlpha = binding.detail.alpha
+        val targetAlpha = if (expanding) 1f else 0f
+
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (expanding) 220L else 160L
+            interpolator = if (expanding) DecelerateInterpolator() else AccelerateInterpolator()
+            addUpdateListener { animation ->
+                val fraction = animation.animatedFraction
+                binding.detail.layoutParams = binding.detail.layoutParams.apply {
+                    height = (startHeight + (targetHeight - startHeight) * fraction).toInt()
+                }
+                binding.detail.alpha = startAlpha + (targetAlpha - startAlpha) * fraction
+                binding.chip.layoutParams = binding.chip.layoutParams.apply {
+                    width = (startWidth + (targetWidth - startWidth) * fraction).toInt()
+                }
+                binding.chip.requestLayout()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (animation !== holder.animator) return
+                    binding.detail.layoutParams = binding.detail.layoutParams.apply {
+                        height = ViewGroup.LayoutParams.WRAP_CONTENT
+                    }
+                    binding.detail.alpha = 1f
+                    if (expanding) {
+                        binding.chip.layoutParams = binding.chip.layoutParams.apply {
+                            width = ViewGroup.LayoutParams.MATCH_PARENT
+                        }
+                    } else {
+                        binding.detail.visibility = View.GONE
+                        binding.chip.layoutParams = binding.chip.layoutParams.apply {
+                            width = ViewGroup.LayoutParams.WRAP_CONTENT
+                        }
+                        binding.chip.setBackgroundResource(R.drawable.bg_action_chip)
+                    }
+                    binding.chip.requestLayout()
+                }
+            })
+        }
+        holder.animator = animator
+        binding.expand.animate()
+            .rotation(if (expanding) 180f else 0f)
+            .setDuration(animator.duration)
+            .start()
+        animator.start()
+    }
+
+    /** Natural width of the collapsed pill, measured from its header row. */
+    private fun collapsedChipWidth(holder: ActionHolder): Int {
+        val binding = holder.binding
+        binding.header.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val padding = binding.chip.paddingStart + binding.chip.paddingEnd
+        return (binding.header.measuredWidth + padding)
+            .coerceAtMost(binding.root.width.coerceAtLeast(binding.chip.width))
     }
 
     private class UserHolder(val binding: ItemMessageUserBinding) :
@@ -154,7 +275,19 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
         RecyclerView.ViewHolder(binding.root)
 
     private class ActionHolder(val binding: ItemActionChipBinding) :
-        RecyclerView.ViewHolder(binding.root)
+        RecyclerView.ViewHolder(binding.root) {
+        var animator: ValueAnimator? = null
+    }
+
+    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+        if (holder is ActionHolder) {
+            holder.animator?.let {
+                holder.animator = null
+                it.cancel()
+            }
+        }
+        super.onViewRecycled(holder)
+    }
 
     companion object {
         private const val TYPE_USER = 1
