@@ -1,6 +1,8 @@
 package dev.jude.assistant
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -10,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import dev.jude.assistant.databinding.ActivityActionPermissionsBinding
+import rikka.shizuku.Shizuku
 import java.util.Locale
 
 /** What the agent may do on the phone: controls, system grants, tools, and blocked apps. */
@@ -27,6 +30,16 @@ class ActionPermissionsActivity : AppCompatActivity() {
         buildContent()
     }
 
+    /** Result of the Shizuku authorization dialog: only then can the grant command run. */
+    private val shizukuPermission = Shizuku.OnRequestPermissionResultListener { requestCode, result ->
+        if (requestCode != ShizukuAccess.REQUEST_CODE) return@OnRequestPermissionResultListener
+        if (result == PackageManager.PERMISSION_GRANTED) {
+            grantSmsViaShizuku()
+        } else {
+            Toast.makeText(this, "Shizuku permission was denied.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
@@ -40,6 +53,12 @@ class ActionPermissionsActivity : AppCompatActivity() {
             binding.back,
             binding.content,
         )
+        Shizuku.addRequestPermissionResultListener(shizukuPermission)
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(shizukuPermission)
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -106,7 +125,7 @@ class ActionPermissionsActivity : AppCompatActivity() {
             accessSummary(
                 granted = CapabilityState.smsGranted(this),
                 grantedText = "Jude can read SMS inbox history. It never sends texts.",
-                missingText = "Tap to allow. Android may require: adb shell pm grant dev.jude.assistant android.permission.READ_SMS",
+                missingText = "Tap to grant with Shizuku, or copy the adb command.",
             ),
         ) { requestSmsAccess() }
 
@@ -256,9 +275,56 @@ class ActionPermissionsActivity : AppCompatActivity() {
             Toast.makeText(this, "SMS access is already granted.", Toast.LENGTH_SHORT).show()
             return
         }
-        // Restricted permission: some builds show a dialog, most personal sideloads need the adb
-        // grant shown on the row. Either way the row reflects the real grant state afterwards.
-        permissionsLauncher.launch(arrayOf(Manifest.permission.READ_SMS))
+        when {
+            !ShizukuAccess.installed(this) ->
+                showSmsSetupHelp("Shizuku is not installed. Install it from the Shizuku GitHub releases, start it with wireless debugging, then tap this row again.")
+            !ShizukuAccess.running() ->
+                showSmsSetupHelp("Shizuku is installed but not running. Start it from its app (wireless debugging), then tap this row again.")
+            !ShizukuAccess.authorized() -> ShizukuAccess.requestPermission()
+            else -> grantSmsViaShizuku()
+        }
+    }
+
+    private fun grantSmsViaShizuku() {
+        Toast.makeText(this, "Granting SMS access through Shizuku…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val error = ShizukuAccess.grantReadSms(packageName)
+            runOnUiThread {
+                if (CapabilityState.smsGranted(this)) {
+                    Toast.makeText(this, "SMS access granted.", Toast.LENGTH_SHORT).show()
+                    buildContent()
+                } else {
+                    showSmsSetupHelp("Shizuku could not grant SMS access: ${error ?: "permission not granted"}.")
+                }
+            }
+        }.start()
+    }
+
+    /** Restricted permission: there is no runtime dialog on most builds, so spell out the grants. */
+    private fun showSmsSetupHelp(reason: String) {
+        val adb = ShizukuAccess.adbCommand(packageName)
+        AlertDialog.Builder(this)
+            .setTitle("SMS access")
+            .setMessage(
+                "$reason\n\nAndroid only grants SMS inbox access to the default messaging app. " +
+                    "Without it Jude sees only texts captured from notifications.\n\n" +
+                    "Shizuku (no PC) or adb can grant it once:\n$adb",
+            )
+            .setPositiveButton("Copy command") { _, _ ->
+                val clipboard = getSystemService(ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(ClipData.newPlainText("SMS access", adb))
+                Toast.makeText(this, "Command copied.", Toast.LENGTH_SHORT).show()
+            }
+            .apply {
+                if (ShizukuAccess.installed(this@ActionPermissionsActivity) && !ShizukuAccess.running()) {
+                    setNeutralButton("Open Shizuku") { _, _ ->
+                        packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                            ?.let { startActivity(it) }
+                    }
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun openSystemSettings(action: String) {
