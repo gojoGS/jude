@@ -27,17 +27,17 @@ need, without adding an Android Google SDK or a second OAuth client.
    Read permissions and the `phone_*` allow are unchanged. Shell, edit, subagent, skill, and web
    tools stay denied by the leading `*` deny.
 3. Require `phone_request_confirmation` before every Google write. The prompt must put the critical
-   facts in one sentence: recipient address and subject for mail, event title and local start time
-   for calendar, document title for Docs. The write tool is called only when the result contains
+   facts in structured fields: recipient address and subject for mail, event title and local start
+   time for calendar, document title for Docs. The write tool is called only when the result contains
    `allowed: true`; on `false` the agent does not call it and says it was not done.
-4. Mail: never invent or guess a recipient. Use the exact address the user gave and repeat it in the
-   confirmation. Calendar: use local `Europe/Budapest` time and pass `timezone` with offset-free
+4. Mail: never invent or guess a recipient. Use the exact address the user gave and repeat it in a
+   confirmation field. Calendar: use local `Europe/Budapest` time and pass `timezone` with offset-free
    `start_time`/`end_time` so the offset is resolved by Google, not guessed by the model.
 5. After a write, report exactly what was sent or created, and read a new or changed event back with
    `google-workspace_get_events` before claiming success.
-6. Do not change the trust-layer UI. The existing Allow / Cancel sheet already carries the title and
-   message, and `request_confirmation` results are already shown as a transcript chip and stored in
-   Action history.
+6. Keep the trust-layer flow: the Allow / Cancel sheet renders the title, a one-line summary, and one
+   label/value row per critical fact, so each part of the request is readable on its own.
+   `request_confirmation` results are still shown as a transcript chip and stored in Action history.
 
 ## Tool-level limitation
 
@@ -66,7 +66,7 @@ The same shape applies to `send_gmail_message` (send, reply, forward are one too
 
 - The agent can send mail, create/update/delete calendar events, and create Docs, but only after an
   on-phone confirmation; a denied or timed-out confirmation has no side effect.
-- `manage_event` deletes are as reachable as creates, mitigated only by confirmation copy.
+- `manage_event` deletes are as reachable as creates, mitigated only by the confirmation fields.
 - Every Google write requires the Jude conversation screen to be open, since the sheet is hosted by
   `ConversationActivity`. With the screen off or another app in front, the write fails safely with
   "needs the conversation screen open".

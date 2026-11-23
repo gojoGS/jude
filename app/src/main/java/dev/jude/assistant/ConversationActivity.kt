@@ -1654,7 +1654,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     // --------------------------------------------------------- confirmations
 
-    override fun showConfirmation(title: String, message: String, onResult: (Boolean) -> Unit) {
+    override fun showConfirmation(request: ConfirmationRequest, onResult: (Boolean) -> Unit) {
         confirmationSheet?.dismiss()
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.sheet_confirmation, null)
@@ -1663,13 +1663,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             ?.setBackgroundColor(Color.TRANSPARENT)
         sheet.setCancelable(false)
 
-        view.findViewById<android.widget.TextView>(R.id.confirmTitle).text = title
-        val body = view.findViewById<android.widget.TextView>(R.id.confirmMessage)
-        if (message.isBlank()) {
-            body.visibility = View.GONE
-        } else {
-            body.text = message
-        }
+        ConfirmationSheet.populate(view, request)
 
         var answered = false
         fun answer(allowed: Boolean) {

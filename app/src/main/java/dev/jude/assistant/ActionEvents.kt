@@ -158,91 +158,176 @@ object ActionCopy {
     private fun confirmationChip(data: JSONObject?): ActionChip {
         val allowed = data?.optBoolean("allowed", false) == true
         val title = data?.optString("title").orEmpty().trim()
-        val message = data?.optString("message").orEmpty().trim()
         val status = if (allowed) "Allowed" else "Declined"
         val text = if (title.isEmpty()) status else "$status · ${clip(title, 44)}"
         val detail = buildList {
             if (!allowed) add("You declined this action, so nothing was run.")
-            if (message.isNotEmpty()) add(message)
-        }.joinToString("\n\n").ifEmpty { null }
+            val summary = data?.optString("message").orEmpty().trim()
+            if (summary.isNotEmpty()) add(summary)
+            val fields = data?.optJSONArray("fields")
+            if (fields != null) {
+                for (index in 0 until fields.length()) {
+                    val field = fields.optJSONObject(index) ?: continue
+                    val label = field.optString("label").trim()
+                    val value = field.optString("value").trim()
+                    if (label.isNotEmpty() && value.isNotEmpty()) add("$label: $value")
+                }
+            }
+            val note = data?.optString("note").orEmpty().trim()
+            if (note.isNotEmpty()) add(note)
+        }.joinToString("\n").ifEmpty { null }
         return ActionChip(text, allowed, detail)
     }
 
-    /** Title and detail shown in the Allow / Cancel sheet before a `confirm: true` tool runs. */
-    fun confirmation(tool: String, args: JSONObject): ConfirmationCopy {
-        val title = when (tool) {
-            "set_timer" -> "Set a timer"
-            "set_alarm" -> "Set an alarm"
-            "control_torch" -> if (args.optBoolean("on", false)) {
-                "Turn on the flashlight"
-            } else {
-                "Turn off the flashlight"
-            }
-            "set_volume" -> "Change the volume"
-            "open_app" -> "Open an app"
-            "open_url" -> "Open a link"
-            "cancel_reminder" -> "Cancel a reminder"
-            "set_dnd" -> "Change Do Not Disturb"
-            "call_contact" -> {
-                val name = args.optString("name").trim()
-                val number = args.optString("number").trim()
-                val who = name.ifEmpty { number }
-                if (who.isEmpty()) "Place a call" else "Call $who"
-            }
-            else -> label(tool)
-        }
-        val detail = when (tool) {
-            "set_timer" -> args.optInt("seconds", 0).let { seconds ->
-                if (seconds > 0) "The timer will run for ${duration(seconds.toLong())}." else ""
+    /**
+     * Structured content for the Allow / Cancel sheet before a `confirm: true` tool runs. Each
+     * fact becomes its own row, so the user reads a form instead of a sentence.
+     */
+    fun confirmation(tool: String, args: JSONObject): ConfirmationRequest {
+        val kind = "Phone action"
+        return when (tool) {
+            "set_timer" -> {
+                val seconds = args.optInt("seconds", 0)
+                ConfirmationRequest(
+                    title = "Set a timer",
+                    summary = "The timer starts counting down as soon as you allow it.",
+                    kind = kind,
+                    fields = fields(
+                        "Duration" to if (seconds > 0) duration(seconds.toLong()) else "",
+                        "Label" to args.optString("label"),
+                    ),
+                    allowLabel = "Start timer",
+                )
             }
             "set_alarm" -> {
                 val hour = args.optInt("hour", -1)
                 val minute = args.optInt("minute", -1)
-                if (hour in 0..23 && minute in 0..59) {
-                    String.format(Locale.US, "The alarm will ring at %02d:%02d.", hour, minute)
+                val time = if (hour in 0..23 && minute in 0..59) {
+                    String.format(Locale.US, "%02d:%02d", hour, minute)
                 } else {
                     ""
                 }
+                ConfirmationRequest(
+                    title = "Set an alarm",
+                    summary = "Android rings the alarm at this time.",
+                    kind = kind,
+                    fields = fields(
+                        "Time" to time,
+                        "Days" to alarmDays(args),
+                    ),
+                    allowLabel = "Set alarm",
+                )
             }
-            "control_torch" -> if (args.optBoolean("on", false)) {
-                "The light stays on until you turn it off."
-            } else {
-                "The flashlight will turn off."
+            "control_torch" -> {
+                val on = args.optBoolean("on", false)
+                ConfirmationRequest(
+                    title = if (on) "Turn on the flashlight" else "Turn off the flashlight",
+                    summary = if (on) {
+                        "The light stays on until you turn it off."
+                    } else {
+                        "The flashlight turns off."
+                    },
+                    kind = kind,
+                    fields = fields("Light" to if (on) "On" else "Off"),
+                    allowLabel = if (on) "Turn on" else "Turn off",
+                )
             }
             "set_volume" -> {
-                val stream = args.optString("stream").orEmpty()
+                val stream = args.optString("stream").trim()
                 val percent = args.optInt("percent", -1)
-                if (stream.isNotEmpty() && percent in 0..100) {
-                    "${stream.replaceFirstChar { it.uppercase(Locale.US) }} volume will be set to $percent percent."
-                } else {
-                    ""
+                ConfirmationRequest(
+                    title = "Change the volume",
+                    kind = kind,
+                    fields = fields(
+                        "Stream" to stream.replaceFirstChar { it.uppercase(Locale.US) },
+                        "Level" to if (percent in 0..100) "$percent%" else "",
+                    ),
+                    allowLabel = "Set volume",
+                )
+            }
+            "open_app" -> ConfirmationRequest(
+                title = "Open an app",
+                summary = "The app opens on this phone.",
+                kind = kind,
+                fields = fields("App" to args.optString("name")),
+                allowLabel = "Open app",
+            )
+            "open_url" -> ConfirmationRequest(
+                title = "Open a link",
+                summary = "The link opens in your browser.",
+                kind = kind,
+                fields = fields("Link" to args.optString("url")),
+                allowLabel = "Open link",
+            )
+            "cancel_reminder" -> {
+                val id = args.optLong("id", -1L)
+                ConfirmationRequest(
+                    title = "Cancel a reminder",
+                    summary = "The reminder is removed from this phone.",
+                    kind = kind,
+                    fields = fields("Reminder" to if (id > 0) "#$id" else ""),
+                    allowLabel = "Remove",
+                )
+            }
+            "set_dnd" -> {
+                val mode = args.optString("mode").lowercase(Locale.US)
+                val summary = when (mode) {
+                    "off" -> "Do Not Disturb turns off, so notifications can sound again."
+                    "priority" -> "Only priority notifications will be allowed through."
+                    "alarms" -> "Only alarms will be allowed through."
+                    "none" -> "All notifications and calls will be silenced until it is turned off."
+                    else -> ""
                 }
-            }
-            "open_app" -> args.optString("name").trim().let {
-                if (it.isEmpty()) "" else "Jude will open \"$it\"."
-            }
-            "open_url" -> args.optString("url").trim().let {
-                if (it.isEmpty()) "" else "Jude will open $it."
-            }
-            "cancel_reminder" -> args.optLong("id", -1L).let {
-                if (it > 0) "Reminder $it will be removed." else ""
-            }
-            "set_dnd" -> when (args.optString("mode").lowercase(Locale.US)) {
-                "off" -> "Do Not Disturb will be turned off, so notifications can sound again."
-                "priority" -> "Only priority notifications will be allowed through."
-                "alarms" -> "Only alarms will be allowed through."
-                "none" -> "All notifications and calls will be silenced until it is turned off."
-                else -> ""
+                val modeLabel = when (mode) {
+                    "off" -> "Off"
+                    "priority" -> "Priority notifications only"
+                    "alarms" -> "Alarms only"
+                    "none" -> "Total silence"
+                    else -> ""
+                }
+                ConfirmationRequest(
+                    title = "Change Do Not Disturb",
+                    summary = summary,
+                    kind = kind,
+                    fields = fields("Mode" to modeLabel),
+                    allowLabel = if (mode == "off") "Turn off" else "Turn on",
+                )
             }
             "call_contact" -> {
                 val name = args.optString("name").trim()
                 val number = args.optString("number").trim()
                 val who = name.ifEmpty { number }
-                if (who.isEmpty()) "" else "Jude will place a phone call to $who."
+                ConfirmationRequest(
+                    title = if (who.isEmpty()) "Place a call" else "Call $who",
+                    summary = "The call starts from this phone when you allow it.",
+                    kind = kind,
+                    fields = fields(
+                        "Contact" to name,
+                        "Number" to number,
+                    ),
+                    allowLabel = "Call",
+                )
             }
-            else -> ""
+            else -> ConfirmationRequest(title = label(tool), kind = kind)
         }
-        return ConfirmationCopy(title, detail)
+    }
+
+    /** Drops blank pairs so the sheet never shows an empty row. */
+    private fun fields(vararg pairs: Pair<String, String?>): List<ConfirmationField> =
+        pairs.mapNotNull { (label, value) ->
+            val text = value?.trim().orEmpty()
+            if (text.isEmpty()) null else ConfirmationField(label, text)
+        }
+
+    private fun alarmDays(args: JSONObject): String {
+        val raw = args.optJSONArray("days") ?: return "One time"
+        val days = (0 until raw.length()).mapNotNull { index ->
+            raw.optInt(index, 0).takeIf { it in 1..7 }
+        }.distinct()
+        if (days.isEmpty()) return "One time"
+        if (days.size == 7) return "Every day"
+        val names = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+        return days.sorted().joinToString(", ") { names[it - 1] }
     }
 
     private fun timeLabel(prefix: String, triggerAt: Long): String {
@@ -267,5 +352,3 @@ object ActionCopy {
         return if (line.length <= limit) line else line.take(limit - 1).trimEnd() + "…"
     }
 }
-
-data class ConfirmationCopy(val title: String, val detail: String)

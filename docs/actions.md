@@ -230,17 +230,23 @@ afterwards, and can require a person to tap Allow.
 - **Action history.** `EventLog.addAction` writes the full line to logcat and persists only
   `{at, tool, ok, summary}` (last 50) for **More → Settings → Action history**. The screen
   groups newest first and has a Clear action that only clears the local list.
-- **`request_confirmation`.** MCP tool with `{title, message}` (validated again on the phone, 1-80
-  and 1-300 characters). The app shows a dark Poppins bottom sheet with Allow / Cancel; the call
-  blocks (backend timeout 125 s, sheet timeout 120 s). Result data is `{allowed}` with
+- **`request_confirmation`.** MCP tool with `{title, message?, kind?, fields?, note?, allowLabel?}`
+  (validated again on the phone: title 1-80, kind 24, message 300, note 200, allowLabel 24, at most
+  8 fields of label 1-24 and value 1-160). `message` may be omitted when `fields` carries the
+  request. The app shows a dark Poppins bottom sheet as a form: a category line, the title, an
+  optional one-line summary, one `label` / `value` row per field, an optional caution note, and the
+  allow button labelled with the write verb. The call blocks (backend timeout 125 s, sheet timeout
+  120 s). Result data is `{allowed, title, message, kind, fields, note, allowLabel}` with
   `allowed:false` for Cancel, timeout, or no visible screen. This tool never sets `confirm`, and the
   prompt uses it only for Google writes. The feedback MCP calls it internally before every GitHub
   issue, so `feedback_file_issue` needs no separate prompt-level confirmation.
 - **`confirm` protocol.** A catalog entry with `confirm: true` is forwarded in the device-call
   frame. The app asks first; Cancel returns `ok:false, message:"cancelled by user"` and never
-  reaches the executor. Confirmation text is generated from the tool and args, not from raw JSON.
-  `call_contact` and `set_dnd` use it; because the phone asks automatically, the agent must not call
-  `phone_request_confirmation` as well. Compose tools do not use it because they only draft.
+  reaches the executor. `ActionCopy.confirmation` builds the same structured sheet from the tool and
+  args, not from raw JSON: timer duration and label, alarm time and days, call contact and number,
+  DND mode, and so on. `call_contact` and `set_dnd` use it; because the phone asks automatically,
+  the agent must not call `phone_request_confirmation` as well. Compose tools do not use it because
+  they only draft.
 - **Scope.** The sheet is hosted by the conversation screen because the bridge is a foreground
   service and Android blocks background dialogs/activity launches. If no screen is resumed, the
   tool returns a clear "needs the conversation screen open" error instead of hanging.
@@ -342,12 +348,13 @@ confirmation sheet.
   Drive files/folders, Forms, Slides, Sheets, contacts, tasks, doc/sheet edits, imports, and Drive
   downloads.
 - **Confirmation is mandatory.** Before any of the three writes the prompt requires
-  `phone_request_confirmation` with a short title and one sentence naming the critical facts:
-  recipient address and subject for mail, event title and local start time for calendar, doc title
-  for Docs. The write runs only when the result has `allowed: true`. Cancel, timeout, or a missing
-  conversation screen means the tool is not called and the user is told it was not done.
+  `phone_request_confirmation` with a short title, a kind, and one label/value field per critical
+  fact: recipient address and subject for mail, event title and local start time for calendar, doc
+  title for Docs. `message` stays a one-line summary and `allowLabel` names the verb. The write runs
+  only when the result has `allowed: true`. Cancel, timeout, or a missing conversation screen means
+  the tool is not called and the user is told it was not done.
 - **Mail safety.** The agent may not invent a recipient. It uses the exact address from the user and
-  repeats it in the confirmation sentence.
+  repeats it in a confirmation field.
 - **Calendar time.** Use local Europe/Budapest time and pass `timezone: "Europe/Budapest"` with
   offset-free `start_time`/`end_time`, so Google resolves the offset instead of the model guessing.
   After a write, read the event back with `get_events`.

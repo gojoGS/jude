@@ -15,7 +15,7 @@ object ConfirmationGate {
     const val TIMEOUT_MS = 120_000L
 
     interface Host {
-        fun showConfirmation(title: String, message: String, onResult: (Boolean) -> Unit)
+        fun showConfirmation(request: ConfirmationRequest, onResult: (Boolean) -> Unit)
         fun dismissConfirmation()
     }
 
@@ -48,8 +48,7 @@ object ConfirmationGate {
      * the caller then returns a clear failure to the agent.
      */
     fun request(
-        title: String,
-        message: String,
+        request: ConfirmationRequest,
         timeoutMs: Long = TIMEOUT_MS,
         onResult: (Boolean) -> Unit,
     ): Boolean {
@@ -58,7 +57,7 @@ object ConfirmationGate {
         pending = onResult
         main.removeCallbacks(timeout)
         main.postDelayed(timeout, timeoutMs)
-        current.showConfirmation(title, message) { allowed -> resolve(allowed) }
+        current.showConfirmation(request) { allowed -> resolve(allowed) }
         return true
     }
 

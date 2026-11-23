@@ -103,13 +103,62 @@ class DeviceActions(context: Context) {
         }
         val title = args.optString("title").trim()
         val message = args.optString("message").trim()
+        val kind = args.optString("kind").trim()
+        val note = args.optString("note").trim()
+        val allowLabel = args.optString("allowLabel").trim()
         if (title.isEmpty() || title.length > 80) {
             return done(confirmationResult(false, "Confirmation title must be 1 to 80 characters."))
         }
-        if (message.isEmpty() || message.length > 300) {
-            return done(confirmationResult(false, "Confirmation message must be 1 to 300 characters."))
+        if (kind.length > 24) {
+            return done(confirmationResult(false, "Confirmation kind can be at most 24 characters."))
         }
-        val shown = ConfirmationGate.request(title, message) { allowed ->
+        if (message.length > 300) {
+            return done(confirmationResult(false, "Confirmation message can be at most 300 characters."))
+        }
+        if (note.length > 200) {
+            return done(confirmationResult(false, "Confirmation note can be at most 200 characters."))
+        }
+        if (allowLabel.length > 24) {
+            return done(confirmationResult(false, "Confirmation button label can be at most 24 characters."))
+        }
+        val fields = ArrayList<ConfirmationField>()
+        val rawFields = args.optJSONArray("fields")
+        if (rawFields != null) {
+            if (rawFields.length() > 8) {
+                return done(confirmationResult(false, "A confirmation can show at most 8 fields."))
+            }
+            for (index in 0 until rawFields.length()) {
+                val field = rawFields.optJSONObject(index)
+                    ?: return done(confirmationResult(false, "Every confirmation field needs a label and a value."))
+                val label = field.optString("label").trim()
+                val value = field.optString("value").trim()
+                if (label.isEmpty() || label.length > 24 || value.isEmpty() || value.length > 160) {
+                    return done(
+                        confirmationResult(
+                            false,
+                            "A confirmation field needs a label of 1 to 24 and a value of 1 to 160 characters.",
+                        ),
+                    )
+                }
+                fields.add(ConfirmationField(label, value))
+            }
+        }
+        if (message.isEmpty() && fields.isEmpty()) {
+            return done(confirmationResult(false, "Confirmation needs a message or at least one field."))
+        }
+        val request = ConfirmationRequest(
+            title = title,
+            summary = message,
+            kind = kind,
+            fields = fields,
+            note = note,
+            allowLabel = allowLabel.ifEmpty { "Allow" },
+        )
+        val shown = ConfirmationGate.request(request) { allowed ->
+            // Echo the request back so the transcript badge can show what was approved.
+            val echoedFields = JSONArray(
+                fields.map { JSONObject().put("label", it.label).put("value", it.value) },
+            )
             done(
                 ActionResult(
                     true,
@@ -118,11 +167,14 @@ class DeviceActions(context: Context) {
                     } else {
                         "The user declined \"$title\" or did not answer."
                     },
-                    // Echo the request back so the transcript badge can show what was approved.
                     JSONObject()
                         .put("allowed", allowed)
                         .put("title", title)
-                        .put("message", message),
+                        .put("message", message)
+                        .put("kind", kind)
+                        .put("fields", echoedFields)
+                        .put("note", note)
+                        .put("allowLabel", request.allowLabel),
                 ),
             )
         }
