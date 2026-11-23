@@ -34,14 +34,23 @@ class JudeNotificationListener : NotificationListenerService() {
     }
 
     companion object {
-        /** How long one tool call waits for the system to bind the listener after a cold start. */
-        const val CONNECT_TIMEOUT_MS = 2500L
+        /**
+         * How long one tool call waits for the system to bind the listener after a cold start.
+         * The backend gives each phone tool 8 s (`DeviceChannel.CALL_TIMEOUT_MS`), so this leaves
+         * headroom for the actual notification operation and the bridge round trip.
+         */
+        const val CONNECT_TIMEOUT_MS = 5000L
+
+        /** Ignore repeat rebind requests for this long; the system may still be binding. */
+        private const val REBIND_THROTTLE_MS = 10_000L
 
         @Volatile
         private var instance: JudeNotificationListener? = null
 
         private val connectionLock = ReentrantLock()
         private val connectionChanged = connectionLock.newCondition()
+        private val rebindLock = Any()
+        private val rebindThrottle = ListenerRebindThrottle(REBIND_THROTTLE_MS * 1_000_000L)
 
         fun connected(): Boolean = instance != null
 
@@ -71,7 +80,8 @@ class JudeNotificationListener : NotificationListenerService() {
         /**
          * True when the listener is connected. If access is granted but the system has not bound it
          * yet, requests one rebind and waits up to [timeoutMs] for onListenerConnected. Never
-         * requests a rebind when already connected.
+         * requests a rebind when already connected, and never requests another while the previous
+         * one is still within the throttle window, so a pending bind is not reset by tool calls.
          */
         fun ensureConnected(context: Context, timeoutMs: Long = CONNECT_TIMEOUT_MS): Boolean {
             if (instance != null) return true
@@ -114,8 +124,14 @@ class JudeNotificationListener : NotificationListenerService() {
         /**
          * Ask the system to bind the listener again. Needed after access is granted through adb or
          * system Settings, where the grant does not always bind an already-running process.
+         * Requests are throttled: while one is recent the system may still be binding, so a repeat
+         * would only reset or delay it.
          */
         fun rebind(context: Context) {
+            synchronized(rebindLock) {
+                if (!rebindThrottle.canRequest()) return
+                rebindThrottle.markRequested()
+            }
             val component = ComponentName(context.applicationContext, JudeNotificationListener::class.java)
             try {
                 NotificationListenerService.requestRebind(component)
