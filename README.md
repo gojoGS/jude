@@ -33,6 +33,11 @@ anything already typed, tapping it again finalizes the transcript, and dictation
 with **Send after a pause** on. Typed turns pick the TTS voice from the phone's locale (English or
 Hungarian; anything else falls back to English).
 
+Both bottom-bar plus buttons attach a file to the next turn. The picker accepts images, PDFs, text,
+and JSON up to 8 MB; the chosen file appears in a removable chip and is sent with the next typed or
+spoken message. Files go inline to OpenCode as a data URL (text, PNG/JPEG/GIF/WebP, and PDF are
+model-visible), so neither the phone nor the backend stores an uploaded copy.
+
 Phase 4a (device actions, see `docs/actions.md`) adds real phone actions: the `jude` agent calls
 `phone_*` tools over a loopback MCP server, the backend pushes the call to the app over SSE, the
 app executes it and returns the result. Timers, alarms, flashlight, volume, opening apps/URLs, and

@@ -11,7 +11,7 @@
  * Endpoints (bearer token except GET /health):
  *   GET  /health
  *   POST /soniox/key   { usageType: "stt" | "tts", clientRef? } -> { apiKey, expiresAt }
- *   POST /chat         { conversationId?, text } -> text/event-stream {type:start|delta|done|error|cancelled}
+ *   POST /chat         { conversationId?, text, attachment?: {name,mime,data} } -> SSE
  *   POST /chat/cancel  { conversationId? }
  *   POST /conversation/reset { conversationId? }
  *   GET  /conversations -> { conversations: [{ id, sessionID, title }] } (OpenCode titles)
@@ -471,7 +471,8 @@ function readJson(req) {
     let body = ''
     req.on('data', (chunk) => {
       body += chunk
-      if (body.length > 1_000_000) {
+      // Attachments travel as Base64 inside /chat; 8 MiB of file bytes is ~11 MiB of JSON.
+      if (body.length > 16 * 1024 * 1024) {
         reject(new Error('body too large'))
         req.destroy()
       }
@@ -532,7 +533,25 @@ const server = createServer(async (req, res) => {
       const body = await readJson(req)
       const conversationId = String(body.conversationId ?? 'default')
       const text = String(body.text ?? '').trim()
-      if (!text) return json(res, 400, { error: 'text required' })
+
+      // Attachments are inlined as a data URL: OpenCode reads them before admitting the prompt,
+      // so the phone never uploads to disk and the backend keeps no copy.
+      let attachment = null
+      if (body.attachment && typeof body.attachment === 'object') {
+        const name = String(body.attachment.name ?? 'attachment').slice(0, 120)
+        const mime = String(body.attachment.mime ?? 'application/octet-stream').slice(0, 120)
+        const data = String(body.attachment.data ?? '')
+        if (data) {
+          if (data.length > 12 * 1024 * 1024) {
+            return json(res, 413, { error: 'attachment too large' })
+          }
+          if (!/^[A-Za-z0-9+/]*={0,2}$/.test(data)) {
+            return json(res, 400, { error: 'attachment data must be base64' })
+          }
+          attachment = { uri: `data:${mime};base64,${data}`, name }
+        }
+      }
+      if (!text && !attachment) return json(res, 400, { error: 'text or attachment required' })
       if (activeTurns.has(conversationId)) return json(res, 409, { error: 'turn already running' })
 
       if (!(await waitForTools())) {
@@ -550,7 +569,9 @@ const server = createServer(async (req, res) => {
       activeTurns.set(conversationId, turn)
       sendSse(turn, { type: 'start', sessionID })
 
-      const prompt = await oc('POST', `/api/session/${sessionID}/prompt`, { text })
+      const promptBody = { text: text || 'Please look at the attached file.' }
+      if (attachment) promptBody.files = [attachment]
+      const prompt = await oc('POST', `/api/session/${sessionID}/prompt`, promptBody)
       if (!prompt.ok) {
         finishTurn(turn, {
           type: 'error',

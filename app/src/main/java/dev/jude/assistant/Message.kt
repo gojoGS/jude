@@ -6,4 +6,6 @@ data class Message(
     val fromUser: Boolean,
     val text: String,
     val chip: ActionChip? = null,
+    /** Display name of a file sent with this turn; the bytes live only in the request. */
+    val attachment: String? = null,
 )

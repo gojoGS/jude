@@ -11,6 +11,9 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+/** A file queued with the next chat turn, already Base64 encoded for the backend. */
+data class ChatAttachment(val name: String, val mime: String, val base64: String)
+
 /**
  * Thin client for the Jude backend (`server/jude-backend.mjs`).
  *
@@ -35,6 +38,8 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
+        // Attachment turns can be ~11 MB of Base64 JSON.
+        .writeTimeout(60, TimeUnit.SECONDS)
         .pingInterval(20, TimeUnit.SECONDS)
         .build()
 
@@ -43,7 +48,12 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
 
     val isConfigured: Boolean get() = baseUrl.isNotBlank() && token.isNotBlank()
 
-    fun chat(conversationId: String, text: String, listener: Listener) {
+    fun chat(
+        conversationId: String,
+        text: String,
+        attachment: ChatAttachment? = null,
+        listener: Listener,
+    ) {
         if (!isConfigured) {
             listener.onError("Backend not configured in this build")
             return
@@ -51,12 +61,20 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
         val payload = JSONObject()
             .put("conversationId", conversationId)
             .put("text", text)
-            .toString()
-            .toRequestBody(JSON)
+        if (attachment != null) {
+            payload.put(
+                "attachment",
+                JSONObject()
+                    .put("name", attachment.name)
+                    .put("mime", attachment.mime)
+                    .put("data", attachment.base64),
+            )
+        }
+        val body = payload.toString().toRequestBody(JSON)
         val request = Request.Builder()
             .url("${baseUrl.trimEnd('/')}/chat")
             .header("Authorization", "Bearer $token")
-            .post(payload)
+            .post(body)
             .build()
 
         chatCall = client.newCall(request).also { call ->
