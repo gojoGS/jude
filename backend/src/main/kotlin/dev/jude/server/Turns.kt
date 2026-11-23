@@ -22,6 +22,9 @@ class Turn(
     private val mutex = Mutex()
     private val textBuilder = StringBuilder()
 
+    /** Tool call id -> raw OpenCode tool name, for calls currently running in this turn. */
+    private val activeTools = LinkedHashMap<String, String>()
+
     /** Completed by the terminal frame, or by the idle timeout in the route. */
     val done = CompletableDeferred<Unit>()
 
@@ -57,6 +60,30 @@ class Turn(
         }
     }
 
+    /**
+     * Announces a running tool by its raw OpenCode name. Tool events do not carry the name on
+     * completion, so the call id is remembered until [toolFinished].
+     */
+    suspend fun toolStarted(callId: String?, name: String) {
+        mutex.withLock {
+            if (closed) return@withLock
+            if (!callId.isNullOrBlank()) activeTools[callId] = name
+            sink(TurnEvent.Tool(name, TurnEvent.Tool.RUNNING))
+        }
+    }
+
+    /**
+     * Drops one running tool. The phone only returns to "Thinking" after the last parallel call,
+     * otherwise a fast first result would hide a still-running second tool.
+     */
+    suspend fun toolFinished(callId: String?) {
+        mutex.withLock {
+            if (closed) return@withLock
+            val name = activeTools.remove(callId) ?: return@withLock
+            if (activeTools.isEmpty()) sink(TurnEvent.Tool(name, TurnEvent.Tool.FINISHED))
+        }
+    }
+
     suspend fun text(): String = mutex.withLock { textBuilder.toString() }
 }
 
@@ -82,6 +109,16 @@ class TurnRegistry(private val log: Logger = LoggerFactory.getLogger(TurnRegistr
                 (data["delta"] as? JsonPrimitive)?.content
                     ?.takeIf { it.isNotEmpty() }
                     ?.let { turn.delta(it) }
+
+            "session.tool.input.started" -> {
+                val name = (data["name"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
+                if (name != null) {
+                    turn.toolStarted((data["id"] as? JsonPrimitive)?.content, name)
+                }
+            }
+
+            "session.tool.success", "session.tool.failed" ->
+                turn.toolFinished((data["id"] as? JsonPrimitive)?.content)
 
             "session.execution.succeeded" ->
                 turn.finish(TurnEvent.Done(turn.text()))

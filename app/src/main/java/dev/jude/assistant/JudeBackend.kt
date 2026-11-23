@@ -36,6 +36,9 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
 
         fun onDelta(delta: String)
 
+        /** [name] is OpenCode's raw tool name; the UI owns the friendly mapping. */
+        fun onTool(name: String, running: Boolean) {}
+
         fun onDone(text: String)
 
         fun onCancelled(text: String)
@@ -243,6 +246,12 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
                         if (delta.isNotEmpty()) {
                             full.append(delta)
                             listener.onDelta(delta)
+                        }
+                    }
+                    "tool" -> {
+                        val name = json.optString("name")
+                        if (name.isNotEmpty()) {
+                            listener.onTool(name, json.optString("phase") != "finished")
                         }
                     }
                     "done" -> {

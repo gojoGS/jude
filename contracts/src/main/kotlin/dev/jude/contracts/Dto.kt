@@ -1,5 +1,6 @@
 package dev.jude.contracts
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -52,6 +53,23 @@ sealed interface TurnEvent {
     @Serializable
     @SerialName("delta")
     data class Delta(val text: String) : TurnEvent
+
+    /**
+     * A tool call the agent started or finished. [name] is the raw OpenCode tool identifier; the
+     * phone decides which names are safe to show and maps them to friendly labels.
+     */
+    @Serializable
+    @SerialName("tool")
+    data class Tool(
+        val name: String,
+        @EncodeDefault
+        val phase: String = RUNNING,
+    ) : TurnEvent {
+        companion object {
+            const val RUNNING = "running"
+            const val FINISHED = "finished"
+        }
+    }
 
     @Serializable
     @SerialName("done")
