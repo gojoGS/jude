@@ -1,5 +1,6 @@
 package dev.jude.server
 
+import dev.jude.contracts.JudeJson
 import dev.jude.contracts.TurnEvent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
@@ -94,6 +95,136 @@ class TurnRegistryTest {
         registry.onEvent("session.execution.interrupted", buildJsonObject { put("sessionID", "s1") })
 
         assertEquals(TurnEvent.Cancelled(""), events.single())
+    }
+
+    @Test
+    fun `tool start and finish become status events with raw names`() = runTest {
+        val registry = TurnRegistry()
+        registry.register(newTurn())
+
+        registry.onEvent(
+            "session.tool.input.started",
+            buildJsonObject {
+                put("sessionID", "s1")
+                put("id", "call-1")
+                put("name", "phone_spotify_play")
+            },
+        )
+        registry.onEvent(
+            "session.tool.success",
+            buildJsonObject {
+                put("sessionID", "s1")
+                put("id", "call-1")
+            },
+        )
+
+        assertEquals(
+            listOf<TurnEvent>(
+                TurnEvent.Tool("phone_spotify_play", TurnEvent.Tool.RUNNING),
+                TurnEvent.Tool("phone_spotify_play", TurnEvent.Tool.FINISHED),
+            ),
+            events,
+        )
+    }
+
+    @Test
+    fun `a failed tool also finishes its status`() = runTest {
+        val registry = TurnRegistry()
+        registry.register(newTurn())
+
+        registry.onEvent(
+            "session.tool.input.started",
+            buildJsonObject {
+                put("sessionID", "s1")
+                put("id", "call-1")
+                put("name", "feedback_file_issue")
+            },
+        )
+        registry.onEvent(
+            "session.tool.failed",
+            buildJsonObject {
+                put("sessionID", "s1")
+                put("id", "call-1")
+            },
+        )
+
+        assertEquals(
+            TurnEvent.Tool("feedback_file_issue", TurnEvent.Tool.FINISHED),
+            events.last(),
+        )
+    }
+
+    @Test
+    fun `parallel tools finish only after the last one`() = runTest {
+        val registry = TurnRegistry()
+        registry.register(newTurn())
+
+        for ((id, name) in listOf("call-1" to "phone_spotify_status", "call-2" to "google-workspace_get_events")) {
+            registry.onEvent(
+                "session.tool.input.started",
+                buildJsonObject {
+                    put("sessionID", "s1")
+                    put("id", id)
+                    put("name", name)
+                },
+            )
+        }
+        registry.onEvent(
+            "session.tool.success",
+            buildJsonObject {
+                put("sessionID", "s1")
+                put("id", "call-1")
+            },
+        )
+
+        assertEquals(2, events.size)
+
+        registry.onEvent(
+            "session.tool.success",
+            buildJsonObject {
+                put("sessionID", "s1")
+                put("id", "call-2")
+            },
+        )
+
+        assertEquals(
+            TurnEvent.Tool("google-workspace_get_events", TurnEvent.Tool.FINISHED),
+            events.last(),
+        )
+    }
+
+    @Test
+    fun `tool events after the terminal frame are ignored`() = runTest {
+        val registry = TurnRegistry()
+        registry.register(newTurn())
+
+        registry.onEvent(
+            "session.execution.succeeded",
+            buildJsonObject { put("sessionID", "s1") },
+        )
+        registry.onEvent(
+            "session.tool.input.started",
+            buildJsonObject {
+                put("sessionID", "s1")
+                put("id", "call-1")
+                put("name", "phone_spotify_play")
+            },
+        )
+
+        assertEquals(listOf<TurnEvent>(TurnEvent.Done("")), events)
+    }
+
+    @Test
+    fun `tool status serializes with the tool wire type`() = runTest {
+        val encoded = JudeJson.encodeToString(
+            TurnEvent.serializer(),
+            TurnEvent.Tool("phone_spotify_play", TurnEvent.Tool.RUNNING),
+        )
+
+        assertEquals(
+            """{"type":"tool","name":"phone_spotify_play","phase":"running"}""",
+            encoded,
+        )
     }
 
     @Test

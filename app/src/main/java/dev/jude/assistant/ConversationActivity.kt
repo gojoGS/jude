@@ -118,9 +118,21 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private var keyFetching = false
     private var prefetchedKey: String? = null
 
-    private enum class UiState { IDLE, CONNECTING, LISTENING, PAUSED, THINKING, SPEAKING, ERROR }
+    private enum class UiState {
+        IDLE,
+        CONNECTING,
+        LISTENING,
+        PAUSED,
+        SENDING,
+        THINKING,
+        SPEAKING,
+        ERROR,
+    }
 
     private var state = UiState.IDLE
+
+    /** Label under the animated dots: Sending, Thinking, or a friendly tool status. */
+    private var busyStatus = "Thinking"
     private var dots = 0
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -142,9 +154,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     private val thinkingDots = object : Runnable {
         override fun run() {
-            if (state != UiState.THINKING) return
+            if (state != UiState.SENDING && state != UiState.THINKING) return
             dots = (dots + 1) % 4
-            binding.statusText.text = "Thinking" + ".".repeat(dots)
+            binding.statusText.text = busyStatus + ".".repeat(dots)
             mainHandler.postDelayed(this, 340)
         }
     }
@@ -618,7 +630,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             UiState.PAUSED -> resumeListening()
             UiState.LISTENING -> stopListening()
             UiState.CONNECTING -> cancelVoiceTurn()
-            UiState.THINKING, UiState.SPEAKING -> {
+            UiState.SENDING, UiState.THINKING, UiState.SPEAKING -> {
                 stopEverything()
                 startListening()
             }
@@ -932,7 +944,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             return
         }
         setState(UiState.THINKING)
-        binding.statusText.text = "Transcribing"
+        setBusyStatus("Transcribing")
         stt?.finishInput()
     }
 
@@ -1126,7 +1138,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         streamingMessageId = null
         awaitingReply = true
         replyComplete = false
-        setState(UiState.THINKING)
+        setState(UiState.SENDING)
         backend.uploadAttachment(attachment) { result ->
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -1169,12 +1181,17 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         streamingMessageId = null
         awaitingReply = true
         replyComplete = false
-        setState(UiState.THINKING)
+        setState(UiState.SENDING)
 
         backend.chat(conversationId(), userText, attachment, language, object : JudeBackend.Listener {
             override fun onStart() = runOnUiThread {
                 if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
                 setState(UiState.THINKING)
+            }
+
+            override fun onTool(name: String, running: Boolean) = runOnUiThread {
+                if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
+                showToolStatus(name, running)
             }
 
             override fun onDelta(delta: String) = runOnUiThread {
@@ -1501,13 +1518,15 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                 binding.hint.text = "Paused · tap orb to resume"
                 setPill(null)
             }
+            UiState.SENDING -> {
+                binding.orb.mode = MicOrbView.Mode.THINKING
+                binding.hint.text = "Tap to interrupt"
+                setBusyStatus("Sending")
+            }
             UiState.THINKING -> {
                 binding.orb.mode = MicOrbView.Mode.THINKING
                 binding.hint.text = "Tap to interrupt"
-                binding.statusText.text = "Thinking"
-                setPill("Thinking")
-                dots = 0
-                mainHandler.post(thinkingDots)
+                setBusyStatus("Thinking")
             }
             UiState.SPEAKING -> {
                 binding.orb.mode = MicOrbView.Mode.SPEAKING
@@ -1522,7 +1541,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         binding.orb.contentDescription = when (newState) {
             UiState.LISTENING -> "Stop listening"
             UiState.PAUSED -> "Resume listening"
-            UiState.THINKING -> "Interrupt the assistant"
+            UiState.SENDING, UiState.THINKING -> "Interrupt the assistant"
             UiState.SPEAKING -> "Talk to the assistant"
             else -> "Talk"
         }
@@ -1552,6 +1571,25 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         }
         binding.useText.visibility = if (voiceTurn) View.VISIBLE else View.GONE
         binding.orb.alpha = if (state == UiState.PAUSED) 0.55f else 1f
+    }
+
+    /** Changes the animated busy label without touching the orb, hint, or control visibility. */
+    private fun setBusyStatus(label: String) {
+        busyStatus = label
+        dots = 0
+        binding.statusText.text = label
+        setPill(label)
+        mainHandler.removeCallbacks(thinkingDots)
+        mainHandler.post(thinkingDots)
+    }
+
+    /**
+     * A running tool replaces "Thinking" with a friendly label; finishing returns to "Thinking"
+     * only while the turn is still reasoning, never over a terminal or speaking state.
+     */
+    private fun showToolStatus(name: String, running: Boolean) {
+        if (state != UiState.THINKING) return
+        setBusyStatus(if (running) ToolStatus.label(name) ?: "Thinking" else "Thinking")
     }
 
     private fun setPill(text: String?) {
