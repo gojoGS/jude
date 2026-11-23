@@ -1,13 +1,12 @@
 package dev.jude.assistant
 
-import android.content.ComponentName
-import android.content.Context
-import android.os.Bundle
+import android.content.Intent
+import android.os.IBinder
 import android.service.voice.VoiceInteractionService
 
 /**
- * Spike target A: prove a third-party app can own the digital-assistant role.
- * Every lifecycle callback is logged so `dumpsys`/logcat shows what the framework grants.
+ * Owns the digital-assistant role. The system binds this service for the assistant gesture and
+ * hands each interaction to [JudeSessionService], which forwards into the conversation screen.
  */
 class JudeVoiceInteractionService : VoiceInteractionService() {
 
@@ -19,8 +18,6 @@ class JudeVoiceInteractionService : VoiceInteractionService() {
     override fun onReady() {
         super.onReady()
         EventLog.add("VIS.onReady")
-        val hint = ComponentName(this, JudeSessionService::class.java)
-        EventLog.add("VIS.sessionComponent=$hint")
     }
 
     override fun onShutdown() {
@@ -28,7 +25,7 @@ class JudeVoiceInteractionService : VoiceInteractionService() {
         super.onShutdown()
     }
 
-    override fun onBind(intent: android.content.Intent): android.os.IBinder? {
+    override fun onBind(intent: Intent): IBinder? {
         EventLog.add("VIS.onBind action=${intent.action}")
         return super.onBind(intent)
     }
@@ -42,28 +39,5 @@ class JudeVoiceInteractionService : VoiceInteractionService() {
         val result = super.onGetSupportedVoiceActions(voiceActions)
         EventLog.add("VIS.onGetSupportedVoiceActions result=$result")
         return result
-    }
-
-    /**
-     * True if this service was started as the user's default assistant and can receive the
-     * always-on/hotword lifecycle. Useful during the spike; not used in production paths.
-     */
-    fun isDefaultAssistant(context: Context): Boolean {
-        val current = try {
-            android.provider.Settings.Secure.getString(
-                context.contentResolver,
-                "voice_interaction_service",
-            )
-        } catch (e: Exception) {
-            null
-        }
-        return current?.contains(context.packageName) == true
-    }
-
-    companion object {
-        @Suppress("unused")
-        fun debugState(context: Context): Bundle = Bundle().apply {
-            putString("pkg", context.packageName)
-        }
     }
 }

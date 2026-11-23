@@ -1,7 +1,9 @@
 package dev.jude.assistant
 
+import android.app.role.RoleManager
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import dev.jude.assistant.databinding.ActivitySettingsBinding
 
@@ -10,6 +12,9 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private lateinit var views: SettingsViews
+
+    private val assistantRoleRequest =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { buildContent() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,6 +39,9 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildContent() {
         binding.content.removeAllViews()
+
+        views.section("ASSISTANT")
+        assistantRow()
 
         views.section("VOICE & INPUT")
         views.buttonRow(
@@ -88,6 +96,32 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun open(activity: Class<*>) {
         startActivity(Intent(this, activity))
+    }
+
+    /**
+     * The assistant role is what wires the system gesture to Jude. The role request dialog is the
+     * only supported way to grant it, so this row drives that and reports the result.
+     */
+    private fun assistantRow() {
+        val roles = getSystemService(RoleManager::class.java)
+        val available = roles?.isRoleAvailable(RoleManager.ROLE_ASSISTANT) == true
+        val held = available && roles!!.isRoleHeld(RoleManager.ROLE_ASSISTANT)
+        when {
+            held -> views.infoRow(
+                "Digital assistant",
+                "Jude is the assistant. Long-press Power to open it.",
+            )
+            available -> views.buttonRow(
+                "Digital assistant",
+                "Not set. Tap to make Jude the assistant, then long-press Power.",
+            ) {
+                assistantRoleRequest.launch(roles!!.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
+            }
+            else -> views.infoRow(
+                "Digital assistant",
+                "This device does not let apps request the assistant role.",
+            )
+        }
     }
 
     private fun spotifySummary(): String = when {
