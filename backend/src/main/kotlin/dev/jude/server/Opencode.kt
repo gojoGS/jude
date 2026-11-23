@@ -1,0 +1,211 @@
+package dev.jude.server
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+class OcResponse(
+    val ok: Boolean,
+    val status: Int,
+    val json: JsonObject?,
+    val text: String,
+)
+
+/** The chat routes depend on this, so the agent runtime can be faked in tests. */
+interface OcGateway {
+    suspend fun waitForTools(timeoutMs: Long = 45_000): Boolean
+    suspend fun createSession(): String?
+    suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse
+    suspend fun interrupt(sessionId: String): OcResponse
+    suspend fun sessionTitle(sessionId: String): String?
+}
+
+/**
+ * Owns the `opencode serve` child process: spawn, password, readiness and respawn. HTTP and streaming
+ * live in [OpencodeApi]; every event is forwarded to [onEvent].
+ */
+class OpencodeBridge(
+    private val config: ServerConfig,
+    private val readiness: Readiness,
+    private val scope: CoroutineScope,
+    private val log: Logger = LoggerFactory.getLogger(OpencodeBridge::class.java),
+) : OcGateway {
+    private val password = AtomicReference<String?>(null)
+    private val api = OpencodeApi(
+        base = "http://127.0.0.1:${config.opencodePort}",
+        password = { password.get() },
+    )
+
+    @Volatile
+    private var child: Process? = null
+
+    @Volatile
+    private var stopping = false
+
+    /** Called for every OpenCode event. Set before [start]. */
+    var onEvent: (suspend (type: String, data: JsonObject) -> Unit)? = null
+
+    fun start() {
+        stopping = false
+        val pass = UUID.randomUUID().toString()
+        password.set(pass)
+        val command = listOf(
+            config.opencodeCommand,
+            "serve",
+            "--hostname",
+            "127.0.0.1",
+            "--port",
+            config.opencodePort.toString(),
+        )
+        log.info("starting opencode serve on 127.0.0.1:{} (cwd={})", config.opencodePort, config.workspace)
+        val process = try {
+            ProcessBuilder(command)
+                .directory(config.workspace.toFile())
+                .redirectErrorStream(true)
+                .apply {
+                    environment()["OPENCODE_PASSWORD"] = pass
+                    environment()["OPENCODE_SERVER_PASSWORD"] = pass
+                }
+                .start()
+        } catch (err: IOException) {
+            log.error("cannot start opencode: {}", err.message)
+            readiness.opencode.set(false)
+            scheduleRestart()
+            return
+        }
+
+        child = process
+        readiness.opencode.set(true)
+        scope.launch(Dispatchers.IO) { pumpOutput(process) }
+        scope.launch(Dispatchers.IO) { eventsLoop() }
+        scope.launch { waitForTools() }
+        scope.launch {
+            val code = withContext(Dispatchers.IO) { process.waitFor() }
+            log.info("opencode exited code={}", code)
+            readiness.opencode.set(false)
+            readiness.tools.set(false)
+            readiness.events.set(false)
+            password.set(null)
+            child = null
+            scheduleRestart()
+        }
+    }
+
+    fun stop() {
+        stopping = true
+        child?.let { process ->
+            if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
+                // A plain destroy leaves the Bun-based serve process holding the port.
+                runCatching {
+                    ProcessBuilder("taskkill", "/pid", process.pid().toString(), "/T", "/F")
+                        .start()
+                        .waitFor(5, TimeUnit.SECONDS)
+                }
+            } else {
+                process.destroy()
+            }
+        }
+    }
+
+    private fun scheduleRestart() {
+        if (stopping) return
+        scope.launch {
+            delay(2_000)
+            if (!stopping) start()
+        }
+    }
+
+    private suspend fun pumpOutput(process: Process) {
+        runCatching {
+            process.inputStream.bufferedReader().forEachLine { line ->
+                if (line.isNotBlank()) log.info("[opencode] {}", line.trim())
+                PASSWORD_LINE.find(line)?.let { password.set(it.groupValues[1]) }
+            }
+        }
+    }
+
+    override suspend fun waitForTools(timeoutMs: Long): Boolean {
+        if (readiness.tools.get()) return true
+        val started = System.currentTimeMillis()
+        while (System.currentTimeMillis() - started < timeoutMs) {
+            if (password.get() == null) {
+                delay(500)
+                continue
+            }
+            val servers = runCatching { api.servers() }.getOrDefault(emptyMap())
+            if (servers["phone"] == "connected") {
+                val configured = OPTIONAL_MCP.filter { servers.containsKey(it) }
+                val allUp = configured.all { servers[it] == "connected" }
+                val noneConfiguredYet = configured.isEmpty() &&
+                    System.currentTimeMillis() - started >= OPTIONAL_GRACE_MS
+                if (allUp || noneConfiguredYet) {
+                    readiness.tools.set(true)
+                    log.info("MCP tools ready: {}", (listOf("phone") + configured).joinToString(", "))
+                    return true
+                }
+            }
+            delay(500)
+        }
+        log.warn("MCP tools not ready after {}ms", timeoutMs)
+        return readiness.tools.get()
+    }
+
+    override suspend fun createSession(): String? {
+        val res = api.createSession(config.workspace.toString(), config.agent)
+        val id = ((res.json?.get("data") as? JsonObject)?.get("id") as? kotlinx.serialization.json.JsonPrimitive)?.content
+        if (!res.ok || id == null) {
+            log.warn("session create failed status={} body={}", res.status, res.text.take(200))
+            return null
+        }
+        return id
+    }
+
+    override suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse =
+        api.prompt(sessionId, text, files)
+
+    override suspend fun interrupt(sessionId: String): OcResponse = api.interrupt(sessionId)
+
+    override suspend fun sessionTitle(sessionId: String): String? = api.title(sessionId)
+
+    /**
+     * One long-lived subscription for the whole process. Reconnects on failure; a turn started while
+     * disconnected is closed by its own idle timeout rather than hanging forever.
+     */
+    private suspend fun eventsLoop() {
+        while (!stopping) {
+            try {
+                if (password.get() == null) {
+                    delay(500)
+                    continue
+                }
+                readiness.events.set(true)
+                log.info("event stream connected")
+                api.streamEvents { type, data ->
+                    runCatching { onEvent?.invoke(type, data) }
+                        .onFailure { log.warn("event handler failed for {}: {}", type, it.message) }
+                }
+                throw IOException("event stream ended")
+            } catch (err: Exception) {
+                readiness.events.set(false)
+                if (stopping) break
+                log.warn("event stream error: {}; reconnecting in 2s", err.message)
+                delay(2_000)
+            }
+        }
+    }
+
+    companion object {
+        private const val OPTIONAL_GRACE_MS = 5_000L
+        private val OPTIONAL_MCP = listOf("google-workspace", "feedback")
+        private val PASSWORD_LINE = Regex("server password (\\S+)")
+    }
+}
