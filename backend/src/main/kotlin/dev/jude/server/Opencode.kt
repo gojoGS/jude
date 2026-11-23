@@ -2,6 +2,7 @@ package dev.jude.server
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,11 +52,29 @@ class OpencodeBridge(
     @Volatile
     private var stopping = false
 
+    /**
+     * Bumped on every [start]. A stale supervisor or event loop belongs to an older generation and
+     * must never touch the current one: retried starts used to leave their loops alive, so every
+     * OpenCode event was delivered once per failed attempt and replies streamed N times over.
+     */
+    @Volatile
+    private var generation = 0
+
+    @Volatile
+    private var eventsJob: Job? = null
+
+    @Volatile
+    private var restartJob: Job? = null
+
     /** Called for every OpenCode event. Set before [start]. */
     var onEvent: (suspend (type: String, data: JsonObject) -> Unit)? = null
 
     fun start() {
         stopping = false
+        val gen = ++generation
+        // A retried start replaces the previous attempt; its event stream must stop, not stack up.
+        eventsJob?.cancel()
+        restartJob?.cancel()
         val pass = UUID.randomUUID().toString()
         password.set(pass)
         val command = listOf(
@@ -86,10 +105,11 @@ class OpencodeBridge(
         child = process
         readiness.opencode.set(true)
         scope.launch(Dispatchers.IO) { pumpOutput(process) }
-        scope.launch(Dispatchers.IO) { eventsLoop() }
+        eventsJob = scope.launch(Dispatchers.IO) { eventsLoop(gen) }
         scope.launch { waitForTools() }
         scope.launch {
             val code = withContext(Dispatchers.IO) { process.waitFor() }
+            if (gen != generation) return@launch
             log.info("opencode exited code={}", code)
             readiness.opencode.set(false)
             readiness.tools.set(false)
@@ -102,6 +122,9 @@ class OpencodeBridge(
 
     fun stop() {
         stopping = true
+        generation++
+        eventsJob?.cancel()
+        restartJob?.cancel()
         child?.let { process ->
             if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
                 // A plain destroy leaves the Bun-based serve process holding the port.
@@ -118,7 +141,8 @@ class OpencodeBridge(
 
     private fun scheduleRestart() {
         if (stopping) return
-        scope.launch {
+        if (restartJob?.isActive == true) return
+        restartJob = scope.launch {
             delay(2_000)
             if (!stopping) start()
         }
@@ -180,14 +204,14 @@ class OpencodeBridge(
      * One long-lived subscription for the whole process. Reconnects on failure; a turn started while
      * disconnected is closed by its own idle timeout rather than hanging forever.
      */
-    private suspend fun eventsLoop() {
-        while (!stopping) {
+    private suspend fun eventsLoop(gen: Int) {
+        while (!stopping && gen == generation) {
             try {
                 if (password.get() == null) {
                     delay(500)
                     continue
                 }
-                readiness.events.set(true)
+                if (gen == generation) readiness.events.set(true)
                 log.info("event stream connected")
                 api.streamEvents { type, data ->
                     runCatching { onEvent?.invoke(type, data) }
@@ -195,8 +219,8 @@ class OpencodeBridge(
                 }
                 throw IOException("event stream ended")
             } catch (err: Exception) {
-                readiness.events.set(false)
-                if (stopping) break
+                if (gen == generation) readiness.events.set(false)
+                if (stopping || gen != generation) break
                 log.warn("event stream error: {}; reconnecting in 2s", err.message)
                 delay(2_000)
             }
