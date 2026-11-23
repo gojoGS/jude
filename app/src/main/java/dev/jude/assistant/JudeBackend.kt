@@ -23,7 +23,7 @@ data class ChatAttachment(
 )
 
 /**
- * Thin client for the Jude backend (`server/jude-backend.mjs`).
+ * Thin client for the Jude JVM backend (`backend/`).
  *
  * `/chat` streams Server-Sent Events: `start`, then `delta` text fragments, then one terminal
  * event (`done`, `cancelled`, `error`). Reading happens on an OkHttp thread; callers must post to

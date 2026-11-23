@@ -175,9 +175,9 @@ grounding ("it's 22:40, battery 34%, media paused").
 
 | Piece | Where |
 | --- | --- |
-| MCP Streamable HTTP server | `server/mcp.mjs` (`initialize`, `tools/list`, `tools/call`, `ping`, notifications) |
-| Tool catalog / schemas | `server/phone-tools.mjs` |
-| Device SSE + result correlation, 8 s timeout | `server/jude-backend.mjs` (`/device/stream`, `/device/result`) |
+| MCP Streamable HTTP server | `backend/.../Mcp.kt` (Ktor MCP SDK; `initialize`, `tools/list`, `tools/call`, `ping`, notifications) |
+| Tool catalog / schemas | `contracts/.../PhoneTools.kt` |
+| Device SSE + result correlation, 8 s timeout | `backend/.../DeviceChannel.kt`, `backend/.../Http.kt` (`/device/stream`, `/device/result`) |
 | Agent wiring | `server/workspace/opencode.json` (remote MCP `phone`; deny-all plus `phone_*` and Google read allowlists; pinned model) |
 | Phone bridge | `app/.../DeviceActionClient.kt` |
 | Foreground lifecycle | `app/.../DeviceBridgeService.kt`, `BootReceiver.kt` |
@@ -267,7 +267,7 @@ afterwards, and can require a person to tap Allow.
 | Access checks | `CapabilityState.kt` (notification access, DND policy, contacts, calls) |
 | Address book | `ContactLookup.kt` (bounded name/number query, phone/email values) |
 | Executors | `DeviceActions.kt` (`list_notifications`, `dismiss_notification`, `media_status`, `media_control`, `set_dnd`, `search_contacts`, `call_contact`, `compose_sms`, `compose_email`, `open_maps`) |
-| Schemas | `server/phone-tools.mjs` (20 tools; `call_contact` and `set_dnd` set `confirm: true`) |
+| Schemas | `contracts/.../PhoneTools.kt` (20 tools; `call_contact` and `set_dnd` set `confirm = true`) |
 | Settings UI | `ActionPermissionsActivity.kt` **ACCESS** rows and runtime permission request |
 | Manifest | `CALL_PHONE`, `READ_CONTACTS`; no `SEND_SMS` |
 
@@ -376,7 +376,7 @@ confirmation sheet.
   model) fell into a degenerate loop, repeatedly calling `get_events` with `page_token:"ignored"`
   and no `time_min`, then hitting the step limit. DeepSeek 4.1 Flash selects each tool once with
   valid arguments and can chain two phone actions in one turn.
-- `server/jude-backend.mjs` waits for MCP catalogs (`/api/mcp`: `phone` required,
+- `backend/.../Opencode.kt` waits for MCP catalogs (`/api/mcp`: `phone` required,
   `google-workspace` optional) before the first prompt. If Google is configured but slow, the turn
   waits up to 45 s; if it is not configured, phone-only use starts after 5 s. Without that gate the
   first turn after a cold start had no Google tools and answered "calendar access isn't available".
@@ -445,7 +445,7 @@ transport path for every app.
 | Web API + player parsing | `app/.../SpotifyApi.kt` |
 | Callback activity + `jude://spotify-callback` filter | `SpotifyCallbackActivity.kt`, `AndroidManifest.xml` |
 | Executors | `DeviceActions.kt` (`spotify_*`) |
-| Schemas | `server/phone-tools.mjs` (27 tools) |
+| Schemas | `contracts/.../PhoneTools.kt` (27 tools) |
 | Settings | `IntegrationsActivity.kt` **SPOTIFY** section |
 | Agent prompt | `server/workspace/opencode.json` |
 

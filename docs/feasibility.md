@@ -70,7 +70,7 @@ Evaluated in `docs/spikes/wake-word.md`; decision in `docs/adr/0002-wake-word-en
 ### Q4. OpenCode server API
 
 Tested and solved in Phase 2: session create/resume, prompt, streamed deltas, interrupt, and the
-event stream are all driven by `server/jude-backend.mjs` (ADR 0005). Tool calls are the next open
+event stream are all driven by the JVM backend in `backend/` (ADR 0005). Tool calls are the next open
 question; the proposed MCP + device bridge is in `docs/actions.md`.
 
 ### Q5 / Q6. Spotify and Google
@@ -128,7 +128,7 @@ accuracy not yet measured on a fixed phrase set.
 
 ## Phase 2 — OpenCode backend + Soniox credentials
 
-Implemented as `server/jude-backend.mjs`; design and trade-offs in ADR 0005.
+Implemented in the JVM backend (`backend/`); design and trade-offs in ADR 0005.
 
 | Check | Result |
 | --- | --- |

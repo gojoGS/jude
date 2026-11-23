@@ -36,7 +36,7 @@ backend pins the reply language for that message. (The Phase 1 placeholder agent
 debug key were replaced by the Phase 2 backend.)
 
 ### Phase 2 — OpenCode backend + Soniox credentials — done (2026-11-21)
-- `opencode serve` on the laptop, spawned and authenticated by `server/jude-backend.mjs`; Tailscale
+- `opencode serve` on the laptop, spawned and authenticated by the backend; Tailscale
   or LAN reachable, bearer-token protected.
 - Session create/resume, prompt send, streamed text deltas, interrupt, and error handling.
 - Token endpoint mints single-use Soniox keys (`transcribe_websocket` / `tts_rt`) so no long-lived
@@ -101,7 +101,7 @@ debug key were replaced by the Phase 2 backend.)
 - Structured tool schemas, resolution step, confirmation policy, result verification, execution
   history. Reused by every later integration.
 - Phase 4a (no permissions): timers, alarms, torch, volume, open app/URL, device status.
-  **Done (2026-11-21):** MCP server `server/mcp.mjs`, phone SSE bridge, `DeviceActions` with nine
+  **Done (2026-11-21):** MCP server, phone SSE bridge, `DeviceActions` with nine
   tools. The bridge runs in a `specialUse` foreground service (screen-off, boot restart), timers and
   alarms are Jude-owned `AlarmManager` reminders, and **More → Settings → Action permissions** controls the master
   switch, per-tool switches, background bridge, and blocked apps. Verified volume/torch/app-launch/
