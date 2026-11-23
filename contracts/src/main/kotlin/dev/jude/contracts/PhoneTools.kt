@@ -240,10 +240,27 @@ object PhoneTools {
         ToolDefinition(
             name = "open_maps",
             description =
-                "Open a map search or place in the phone maps app, e.g. a shop, address, or \"coffee near me\". " +
+                "Open a map search or place in Google Maps, e.g. a shop, address, or \"coffee near me\". " +
+                    "Set navigate to true only when the user explicitly asks to navigate or start " +
+                    "directions; that starts turn-by-turn navigation instead of showing a search. " +
                     "Needs Jude open on screen. Jude cannot read the route back.",
             inputSchema = Schemas.obj(
-                properties = mapOf("query" to Schemas.str(minLength = 1, maxLength = 200)),
+                properties = mapOf(
+                    "query" to Schemas.str(
+                        minLength = 1,
+                        maxLength = 200,
+                        description = "Search query or destination address or place name.",
+                    ),
+                    "navigate" to Schemas.bool(
+                        description =
+                            "Start navigation to query instead of only opening its search. Only when " +
+                                "the user explicitly asks to navigate.",
+                    ),
+                    "mode" to Schemas.str(
+                        enum = listOf("driving", "walking", "cycling", "transit"),
+                        description = "Travel mode for navigation (default driving).",
+                    ),
+                ),
                 required = listOf("query"),
             ),
         ),
