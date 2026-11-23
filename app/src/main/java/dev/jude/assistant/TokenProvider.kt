@@ -12,6 +12,13 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
+ * A key request that reached the backend but was rejected (HTTP error or a malformed body).
+ * Transport failures stay plain [IOException] so the UI can tell "laptop offline" from
+ * "backend answered with an error".
+ */
+class KeyRequestException(message: String) : IOException(message)
+
+/**
  * Hands out short-lived Soniox keys.
  *
  * With a configured backend the key is minted per stream (single-use, ~60 s), so the phone never
@@ -23,16 +30,21 @@ class TokenProvider(
     private val backendToken: String,
 ) {
 
+    /**
+     * Key fetches are on the speech path, so they fail fast: the backend is on the LAN/Tailscale
+     * and a mint takes a few hundred milliseconds. A slow Soniox mint still gets the read timeout.
+     */
     private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(2500, TimeUnit.MILLISECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
         .build()
 
     val usesBackend: Boolean get() = backendUrl.isNotBlank() && backendToken.isNotBlank()
 
     fun fetch(usage: String, callback: (Result<String>) -> Unit) {
         if (!usesBackend) {
-            callback(Result.failure(IllegalStateException("Backend not configured in this build")))
+            callback(Result.failure(KeyRequestException("backend not configured in this build")))
             return
         }
         val body = JSONObject()
@@ -55,12 +67,12 @@ class TokenProvider(
                 response.use { r ->
                     val text = r.body?.string().orEmpty()
                     if (!r.isSuccessful) {
-                        callback(Result.failure(IOException("key request HTTP ${r.code}: ${text.take(160)}")))
+                        callback(Result.failure(KeyRequestException("HTTP ${r.code}: ${text.take(160)}")))
                         return
                     }
                     val key = runCatching { JSONObject(text).optString("apiKey") }.getOrNull()
                     if (key.isNullOrBlank()) {
-                        callback(Result.failure(IOException("key response had no apiKey")))
+                        callback(Result.failure(KeyRequestException("key response had no apiKey")))
                     } else {
                         callback(Result.success(key))
                     }

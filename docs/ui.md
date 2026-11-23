@@ -64,8 +64,9 @@ A bottom sheet holds session actions: new conversation, developer tests, Phase 0
 
 | State | Orb | Pill | Hint | Extra |
 | --- | --- | --- | --- | --- |
-| Idle | breathing gradient | hidden | "Tap to speak" | attach button |
-| Connecting | faster breathing | "Connecting" | "Tap to cancel" | cancel + pause, "Edit as text" |
+| Idle | breathing gradient | hidden | "Tap to speak" | attach button; "Laptop offline · tap to type" when `/health` fails |
+| Armed | rings driven by mic RMS | hidden | "Speak · tap to cancel" | mic hot, VAD waiting; no network work yet; cancel + pause, "Edit as text" |
+| Connecting | faster breathing | "Connecting" | "Tap to cancel" | key fetch + socket after speech is confirmed; retried once; cancel + pause, "Edit as text" |
 | Listening | rings driven by mic RMS | hidden | "Tap to send" (auto-send: "Pause to send · tap to finish") | cancel + pause, "Edit as text", partial transcript pill above |
 | Paused | dimmed, no rings | hidden | "Paused · tap orb to resume" | cancel + resume, "Edit as text" |
 | Sending | rotating arc, animated dots | "Sending…" | "Tap to interrupt" | until the backend accepts the turn |
@@ -91,13 +92,19 @@ the phone and the laptop keep no uploaded copy. Only text, PNG/JPEG/GIF/WebP, an
 the model; OpenCode substitutes a note for other types.
 
 **Wait for speech** under **Voice & input** is on by default. The orb tap starts local capture at
-once, Silero VAD watches the 32 ms frames, and Soniox is contacted only after the first speech
-frame (100 ms onset confirmation). A ~1.5 s pre-roll is flushed when the socket opens, covering the
-key fetch and TLS handshake, and frames keep buffering after the gate opens until the socket is
-ready. A silent tap never opens a session and returns to idle with "Nothing heard. Tap to speak."
-after 15 s. With the switch off, the key is fetched and the socket opened immediately; the pre-roll
-still covers connect. Dictation starts capture before its key fetch too, and its partials are never
-subject to the gate.
+once, the orb shows **Armed** with mic-driven rings, Silero VAD watches the 32 ms frames, and Soniox
+is contacted only after the first speech frame (100 ms onset confirmation). Only then does the pill
+say "Connecting": the key fetch and TLS handshake happen while the ~5 s pre-roll keeps buffering, and
+it is flushed when the socket opens. A transport failure is retried once 700 ms later before the turn
+is dropped, so a brief backend blip does not eat the sentence. A silent tap never opens a session and
+returns to idle with "Nothing heard. Tap to speak." after 15 s. With the switch off, the key is
+fetched and the socket opened immediately; the pre-roll still covers connect. Dictation starts
+capture before its key fetch too, and its partials are never subject to the gate.
+
+The screen probes `/health` every 15 s while visible. When it fails, the idle hint changes to
+"Laptop offline · tap to type" and an orb tap shows the offline message instead of starting a
+capture whose key fetch cannot succeed; a recovered probe restores idle. Key fetch timeouts are
+short (2.5 s connect, 8 s read) so a dead laptop is reported in seconds, not after the old 10 s.
 
 ## Composer
 

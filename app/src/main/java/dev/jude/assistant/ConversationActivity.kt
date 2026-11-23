@@ -120,6 +120,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     private enum class UiState {
         IDLE,
+
+        /** Mic is hot and the VAD is waiting for speech: no network work has started yet. */
+        ARMED,
         CONNECTING,
         LISTENING,
         PAUSED,
@@ -130,6 +133,15 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     }
 
     private var state = UiState.IDLE
+
+    /** Cached `/health` result; null until the first probe returns. */
+    private var backendReachable: Boolean? = null
+
+    /** Bumped per voice turn so a late key fetch can never touch a newer turn. */
+    private var voiceTurn = 0
+
+    /** True while the error on screen is the "laptop offline" block, so a probe can clear it. */
+    private var offlineBlocked = false
 
     /** Label under the animated dots: Sending, Thinking, or a friendly tool status. */
     private var busyStatus = "Thinking"
@@ -179,6 +191,22 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         setState(UiState.IDLE)
         binding.hint.text = "Nothing heard. Tap to speak."
         EventLog.add("No speech detected, capture stopped")
+    }
+
+    /**
+     * One retry of the speech-key fetch. The mic keeps buffering into the pre-roll while this is
+     * pending, so a dropped backend connection of a second or two costs nothing.
+     */
+    private val keyRetry = Runnable {
+        if (listening && speechStarted && !paused) fetchSttKey(attempt = 1, turn = voiceTurn)
+    }
+
+    /** Periodic reachability probe: lets the orb warn about a stopped laptop before speech. */
+    private val backendProbe = object : Runnable {
+        override fun run() {
+            probeBackend()
+            mainHandler.postDelayed(this, PROBE_INTERVAL_MS)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -252,7 +280,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             override fun handleOnBackPressed() {
                 when {
                     listening -> stopListening()
-                    state == UiState.CONNECTING -> cancelVoiceTurn()
+                    state == UiState.ARMED || state == UiState.CONNECTING -> cancelVoiceTurn()
                     dictating -> stopDictation()
                     awaitingReply || speechActive || speechQueue.isNotEmpty() -> stopEverything()
                     else -> {
@@ -402,7 +430,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             binding.orbRow.visibility = View.VISIBLE
             binding.orbRow.alpha = if (animate) 0f else 1f
             if (animate) binding.orbRow.animate().alpha(1f).setDuration(MODE_FADE_MS).start()
-            if (state == UiState.IDLE) binding.hint.text = "Tap to speak · swipe up to type"
+            if (state == UiState.IDLE) binding.hint.text = idleHint()
         }
         updateOrbControls()
     }
@@ -522,7 +550,10 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         if (voice == null) {
             voice = VoiceCapture(this, object : VoiceCapture.Listener {
                 override fun onLevel(level: Float) = runOnUiThread {
-                    if (state == UiState.CONNECTING || state == UiState.LISTENING) {
+                    if (state == UiState.ARMED ||
+                        state == UiState.CONNECTING ||
+                        state == UiState.LISTENING
+                    ) {
                         binding.orb.setLevel(level)
                     }
                 }
@@ -629,7 +660,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         when (state) {
             UiState.PAUSED -> resumeListening()
             UiState.LISTENING -> stopListening()
-            UiState.CONNECTING -> cancelVoiceTurn()
+            UiState.ARMED, UiState.CONNECTING -> cancelVoiceTurn()
             UiState.SENDING, UiState.THINKING, UiState.SPEAKING -> {
                 stopEverything()
                 startListening()
@@ -643,7 +674,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         paused = false
         listening = false
         speechStarted = false
+        voiceTurn++
         mainHandler.removeCallbacks(noSpeechTimeout)
+        mainHandler.removeCallbacks(keyRetry)
         voice?.stop()
         binding.orb.setLevel(0f)
         stt?.cancel()
@@ -657,6 +690,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         if (!listening || paused) return
         paused = true
         mainHandler.removeCallbacks(noSpeechTimeout)
+        mainHandler.removeCallbacks(keyRetry)
         voice?.stop()
         binding.orb.setLevel(0f)
         setState(UiState.PAUSED)
@@ -688,7 +722,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             showError("Microphone unavailable")
             return
         }
-        setState(UiState.CONNECTING)
+        setState(UiState.ARMED)
         if (gate) {
             mainHandler.postDelayed(noSpeechTimeout, NO_SPEECH_TIMEOUT_MS)
         } else {
@@ -700,14 +734,15 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private fun togglePause() {
         when (state) {
             UiState.PAUSED -> resumeListening()
-            UiState.LISTENING, UiState.CONNECTING -> pauseListening()
+            UiState.LISTENING, UiState.ARMED, UiState.CONNECTING -> pauseListening()
             else -> Unit
         }
     }
 
     /** Stops the turn and drops the live transcript into the composer for editing. */
     private fun editTranscriptAsText() {
-        val liveTurn = state == UiState.CONNECTING ||
+        val liveTurn = state == UiState.ARMED ||
+            state == UiState.CONNECTING ||
             state == UiState.LISTENING ||
             state == UiState.PAUSED
         if (!liveTurn) return
@@ -870,6 +905,16 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         hideKeyboard()
         // A voice turn always wins: drop dictation and keep whatever the composer already holds.
         cancelDictation()
+        // A known-offline laptop cannot mint a speech key: say so before the user starts talking.
+        if (backendReachable == false) {
+            EventLog.add("Voice turn blocked: backend unreachable")
+            showError("Laptop offline — start the backend, or swipe up to type")
+            offlineBlocked = true
+            // The cached result may be up to 15 s old; check again so a recovered laptop is usable.
+            mainHandler.removeCallbacks(backendProbe)
+            mainHandler.post(backendProbe)
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
             return
@@ -877,10 +922,13 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         ensureEngines()
         stopEverything(setIdle = false)
         updatePartial("")
+        voiceTurn++
         listening = true
         speechStarted = false
         mainHandler.removeCallbacks(noSpeechTimeout)
-        setState(UiState.CONNECTING)
+        mainHandler.removeCallbacks(keyRetry)
+        // The mic is hot, but nothing is on the wire until the VAD opens the gate.
+        setState(UiState.ARMED)
 
         // Capture starts now, before any key fetch or socket: the pre-roll covers both.
         val gate = VoiceSettings.vadGate(this)
@@ -907,20 +955,35 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         speechStarted = true
         mainHandler.removeCallbacks(noSpeechTimeout)
         EventLog.add("Speech detected, connecting Soniox")
+        fetchSttKey(attempt = 0, turn = voiceTurn)
+    }
+
+    /**
+     * Fetches the short-lived key and opens Soniox, once per turn. Speech already captured keeps
+     * buffering in the pre-roll. A transport failure gets one quick retry before the turn is lost.
+     */
+    private fun fetchSttKey(attempt: Int, turn: Int) {
+        // A paused turn must not be dragged back to Connecting by a late key fetch.
+        if (!paused) setState(UiState.CONNECTING)
 
         tokens.fetch("stt") { result ->
             runOnUiThread {
-                if (!listening || !speechStarted) return@runOnUiThread
+                if (turn != voiceTurn || !listening || !speechStarted) return@runOnUiThread
                 result.onSuccess { key ->
-                    // A paused turn must not be dragged back to Connecting by a late key fetch.
                     if (!paused) setState(UiState.CONNECTING)
                     stt?.start(key, VoiceSettings.autoSend(this@ConversationActivity))
                 }.onFailure { e ->
+                    if (attempt == 0) {
+                        EventLog.add("Speech key fetch failed, retrying once: ${e.message}")
+                        mainHandler.postDelayed(keyRetry, KEY_RETRY_DELAY_MS)
+                        return@runOnUiThread
+                    }
                     listening = false
                     speechStarted = false
+                    mainHandler.removeCallbacks(keyRetry)
                     voice?.stop()
                     binding.orb.setLevel(0f)
-                    showError("Microphone key: ${e.message}")
+                    showError(voiceKeyError(e))
                 }
             }
         }
@@ -932,7 +995,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         listening = false
         val hadSpeech = speechStarted
         speechStarted = false
+        voiceTurn++
         mainHandler.removeCallbacks(noSpeechTimeout)
+        mainHandler.removeCallbacks(keyRetry)
         voice?.stop()
         binding.orb.setLevel(0f)
 
@@ -1010,6 +1075,11 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     }
 
     private fun startDictation() {
+        if (backendReachable == false) {
+            EventLog.add("Dictation blocked: backend unreachable")
+            Toast.makeText(this, "Laptop offline — dictation needs the backend", Toast.LENGTH_SHORT).show()
+            return
+        }
         ensureEngines()
         hideKeyboard()
         // One audio session at a time: dictation replaces any voice turn or spoken reply.
@@ -1041,7 +1111,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
                     stt?.start(key, autoEndpoint = false)
                 }.onFailure { e ->
                     finishDictation(null)
-                    showError("Microphone key: ${e.message}")
+                    showError(voiceKeyError(e))
                 }
             }
         }
@@ -1363,7 +1433,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             runOnUiThread {
                 keyFetching = false
                 result.onSuccess { startSpeech(item, it) }.onFailure { e ->
-                    showError("Voice key: ${e.message}")
+                    showError(voiceKeyError(e))
                     pumpSpeech()
                 }
             }
@@ -1507,6 +1577,44 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     // ---------------------------------------------------------------- states
 
+    /** Idle guidance matches what the app can actually do right now. */
+    private fun idleHint(): String =
+        if (backendReachable == false) {
+            "Laptop offline · tap to type"
+        } else {
+            "Tap to speak · swipe up to type"
+        }
+
+    /**
+     * A rejected key request means the backend is up and unhappy; a transport failure usually means
+     * the laptop or Tailscale is down. Neither should surface as a raw OkHttp message.
+     */
+    private fun voiceKeyError(e: Throwable): String =
+        if (e is KeyRequestException) {
+            "Voice key failed: ${e.message}"
+        } else {
+            "Laptop offline — check the backend and Tailscale"
+        }
+
+    /** Probes `/health` so the idle hint and the orb reflect a stopped backend before speech. */
+    private fun probeBackend() {
+        if (!::backend.isInitialized) return
+        backend.probe { reachable ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val changed = backendReachable != reachable
+                backendReachable = reachable
+                if (changed) {
+                    EventLog.add(if (reachable) "Backend reachable" else "Backend unreachable")
+                }
+                when {
+                    state == UiState.IDLE && changed -> setState(UiState.IDLE)
+                    reachable && offlineBlocked && state == UiState.ERROR -> setState(UiState.IDLE)
+                }
+            }
+        }
+    }
+
     private fun setState(newState: UiState) {
         state = newState
         mainHandler.removeCallbacks(thinkingDots)
@@ -1514,9 +1622,16 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         when (newState) {
             UiState.IDLE -> {
                 binding.orb.mode = MicOrbView.Mode.IDLE
-                binding.hint.text = "Tap to speak · swipe up to type"
+                binding.hint.text = idleHint()
+                offlineBlocked = false
                 setPill(null)
                 updatePartial("")
+            }
+            UiState.ARMED -> {
+                // Capture is already live: rings react to the mic before any key fetch or socket.
+                binding.orb.mode = MicOrbView.Mode.LISTENING
+                binding.hint.text = "Speak · tap to cancel"
+                setPill(null)
             }
             UiState.CONNECTING -> {
                 binding.orb.mode = MicOrbView.Mode.CONNECTING
@@ -1560,6 +1675,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         binding.orb.contentDescription = when (newState) {
             UiState.LISTENING -> "Stop listening"
             UiState.PAUSED -> "Resume listening"
+            UiState.ARMED, UiState.CONNECTING -> "Cancel voice turn"
             UiState.SENDING, UiState.THINKING -> "Interrupt the assistant"
             UiState.SPEAKING -> "Talk to the assistant"
             else -> "Talk"
@@ -1572,7 +1688,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
      * attachment button only when the left slot is free.
      */
     private fun updateOrbControls() {
-        val voiceTurn = state == UiState.CONNECTING ||
+        val voiceTurn = state == UiState.ARMED ||
+            state == UiState.CONNECTING ||
             state == UiState.LISTENING ||
             state == UiState.PAUSED
         binding.cancelTurn.visibility = if (voiceTurn) View.VISIBLE else View.GONE
@@ -1628,7 +1745,10 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         paused = false
         listening = false
         speechStarted = false
+        voiceTurn++
+        offlineBlocked = false
         mainHandler.removeCallbacks(noSpeechTimeout)
+        mainHandler.removeCallbacks(keyRetry)
         voice?.stop()
         stt?.cancel()
         binding.orb.setLevel(0f)
@@ -1733,6 +1853,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         // A selection made on the conversation list applies as soon as we are back.
         val storeActive = ConversationStore.activeId(this)
         if (storeActive != activeConversationId) selectConversation(storeActive)
+        // Reachability drives the idle hint: probe now and keep it fresh while visible.
+        mainHandler.removeCallbacks(backendProbe)
+        mainHandler.post(backendProbe)
     }
 
     override fun onPause() {
@@ -1742,6 +1865,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         confirmationSheet = null
         ActionEvents.listener = null
         mainHandler.removeCallbacks(noSpeechTimeout)
+        mainHandler.removeCallbacks(backendProbe)
         if (listening) {
             val hadSpeech = speechStarted
             paused = false
@@ -1842,6 +1966,10 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         private const val KEY_DEV_TESTS_SHOWN = "dev_tests_shown"
         private const val REQUEST_MIC = 11
         private const val NO_SPEECH_TIMEOUT_MS = 15_000L
+        /** One retry of the speech-key fetch, covered by the pre-roll ring. */
+        private const val KEY_RETRY_DELAY_MS = 700L
+        /** How often the visible screen re-probes `/health` for the offline hint. */
+        private const val PROBE_INTERVAL_MS = 15_000L
         private const val MODE_FADE_MS = 160L
         private const val VERTICAL_SWIPE_DP = 56
         private const val VERTICAL_SWIPE_MS = 800L
