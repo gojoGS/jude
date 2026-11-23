@@ -1,6 +1,7 @@
 package dev.jude.assistant
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -100,6 +101,9 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     /** Set while the system microphone prompt is open, so the grant resumes the right action. */
     private var wantsDictation = false
 
+    /** Set when the assistant gesture arrives on the lock screen: talk only once the UI is shown. */
+    private var voiceEntryPending = false
+
     private var awaitingReply = false
     private var replyComplete = true
     private var replyLanguage = "en"
@@ -167,6 +171,11 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val voiceEntry = consumeVoiceEntry(intent)
+        if (voiceEntry) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
         window.setDecorFitsSystemWindows(false)
         binding = ActivityConversationBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -252,6 +261,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
         // The local transcript is already on screen; pull remote changes without blocking startup.
         pullRemoteConversations()
+
+        if (voiceEntry) beginVoiceEntry()
     }
 
     /**
@@ -272,6 +283,40 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         super.onNewIntent(intent)
         setIntent(intent)
         if (consumeDevTests(intent)) binding.root.post { showDeveloperTests() }
+        if (consumeVoiceEntry(intent)) beginVoiceEntry()
+    }
+
+    /**
+     * A voice entry comes from the system assistant gesture through [JudeSession]. It must open the
+     * conversation in talk mode and start capture immediately, even if a turn was already active.
+     */
+    private fun beginVoiceEntry() {
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        applyMode(text = false, animate = false)
+        // HyperOS does not let a third-party window sit above its lock screen: the activity is
+        // resumed behind the keyguard and only the system assistant surface is visible. Ask the
+        // keyguard to step aside; on a secure lock this becomes the unlock prompt instead, so the
+        // turn waits for window focus instead of capturing audio behind the lock screen.
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (keyguard?.isKeyguardLocked == true) {
+            voiceEntryPending = true
+            keyguard.requestDismissKeyguard(this, null)
+        } else {
+            beginListeningAfterLayout()
+        }
+    }
+
+    private fun beginListeningAfterLayout() {
+        binding.root.post { startListening() }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && voiceEntryPending) {
+            voiceEntryPending = false
+            beginListeningAfterLayout()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -283,6 +328,13 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private fun consumeDevTests(source: Intent?): Boolean {
         if (source?.getBooleanExtra(EXTRA_DEV_TESTS, false) != true) return false
         source.removeExtra(EXTRA_DEV_TESTS)
+        return true
+    }
+
+    /** One-shot extra from the assistant session: it must not survive a rotation. */
+    private fun consumeVoiceEntry(source: Intent?): Boolean {
+        if (source?.getBooleanExtra(EXTRA_VOICE_ENTRY, false) != true) return false
+        source.removeExtra(EXTRA_VOICE_ENTRY)
         return true
     }
 
@@ -1697,6 +1749,8 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     }
 
     override fun onStop() {
+        // A voice entry that never got past the lock screen must not open the mic later.
+        voiceEntryPending = false
         if (!ActionSettings.backgroundEnabled(this)) DeviceBridgeService.stop(this)
         super.onStop()
     }
@@ -1733,6 +1787,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
     companion object {
         const val EXTRA_DEV_TESTS = "dev_tests"
+        const val EXTRA_VOICE_ENTRY = "voice_entry"
         private const val KEY_DEV_TESTS_SHOWN = "dev_tests_shown"
         private const val REQUEST_MIC = 11
         private const val NO_SPEECH_TIMEOUT_MS = 15_000L
