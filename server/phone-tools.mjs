@@ -348,8 +348,9 @@ export const PHONE_TOOLS = [
       'for the answer (about two minutes). Use it before sending mail, changing the calendar, or ' +
       'creating a document. Do not use it before phone_call_contact or phone_set_dnd: those tools ' +
       'show their own sheet automatically. Compose SMS/email tools only draft and never send, so ' +
-      'they need no confirmation. Proceed only when allowed is true; if it is false, do not perform ' +
-      'the action.',
+      'they need no confirmation. Fill fields with one label/value row per critical fact instead of ' +
+      'packing everything into message, and set allowLabel to the verb of the write. Proceed only ' +
+      'when allowed is true; if it is false, do not perform the action.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -357,16 +358,58 @@ export const PHONE_TOOLS = [
           type: 'string',
           minLength: 1,
           maxLength: 80,
-          description: 'Short action title, e.g. "Call Anna".',
+          description: 'Short action title, e.g. "Send the invoice email".',
         },
         message: {
           type: 'string',
-          minLength: 1,
           maxLength: 300,
-          description: 'One sentence telling the user what will happen.',
+          description:
+            'Optional one-sentence summary of what will happen. Use fields for the critical ' +
+            'facts instead of packing them into this sentence.',
+        },
+        kind: {
+          type: 'string',
+          maxLength: 24,
+          description: 'Optional category shown above the title, e.g. "Email", "Calendar", "Document".',
+        },
+        fields: {
+          type: 'array',
+          maxItems: 8,
+          description:
+            'Labelled facts rendered as form rows. Use one row per critical fact: recipient, ' +
+            'subject, event title, start time, document title, amount.',
+          items: {
+            type: 'object',
+            properties: {
+              label: {
+                type: 'string',
+                minLength: 1,
+                maxLength: 24,
+                description: 'Row label, e.g. "To", "Subject", "Start".',
+              },
+              value: {
+                type: 'string',
+                minLength: 1,
+                maxLength: 160,
+                description: 'Row value exactly as the user should see it.',
+              },
+            },
+            required: ['label', 'value'],
+            additionalProperties: false,
+          },
+        },
+        note: {
+          type: 'string',
+          maxLength: 200,
+          description: 'Optional caution shown in small print, e.g. "This cannot be undone."',
+        },
+        allowLabel: {
+          type: 'string',
+          maxLength: 24,
+          description: 'Optional button verb, e.g. "Send", "Create", "Delete". Defaults to "Allow".',
         },
       },
-      required: ['title', 'message'],
+      required: ['title'],
       additionalProperties: false,
     },
     // Never confirmed again: this tool is the confirmation.

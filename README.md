@@ -220,15 +220,18 @@ MCP server (`127.0.0.1:8788`) plus an SSE device channel, kept alive by a foregr
 restarted after boot when enabled; see `docs/actions.md` for schemas, limits, and the action
 settings.
 
-Trust layer: `request_confirmation` shows an Allow / Cancel sheet and blocks the tool call for up to
-120 s, returning `{allowed: false}` on Cancel or timeout. A tool marked `confirm: true` in
-`server/phone-tools.mjs` shows the same sheet before its executor runs and returns
-`cancelled by user` on Cancel. The `jude` prompt requires `phone_request_confirmation` before every
-Google write (mail, calendar changes, Doc creation) and requires the agent to report a denied action
-as not done. Phone-side actions use the catalog flag instead: `call_contact` and `set_dnd` set
-`confirm: true`, so the phone asks automatically and the agent must not call
-`phone_request_confirmation` for them. `compose_sms` and `compose_email` only open prefilled drafts
-and need no confirmation. Google writes are laptop-side, so they rely on the prompt-level call
+Trust layer: `request_confirmation` shows a form-style Allow / Cancel sheet and blocks the tool call
+for up to 120 s, returning `{allowed: false}` on Cancel or timeout. The sheet renders a category,
+title, optional summary, one label/value row per field, an optional note, and an action verb on the
+button (`kind`, `fields`, `note`, `allowLabel`); `message` alone still works. A tool marked
+`confirm: true` in `server/phone-tools.mjs` shows the same sheet, built from its arguments, before
+its executor runs and returns `cancelled by user` on Cancel. The `jude` prompt requires
+`phone_request_confirmation` before every Google write (mail, calendar changes, Doc creation) and
+requires the agent to report a denied action as not done. Phone-side actions use the catalog flag
+instead: `call_contact` and `set_dnd` set `confirm: true`, so the phone asks automatically and the
+agent must not call `phone_request_confirmation` for them. `compose_sms` and `compose_email` only
+open prefilled drafts and need no confirmation. Google writes are laptop-side, so they rely on the
+prompt-level call
 instead; `server/workspace/opencode.json` still denies every non-allowlisted Google write by
 permission rule.
 

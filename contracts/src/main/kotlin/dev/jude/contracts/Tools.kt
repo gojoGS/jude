@@ -71,10 +71,15 @@ data class ToolDefinition(
         if (description != null) put("description", description)
     }
 
-    fun strArray(description: String? = null, items: JsonObject? = null): JsonObject =
+    fun strArray(
+        description: String? = null,
+        items: JsonObject? = null,
+        maxItems: Int? = null,
+    ): JsonObject =
         buildJsonObject {
             put("type", "array")
             if (description != null) put("description", description)
+            if (maxItems != null) put("maxItems", maxItems)
             if (items != null) putJsonObject("items") { items.forEach { (k, v) -> put(k, v) } }
         }
 

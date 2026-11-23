@@ -332,22 +332,57 @@ object PhoneTools {
                     "for the answer (about two minutes). Use it before sending mail, changing the calendar, or " +
                     "creating a document. Do not use it before phone_call_contact or phone_set_dnd: those tools " +
                     "show their own sheet automatically. Compose SMS/email tools only draft and never send, so " +
-                    "they need no confirmation. Proceed only when allowed is true; if it is false, do not perform " +
-                    "the action.",
+                    "they need no confirmation. Fill fields with one label/value row per critical fact instead " +
+                    "of packing everything into message, and set allowLabel to the verb of the write. Proceed " +
+                    "only when allowed is true; if it is false, do not perform the action.",
             inputSchema = Schemas.obj(
                 properties = mapOf(
                     "title" to Schemas.str(
                         minLength = 1,
                         maxLength = 80,
-                        description = "Short action title, e.g. \"Call Anna\".",
+                        description = "Short action title, e.g. \"Send the invoice email\".",
                     ),
                     "message" to Schemas.str(
-                        minLength = 1,
                         maxLength = 300,
-                        description = "One sentence telling the user what will happen.",
+                        description =
+                            "Optional one-sentence summary of what will happen. Use fields for the critical " +
+                                "facts instead of packing them into this sentence.",
+                    ),
+                    "kind" to Schemas.str(
+                        maxLength = 24,
+                        description = "Optional category shown above the title, e.g. \"Email\", \"Calendar\", \"Document\".",
+                    ),
+                    "fields" to Schemas.strArray(
+                        description =
+                            "Labelled facts rendered as form rows. Use one row per critical fact: recipient, " +
+                                "subject, event title, start time, document title, amount.",
+                        maxItems = 8,
+                        items = Schemas.obj(
+                            properties = mapOf(
+                                "label" to Schemas.str(
+                                    minLength = 1,
+                                    maxLength = 24,
+                                    description = "Row label, e.g. \"To\", \"Subject\", \"Start\".",
+                                ),
+                                "value" to Schemas.str(
+                                    minLength = 1,
+                                    maxLength = 160,
+                                    description = "Row value exactly as the user should see it.",
+                                ),
+                            ),
+                            required = listOf("label", "value"),
+                        ),
+                    ),
+                    "note" to Schemas.str(
+                        maxLength = 200,
+                        description = "Optional caution shown in small print, e.g. \"This cannot be undone.\"",
+                    ),
+                    "allowLabel" to Schemas.str(
+                        maxLength = 24,
+                        description = "Optional button verb, e.g. \"Send\", \"Create\", \"Delete\". Defaults to \"Allow\".",
                     ),
                 ),
-                required = listOf("title", "message"),
+                required = listOf("title"),
             ),
             // Never confirmed again: this tool is the confirmation.
         ),

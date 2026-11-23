@@ -154,8 +154,8 @@ class DeviceActionClient(
 
     /** A `confirm: true` tool shows Allow / Cancel before the executor sees it. */
     private fun askThenExecute(callId: String, tool: String, args: JSONObject) {
-        val copy = ActionCopy.confirmation(tool, args)
-        val shown = ConfirmationGate.request(copy.title, copy.detail) { allowed ->
+        val request = ActionCopy.confirmation(tool, args)
+        val shown = ConfirmationGate.request(request) { allowed ->
             if (allowed) {
                 executeAndFinish(callId, tool, args)
             } else {
