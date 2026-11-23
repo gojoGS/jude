@@ -219,6 +219,30 @@ function finishDeviceCall(body) {
   return true
 }
 
+async function collectFeedbackContext() {
+  const context = {}
+  try {
+    const outcome = await callDeviceTool('device_status', {})
+    if (outcome?.ok && outcome.data && typeof outcome.data === 'object') {
+      for (const key of [
+        'device',
+        'androidVersion',
+        'sdkInt',
+        'appVersion',
+        'appVersionCode',
+        'locale',
+      ]) {
+        if (outcome.data[key] !== undefined && outcome.data[key] !== null) {
+          context[key] = outcome.data[key]
+        }
+      }
+    }
+  } catch {
+    // Context is optional; the report still needs the user's confirmation.
+  }
+  return context
+}
+
 function callFeedbackTool(name, args) {
   if (name !== 'file_issue') {
     return Promise.resolve({ ok: false, message: `unknown feedback tool: ${name}` })
@@ -228,6 +252,7 @@ function callFeedbackTool(name, args) {
     args,
     repo: FEEDBACK_REPO,
     token: GITHUB_TOKEN || null,
+    collectContext: collectFeedbackContext,
     // The GitHub write gets its own Allow / Cancel sheet every time. A missing phone is a
     // decline, not an implicit allow.
     confirm: async (prompt) => {

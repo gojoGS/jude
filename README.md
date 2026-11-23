@@ -212,12 +212,18 @@ Invoke-RestMethod http://127.0.0.1:8788/mcp -Method Post -ContentType applicatio
 
 ## Feedback
 
-The `jude` agent can file bug reports and feature requests on the repo's GitHub issues. It calls
-`feedback_file_issue` with `kind` (`bug` or `feature`), a short title, and a plain-language body;
-the backend shows an Allow / Cancel sheet on the phone and sends nothing unless the user allows it.
+The `jude` agent can file structured bug reports, feature requests, and general feedback on the
+repo's GitHub issues. It calls `feedback_file_issue` with the fields required by the matching issue
+template: bugs need area, summary, steps, expected and actual behavior, frequency, and severity;
+features need area, problem, proposal, use case, and importance; general feedback needs area and a
+message. The server composes the Markdown body and attaches device model, Android version, Jude
+version, locale, and a timestamp automatically.
+
+The backend shows an Allow / Cancel sheet on the phone and sends nothing unless the user allows it.
 The permission prompt is enforced on every call, not by prompt wording alone: a decline, timeout, or
 missing phone connection returns `ok: false` and no GitHub request happens. Labels are applied
-automatically (`bug` or `enhancement`).
+automatically (`bug`, `enhancement`, or `feedback`). Manual reports use the issue forms in
+`.github/ISSUE_TEMPLATE`; the assistant files the same structure.
 
 Setup, once per laptop:
 
