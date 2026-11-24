@@ -49,10 +49,12 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private lateinit var adapter: ConversationAdapter
     private var confirmationSheet: com.google.android.material.bottomsheet.BottomSheetDialog? = null
 
-    private var stt: SonioxSttEngine? = null
     private var tts: SonioxTtsEngine? = null
     private lateinit var tokens: TokenProvider
     private lateinit var backend: JudeBackend
+
+    /** Owns capture, the STT socket, the no-speech timeout, key retry, and dictation. */
+    private lateinit var voiceCtl: VoiceTurnController
 
     /** The endpoint the engines were built with, so a Settings change applies without a restart. */
     private var enginesConnection: BackendConnection? = null
@@ -81,28 +83,10 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     /** Invalidates late backend callbacks after the user switches or starts a new conversation. */
     private var turnGeneration = 0
 
-    private var listening = false
-
-    /** Capture is stopped, but the Soniox session stays open so resuming continues the turn. */
-    private var paused = false
-
-    /** True once capture opened the gate for this turn (VAD or immediate when the gate is off). */
-    private var speechStarted = false
-
-    private var voice: VoiceCapture? = null
-
     /**
      * Dictation uses the same Soniox engine but a separate mode: partials fill the composer and the
      * final segment is never sent as a voice turn.
      */
-    private var dictating = false
-    private var dictationFinalizing = false
-    private var dictationEngineStarted = false
-    private var dictationGeneration = 0
-    private var dictationBase = ""
-
-    /** Set while the system microphone prompt is open, so the grant resumes the right action. */
-    private var wantsDictation = false
 
     /** Set when the assistant gesture arrives on the lock screen: talk only once the UI is shown. */
     private var voiceEntryPending = false
@@ -125,9 +109,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     /** Cached `/health` result; null until the first probe returns. */
     private var backendReachable: Boolean? = null
-
-    /** Bumped per voice turn so a late key fetch can never touch a newer turn. */
-    private var voiceTurn = 0
 
     /** True while the error on screen is the "laptop offline" block, so a probe can clear it. */
     private var offlineBlocked = false
@@ -160,34 +141,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             binding.statusText.text = busyStatus + ".".repeat(dots)
             mainHandler.postDelayed(this, 340)
         }
-    }
-
-    /** Safety net when the stream never delivers a final segment after the mic is stopped. */
-    private val dictationFallback = Runnable {
-        if (dictating && dictationFinalizing) finishDictation(null)
-    }
-
-    /**
-     * Gate mode only: a tap followed by silence must not hold the mic or contact Soniox forever.
-     * Cancelled as soon as speech is detected or the user stops the turn.
-     */
-    private val noSpeechTimeout = Runnable {
-        if (!listening || speechStarted) return@Runnable
-        listening = false
-        voice?.stop()
-        binding.orb.setLevel(0f)
-        updatePartial("")
-        setState(AssistantState.IDLE)
-        binding.hint.text = "Nothing heard. Tap to speak."
-        EventLog.add("No speech detected, capture stopped")
-    }
-
-    /**
-     * One retry of the speech-key fetch. The mic keeps buffering into the pre-roll while this is
-     * pending, so a dropped backend connection of a second or two costs nothing.
-     */
-    private val keyRetry = Runnable {
-        if (listening && speechStarted && !paused) fetchSttKey(attempt = 1, turn = voiceTurn)
     }
 
     /** Periodic reachability probe: lets the orb warn about a stopped laptop before speech. */
@@ -279,9 +232,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
-                    listening -> stopListening()
+                    voiceCtl.listening -> stopListening()
                     state == AssistantState.ARMED || state == AssistantState.CONNECTING -> cancelVoiceTurn()
-                    dictating -> stopDictation()
+                    voiceCtl.dictating -> stopDictation()
                     awaitingReply || speechActive || speechQueue.isNotEmpty() -> stopEverything()
                     else -> {
                         isEnabled = false
@@ -440,7 +393,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         // Only an idle or failed conversation may switch: SPEAKING owns the stop button and the
         // live audio states own the mic.
         if (state != AssistantState.IDLE && state != AssistantState.ERROR) return false
-        if (listening || dictating || awaitingReply || speechActive || speechQueue.isNotEmpty()) {
+        if (voiceCtl.active || awaitingReply || speechActive || speechQueue.isNotEmpty()) {
             return false
         }
         applyMode(text = !textMode, animate = true)
@@ -548,107 +501,63 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             backend = JudeBackend(connection.url, connection.token)
             enginesConnection = connection
         }
-        if (voice == null) {
-            voice = VoiceCapture(this, object : VoiceCapture.Listener {
-                override fun onLevel(level: Float) = runOnUiThread {
-                    if (state == AssistantState.ARMED ||
-                        state == AssistantState.CONNECTING ||
-                        state == AssistantState.LISTENING
-                    ) {
-                        binding.orb.setLevel(level)
-                    }
-                }
-
-                override fun onSpeechStart() = runOnUiThread { onSpeechDetected() }
-
-                override fun onError(message: String) = runOnUiThread {
-                    if (listening || dictating) showError(message)
-                }
-            })
-        }
-        if (stt == null) {
-            stt = SonioxSttEngine(object : SonioxSttEngine.Listener {
-                override fun onPartial(text: String) = runOnUiThread {
-                    if (dictating) applyDictationPartial(text) else updatePartial(text)
-                }
-
-                override fun onOpen() = runOnUiThread {
-                    // The socket is configured: flush the pre-roll, oldest frame first.
-                    when {
-                        dictating -> attachVoice()
-                        listening -> {
-                            // A paused turn stays paused; resume attaches the fresh capture.
-                            if (!paused) {
-                                setState(AssistantState.LISTENING)
-                                attachVoice()
-                            }
-                        }
-                    }
-                }
-
-                override fun onSegment(text: String, language: String) = runOnUiThread {
-                    if (dictating) {
-                        // Dictation: the final transcript goes into the composer, never the agent.
-                        finishDictation(text)
-                        return@runOnUiThread
-                    }
-                    paused = false
-                    mainHandler.removeCallbacks(noSpeechTimeout)
-                    speechStarted = false
-                    voice?.stop()
-                    listening = false
-                    stt?.cancel()
-                    updatePartial("")
-                    val attachment = pendingAttachment
-                    addMessage(fromUser = true, text = text, attachment = attachment?.toMeta())
-                    pushConversation(
-                        ConversationStore.appendUser(
-                            this@ConversationActivity,
-                            activeConversationId,
-                            text,
-                            attachment?.toMeta(),
-                        ),
-                    )
-                    clearAttachment()
-                    respond(text, language, attachment)
-                }
-
-                override fun onClosed() = runOnUiThread {
-                    paused = false
-                    mainHandler.removeCallbacks(noSpeechTimeout)
-                    speechStarted = false
-                    voice?.stop()
-                    binding.orb.setLevel(0f)
-                    if (dictating) {
-                        finishDictation(null)
-                        return@runOnUiThread
-                    }
-                    if (listening) {
-                        listening = false
-                        updatePartial("")
-                        setState(AssistantState.IDLE)
-                    } else if (!awaitingReply && !speechActive) {
-                        setState(AssistantState.IDLE)
-                    }
-                }
-
-                override fun onError(message: String) = runOnUiThread {
-                    paused = false
-                    mainHandler.removeCallbacks(noSpeechTimeout)
-                    speechStarted = false
-                    voice?.stop()
-                    if (dictating) {
-                        finishDictation(null)
-                        showError("Speech error: $message")
-                        return@runOnUiThread
-                    }
-                    listening = false
-                    updatePartial("")
-                    showError("Speech error: $message")
-                }
-            })
+        if (!::voiceCtl.isInitialized) {
+            voiceCtl = VoiceTurnController(this, tokens = { tokens }, callbacks = voiceCallbacks())
         }
         if (tts == null) tts = SonioxTtsEngine()
+    }
+
+    private fun voiceCallbacks(): VoiceTurnController.Callbacks = object : VoiceTurnController.Callbacks {
+        override fun onState(state: AssistantState) = setState(state)
+
+        override fun onLevel(level: Float) {
+            if (state == AssistantState.ARMED ||
+                state == AssistantState.CONNECTING ||
+                state == AssistantState.LISTENING
+            ) {
+                binding.orb.setLevel(level)
+            }
+        }
+
+        override fun onPartial(text: String) = updatePartial(text)
+
+        override fun onDictationPartial(text: String) = applyDictationPartial(text)
+
+        override fun onSegment(text: String, language: String) = onVoiceSegment(text, language)
+
+        override fun onDictationFinished(merged: String?) = applyDictationResult(merged)
+
+        override fun onDictationUi(active: Boolean) = setDictationUi(active)
+
+        override fun onDictationFinishingUi() {
+            binding.input.contentDescription = "Finishing dictation"
+        }
+
+        override fun onTranscribing() = setBusyStatus("Transcribing")
+
+        override fun onNoSpeech() {
+            binding.hint.text = "Nothing heard. Tap to speak."
+        }
+
+        override fun onError(message: String) = showError(message)
+
+        override fun isReplyBusy(): Boolean = awaitingReply || speechActive
+    }
+
+    /** A final STT segment becomes a user turn with whatever attachment was pending. */
+    private fun onVoiceSegment(text: String, language: String) {
+        val attachment = pendingAttachment
+        addMessage(fromUser = true, text = text, attachment = attachment?.toMeta())
+        pushConversation(
+            ConversationStore.appendUser(
+                this,
+                activeConversationId,
+                text,
+                attachment?.toMeta(),
+            ),
+        )
+        clearAttachment()
+        respond(text, language, attachment)
     }
 
     /**
@@ -659,7 +568,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         if (!::backend.isInitialized) return
         val connection = BackendConfig(this).connection
         if (connection == enginesConnection) return
-        if (listening || dictating || awaitingReply || speechActive || speechQueue.isNotEmpty()) return
+        if (voiceCtl.active || awaitingReply || speechActive || speechQueue.isNotEmpty()) return
         tokens = TokenProvider(connection.url, connection.token)
         backend = JudeBackend(connection.url, connection.token)
         enginesConnection = connection
@@ -667,10 +576,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         if (connection.isConfigured && ActionSettings.actionsEnabled(this)) {
             DeviceBridgeService.start(this)
         }
-    }
-
-    private fun attachVoice() {
-        voice?.attach { frame -> stt?.sendAudio(frame) ?: false }
     }
 
     // ------------------------------------------------------------- listening
@@ -691,66 +596,12 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     }
 
     /** Cancels a turn that has not reached the socket yet, including the waiting-for-speech state. */
-    private fun cancelVoiceTurn() {
-        paused = false
-        listening = false
-        speechStarted = false
-        voiceTurn++
-        mainHandler.removeCallbacks(noSpeechTimeout)
-        mainHandler.removeCallbacks(keyRetry)
-        voice?.stop()
-        binding.orb.setLevel(0f)
-        stt?.cancel()
-        updatePartial("")
-        setState(AssistantState.IDLE)
-        EventLog.add("Voice turn discarded")
-    }
+    private fun cancelVoiceTurn() = voiceCtl.cancelTurn()
 
     /** Stops the microphone but keeps the Soniox socket and its transcript alive. */
-    private fun pauseListening() {
-        if (!listening || paused) return
-        paused = true
-        mainHandler.removeCallbacks(noSpeechTimeout)
-        mainHandler.removeCallbacks(keyRetry)
-        voice?.stop()
-        binding.orb.setLevel(0f)
-        setState(AssistantState.PAUSED)
-        EventLog.add("Listening paused")
-    }
+    private fun pauseListening() = voiceCtl.pauseListening()
 
-    private fun resumeListening() {
-        if (!listening || !paused) return
-        paused = false
-        if (speechStarted && stt?.isRunning() == true) {
-            // The socket exists: restart capture and keep feeding the same session.
-            if (voice?.start(gateOnSpeech = false) != true) {
-                showError("Microphone unavailable")
-                return
-            }
-            if (stt?.isOpen() == true) {
-                setState(AssistantState.LISTENING)
-                attachVoice()
-            } else {
-                setState(AssistantState.CONNECTING)
-            }
-            EventLog.add("Listening resumed, session kept")
-            return
-        }
-        // No session yet (paused during the VAD wait): start the turn over locally.
-        speechStarted = false
-        val gate = VoiceSettings.vadGate(this)
-        if (voice?.start(gateOnSpeech = gate) != true) {
-            showError("Microphone unavailable")
-            return
-        }
-        setState(AssistantState.ARMED)
-        if (gate) {
-            mainHandler.postDelayed(noSpeechTimeout, NO_SPEECH_TIMEOUT_MS)
-        } else {
-            onSpeechDetected()
-        }
-        EventLog.add("Listening resumed")
-    }
+    private fun resumeListening() = voiceCtl.resumeListening()
 
     private fun togglePause() {
         when (state) {
@@ -921,11 +772,10 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private fun ChatAttachment.toMeta(): AttachmentMeta = AttachmentMeta(name, mime, size, id)
 
     private fun startListening() {
-        wantsDictation = false
-        paused = false
+        voiceCtl.wantsDictation = false
         hideKeyboard()
         // A voice turn always wins: drop dictation and keep whatever the composer already holds.
-        cancelDictation()
+        voiceCtl.cancelDictation()
         // A known-offline laptop cannot mint a speech key: say so before the user starts talking.
         if (backendReachable == false) {
             EventLog.add("Voice turn blocked: backend unreachable")
@@ -942,97 +792,11 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         }
         ensureEngines()
         stopEverything(setIdle = false)
-        updatePartial("")
-        voiceTurn++
-        listening = true
-        speechStarted = false
-        mainHandler.removeCallbacks(noSpeechTimeout)
-        mainHandler.removeCallbacks(keyRetry)
-        // The mic is hot, but nothing is on the wire until the VAD opens the gate.
-        setState(AssistantState.ARMED)
-
         // Capture starts now, before any key fetch or socket: the pre-roll covers both.
-        val gate = VoiceSettings.vadGate(this)
-        if (voice?.start(gateOnSpeech = gate) != true) {
-            listening = false
-            speechStarted = false
-            showError("Microphone unavailable")
-            return
-        }
-        if (gate) {
-            mainHandler.postDelayed(noSpeechTimeout, NO_SPEECH_TIMEOUT_MS)
-        } else {
-            // Nothing to wait for: connect immediately and flush the pre-roll on open.
-            onSpeechDetected()
-        }
+        voiceCtl.startTurn()
     }
 
-    /**
-     * The VAD gate opened (or the gate is off). Fetch the short-lived key and open Soniox, once per
-     * turn. Speech already captured keeps buffering until the socket is ready.
-     */
-    private fun onSpeechDetected() {
-        if (!listening || speechStarted) return
-        speechStarted = true
-        mainHandler.removeCallbacks(noSpeechTimeout)
-        EventLog.add("Speech detected, connecting Soniox")
-        fetchSttKey(attempt = 0, turn = voiceTurn)
-    }
-
-    /**
-     * Fetches the short-lived key and opens Soniox, once per turn. Speech already captured keeps
-     * buffering in the pre-roll. A transport failure gets one quick retry before the turn is lost.
-     */
-    private fun fetchSttKey(attempt: Int, turn: Int) {
-        // A paused turn must not be dragged back to Connecting by a late key fetch.
-        if (!paused) setState(AssistantState.CONNECTING)
-
-        tokens.fetch("stt") { result ->
-            runOnUiThread {
-                if (turn != voiceTurn || !listening || !speechStarted) return@runOnUiThread
-                result.onSuccess { key ->
-                    if (!paused) setState(AssistantState.CONNECTING)
-                    stt?.start(key, VoiceSettings.autoSend(this@ConversationActivity))
-                }.onFailure { e ->
-                    if (attempt == 0) {
-                        EventLog.add("Speech key fetch failed, retrying once: ${e.message}")
-                        mainHandler.postDelayed(keyRetry, KEY_RETRY_DELAY_MS)
-                        return@runOnUiThread
-                    }
-                    listening = false
-                    speechStarted = false
-                    mainHandler.removeCallbacks(keyRetry)
-                    voice?.stop()
-                    binding.orb.setLevel(0f)
-                    showError(voiceKeyError(e))
-                }
-            }
-        }
-    }
-
-    private fun stopListening() {
-        if (!listening) return
-        paused = false
-        listening = false
-        val hadSpeech = speechStarted
-        speechStarted = false
-        voiceTurn++
-        mainHandler.removeCallbacks(noSpeechTimeout)
-        mainHandler.removeCallbacks(keyRetry)
-        voice?.stop()
-        binding.orb.setLevel(0f)
-
-        // Silence, or a tap before the socket opened: there is nothing to transcribe.
-        if (!hadSpeech || stt?.isRunning() != true) {
-            stt?.cancel()
-            updatePartial("")
-            setState(AssistantState.IDLE)
-            return
-        }
-        setState(AssistantState.THINKING)
-        setBusyStatus("Transcribing")
-        stt?.finishInput()
-    }
+    private fun stopListening() = voiceCtl.stopListening()
 
     private fun updatePartial(text: String) {
         val trimmed = text.trim()
@@ -1065,7 +829,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         hideKeyboard()
         cancelDictation()
         // A typed turn interrupts an in-flight voice turn or spoken reply, like tapping the orb.
-        if (listening || awaitingReply || speechActive || speechQueue.isNotEmpty()) {
+        if (voiceCtl.listening || awaitingReply || speechActive || speechQueue.isNotEmpty()) {
             stopEverything(setIdle = false)
         }
         binding.input.text?.clear()
@@ -1085,12 +849,12 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     private fun onDictateTap() {
         binding.dictate.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-        if (dictating) {
+        if (voiceCtl.dictating) {
             stopDictation()
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            wantsDictation = true
+            voiceCtl.wantsDictation = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
             return
         }
@@ -1107,68 +871,21 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         hideKeyboard()
         // One audio session at a time: dictation replaces any voice turn or spoken reply.
         stopEverything()
-        stt?.cancel()
-        updatePartial("")
-
-        dictating = true
-        dictationFinalizing = false
-        dictationEngineStarted = false
-        dictationBase = binding.input.text.toString()
-        val generation = ++dictationGeneration
-        setDictationUi(true)
-
-        // Capture starts before the key fetch; the pre-roll is flushed when the socket opens.
-        if (voice?.start(gateOnSpeech = false) != true) {
-            finishDictation(null)
-            showError("Microphone unavailable")
-            return
-        }
-
-        tokens.fetch("stt") { result ->
-            runOnUiThread {
-                if (!dictating || generation != dictationGeneration) return@runOnUiThread
-                result.onSuccess { key ->
-                    if (!dictating || generation != dictationGeneration) return@runOnUiThread
-                    dictationEngineStarted = true
-                    // Never auto-send dictation, even when "Send after a pause" is on.
-                    stt?.start(key, autoEndpoint = false)
-                }.onFailure { e ->
-                    finishDictation(null)
-                    showError(voiceKeyError(e))
-                }
-            }
-        }
+        voiceCtl.startDictation(binding.input.text.toString())
     }
 
-    private fun stopDictation() {
-        if (!dictating || dictationFinalizing) return
-        voice?.stop()
-        binding.orb.setLevel(0f)
-        if (!dictationEngineStarted) {
-            // The key fetch has not finished, so there is no stream to finalize.
-            finishDictation(null)
-            return
-        }
-        dictationFinalizing = true
-        binding.input.contentDescription = "Finishing dictation"
-        mainHandler.postDelayed(dictationFallback, 1800)
-        stt?.finishInput()
+    private fun stopDictation() = voiceCtl.stopDictation()
+
+    private fun applyDictationPartial(text: String) {
+        val merged = voiceCtl.mergeDictation(text.trim())
+        if (binding.input.text.toString() == merged) return
+        binding.input.setText(merged)
+        binding.input.setSelection(merged.length)
     }
 
-    /** Writes a final segment (or just clears the mode) without sending anything. */
-    private fun finishDictation(finalText: String?) {
-        if (!dictating) return
-        mainHandler.removeCallbacks(noSpeechTimeout)
-        voice?.stop()
-        binding.orb.setLevel(0f)
-        dictating = false
-        dictationFinalizing = false
-        dictationEngineStarted = false
-        dictationGeneration++
-        mainHandler.removeCallbacks(dictationFallback)
-        stt?.cancel()
-        if (finalText != null) {
-            val merged = mergeDictation(finalText.trim())
+    /** Writes the final dictation segment into the composer without sending anything. */
+    private fun applyDictationResult(merged: String?) {
+        if (merged != null) {
             binding.input.setText(merged)
             binding.input.setSelection(merged.length)
         }
@@ -1176,33 +893,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     }
 
     /** Hard stop for voice turns and lifecycle events; the composer keeps whatever text it has. */
-    private fun cancelDictation() {
-        if (!dictating) return
-        mainHandler.removeCallbacks(noSpeechTimeout)
-        voice?.stop()
-        binding.orb.setLevel(0f)
-        dictating = false
-        dictationFinalizing = false
-        dictationEngineStarted = false
-        dictationGeneration++
-        mainHandler.removeCallbacks(dictationFallback)
-        stt?.cancel()
-        setDictationUi(false)
-    }
-
-    private fun applyDictationPartial(text: String) {
-        val merged = mergeDictation(text.trim())
-        if (binding.input.text.toString() == merged) return
-        binding.input.setText(merged)
-        binding.input.setSelection(merged.length)
-    }
-
-    /** Dictation appends after text that was already typed when the mic was tapped. */
-    private fun mergeDictation(text: String): String {
-        if (text.isBlank()) return dictationBase
-        if (dictationBase.isBlank()) return text
-        return if (dictationBase.last().isWhitespace()) dictationBase + text else "$dictationBase $text"
-    }
+    private fun cancelDictation() = voiceCtl.cancelDictation()
 
     private fun setDictationUi(active: Boolean) {
         binding.dictate.setImageResource(if (active) R.drawable.ic_stop else R.drawable.ic_mic)
@@ -1443,7 +1134,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     }
 
     private fun pumpSpeech() {
-        if (speechActive || keyFetching || listening) return
+        if (speechActive || keyFetching || voiceCtl.listening) return
         // A reply queued before the setting changed must not fetch a key or speak.
         while (speechQueue.isNotEmpty() && !speechQueue.first().explicit && !spokenRepliesEnabled()) {
             speechQueue.removeFirst()
@@ -1474,7 +1165,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         prefetchNextKey()
         tts?.speak(item.text, item.language, key, object : SonioxTtsEngine.Listener {
             override fun onSpeakingStarted() = runOnUiThread {
-                if (!listening) setState(AssistantState.SPEAKING)
+                if (!voiceCtl.listening) setState(AssistantState.SPEAKING)
             }
 
             override fun onFinished() = runOnUiThread {
@@ -1511,7 +1202,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             pumpSpeech()
             return
         }
-        if (replyComplete && !listening && state == AssistantState.SPEAKING) setState(AssistantState.IDLE)
+        if (replyComplete && !voiceCtl.listening && state == AssistantState.SPEAKING) setState(AssistantState.IDLE)
     }
 
     private fun cancelSpeech() {
@@ -1522,12 +1213,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     }
 
     private fun stopEverything(setIdle: Boolean = true) {
-        paused = false
-        listening = false
-        speechStarted = false
-        mainHandler.removeCallbacks(noSpeechTimeout)
-        voice?.stop()
-        binding.orb.setLevel(0f)
+        voiceCtl.stopCaptureForInterrupt()
         speechQueue.clear()
         prefetchedKey = null
         tts?.stop()
@@ -1621,17 +1307,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             "Laptop offline · tap to type"
         } else {
             "Tap to speak · swipe up to type"
-        }
-
-    /**
-     * A rejected key request means the backend is up and unhappy; a transport failure usually means
-     * the laptop or Tailscale is down. Neither should surface as a raw OkHttp message.
-     */
-    private fun voiceKeyError(e: Throwable): String =
-        if (e is KeyRequestException) {
-            "Voice key failed: ${e.message}"
-        } else {
-            "Laptop offline — check the backend and Tailscale"
         }
 
     /** Probes `/health` so the idle hint and the orb reflect a stopped backend before speech. */
@@ -1772,16 +1447,8 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     }
 
     private fun showError(message: String) {
-        paused = false
-        listening = false
-        speechStarted = false
-        voiceTurn++
+        voiceCtl.abort()
         offlineBlocked = false
-        mainHandler.removeCallbacks(noSpeechTimeout)
-        mainHandler.removeCallbacks(keyRetry)
-        voice?.stop()
-        stt?.cancel()
-        binding.orb.setLevel(0f)
         awaitingReply = false
         replyComplete = true
         cancelSpeech()
@@ -1839,7 +1506,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             playPhraseOnly(phrase, language)
         }, 1500)
         mainHandler.postDelayed({
-            if (listening) stopListening()
+            if (voiceCtl.listening) stopListening()
         }, 7000)
     }
 
@@ -1877,7 +1544,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         // Returning from settings with readback now off: stop the current sentence, settle.
         if (!spokenRepliesEnabled() && (speechActive || state == AssistantState.SPEAKING)) {
             cancelSpeech()
-            if (!listening) setState(AssistantState.IDLE)
+            if (!voiceCtl.listening) setState(AssistantState.IDLE)
         }
         if (CapabilityState.notificationAccess(this) && !JudeNotificationListener.connected()) {
             JudeNotificationListener.rebind(this)
@@ -1896,23 +1563,8 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         confirmationSheet?.dismiss()
         confirmationSheet = null
         ActionEvents.listener = null
-        mainHandler.removeCallbacks(noSpeechTimeout)
         mainHandler.removeCallbacks(backendProbe)
-        if (listening) {
-            val hadSpeech = speechStarted
-            paused = false
-            listening = false
-            speechStarted = false
-            voice?.stop()
-            binding.orb.setLevel(0f)
-            if (hadSpeech && stt?.isRunning() == true) {
-                stt?.finishInput()
-            } else {
-                stt?.cancel()
-                updatePartial("")
-                setState(AssistantState.IDLE)
-            }
-        }
+        voiceCtl.onPauseCapture()
         cancelDictation()
         super.onPause()
     }
@@ -1985,10 +1637,8 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     }
 
     override fun onDestroy() {
-        cancelDictation()
+        voiceCtl.dispose()
         mainHandler.removeCallbacksAndMessages(null)
-        voice?.stop()
-        stt?.cancel()
         tts?.stop()
         super.onDestroy()
     }
@@ -2001,8 +1651,8 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQUEST_MIC) return
         val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-        val forDictation = wantsDictation
-        wantsDictation = false
+        val forDictation = voiceCtl.wantsDictation
+        voiceCtl.wantsDictation = false
         if (granted) {
             if (forDictation) startDictation() else startListening()
         } else {
@@ -2017,9 +1667,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         const val EXTRA_VOICE_ENTRY = "voice_entry"
         private const val KEY_DEV_TESTS_SHOWN = "dev_tests_shown"
         private const val REQUEST_MIC = 11
-        private const val NO_SPEECH_TIMEOUT_MS = 15_000L
-        /** One retry of the speech-key fetch, covered by the pre-roll ring. */
-        private const val KEY_RETRY_DELAY_MS = 700L
         /** How often the visible screen re-probes `/health` for the offline hint. */
         private const val PROBE_INTERVAL_MS = 15_000L
         private const val MODE_FADE_MS = 160L
