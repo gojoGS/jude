@@ -21,6 +21,9 @@ internal class ReplyTurn(
         /** The active conversation id, captured when the turn starts. */
         fun conversationId(): String
 
+        /** False once the screen is finishing or destroyed; the upload callback must not touch it. */
+        fun isActive(): Boolean
+
         /** A new turn: reset the speech buffer and the streaming bubble. */
         fun onTurnStarted(language: String)
 
@@ -87,6 +90,7 @@ internal class ReplyTurn(
         backend().uploadAttachment(attachment) { result ->
             handler.post {
                 if (disposed) return@post
+                if (!callbacks.isActive()) return@post
                 if (turn != generation || !awaiting) return@post
                 result.onSuccess { id ->
                     val stored = attachment.copy(id = id)
@@ -134,20 +138,20 @@ internal class ReplyTurn(
                     callbacks.onDelta(delta, text.toString())
                 } }
 
-                override fun onDone(done: String) { handler.post {
+                override fun onDone(text: String) { handler.post {
                     if (disposed || turn != generation) return@post
-                    if (text.isEmpty() && done.isNotEmpty()) text.append(done)
+                    if (this@ReplyTurn.text.isEmpty() && text.isNotEmpty()) this@ReplyTurn.text.append(text)
                     awaiting = false
                     complete = true
-                    callbacks.onFinished(text.toString())
+                    callbacks.onFinished(this@ReplyTurn.text.toString())
                 } }
 
-                override fun onCancelled(cancelled: String) { handler.post {
+                override fun onCancelled(text: String) { handler.post {
                     if (disposed || turn != generation) return@post
-                    if (text.isEmpty() && cancelled.isNotEmpty()) text.append(cancelled)
+                    if (this@ReplyTurn.text.isEmpty() && text.isNotEmpty()) this@ReplyTurn.text.append(text)
                     awaiting = false
                     complete = true
-                    callbacks.onCancelled(text.toString())
+                    callbacks.onCancelled(this@ReplyTurn.text.toString())
                 } }
 
                 override fun onError(message: String) { handler.post {

@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,14 +17,12 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import dev.jude.assistant.databinding.ActivityConversationBinding
 import java.util.Calendar
 import java.util.Locale
-import kotlin.math.abs
 
 /**
  * The assistant surface: transcript, animated orb, push-to-talk, streaming replies.
@@ -39,7 +36,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     private lateinit var binding: ActivityConversationBinding
     private lateinit var adapter: ConversationAdapter
-    private var confirmationSheet: com.google.android.material.bottomsheet.BottomSheetDialog? = null
+
+    /** Owns the Allow/Cancel bottom sheet. */
+    private lateinit var confirmation: ConfirmationPresenter
 
     private lateinit var tokens: TokenProvider
     private lateinit var backend: JudeBackend
@@ -55,6 +54,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     /** Owns the streaming reply, its attachment upload, and the turn generation. */
     private lateinit var reply: ReplyTurn
+
+    /** Bottom-bar swipe handling; forwards decisions back to the activity. */
+    private lateinit var gestures: SwipeGestures
 
     /** The endpoint the engines were built with, so a Settings change applies without a restart. */
     private var enginesConnection: BackendConnection? = null
@@ -87,13 +89,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
      * switch, so the stop control never disappears mid-reply.
      */
     private var textMode = false
-
-    /** Gesture bookkeeping for the vertical mode toggle and the horizontal navigation swipes. */
-    private var touchTracking = false
-    private var touchDownX = 0f
-    private var touchDownY = 0f
-    private var touchDownTime = 0L
-    private var touchStartedInInput = false
 
     /** Developer tests reopen once per intent, never again after a rotation. */
     private var devTestsShown = false
@@ -370,82 +365,8 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
      * and taps: dispatch always passes the event through to the view hierarchy.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                touchTracking = true
-                touchDownX = ev.x
-                touchDownY = ev.y
-                touchDownTime = ev.eventTime
-                touchStartedInInput = isInsideInput(ev.x, ev.y)
-            }
-            MotionEvent.ACTION_UP -> {
-                if (touchTracking) {
-                    touchTracking = false
-                    onGestureUp(ev)
-                }
-            }
-            MotionEvent.ACTION_CANCEL -> touchTracking = false
-        }
+        gestures.track(ev)
         return super.dispatchTouchEvent(ev)
-    }
-
-    private fun onGestureUp(ev: MotionEvent) {
-        val width = binding.root.width
-        if (width <= 0) return
-        val dx = ev.x - touchDownX
-        val dy = ev.y - touchDownY
-        val duration = ev.eventTime - touchDownTime
-
-        // Upward swipe from the bottom bar: orb <-> composer.
-        val upDistance = -dy
-        if (duration < VERTICAL_SWIPE_MS &&
-            upDistance >= dp(VERTICAL_SWIPE_DP) &&
-            upDistance > 1.2f * abs(dx) &&
-            startedInBottomBar()
-        ) {
-            if (toggleMode()) {
-                binding.root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            }
-            return
-        }
-
-        // Horizontal swipe across the content: new conversation, or the list.
-        if (duration >= HORIZONTAL_SWIPE_MS) return
-        if (abs(dx) < width * HORIZONTAL_SWIPE_FRACTION) return
-        if (abs(dx) <= 1.6f * abs(dy)) return
-        if (touchStartedInInput || hasTextSelection() || startedInComposer()) return
-        binding.root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        if (dx < 0) newConversation() else openConversationList()
-    }
-
-    /** Any upward swipe that starts on the bottom bar, including when the keyboard lifts it. */
-    private fun startedInBottomBar(): Boolean = touchDownY >= yInWindow(binding.bottomBar)
-
-    private fun startedInComposer(): Boolean {
-        if (binding.composer.visibility != View.VISIBLE) return false
-        return touchDownY >= yInWindow(binding.composer)
-    }
-
-    private fun yInWindow(view: View): Int {
-        val location = IntArray(2)
-        view.getLocationInWindow(location)
-        return location[1]
-    }
-
-    private fun isInsideInput(x: Float, y: Float): Boolean {
-        val input = binding.input
-        if (binding.composer.visibility != View.VISIBLE) return false
-        if (input.visibility != View.VISIBLE) return false
-        val location = IntArray(2)
-        input.getLocationInWindow(location)
-        return x >= location[0] && x <= location[0] + input.width &&
-            y >= location[1] && y <= location[1] + input.height
-    }
-
-    private fun hasTextSelection(): Boolean {
-        val start = binding.input.selectionStart
-        val end = binding.input.selectionEnd
-        return start >= 0 && end >= 0 && start != end
     }
 
     private fun openConversationList() {
@@ -463,6 +384,16 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             )
             backend = JudeBackend(connection.url, connection.token)
             enginesConnection = connection
+        }
+        if (!::gestures.isInitialized) {
+            gestures = SwipeGestures(this, binding, object : SwipeGestures.Callbacks {
+                override fun toggleMode(): Boolean = this@ConversationActivity.toggleMode()
+
+                override fun newConversation() = this@ConversationActivity.newConversation()
+
+                override fun openConversationList() =
+                    this@ConversationActivity.openConversationList()
+            })
         }
         if (!::voiceCtl.isInitialized) {
             voiceCtl = VoiceTurnController(this, tokens = { tokens }, callbacks = voiceCallbacks())
@@ -494,10 +425,15 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 callbacks = replyCallbacks(),
             )
         }
+        if (!::confirmation.isInitialized) {
+            confirmation = ConfirmationPresenter(this, judeSkin)
+        }
     }
 
     private fun replyCallbacks(): ReplyTurn.Callbacks = object : ReplyTurn.Callbacks {
         override fun conversationId(): String = activeConversationId
+
+        override fun isActive(): Boolean = !isFinishing && !isDestroyed
 
         override fun onTurnStarted(language: String) {
             speech.replyLanguage = language
@@ -1263,8 +1199,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     override fun onPause() {
         AppVisibility.visible = false
         ConfirmationGate.detach(this)
-        confirmationSheet?.dismiss()
-        confirmationSheet = null
+        confirmation.dismiss()
         ActionEvents.listener = null
         mainHandler.removeCallbacks(backendProbe)
         voiceCtl.onPauseCapture()
@@ -1275,61 +1210,11 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     // --------------------------------------------------------- confirmations
 
     override fun showConfirmation(request: ConfirmationRequest, onResult: (Boolean) -> Unit) {
-        confirmationSheet?.dismiss()
-        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
-        val view = layoutInflater.inflate(R.layout.sheet_confirmation, null)
-        sheet.setContentView(view)
-        sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            ?.setBackgroundColor(Color.TRANSPARENT)
-        sheet.setCancelable(false)
-
-        ConfirmationSheet.populate(view, request)
-        judeSkin.applyConfirmation(view)
-
-        // Long requests scroll inside the sheet so the Allow / Cancel row stays visible.
-        view.findViewById<MaxHeightScrollView>(R.id.confirmScroll).maxHeight =
-            (resources.displayMetrics.heightPixels - dp(320)).coerceAtLeast(dp(220))
-
-        // The sheet starts expanded, can be dragged down to a small header, and never dismisses
-        // by drag: the decision stays pending until the user taps Allow or Cancel.
-        val behavior = sheet.behavior
-        behavior.isFitToContents = true
-        behavior.isHideable = false
-        behavior.skipCollapsed = false
-        behavior.peekHeight = dp(96)
-        view.findViewById<View>(R.id.confirmHandle).setOnClickListener {
-            behavior.state =
-                if (behavior.state == com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED) {
-                    com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
-                } else {
-                    com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_COLLAPSED
-                }
-        }
-
-        var answered = false
-        fun answer(allowed: Boolean) {
-            if (answered) return
-            answered = true
-            onResult(allowed)
-            sheet.dismiss()
-        }
-        view.findViewById<View>(R.id.confirmAllow).setOnClickListener { answer(true) }
-        view.findViewById<View>(R.id.confirmCancel).setOnClickListener { answer(false) }
-        sheet.setOnDismissListener {
-            if (confirmationSheet === sheet) confirmationSheet = null
-            if (!answered) {
-                answered = true
-                onResult(false)
-            }
-        }
-        confirmationSheet = sheet
-        sheet.show()
-        behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        confirmation.show(request, onResult)
     }
 
     override fun dismissConfirmation() {
-        confirmationSheet?.dismiss()
-        confirmationSheet = null
+        confirmation.dismiss()
     }
 
     override fun onStop() {
@@ -1364,8 +1249,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         }
     }
 
-    private fun conversationId(): String = activeConversationId
-
     companion object {
         const val EXTRA_DEV_TESTS = "dev_tests"
         const val EXTRA_VOICE_ENTRY = "voice_entry"
@@ -1374,10 +1257,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         /** How often the visible screen re-probes `/health` for the offline hint. */
         private const val PROBE_INTERVAL_MS = 15_000L
         private const val MODE_FADE_MS = 160L
-        private const val VERTICAL_SWIPE_DP = 56
-        private const val VERTICAL_SWIPE_MS = 800L
-        private const val HORIZONTAL_SWIPE_MS = 700L
-        private const val HORIZONTAL_SWIPE_FRACTION = 0.22f
     }
 }
 
