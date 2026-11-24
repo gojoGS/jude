@@ -2,18 +2,14 @@ package dev.jude.assistant
 
 import android.Manifest
 import android.app.KeyguardManager
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.OpenableColumns
 import android.text.Editable
 import android.text.TextWatcher
-import android.util.Base64
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -21,16 +17,12 @@ import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.FileProvider
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import dev.jude.assistant.databinding.ActivityConversationBinding
-import java.io.ByteArrayOutputStream
-import java.io.File
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
@@ -58,19 +50,11 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     /** Owns sentence flushing, the speech queue, key prefetching, and playback. */
     private lateinit var speech: SpeechQueue
 
+    /** Owns the picker, the pending attachment bytes, and the cached-copy viewer. */
+    private lateinit var attachments: AttachmentFlow
+
     /** The endpoint the engines were built with, so a Settings change applies without a restart. */
     private var enginesConnection: BackendConnection? = null
-
-    /** File selected with the plus button; sent with the next typed or spoken turn. */
-    private var pendingAttachment: ChatAttachment? = null
-
-    /** Attachment ids with a download in flight, so repeated taps do not fetch twice. */
-    private val downloadingAttachments = mutableSetOf<String>()
-
-    private val pickAttachment =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) loadAttachment(uri)
-        }
 
     private val messages = mutableListOf<Message>()
     private var nextMessageId = 0L
@@ -152,7 +136,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         applyWindowInsets()
 
         adapter = ConversationAdapter(judeSkin)
-        adapter.onOpenAttachment = { attachment -> openAttachment(attachment) }
+        adapter.onOpenAttachment = { attachment -> attachments.open(attachment) }
         binding.messages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.messages.adapter = adapter
         binding.messages.itemAnimator = DefaultItemAnimator().apply {
@@ -499,6 +483,25 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 callbacks = speechCallbacks(),
             )
         }
+        if (!::attachments.isInitialized) {
+            attachments = AttachmentFlow(
+                this,
+                backend = {
+                    ensureEngines()
+                    backend
+                },
+                callbacks = attachmentCallbacks(),
+            )
+        }
+    }
+
+    private fun attachmentCallbacks(): AttachmentFlow.Callbacks = object : AttachmentFlow.Callbacks {
+        override fun onPendingChanged() {
+            updateAttachmentUi()
+            updateSendState()
+        }
+
+        override fun onError(message: String) = showError(message)
     }
 
     private fun speechCallbacks(): SpeechQueue.Callbacks = object : SpeechQueue.Callbacks {
@@ -552,7 +555,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     /** A final STT segment becomes a user turn with whatever attachment was pending. */
     private fun onVoiceSegment(text: String, language: String) {
-        val attachment = pendingAttachment
+        val attachment = attachments.pending
         addMessage(fromUser = true, text = text, attachment = attachment?.toMeta())
         pushConversation(
             ConversationStore.appendUser(
@@ -642,137 +645,16 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     // ---------------------------------------------------------- attachments
 
-    private fun chooseAttachment() {
-        try {
-            pickAttachment.launch(arrayOf("image/*", "application/pdf", "text/*", "application/json"))
-        } catch (e: Exception) {
-            showError("No file picker available")
-        }
-    }
-
-    /**
-     * Reads the chosen document on a worker thread. The bytes are Base64 encoded once and kept in
-     * memory only, so the phone never persists a copy and the backend can build a `data:` URL.
-     */
-    private fun loadAttachment(uri: Uri) {
-        Thread {
-            val result = runCatching { readAttachment(uri) }
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                result.onSuccess { attachment ->
-                    pendingAttachment = attachment
-                    updateAttachmentUi()
-                    updateSendState()
-                }.onFailure { e ->
-                    showError(e.message ?: "Could not read attachment")
-                }
-            }
-        }.start()
-    }
-
-    private fun readAttachment(uri: Uri): ChatAttachment {
-        var name = "attachment"
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (index >= 0) {
-                        cursor.getString(index)?.takeIf { it.isNotBlank() }?.let { name = it }
-                    }
-                }
-            }
-        val mime = contentResolver.getType(uri) ?: "application/octet-stream"
-        val input = contentResolver.openInputStream(uri)
-            ?: throw IllegalArgumentException("Could not open attachment")
-        val bytes = input.use { stream ->
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1024)
-            var total = 0
-            while (true) {
-                val read = stream.read(buffer)
-                if (read < 0) break
-                total += read
-                if (total > MAX_ATTACHMENT_BYTES) {
-                    throw IllegalArgumentException("Attachment is too large (max 8 MB)")
-                }
-                out.write(buffer, 0, read)
-            }
-            out.toByteArray()
-        }
-        if (bytes.isEmpty()) throw IllegalArgumentException("The selected file is empty")
-        return ChatAttachment(
-            name = name.take(120),
-            mime = mime,
-            size = bytes.size.toLong(),
-            base64 = Base64.encodeToString(bytes, Base64.NO_WRAP),
-        )
-    }
-
-    /**
-     * Opens the cached copy when one exists; otherwise downloads it once, then opens it. The bytes
-     * are the only thing this screen ever writes to disk, under an id the backend already owns.
-     */
-    private fun openAttachment(attachment: AttachmentMeta) {
-        val cached = AttachmentCache.existing(this, attachment)
-        if (cached != null) {
-            openCachedAttachment(cached, attachment)
-            return
-        }
-        val target = AttachmentCache.fileFor(this, attachment)
-        val id = attachment.id
-        if (target == null || id == null) {
-            Toast.makeText(this, "No stored copy of this file is available", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (!downloadingAttachments.add(id)) return
-        Toast.makeText(this, "Downloading…", Toast.LENGTH_SHORT).show()
-        ensureEngines()
-        backend.downloadAttachment(id, target) { result ->
-            runOnUiThread {
-                downloadingAttachments.remove(id)
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                result.onSuccess {
-                    val file = AttachmentCache.existing(this, attachment)
-                    if (file == null) {
-                        showError("Could not download attachment: the stored file is empty")
-                    } else {
-                        openCachedAttachment(file, attachment)
-                    }
-                }.onFailure { e ->
-                    EventLog.add("Attachment download failed: ${e.message}")
-                    showError("Could not download attachment: ${e.message}")
-                }
-            }
-        }
-    }
-
-    /** Hands the cached file to an external viewer through a read-only FileProvider URI. */
-    private fun openCachedAttachment(file: File, attachment: AttachmentMeta) {
-        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
-        val mime = attachment.mime?.takeIf { it.isNotBlank() } ?: "application/octet-stream"
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, mime)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        EventLog.add("Opening attachment ${AttachmentCache.displayName(attachment)}")
-        try {
-            startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            showError("No app can open this file")
-        }
-    }
+    private fun chooseAttachment() = attachments.choose()
 
     private fun updateAttachmentUi() {
-        val attachment = pendingAttachment
+        val attachment = attachments.pending
         binding.pendingAttachment.visibility =
             if (attachment == null) View.GONE else View.VISIBLE
         binding.pendingAttachmentName.text = attachment?.name.orEmpty()
     }
 
-    private fun clearAttachment() {
-        pendingAttachment = null
-        updateAttachmentUi()
-        updateSendState()
-    }
+    private fun clearAttachment() = attachments.clear()
 
     /** Only the display metadata is stored with the transcript, never the file bytes. */
     private fun ChatAttachment.toMeta(): AttachmentMeta = AttachmentMeta(name, mime, size, id)
@@ -813,7 +695,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     // -------------------------------------------------------------- composer
 
     private fun updateSendState() {
-        val hasContent = binding.input.text.isNotBlank() || pendingAttachment != null
+        val hasContent = binding.input.text.isNotBlank() || attachments.pending != null
         binding.send.isEnabled = hasContent
         binding.send.alpha = if (hasContent) 1f else 0.4f
     }
@@ -830,7 +712,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     private fun sendTypedMessage() {
         val text = binding.input.text.toString().trim()
-        val attachment = pendingAttachment
+        val attachment = attachments.pending
         if (text.isEmpty() && attachment == null) return
         hideKeyboard()
         cancelDictation()
@@ -1556,7 +1438,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         private const val VERTICAL_SWIPE_MS = 800L
         private const val HORIZONTAL_SWIPE_MS = 700L
         private const val HORIZONTAL_SWIPE_FRACTION = 0.22f
-        private const val MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
     }
 }
 
