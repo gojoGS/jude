@@ -67,6 +67,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     /** Set when the assistant gesture arrives on the lock screen: talk only once the UI is shown. */
     private var voiceEntryPending = false
 
+    /** Registered for exactly one resume/pause window, so a second collector is not overwritten. */
+    private val actionListener: (ActionEvent) -> Unit = { event -> onActionEvent(event) }
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val state: AssistantState get() = status.state
@@ -733,7 +736,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         AppVisibility.visible = true
         refreshEnginesIfEndpointChanged()
         ConfirmationGate.attach(this)
-        ActionEvents.listener = { event -> onActionEvent(event) }
+        ActionEvents.addListener(actionListener)
         // Returning from settings with readback now off: stop the current sentence, settle.
         if (!spokenRepliesEnabled() && (speech.active || state == AssistantState.SPEAKING)) {
             speech.cancel()
@@ -754,7 +757,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         AppVisibility.visible = false
         ConfirmationGate.detach(this)
         confirmation.dismiss()
-        ActionEvents.listener = null
+        ActionEvents.removeListener(actionListener)
         mainHandler.removeCallbacks(backendProbe)
         voiceCtl.onPauseCapture()
         voiceCtl.cancelDictation()

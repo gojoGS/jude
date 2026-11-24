@@ -21,11 +21,15 @@ import java.util.concurrent.TimeUnit
  *
  * The backend's MCP tool handler awaits that result, so the agent only speaks after the phone has
  * answered (or the call timed out).
+ *
+ * Executed actions are published through [events]; the default is the process bus, which fans the
+ * event out to every screen that registered a listener.
  */
 class DeviceActionClient(
     context: Context,
     private val baseUrl: String,
     private val token: String,
+    private val events: ActionEventSink = ActionEvents,
 ) {
     private val appContext = context.applicationContext
     private val actions = DeviceActions(appContext)
@@ -186,7 +190,7 @@ class DeviceActionClient(
     private fun finishCall(callId: String, tool: String, result: ActionResult) {
         val data = result.payload?.let(ToolPayloads::encodeResult)
         EventLog.addAction(appContext, tool, result.ok, result.message)
-        ActionEvents.emit(ActionEvent(tool, result.ok, result.message, data))
+        events.emit(ActionEvent(tool, result.ok, result.message, data))
         postResult(callId, result, data)
     }
 

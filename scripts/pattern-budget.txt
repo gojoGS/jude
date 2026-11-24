@@ -1,5 +1,5 @@
 theme_switch_outside_skin 0
-theme_store_reads 6
+theme_store_reads 5
 buildconfig_backend_reads 2
 non_test_bangbang 4
 deviceactions_catch 3
