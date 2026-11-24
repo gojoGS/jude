@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Pattern ratchet: fails when a known anti-pattern grows.
+# Budgets live in scripts/pattern-budget.txt, one "name count" pair per line.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+budget_file="scripts/pattern-budget.txt"
+app="app/src/main/java"
+all_main="$app backend/src/main contracts/src/main"
+
+compute() {
+  case "$1" in
+    theme_switch_outside_skin)
+      { grep -rn "when (theme)" $app | grep -v "JudeSkin.kt" | grep -v "JudeTheme.kt" || true; } | wc -l ;;
+    theme_store_reads)
+      { grep -rn "ThemeStore.current(" $app || true; } | wc -l ;;
+    buildconfig_backend_reads)
+      { grep -rn "BuildConfig.BACKEND_" $all_main || true; } | wc -l ;;
+    non_test_bangbang)
+      { grep -rn '!!' $all_main | grep -v 'Test.kt' || true; } | wc -l ;;
+    deviceactions_catch)
+      { grep -c "catch (" "$app/dev/jude/assistant/DeviceActions.kt" || true; } ;;
+    dp_literals)
+      { grep -rnE "dp\([0-9]" $app || true; } | wc -l ;;
+    hardcoded_ui_assignments)
+      { grep -rnE '\.text = "|setText\("|Toast\.makeText\([^,]+, *"' $app || true; } | wc -l ;;
+    *)
+      echo "unknown pattern: $1" >&2; exit 2 ;;
+  esac
+}
+
+keys="theme_switch_outside_skin theme_store_reads buildconfig_backend_reads non_test_bangbang deviceactions_catch dp_literals hardcoded_ui_assignments"
+
+if [ "${1:-}" = "--update" ]; then
+  : > "$budget_file"
+  for key in $keys; do
+    echo "$key $(compute "$key")" >> "$budget_file"
+  done
+  cat "$budget_file"
+  exit 0
+fi
+
+fail=0
+printf '%-32s %8s %8s\n' "pattern" "count" "budget"
+while read -r key budget; do
+  case "${key:-}" in ""|\#*) continue ;; esac
+  current=$(compute "$key")
+  printf '%-32s %8s %8s\n' "$key" "$current" "$budget"
+  if [ "$current" -gt "$budget" ]; then
+    echo "FAIL: $key grew from $budget to $current. Fix the new occurrence, or justify and raise the budget in the same PR."
+    fail=1
+  elif [ "$current" -lt "$budget" ]; then
+    echo "note: $key is $current, budget $budget. Lower the budget in this PR."
+  fi
+done < "$budget_file"
+
+exit "$fail"

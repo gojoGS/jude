@@ -82,59 +82,32 @@ object ThemeStore {
 /** Semantic colors resolved from the installed theme. */
 class JudePalette(context: Context) {
 
-    private val attrs: TypedArray = context.obtainStyledAttributes(
-        intArrayOf(
-            R.attr.judeBg,
-            R.attr.judeBgGlow,
-            R.attr.judeSurface,
-            R.attr.judeSurfaceHigh,
-            R.attr.judeStroke,
-            R.attr.judeTextPrimary,
-            R.attr.judeTextSecondary,
-            R.attr.judeTextMuted,
-            R.attr.judeAccent,
-            R.attr.judeAccentAlt,
-            R.attr.judeAccentSoft,
-            R.attr.judeLink,
-            R.attr.judeDanger,
-            R.attr.judeScrim,
-            R.attr.judeUserA,
-            R.attr.judeUserB,
-            R.attr.judeUserText,
-            R.attr.judeSendIcon,
-            R.attr.judeTrackOff,
-            R.attr.judeRipple,
-            R.attr.judeOrbCoreA,
-            R.attr.judeOrbCoreB,
-            R.attr.judeOrbRim,
-            R.attr.judeOrbInk,
-        ),
-    )
+    private val attrs: TypedArray = context.obtainStyledAttributes(R.styleable.JudePalette)
 
-    val bg: Int = attrs.getColor(0, Color.BLACK)
-    val bgGlow: Int = attrs.getColor(1, bg)
-    val surface: Int = attrs.getColor(2, bg)
-    val surfaceHigh: Int = attrs.getColor(3, surface)
-    val stroke: Int = attrs.getColor(4, Color.GRAY)
-    val textPrimary: Int = attrs.getColor(5, Color.WHITE)
-    val textSecondary: Int = attrs.getColor(6, textPrimary)
-    val textMuted: Int = attrs.getColor(7, textSecondary)
-    val accent: Int = attrs.getColor(8, textPrimary)
-    val accentAlt: Int = attrs.getColor(9, accent)
-    val accentSoft: Int = attrs.getColor(10, surfaceHigh)
-    val link: Int = attrs.getColor(11, accentAlt)
-    val danger: Int = attrs.getColor(12, Color.RED)
-    val scrim: Int = attrs.getColor(13, Color.BLACK)
-    val userA: Int = attrs.getColor(14, accent)
-    val userB: Int = attrs.getColor(15, accentAlt)
-    val userText: Int = attrs.getColor(16, Color.WHITE)
-    val sendIcon: Int = attrs.getColor(17, Color.WHITE)
-    val trackOff: Int = attrs.getColor(18, stroke)
-    val ripple: Int = attrs.getColor(19, accentSoft)
-    val orbCoreA: Int = attrs.getColor(20, accent)
-    val orbCoreB: Int = attrs.getColor(21, accentAlt)
-    val orbRim: Int = attrs.getColor(22, stroke)
-    val orbInk: Int = attrs.getColor(23, textPrimary)
+    val bg: Int = attrs.getColor(R.styleable.JudePalette_judeBg, Color.BLACK)
+    val bgGlow: Int = attrs.getColor(R.styleable.JudePalette_judeBgGlow, bg)
+    val surface: Int = attrs.getColor(R.styleable.JudePalette_judeSurface, bg)
+    val surfaceHigh: Int = attrs.getColor(R.styleable.JudePalette_judeSurfaceHigh, surface)
+    val stroke: Int = attrs.getColor(R.styleable.JudePalette_judeStroke, Color.GRAY)
+    val textPrimary: Int = attrs.getColor(R.styleable.JudePalette_judeTextPrimary, Color.WHITE)
+    val textSecondary: Int = attrs.getColor(R.styleable.JudePalette_judeTextSecondary, textPrimary)
+    val textMuted: Int = attrs.getColor(R.styleable.JudePalette_judeTextMuted, textSecondary)
+    val accent: Int = attrs.getColor(R.styleable.JudePalette_judeAccent, textPrimary)
+    val accentAlt: Int = attrs.getColor(R.styleable.JudePalette_judeAccentAlt, accent)
+    val accentSoft: Int = attrs.getColor(R.styleable.JudePalette_judeAccentSoft, surfaceHigh)
+    val link: Int = attrs.getColor(R.styleable.JudePalette_judeLink, accentAlt)
+    val danger: Int = attrs.getColor(R.styleable.JudePalette_judeDanger, Color.RED)
+    val scrim: Int = attrs.getColor(R.styleable.JudePalette_judeScrim, Color.BLACK)
+    val userA: Int = attrs.getColor(R.styleable.JudePalette_judeUserA, accent)
+    val userB: Int = attrs.getColor(R.styleable.JudePalette_judeUserB, accentAlt)
+    val userText: Int = attrs.getColor(R.styleable.JudePalette_judeUserText, Color.WHITE)
+    val sendIcon: Int = attrs.getColor(R.styleable.JudePalette_judeSendIcon, Color.WHITE)
+    val trackOff: Int = attrs.getColor(R.styleable.JudePalette_judeTrackOff, stroke)
+    val ripple: Int = attrs.getColor(R.styleable.JudePalette_judeRipple, accentSoft)
+    val orbCoreA: Int = attrs.getColor(R.styleable.JudePalette_judeOrbCoreA, accent)
+    val orbCoreB: Int = attrs.getColor(R.styleable.JudePalette_judeOrbCoreB, accentAlt)
+    val orbRim: Int = attrs.getColor(R.styleable.JudePalette_judeOrbRim, stroke)
+    val orbInk: Int = attrs.getColor(R.styleable.JudePalette_judeOrbInk, textPrimary)
 
     init {
         attrs.recycle()
