@@ -28,7 +28,7 @@ class ThemeActivity : JudeActivity() {
             binding.back,
             binding.content,
         )
-        binding.title.text = "Appearance"
+        binding.title.text = getString(R.string.settings_theme_title)
         buildContent()
     }
 
@@ -38,12 +38,17 @@ class ThemeActivity : JudeActivity() {
 
         content.addView(
             TextView(this).apply {
-                text = "Five rooms for Jude. Colors, type, bubbles, and the orb change; the flows stay the same."
+                text = getString(R.string.settings_theme_intro)
                 setTextColor(judePalette.textSecondary)
                 typeface = judeType.body
                 textSize = 13.5f
-                setLineSpacing(dp(3).toFloat(), 1.15f)
-                setPadding(0, dp(4), 0, dp(18))
+                setLineSpacing(dimen(R.dimen.space_3).toFloat(), 1.15f)
+                setPadding(
+                    0,
+                    dimen(R.dimen.space_4),
+                    0,
+                    dimen(R.dimen.space_18),
+                )
             },
         )
 
@@ -58,7 +63,12 @@ class ThemeActivity : JudeActivity() {
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(14))
+            setPadding(
+                dimen(R.dimen.space_12),
+                dimen(R.dimen.space_12),
+                dimen(R.dimen.space_12),
+                dimen(R.dimen.space_14),
+            )
             background = android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(judePalette.ripple),
                 judeSkin.card(selected),
@@ -69,7 +79,7 @@ class ThemeActivity : JudeActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(12) }
+            ).apply { bottomMargin = dimen(R.dimen.space_12) }
             setOnClickListener {
                 ThemeStore.set(this@ThemeActivity, theme)
                 recreate()
@@ -80,7 +90,7 @@ class ThemeActivity : JudeActivity() {
             setTheme(theme)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(92),
+                dimen(R.dimen.theme_preview_height),
             )
         }
         card.addView(preview)
@@ -88,7 +98,7 @@ class ThemeActivity : JudeActivity() {
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(12), 0, 0)
+            setPadding(0, dimen(R.dimen.space_12), 0, 0)
         }
         titleRow.addView(
             TextView(this).apply {
@@ -102,12 +112,17 @@ class ThemeActivity : JudeActivity() {
         if (selected) {
             titleRow.addView(
                 TextView(this).apply {
-                    text = "IN USE"
+                    text = getString(R.string.settings_theme_in_use)
                     typeface = judeType.ui
                     setTextColor(judePalette.link)
                     textSize = 9f
                     letterSpacing = 0.14f
-                    setPadding(dp(8), dp(3), 0, dp(3))
+                    setPadding(
+                        dimen(R.dimen.space_8),
+                        dimen(R.dimen.space_3),
+                        0,
+                        dimen(R.dimen.space_3),
+                    )
                 },
             )
         }
@@ -119,13 +134,13 @@ class ThemeActivity : JudeActivity() {
                 typeface = judeType.body
                 setTextColor(judePalette.textSecondary)
                 textSize = 12.5f
-                setPadding(0, dp(3), 0, 0)
+                setPadding(0, dimen(R.dimen.space_3), 0, 0)
             },
         )
 
         val dots = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(10), 0, 0)
+            setPadding(0, dimen(R.dimen.space_10), 0, 0)
         }
         listOf(
             candidate.bg,
@@ -137,8 +152,11 @@ class ThemeActivity : JudeActivity() {
             dots.addView(
                 View(this).apply {
                     background = judeSkin.dot(color)
-                    layoutParams = LinearLayout.LayoutParams(dp(13), dp(13)).apply {
-                        marginEnd = dp(5)
+                    layoutParams = LinearLayout.LayoutParams(
+                        dimen(R.dimen.space_13),
+                        dimen(R.dimen.space_13),
+                    ).apply {
+                        marginEnd = dimen(R.dimen.space_5)
                     }
                 },
             )

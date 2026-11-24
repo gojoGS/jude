@@ -136,4 +136,77 @@
 
     <!-- Voice settings -->
     <string name="voice_settings_title">Voice &amp; input</string>
+
+    <!-- Settings sections -->
+    <string name="section_assistant">ASSISTANT</string>
+    <string name="section_appearance">APPEARANCE</string>
+    <string name="section_voice_input">VOICE &amp; INPUT</string>
+    <string name="section_integrations">INTEGRATIONS</string>
+    <string name="section_actions">ACTIONS</string>
+    <string name="section_developer">DEVELOPER</string>
+    <string name="section_about">ABOUT</string>
+    <string name="section_connection">CONNECTION</string>
+    <string name="section_input">INPUT</string>
+    <string name="section_replies">REPLIES</string>
+
+    <!-- Settings hub -->
+    <string name="settings_theme_row">Theme</string>
+    <string name="settings_theme_summary">%1$s · %2$s</string>
+    <string name="settings_voice_spoken_auto">Spoken replies on · auto-send</string>
+    <string name="settings_voice_spoken_tap">Spoken replies on · tap to send</string>
+    <string name="settings_voice_text_auto">Text only · auto-send</string>
+    <string name="settings_voice_text_tap">Text only · tap to send</string>
+    <string name="settings_integrations_summary">%1$s · Google Workspace via your laptop</string>
+    <string name="settings_developer_tests">Developer tests</string>
+    <string name="settings_developer_tests_subtitle">Speech playback and microphone loopback checks</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_version_value">Jude %1$s</string>
+    <string name="assistant_role">Digital assistant</string>
+    <string name="assistant_role_held">Jude is the assistant. Long-press Power to open it.</string>
+    <string name="assistant_role_missing">Not set. Tap to make Jude the assistant, then long-press Power.</string>
+    <string name="assistant_role_unavailable">This device does not let apps request the assistant role.</string>
+    <string name="spotify_not_configured">Spotify not configured</string>
+    <string name="spotify_connected">Spotify connected</string>
+    <string name="spotify_not_connected">Spotify not connected</string>
+    <string name="settings_access_all">All access granted</string>
+    <string name="settings_access_one_missing">1 access item missing</string>
+    <string name="settings_access_missing">%1$d access items missing</string>
+    <string name="settings_tools_one">1 tool enabled</string>
+    <string name="settings_tools_many">%1$d tools enabled</string>
+    <string name="settings_action_summary">%1$s - %2$s</string>
+    <string name="settings_history_empty">No actions yet. Every phone action will be listed here.</string>
+    <plurals name="settings_history_summary">
+        <item quantity="one">The last %1$d action Jude took on this phone.</item>
+        <item quantity="other">The last %1$d actions Jude took on this phone.</item>
+    </plurals>
+
+    <!-- Voice settings rows -->
+    <string name="settings_voice_auto_send_title">Send after a pause</string>
+    <string name="settings_voice_auto_send_subtitle">Send the message when you stop speaking. Off: tap the orb to send.</string>
+    <string name="settings_voice_wait_title">Wait for speech</string>
+    <string name="settings_voice_wait_subtitle">Do not connect or send until you start talking. Off starts the Soniox session immediately.</string>
+    <string name="settings_voice_speak_replies_title">Speak replies</string>
+    <string name="settings_voice_speak_replies_subtitle">Read answers aloud with Soniox. Turn off for text-only answers.</string>
+
+    <!-- Theme chooser -->
+    <string name="settings_theme_title">Appearance</string>
+    <string name="settings_theme_intro">Five rooms for Jude. Colors, type, bubbles, and the orb change; the flows stay the same.</string>
+    <string name="settings_theme_in_use">IN USE</string>
+
+    <!-- Backend settings -->
+    <string name="settings_backend_source">Source</string>
+    <string name="settings_backend_url_label">Backend URL</string>
+    <string name="settings_backend_url_hint">https://laptop.example:8443</string>
+    <string name="settings_backend_token_label">Token</string>
+    <string name="settings_backend_token_hint">Paste the token from the laptop</string>
+    <string name="settings_backend_save">Save</string>
+    <string name="settings_backend_save_subtitle">Stores the URL and token on this phone. Saving two blank fields restores the build default.</string>
+    <string name="settings_backend_test">Test connection</string>
+    <string name="settings_backend_test_subtitle">Calls /health with the values above. Nothing is saved.</string>
+    <string name="settings_backend_release_note">A release build ships without an endpoint. Enter the URL and token your laptop prints; they are stored on this phone only.</string>
+    <string name="settings_backend_token_note">The token is never logged, shown in a toast, or copied.</string>
+    <string name="settings_backend_source_saved">Saved on this phone</string>
+    <string name="settings_backend_source_saved_incomplete">Saved on this phone, but incomplete</string>
+    <string name="settings_backend_source_default">Build default (local.properties)</string>
+    <string name="settings_backend_source_none">Not configured</string>
 </resources>

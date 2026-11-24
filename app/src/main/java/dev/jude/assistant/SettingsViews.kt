@@ -34,8 +34,8 @@ class SettingsViews(
             val bars = insets.getInsets(
                 WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
             )
-            header.updatePadding(top = bars.top + activity.dp(10))
-            content.updatePadding(bottom = bars.bottom + activity.dp(32))
+            header.updatePadding(top = bars.top + activity.dimen(R.dimen.space_10))
+            content.updatePadding(bottom = bars.bottom + activity.dimen(R.dimen.space_32))
             insets
         }
         root.requestApplyInsets()
@@ -51,7 +51,12 @@ class SettingsViews(
                 textSize = 10f
                 letterSpacing = 0.16f
                 typeface = type.ui
-                setPadding(0, activity.dp(24), 0, activity.dp(6))
+                setPadding(
+                    0,
+                    activity.dimen(R.dimen.space_24),
+                    0,
+                    activity.dimen(R.dimen.space_6),
+                )
             },
         )
     }
@@ -67,7 +72,12 @@ class SettingsViews(
         this.text = text
         setTextColor(palette.textSecondary)
         textSize = 12f
-        setPadding(0, activity.dp(2), activity.dp(12), 0)
+        setPadding(
+            0,
+            activity.dimen(R.dimen.space_2),
+            activity.dimen(R.dimen.space_12),
+            0,
+        )
         typeface = type.body
     }
 
@@ -77,8 +87,8 @@ class SettingsViews(
             this.text = text
             setTextColor(palette.textSecondary)
             textSize = 12f
-            setPadding(0, activity.dp(6), 0, 0)
-            setLineSpacing(activity.dp(3).toFloat(), 1.15f)
+            setPadding(0, activity.dimen(R.dimen.space_6), 0, 0)
+            setLineSpacing(activity.dimen(R.dimen.space_3).toFloat(), 1.15f)
             typeface = type.body
         }
         content.addView(view)
@@ -94,7 +104,12 @@ class SettingsViews(
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, activity.dp(10), 0, activity.dp(10))
+            setPadding(
+                0,
+                activity.dimen(R.dimen.space_10),
+                0,
+                activity.dimen(R.dimen.space_10),
+            )
         }
         val texts = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -143,7 +158,12 @@ class SettingsViews(
     fun buttonRow(title: String, subtitle: String, onClick: () -> Unit) {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, activity.dp(12), 0, activity.dp(12))
+            setPadding(
+                0,
+                activity.dimen(R.dimen.space_12),
+                0,
+                activity.dimen(R.dimen.space_12),
+            )
             isClickable = true
             isFocusable = true
         }
@@ -166,7 +186,12 @@ class SettingsViews(
     fun infoRow(title: String, subtitle: String) {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, activity.dp(12), 0, activity.dp(12))
+            setPadding(
+                0,
+                activity.dimen(R.dimen.space_12),
+                0,
+                activity.dimen(R.dimen.space_12),
+            )
         }
         row.addView(titleView(title))
         row.addView(subtitleView(subtitle))

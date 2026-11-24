@@ -40,52 +40,54 @@ class SettingsActivity : JudeActivity() {
     private fun buildContent() {
         binding.content.removeAllViews()
 
-        views.section("ASSISTANT")
+        views.section(getString(R.string.section_assistant))
         assistantRow()
 
-        views.section("APPEARANCE")
+        views.section(getString(R.string.section_appearance))
         val theme = ThemeStore.current(this)
         views.buttonRow(
-            "Theme",
-            "${theme.label} · ${theme.tagline}",
+            getString(R.string.settings_theme_row),
+            getString(R.string.settings_theme_summary, theme.label, theme.tagline),
         ) { open(ThemeActivity::class.java) }
 
-        views.section("VOICE & INPUT")
+        views.section(getString(R.string.section_voice_input))
         views.buttonRow(
-            "Voice & input",
-            when {
-                VoiceSettings.spokenReplies(this) && VoiceSettings.autoSend(this) ->
-                    "Spoken replies on · auto-send"
-                VoiceSettings.spokenReplies(this) ->
-                    "Spoken replies on · tap to send"
-                VoiceSettings.autoSend(this) ->
-                    "Text only · auto-send"
-                else ->
-                    "Text only · tap to send"
-            },
+            getString(R.string.voice_settings_title),
+            getString(
+                when {
+                    VoiceSettings.spokenReplies(this) && VoiceSettings.autoSend(this) ->
+                        R.string.settings_voice_spoken_auto
+                    VoiceSettings.spokenReplies(this) ->
+                        R.string.settings_voice_spoken_tap
+                    VoiceSettings.autoSend(this) ->
+                        R.string.settings_voice_text_auto
+                    else ->
+                        R.string.settings_voice_text_tap
+                },
+            ),
         ) { open(VoiceSettingsActivity::class.java) }
 
-        views.section("INTEGRATIONS")
+        views.section(getString(R.string.section_integrations))
         views.buttonRow(
-            "Integrations",
-            "${spotifySummary()} · Google Workspace via your laptop",
+            getString(R.string.integrations_title),
+            getString(R.string.settings_integrations_summary, spotifySummary()),
         ) { open(IntegrationsActivity::class.java) }
 
-        views.section("ACTIONS")
+        views.section(getString(R.string.section_actions))
         views.buttonRow(
-            "Action permissions",
+            getString(R.string.action_permissions_title),
             actionSummary(),
         ) { open(ActionPermissionsActivity::class.java) }
 
-        views.section("HISTORY")
-        views.buttonRow("Action history", historySummary()) {
+        views.section(getString(R.string.section_history))
+        views.buttonRow(getString(R.string.action_history_title), historySummary()) {
             open(ActionHistoryActivity::class.java)
         }
 
-        views.section("DEVELOPER")
+        views.section(getString(R.string.section_developer))
         views.buttonRow(
-            "Developer tests",
-            "Speech playback and microphone loopback checks",
+            getString(R.string.settings_developer_tests),
+            getString(R.string.settings_developer_tests_subtitle),
         ) {
             startActivity(
                 Intent(this, ConversationActivity::class.java)
@@ -93,8 +95,11 @@ class SettingsActivity : JudeActivity() {
             )
         }
 
-        views.section("ABOUT")
-        views.infoRow("Version", "Jude ${BuildConfig.VERSION_NAME}")
+        views.section(getString(R.string.section_about))
+        views.infoRow(
+            getString(R.string.settings_version),
+            getString(R.string.settings_version_value, BuildConfig.VERSION_NAME),
+        )
     }
 
     private fun open(activity: Class<*>) {
@@ -111,27 +116,29 @@ class SettingsActivity : JudeActivity() {
         val held = available && roles!!.isRoleHeld(RoleManager.ROLE_ASSISTANT)
         when {
             held -> views.infoRow(
-                "Digital assistant",
-                "Jude is the assistant. Long-press Power to open it.",
+                getString(R.string.assistant_role),
+                getString(R.string.assistant_role_held),
             )
             available -> views.buttonRow(
-                "Digital assistant",
-                "Not set. Tap to make Jude the assistant, then long-press Power.",
+                getString(R.string.assistant_role),
+                getString(R.string.assistant_role_missing),
             ) {
                 assistantRoleRequest.launch(roles!!.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
             }
             else -> views.infoRow(
-                "Digital assistant",
-                "This device does not let apps request the assistant role.",
+                getString(R.string.assistant_role),
+                getString(R.string.assistant_role_unavailable),
             )
         }
     }
 
-    private fun spotifySummary(): String = when {
-        !SpotifyAuth.configured() -> "Spotify not configured"
-        SpotifyAuth.isConnected(this) -> "Spotify connected"
-        else -> "Spotify not connected"
-    }
+    private fun spotifySummary(): String = getString(
+        when {
+            !SpotifyAuth.configured() -> R.string.spotify_not_configured
+            SpotifyAuth.isConnected(this) -> R.string.spotify_connected
+            else -> R.string.spotify_not_connected
+        },
+    )
 
     private fun actionSummary(): String {
         var missing = 0
@@ -139,21 +146,25 @@ class SettingsActivity : JudeActivity() {
         if (!CapabilityState.dndAccess(this)) missing++
         if (!CapabilityState.contactsGranted(this) || !CapabilityState.callGranted(this)) missing++
         val access = when (missing) {
-            0 -> "All access granted"
-            1 -> "1 access item missing"
-            else -> "$missing access items missing"
+            0 -> getString(R.string.settings_access_all)
+            1 -> getString(R.string.settings_access_one_missing)
+            else -> getString(R.string.settings_access_missing, missing)
         }
         val enabled = PhoneAction.entries.count { ActionSettings.isToolEnabled(this, it.id) }
-        val tools = if (enabled == 1) "1 tool enabled" else "$enabled tools enabled"
-        return "$access - $tools"
+        val tools = if (enabled == 1) {
+            getString(R.string.settings_tools_one)
+        } else {
+            getString(R.string.settings_tools_many, enabled)
+        }
+        return getString(R.string.settings_action_summary, access, tools)
     }
 
     private fun historySummary(): String {
         val count = EventLog.actionHistory(this).size
         return if (count == 0) {
-            "No actions yet. Every phone action will be listed here."
+            getString(R.string.settings_history_empty)
         } else {
-            "The last $count ${if (count == 1) "action" else "actions"} Jude took on this phone."
+            resources.getQuantityString(R.plurals.settings_history_summary, count, count)
         }
     }
 }
