@@ -30,11 +30,23 @@
         <package android:name="com.spotify.music" />
     </queries>
 
+    <!--
+        Cleartext is a debug-only capability (see src/debug/AndroidManifest.xml). The backend is
+        HTTP on the LAN or Tailscale, which is an IP and cannot be scoped as a literal domain, so
+        release builds simply get no cleartext exception: a release backend URL must be HTTPS.
+        (android:usesCleartextTraffic is deprecated for targetSdk 38+; move to a network security
+        config before raising targetSdk.)
+
+        Backup stays off: conversation history, action logs, reminders, and the Spotify session
+        are deliberately device-local. Users lose cloud backup/restore and, on most devices,
+        device-to-device transfer; a few OEM migration tools can still copy app files.
+    -->
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:theme="@style/AppTheme">
 
         <activity

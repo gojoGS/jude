@@ -45,7 +45,12 @@ android {
             buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             // Release builds must obtain keys from the backend, never a bundled key.
             buildConfigField("String", "BACKEND_URL", "\"\"")
             buildConfigField("String", "BACKEND_TOKEN", "\"\"")

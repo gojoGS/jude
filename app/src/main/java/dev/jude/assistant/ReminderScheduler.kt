@@ -1,10 +1,23 @@
 package dev.jude.assistant
 
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import java.util.Calendar
+
+/** Which AlarmManager call a reminder gets. Exact needs the Alarms & reminders grant. */
+internal enum class ReminderAlarmMode { EXACT, INEXACT }
+
+/**
+ * Kept free of Android types so the branch is unit-testable: exact alarms are used only when the
+ * platform says the app may schedule them; otherwise the reminder is still delivered, just with
+ * inexact timing.
+ */
+internal fun reminderAlarmMode(canScheduleExactAlarms: Boolean): ReminderAlarmMode =
+    if (canScheduleExactAlarms) ReminderAlarmMode.EXACT else ReminderAlarmMode.INEXACT
 
 /**
  * Schedules Jude-owned reminders with AlarmManager. Unlike Clock intents these work while the app
@@ -18,21 +31,29 @@ class ReminderScheduler(context: Context) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
     private val store = ReminderStore(context)
 
+    // Lint cannot see the runtime grant check and USE_EXACT_ALARM in the manifest; the exact call
+    // is guarded by canScheduleExactAlarms() and a SecurityException fallback below.
+    @SuppressLint("MissingPermission")
     fun schedule(reminder: Reminder): ScheduleResult {
         val manager = alarmManager ?: return ScheduleResult(false, false)
         val exact = manager.canScheduleExactAlarms()
         val operation = pendingIntent(reminder.id)
         return try {
-            if (exact) {
-                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, operation)
-            } else {
-                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, operation)
+            when (reminderAlarmMode(exact)) {
+                ReminderAlarmMode.EXACT ->
+                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, operation)
+                ReminderAlarmMode.INEXACT -> {
+                    Log.w(TAG, "Exact alarms are off; reminder ${reminder.id} may fire late")
+                    manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, operation)
+                }
             }
             ScheduleResult(true, exact)
         } catch (e: SecurityException) {
+            Log.w(TAG, "Exact alarm rejected; falling back to inexact for reminder ${reminder.id}", e)
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, operation)
             ScheduleResult(true, false)
         } catch (e: Exception) {
+            Log.w(TAG, "Could not schedule reminder ${reminder.id}", e)
             ScheduleResult(false, false)
         }
     }
@@ -77,6 +98,8 @@ class ReminderScheduler(context: Context) {
     }
 
     companion object {
+        private const val TAG = "ReminderScheduler"
+
         /**
          * Next occurrence of a local-time alarm. Empty [days] means the next time that clock time
          * occurs (today or tomorrow). Day values are Calendar constants (1=Sunday … 7=Saturday).
