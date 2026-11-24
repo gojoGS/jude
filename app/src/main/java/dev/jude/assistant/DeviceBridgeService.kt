@@ -33,7 +33,8 @@ class DeviceBridgeService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (BuildConfig.BACKEND_URL.isBlank() || BuildConfig.BACKEND_TOKEN.isBlank()) {
+        val connection = BackendConfig(this).connection
+        if (!connection.isConfigured) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -44,8 +45,8 @@ class DeviceBridgeService : Service() {
         if (client == null) {
             client = DeviceActionClient(
                 applicationContext,
-                BuildConfig.BACKEND_URL,
-                BuildConfig.BACKEND_TOKEN,
+                connection.url,
+                connection.token,
             ).also { it.start() }
             EventLog.add("Device bridge service started")
         }

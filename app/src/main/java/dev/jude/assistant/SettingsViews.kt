@@ -6,6 +6,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.updatePadding
@@ -117,6 +118,26 @@ class SettingsViews(
         }
         row.addView(toggle)
         content.addView(row)
+    }
+
+    /**
+     * A labeled single-line field for settings that need text input. The label stays visible when
+     * the field is empty, and the hint shows the expected shape without becoming the value.
+     */
+    fun textField(label: String, value: String, hint: String, inputType: Int): EditText {
+        content.addView(titleView(label))
+        val field = EditText(activity).apply {
+            setText(value)
+            this.hint = hint
+            this.inputType = inputType
+            setSingleLine()
+            textSize = 14f
+            typeface = type.body
+            setTextColor(palette.textPrimary)
+            setHintTextColor(palette.textMuted)
+        }
+        content.addView(field)
+        return field
     }
 
     fun buttonRow(title: String, subtitle: String, onClick: () -> Unit) {

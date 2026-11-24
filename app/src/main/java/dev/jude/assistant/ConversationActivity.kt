@@ -54,6 +54,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private lateinit var tokens: TokenProvider
     private lateinit var backend: JudeBackend
 
+    /** The endpoint the engines were built with, so a Settings change applies without a restart. */
+    private var enginesConnection: BackendConnection? = null
+
     /** File selected with the plus button; sent with the next typed or spoken turn. */
     private var pendingAttachment: ChatAttachment? = null
 
@@ -271,7 +274,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         binding.orb.contentDescription = "Talk"
 
         if (!backend.isConfigured) {
-            showError("Backend not configured. Set backend.url and backend.token, then rebuild.")
+            showError("Backend not configured. Add the URL and token in Settings > Integrations.")
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -536,14 +539,14 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     // -------------------------------------------------------------- engines
 
     private fun ensureEngines() {
-        if (!::tokens.isInitialized) {
+        val connection = BackendConfig(this).connection
+        if (!::tokens.isInitialized || !::backend.isInitialized) {
             tokens = TokenProvider(
-                backendUrl = BuildConfig.BACKEND_URL,
-                backendToken = BuildConfig.BACKEND_TOKEN,
+                backendUrl = connection.url,
+                backendToken = connection.token,
             )
-        }
-        if (!::backend.isInitialized) {
-            backend = JudeBackend(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_TOKEN)
+            backend = JudeBackend(connection.url, connection.token)
+            enginesConnection = connection
         }
         if (voice == null) {
             voice = VoiceCapture(this, object : VoiceCapture.Listener {
@@ -644,6 +647,24 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             })
         }
         if (tts == null) tts = SonioxTtsEngine()
+    }
+
+    /**
+     * Settings is the only place the endpoint changes. Rebuild the engines on return instead of
+     * waiting for a process restart, but never while a turn or reply is in flight.
+     */
+    private fun refreshEnginesIfEndpointChanged() {
+        if (!::backend.isInitialized) return
+        val connection = BackendConfig(this).connection
+        if (connection == enginesConnection) return
+        if (listening || dictating || awaitingReply || speechActive || speechQueue.isNotEmpty()) return
+        tokens = TokenProvider(connection.url, connection.token)
+        backend = JudeBackend(connection.url, connection.token)
+        enginesConnection = connection
+        backendReachable = null
+        if (connection.isConfigured && ActionSettings.actionsEnabled(this)) {
+            DeviceBridgeService.start(this)
+        }
     }
 
     private fun attachVoice() {
@@ -1045,7 +1066,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         if (listening || awaitingReply || speechActive || speechQueue.isNotEmpty()) {
             stopEverything(setIdle = false)
         }
-        binding.input.setText("")
+        binding.input.text?.clear()
         addMessage(fromUser = true, text = text, attachment = attachment?.toMeta())
         ConversationStore.appendUser(this, activeConversationId, text, attachment?.toMeta())
         clearAttachment()
@@ -1831,6 +1852,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     override fun onResume() {
         super.onResume()
         AppVisibility.visible = true
+        refreshEnginesIfEndpointChanged()
         ConfirmationGate.attach(this)
         ActionEvents.listener = { event -> onActionEvent(event) }
         // Returning from settings with readback now off: stop the current sentence, settle.
