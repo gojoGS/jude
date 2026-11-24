@@ -53,6 +53,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     /** Owns the picker, the pending attachment bytes, and the cached-copy viewer. */
     private lateinit var attachments: AttachmentFlow
 
+    /** Owns the streaming reply, its attachment upload, and the turn generation. */
+    private lateinit var reply: ReplyTurn
+
     /** The endpoint the engines were built with, so a Settings change applies without a restart. */
     private var enginesConnection: BackendConnection? = null
 
@@ -63,18 +66,8 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     /** Local history id, sent to the backend as the conversation id. Initialized from the store. */
     private var activeConversationId: String = ConversationStore.INITIAL_ID
 
-    /** Conversation that owns the reply currently streaming, even if the user switches away. */
-    private var replyConversationId: String = ConversationStore.INITIAL_ID
-
-    /** Invalidates late backend callbacks after the user switches or starts a new conversation. */
-    private var turnGeneration = 0
-
     /** Set when the assistant gesture arrives on the lock screen: talk only once the UI is shown. */
     private var voiceEntryPending = false
-
-    private var awaitingReply = false
-    private var replyComplete = true
-    private val replyText = StringBuilder()
 
     private var state = AssistantState.IDLE
 
@@ -159,7 +152,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         binding.emptyState.alpha = 1f
         val conversation = ConversationStore.active(this)
         activeConversationId = conversation.id
-        replyConversationId = conversation.id
         loadTranscript(conversation)
 
         applyGreeting()
@@ -206,7 +198,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                     voiceCtl.listening -> stopListening()
                     state == AssistantState.ARMED || state == AssistantState.CONNECTING -> cancelVoiceTurn()
                     voiceCtl.dictating -> stopDictation()
-                    awaitingReply || speech.active || speech.hasPending -> stopEverything()
+                    reply.awaiting || speech.active || speech.hasPending -> stopEverything()
                     else -> {
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
@@ -236,7 +228,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private fun pullRemoteConversations() {
         ConversationSync.pullAll(this) { changed ->
             if (!changed || isFinishing || isDestroyed) return@pullAll
-            if (awaitingReply) return@pullAll
+            if (reply.awaiting) return@pullAll
             val conversation = ConversationStore.snapshot(this, activeConversationId)
                 ?: return@pullAll
             loadTranscript(conversation)
@@ -364,7 +356,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         // Only an idle or failed conversation may switch: SPEAKING owns the stop button and the
         // live audio states own the mic.
         if (state != AssistantState.IDLE && state != AssistantState.ERROR) return false
-        if (voiceCtl.active || awaitingReply || speech.active || speech.hasPending) {
+        if (voiceCtl.active || reply.awaiting || speech.active || speech.hasPending) {
             return false
         }
         applyMode(text = !textMode, animate = true)
@@ -493,6 +485,61 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 callbacks = attachmentCallbacks(),
             )
         }
+        if (!::reply.isInitialized) {
+            reply = ReplyTurn(
+                backend = {
+                    ensureEngines()
+                    backend
+                },
+                callbacks = replyCallbacks(),
+            )
+        }
+    }
+
+    private fun replyCallbacks(): ReplyTurn.Callbacks = object : ReplyTurn.Callbacks {
+        override fun conversationId(): String = activeConversationId
+
+        override fun onTurnStarted(language: String) {
+            speech.replyLanguage = language
+            speech.resetBuffer()
+            streamingMessageId = null
+        }
+
+        override fun onState(state: AssistantState) = setState(state)
+
+        override fun onDelta(delta: String, text: String) {
+            speech.appendReply(delta)
+            val bubble = streamingMessageId
+            streamingMessageId = if (bubble == null) {
+                addMessage(fromUser = false, text = text)
+            } else {
+                updateMessage(bubble, text)
+                bubble
+            }
+        }
+
+        override fun onFinished(text: String) = finishReply(text)
+
+        override fun onCancelled(text: String) {
+            speech.cancel()
+            finishReply(text)
+            if (state != AssistantState.LISTENING) setState(AssistantState.IDLE)
+        }
+
+        override fun onTool(name: String, running: Boolean) = showToolStatus(name, running)
+
+        override fun onError(message: String) = showError(message)
+
+        override fun storeAttachmentId(conversationId: String, id: String): Conversation? =
+            ConversationStore.setAttachmentId(this@ConversationActivity, conversationId, id)
+
+        override fun onAttachmentUploaded(attachment: ChatAttachment, conversationId: String) =
+            updateUploadedAttachment(attachment, conversationId)
+
+        override fun storeAssistant(conversationId: String, text: String): Conversation? =
+            ConversationStore.upsertAssistant(this@ConversationActivity, conversationId, text)
+
+        override fun push(conversation: Conversation?) = pushConversation(conversation)
     }
 
     private fun attachmentCallbacks(): AttachmentFlow.Callbacks = object : AttachmentFlow.Callbacks {
@@ -507,7 +554,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private fun speechCallbacks(): SpeechQueue.Callbacks = object : SpeechQueue.Callbacks {
         override fun isListening(): Boolean = voiceCtl.listening
 
-        override fun isReplyComplete(): Boolean = replyComplete
+        override fun isReplyComplete(): Boolean = reply.complete
 
         override fun currentState(): AssistantState = state
 
@@ -550,7 +597,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
         override fun onError(message: String) = showError(message)
 
-        override fun isReplyBusy(): Boolean = awaitingReply || speech.active
+        override fun isReplyBusy(): Boolean = reply.awaiting || speech.active
     }
 
     /** A final STT segment becomes a user turn with whatever attachment was pending. */
@@ -566,7 +613,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             ),
         )
         clearAttachment()
-        respond(text, language, attachment)
+        reply.start(text, language, attachment)
     }
 
     /**
@@ -577,7 +624,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         if (!::backend.isInitialized) return
         val connection = BackendConfig(this).connection
         if (connection == enginesConnection) return
-        if (voiceCtl.active || awaitingReply || speech.active || speech.hasPending) return
+        if (voiceCtl.active || reply.awaiting || speech.active || speech.hasPending) return
         tokens = TokenProvider(connection.url, connection.token)
         backend = JudeBackend(connection.url, connection.token)
         enginesConnection = connection
@@ -717,7 +764,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         hideKeyboard()
         cancelDictation()
         // A typed turn interrupts an in-flight voice turn or spoken reply, like tapping the orb.
-        if (voiceCtl.listening || awaitingReply || speech.active || speech.hasPending) {
+        if (voiceCtl.listening || reply.awaiting || speech.active || speech.hasPending) {
             stopEverything(setIdle = false)
         }
         binding.input.text?.clear()
@@ -726,7 +773,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             ConversationStore.appendUser(this, activeConversationId, text, attachment?.toMeta()),
         )
         clearAttachment()
-        respond(text, typedLanguage(), attachment)
+        reply.start(text, typedLanguage(), attachment)
     }
 
     private fun hideKeyboard() {
@@ -792,47 +839,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     // --------------------------------------------------------------- backend
 
-    private fun respond(
-        userText: String,
-        language: String,
-        attachment: ChatAttachment? = null,
-    ) {
-        if (attachment == null || !attachment.id.isNullOrBlank()) {
-            respondNow(userText, language, attachment)
-            return
-        }
-        // Store the file on the backend before the turn, so the transcript only needs its id.
-        val generation = ++turnGeneration
-        replyConversationId = activeConversationId
-        speech.replyLanguage = language
-        replyText.setLength(0)
-        speech.resetBuffer()
-        streamingMessageId = null
-        awaitingReply = true
-        replyComplete = false
-        setState(AssistantState.SENDING)
-        backend.uploadAttachment(attachment) { result ->
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
-                result.onSuccess { id ->
-                    val stored = attachment.copy(id = id)
-                    pushConversation(
-                        ConversationStore.setAttachmentId(this, replyConversationId, id),
-                    )
-                    updateUploadedAttachment(stored, replyConversationId)
-                    respondNow(userText, language, stored)
-                }.onFailure { e ->
-                    awaitingReply = false
-                    replyComplete = true
-                    EventLog.add("Attachment upload failed: ${e.message}")
-                    showError("Could not upload attachment: ${e.message}")
-                    setState(AssistantState.IDLE)
-                }
-            }
-        }
-    }
-
     /** Replaces the local badge metadata once the upload returned a backend id. */
     private fun updateUploadedAttachment(attachment: ChatAttachment, conversationId: String) {
         if (conversationId != activeConversationId) return
@@ -842,79 +848,17 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         submitMessages()
     }
 
-    private fun respondNow(
-        userText: String,
-        language: String,
-        attachment: ChatAttachment? = null,
-    ) {
-        val generation = ++turnGeneration
-        replyConversationId = activeConversationId
-        speech.replyLanguage = language
-        replyText.setLength(0)
-        speech.resetBuffer()
-        streamingMessageId = null
-        awaitingReply = true
-        replyComplete = false
-        setState(AssistantState.SENDING)
-
-        backend.chat(conversationId(), userText, attachment, language, object : JudeBackend.Listener {
-            override fun onStart() = runOnUiThread {
-                if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
-                setState(AssistantState.THINKING)
-            }
-
-            override fun onTool(name: String, running: Boolean) = runOnUiThread {
-                if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
-                showToolStatus(name, running)
-            }
-
-            override fun onDelta(delta: String) = runOnUiThread {
-                if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
-                replyText.append(delta)
-                speech.appendReply(delta)
-                val bubble = streamingMessageId
-                if (bubble == null) {
-                    streamingMessageId = addMessage(fromUser = false, text = replyText.toString())
-                } else {
-                    updateMessage(bubble, replyText.toString())
-                }
-            }
-
-            override fun onDone(text: String) = runOnUiThread {
-                if (generation != turnGeneration) return@runOnUiThread
-                finishReply(text)
-            }
-
-            override fun onCancelled(text: String) = runOnUiThread {
-                if (generation != turnGeneration) return@runOnUiThread
-                speech.cancel()
-                finishReply(text)
-                if (state != AssistantState.LISTENING) setState(AssistantState.IDLE)
-            }
-
-            override fun onError(message: String) = runOnUiThread {
-                if (generation != turnGeneration) return@runOnUiThread
-                awaitingReply = false
-                replyComplete = true
-                EventLog.add("Chat error: $message")
-                showError("Could not reach the assistant: $message")
-            }
-        })
-    }
-
     private fun finishReply(text: String) {
-        if (replyText.isEmpty() && text.isNotEmpty()) replyText.append(text)
         speech.finishReply()
-        awaitingReply = false
-        replyComplete = true
-        if (streamingMessageId == null && replyText.isNotBlank()) {
-            addMessage(fromUser = false, text = replyText.toString())
-        } else if (streamingMessageId != null) {
-            updateMessage(streamingMessageId!!, replyText.toString())
+        val bubble = streamingMessageId
+        if (bubble == null && text.isNotBlank()) {
+            addMessage(fromUser = false, text = text)
+        } else if (bubble != null) {
+            updateMessage(bubble, text)
         }
         // One write per turn: streaming deltas only touch the UI.
         pushConversation(
-            ConversationStore.upsertAssistant(this, replyConversationId, replyText.toString()),
+            ConversationStore.upsertAssistant(this, reply.conversationId, text),
         )
         if (!speech.active && !speech.hasPending && state != AssistantState.LISTENING) {
             setState(AssistantState.IDLE)
@@ -922,7 +866,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     }
 
     private fun newConversation() {
-        turnGeneration++
+        reply.invalidate()
         cancelDictation()
         stopEverything()
         clearAttachment()
@@ -931,8 +875,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         // wasted backend session. The transcript is still reset so any stale bubble disappears.
         if (current.messages.isEmpty()) {
             activeConversationId = current.id
-            replyConversationId = current.id
-            replyText.setLength(0)
+            reply.clearText()
             loadTranscript(current)
             applyGreeting()
             binding.emptyState.animate().alpha(1f).setDuration(180).start()
@@ -943,8 +886,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         val conversation = ConversationStore.create(this)
         pushConversation(conversation)
         activeConversationId = conversation.id
-        replyConversationId = conversation.id
-        replyText.setLength(0)
+        reply.clearText()
         loadTranscript(conversation)
         applyGreeting()
         binding.emptyState.animate().alpha(1f).setDuration(180).start()
@@ -955,14 +897,13 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private fun selectConversation(id: String) {
         if (id == activeConversationId) return
         val conversation = ConversationStore.list(this).firstOrNull { it.id == id } ?: return
-        turnGeneration++
+        reply.invalidate()
         cancelDictation()
         stopEverything()
         clearAttachment()
         ConversationStore.select(this, id)
         activeConversationId = id
-        replyConversationId = id
-        replyText.setLength(0)
+        reply.clearText()
         loadTranscript(conversation)
         setState(AssistantState.IDLE)
     }
@@ -995,12 +936,12 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         voiceCtl.stopCaptureForInterrupt()
         speech.cancel()
         speech.resetBuffer()
-        awaitingReply = false
-        replyComplete = true
-        if (::backend.isInitialized) backend.cancel(conversationId())
+        reply.stop()
         updatePartial("")
         val bubble = streamingMessageId
-        if (bubble != null && replyText.isNotBlank()) updateMessage(bubble, replyText.toString())
+        if (bubble != null && reply.textSnapshot.isNotBlank()) {
+            updateMessage(bubble, reply.textSnapshot)
+        }
         streamingMessageId = null
         if (setIdle) setState(AssistantState.IDLE)
     }
@@ -1032,7 +973,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         val chip = ActionCopy.chip(event) ?: return
         addMessage(fromUser = false, text = "", chip = chip)
         // Persist the badge with the transcript so it survives a restart, like text turns do.
-        val target = if (awaitingReply) replyConversationId else activeConversationId
+        val target = if (reply.awaiting) reply.conversationId else activeConversationId
         pushConversation(
             ConversationStore.appendChip(this, target, chip.text, chip.ok, chip.detail),
         )
@@ -1225,8 +1166,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private fun showError(message: String) {
         voiceCtl.abort()
         offlineBlocked = false
-        awaitingReply = false
-        replyComplete = true
+        reply.settle()
         speech.cancel()
         state = AssistantState.ERROR
         binding.orb.state = AssistantState.ERROR
@@ -1269,8 +1209,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private fun speakTest(text: String, language: String) {
         ensureEngines()
         speech.replyLanguage = language
-        replyComplete = true
-        awaitingReply = false
+        reply.settle()
         speech.enqueue(text, language, explicit = true)
     }
 
@@ -1404,6 +1343,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         voiceCtl.dispose()
         mainHandler.removeCallbacksAndMessages(null)
         speech.dispose()
+        reply.dispose()
         super.onDestroy()
     }
 
