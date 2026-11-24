@@ -3,7 +3,6 @@ package dev.jude.assistant
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import java.util.Locale
 
 /** Contact lookup plus the two actions that need a resolved person: calling and pre-filled texts. */
 class ContactActions(context: Context) {
