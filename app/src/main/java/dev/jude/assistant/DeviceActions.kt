@@ -41,6 +41,7 @@ class DeviceActions(context: Context) {
     private val reminders = ReminderActions(this.context)
     private val system = SystemActions(this.context)
     private val media = MediaActions(this.context)
+    private val notifications = NotificationActions(this.context)
 
     private data class AppEntry(val label: String, val packageName: String, val activityName: String)
 
@@ -69,10 +70,10 @@ class DeviceActions(context: Context) {
             PhoneAction.CANCEL_REMINDER ->
                 reminders.cancelReminder(typed as? CancelReminderArgsData ?: CancelReminderArgsData())
             PhoneAction.LIST_NOTIFICATIONS ->
-                listNotifications(typed as? ListNotificationsArgsData ?: ListNotificationsArgsData())
-            PhoneAction.READ_SMS -> readSms(typed as? ReadSmsArgsData ?: ReadSmsArgsData())
+                notifications.listNotifications(typed as? ListNotificationsArgsData ?: ListNotificationsArgsData())
+            PhoneAction.READ_SMS -> notifications.readSms(typed as? ReadSmsArgsData ?: ReadSmsArgsData())
             PhoneAction.DISMISS_NOTIFICATION ->
-                dismissNotification(typed as? DismissNotificationArgsData ?: DismissNotificationArgsData())
+                notifications.dismissNotification(typed as? DismissNotificationArgsData ?: DismissNotificationArgsData())
             PhoneAction.MEDIA_STATUS -> media.mediaStatus()
             PhoneAction.MEDIA_CONTROL ->
                 media.mediaControl(typed as? MediaControlArgsData ?: MediaControlArgsData())
@@ -302,94 +303,6 @@ class DeviceActions(context: Context) {
         })
     }
 
-    // ----------------------------------------------------------- notifications
-
-    private fun listNotifications(args: ListNotificationsArgsData): ActionResult {
-        val limit = args.limit ?: 10
-        if (limit !in 1..20) {
-            return ActionResult(false, "Notification limit must be between 1 and 20.")
-        }
-        if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, CapabilityState.notificationAccessHint())
-        }
-        if (!JudeNotificationListener.ensureConnected(context)) {
-            return ActionResult(false, listenerNotConnectedMessage)
-        }
-        val active = JudeNotificationListener.activeNotifications()
-            ?: return ActionResult(false, listenerNotConnectedMessage)
-        if (active.isEmpty()) {
-            return ActionResult(
-                true,
-                "No notifications are active.",
-                NotificationsResultData(notifications = emptyList()),
-            )
-        }
-        val sorted = active.sortedByDescending { it.postTime }.take(limit)
-        val items = sorted.map { notificationJson(it) }
-        return ActionResult(
-            true,
-            "You have ${active.size} active notification${if (active.size == 1) "" else "s"}.",
-            NotificationsResultData(notifications = items, total = active.size),
-        )
-    }
-
-    private fun notificationJson(notification: StatusBarNotification): NotificationItemData {
-        val extras = notification.notification.extras
-        val title = safeNotificationText(extras.getCharSequence(Notification.EXTRA_TITLE), 120)
-        val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT)
-        return NotificationItemData(
-            key = notification.key,
-            packageName = notification.packageName,
-            app = AppLabel.of(context, notification.packageName),
-            title = title,
-            text = safeNotificationText(body, 240),
-            postedAt = notification.postTime,
-            ongoing = notification.isOngoing,
-            clearable = notification.isClearable,
-        )
-    }
-
-    private fun dismissNotification(args: DismissNotificationArgsData): ActionResult {
-        val key = args.key.trim()
-        if (key.isEmpty() || key.length > 500) {
-            return ActionResult(false, "A notification key is required.")
-        }
-        if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, CapabilityState.notificationAccessHint())
-        }
-        if (!JudeNotificationListener.ensureConnected(context)) {
-            return ActionResult(false, listenerNotConnectedMessage)
-        }
-        val active = JudeNotificationListener.activeNotifications()
-            ?: return ActionResult(false, listenerNotConnectedMessage)
-        val target = active.firstOrNull { it.key == key }
-            ?: return ActionResult(false, "No active notification has that key.")
-        if (!target.isClearable) {
-            return ActionResult(false, "That notification is ongoing, so Android will not let Jude dismiss it.")
-        }
-        if (!JudeNotificationListener.cancelNotification(key)) {
-            return ActionResult(false, "Android did not dismiss that notification.")
-        }
-        val label = AppLabel.of(context, target.packageName)
-        return ActionResult(
-            true,
-            "Dismissed the $label notification.",
-            DismissedResultData(key = key, packageName = target.packageName, app = label),
-        )
-    }
-
-    private val listenerNotConnectedMessage =
-        "Notification access is enabled, but the listener is not connected yet. Open Jude once, then try again."
-
-    private fun safeNotificationText(value: CharSequence?, limit: Int): String {
-        if (value == null) return ""
-        var text = value.toString().replace(Regex("\\s+"), " ").trim()
-        // Messaging and bank codes are one-time secrets; keep the notification useful but not the code.
-        if (otpHint.containsMatchIn(text)) text = otpCode.replace(text, "••••")
-        return if (text.length <= limit) text else text.take(limit - 1).trimEnd() + "…"
-    }
-
     private fun searchContacts(args: SearchContactsArgsData): ActionResult {
         val query = args.query.trim()
         if (query.isEmpty() || query.length > 80) {
@@ -506,101 +419,6 @@ class DeviceActions(context: Context) {
         val digits = ContactLookup.normalizedNumber(raw)
         return if (raw.trim().startsWith("+")) "+$digits" else digits
     }
-
-    // -------------------------------------------------------- SMS, mail, maps
-
-    /**
-     * Reads recent texts. With SMS access this is the real inbox (newest first); otherwise it falls
-     * back to what the notification listener captured, so older history is invisible until access
-     * is granted. OTP codes are kept: reading a one-time message is an explicit use case.
-     */
-    private fun readSms(args: ReadSmsArgsData): ActionResult {
-        val contact = args.contact.trim()
-        val query = args.query.trim()
-        val limit = args.limit ?: 10
-        if (contact.length > SmsInbox.MAX_FROM_CHARS) {
-            return ActionResult(false, "SMS contact filter can be at most ${SmsInbox.MAX_FROM_CHARS} characters.")
-        }
-        if (query.length > 100) {
-            return ActionResult(false, "SMS search can be at most 100 characters.")
-        }
-        if (limit !in 1..30) {
-            return ActionResult(false, "SMS limit must be between 1 and 30.")
-        }
-        val inboxAccess = SmsInboxReader.hasAccess(context)
-        if (!inboxAccess && CapabilityState.notificationAccess(context)) {
-            // Refresh from the notifications on screen: the fallback only knows what they carry.
-            JudeNotificationListener.seedSmsNow()
-        }
-        val all = if (inboxAccess) SmsInboxReader.recent(context) else SmsMessageStore.all(context)
-        val source = if (inboxAccess) "inbox" else "notifications"
-        val conversations = SmsInbox.conversations(all).map { conversation ->
-            SmsConversationData(
-                from = conversation.from,
-                lastAt = conversation.lastAt,
-                time = smsTime(conversation.lastAt),
-                count = conversation.count,
-            )
-        }
-        var payload = SmsResultData(
-            messages = emptyList(),
-            conversations = conversations,
-            matched = 0,
-            total = 0,
-            source = source,
-            note = if (inboxAccess) {
-                null
-            } else {
-                "SMS inbox access is not granted. This only includes texts captured from " +
-                    "notifications while notification access was on; older inbox history is " +
-                    "invisible. Grant READ_SMS with Shizuku or adb to read the inbox."
-            },
-        )
-        if (all.isEmpty()) {
-            val summary = if (inboxAccess) {
-                "The SMS inbox has no readable texts."
-            } else {
-                "SMS inbox access is not granted, and no texts have been captured from " +
-                    "notifications. Jude cannot read inbox history without SMS access."
-            }
-            return ActionResult(true, summary, payload)
-        }
-        val matched = SmsInbox.filter(all, contact, query)
-        val messages = matched.take(limit).map { message ->
-            SmsMessageData(
-                from = message.from,
-                text = message.text,
-                at = message.at,
-                time = smsTime(message.at),
-            )
-        }
-        val label = if (inboxAccess) "inbox texts" else "captured texts"
-        val filtered = contact.isNotEmpty() || query.isNotEmpty()
-        val limitation = if (inboxAccess) "" else " SMS inbox access is not granted, so older texts are invisible."
-        val summary = when {
-            matched.isNotEmpty() && matched.size > messages.size ->
-                "Showing ${messages.size} of ${matched.size} " +
-                    (if (filtered) "matching " else "") +
-                    "${if (inboxAccess) "inbox" else "captured"} " +
-                    "text${if (matched.size == 1) "" else "s"}, newest first.$limitation"
-            matched.isNotEmpty() ->
-                "Found ${matched.size} ${if (filtered) "matching " else ""}" +
-                    "text${if (matched.size == 1) "" else "s"}, newest first.$limitation"
-            contact.isNotEmpty() && query.isNotEmpty() -> "No $label match that contact and keyword."
-            contact.isNotEmpty() -> "No $label from ${ActionCopy.clip(contact, 60)}."
-            else -> "No $label contain ${ActionCopy.clip(query, 60)}."
-        }
-        payload = payload.copy(
-            messages = messages,
-            matched = matched.size,
-            shown = messages.size,
-            total = all.size,
-        )
-        return ActionResult(true, summary, payload)
-    }
-
-    private fun smsTime(at: Long): String =
-        if (at <= 0L) "" else SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(at))
 
     private fun composeSms(args: ComposeSmsArgsData): ActionResult {
         val body = args.body.trim()
@@ -1081,7 +899,3 @@ class DeviceActions(context: Context) {
         private val mapModes = setOf("driving", "walking", "cycling", "transit")
     }
 }
-
-// One-time codes are never surfaced verbatim when the notification says it is a code.
-private val otpHint = Regex("(?i)\\b(otp|one[- ]time|verification|verify|code|kód|kódot|jelszó)\\b")
-private val otpCode = Regex("\\b\\d{4,8}\\b")
