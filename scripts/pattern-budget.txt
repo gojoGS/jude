@@ -3,8 +3,9 @@ theme_store_reads 6
 buildconfig_backend_reads 2
 non_test_bangbang 4
 deviceactions_catch 3
-dp_literals 95
-hardcoded_ui_assignments 26
+dp_literals 51
+dp_layout_literals 0
+hardcoded_ui_assignments 0
 store_sync_references 0
 tool_json_reads 0
 deviceactions_confirmation_literals 0

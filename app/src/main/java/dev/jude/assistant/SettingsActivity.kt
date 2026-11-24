@@ -147,15 +147,18 @@ class SettingsActivity : JudeActivity() {
         if (!CapabilityState.contactsGranted(this) || !CapabilityState.callGranted(this)) missing++
         val access = when (missing) {
             0 -> getString(R.string.settings_access_all)
-            1 -> getString(R.string.settings_access_one_missing)
-            else -> getString(R.string.settings_access_missing, missing)
+            else -> resources.getQuantityString(
+                R.plurals.settings_access_missing_items,
+                missing,
+                missing,
+            )
         }
         val enabled = PhoneAction.entries.count { ActionSettings.isToolEnabled(this, it.id) }
-        val tools = if (enabled == 1) {
-            getString(R.string.settings_tools_one)
-        } else {
-            getString(R.string.settings_tools_many, enabled)
-        }
+        val tools = resources.getQuantityString(
+            R.plurals.settings_tools_enabled,
+            enabled,
+            enabled,
+        )
         return getString(R.string.settings_action_summary, access, tools)
     }
 
