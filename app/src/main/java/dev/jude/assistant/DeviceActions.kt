@@ -39,7 +39,7 @@ class DeviceActions(context: Context) {
 
     private val context = context.applicationContext
     private val reminders = ReminderActions(this.context)
-    private val reminderStore = ReminderStore(this.context)
+    private val system = SystemActions(this.context)
 
     private data class AppEntry(val label: String, val packageName: String, val activityName: String)
 
@@ -59,11 +59,11 @@ class DeviceActions(context: Context) {
         return when (action) {
             PhoneAction.SET_TIMER -> reminders.setTimer(typed as? TimerArgsData ?: TimerArgsData())
             PhoneAction.SET_ALARM -> reminders.setAlarm(typed as? AlarmArgsData ?: AlarmArgsData())
-            PhoneAction.CONTROL_TORCH -> controlTorch(typed as? TorchArgsData ?: TorchArgsData())
-            PhoneAction.SET_VOLUME -> setVolume(typed as? VolumeArgsData ?: VolumeArgsData())
+            PhoneAction.CONTROL_TORCH -> system.controlTorch(typed as? TorchArgsData ?: TorchArgsData())
+            PhoneAction.SET_VOLUME -> system.setVolume(typed as? VolumeArgsData ?: VolumeArgsData())
             PhoneAction.OPEN_APP -> openApp(typed as? OpenAppArgsData ?: OpenAppArgsData())
             PhoneAction.OPEN_URL -> openUrl(typed as? OpenUrlArgsData ?: OpenUrlArgsData())
-            PhoneAction.DEVICE_STATUS -> deviceStatus()
+            PhoneAction.DEVICE_STATUS -> system.deviceStatus()
             PhoneAction.LIST_REMINDERS -> reminders.listReminders()
             PhoneAction.CANCEL_REMINDER ->
                 reminders.cancelReminder(typed as? CancelReminderArgsData ?: CancelReminderArgsData())
@@ -75,7 +75,7 @@ class DeviceActions(context: Context) {
             PhoneAction.MEDIA_STATUS -> mediaStatus()
             PhoneAction.MEDIA_CONTROL ->
                 mediaControl(typed as? MediaControlArgsData ?: MediaControlArgsData())
-            PhoneAction.SET_DND -> setDnd(typed as? SetDndArgsData ?: SetDndArgsData())
+            PhoneAction.SET_DND -> system.setDnd(typed as? SetDndArgsData ?: SetDndArgsData())
             PhoneAction.SEARCH_CONTACTS ->
                 searchContacts(typed as? SearchContactsArgsData ?: SearchContactsArgsData())
             PhoneAction.CALL_CONTACT -> callContact(typed as? CallContactArgsData ?: CallContactArgsData())
@@ -217,63 +217,6 @@ class DeviceActions(context: Context) {
 
     private fun confirmationResult(allowed: Boolean, message: String): ActionResult =
         ActionResult(false, message, ConfirmationResultData(allowed = allowed))
-
-    private fun controlTorch(args: TorchArgsData): ActionResult {
-        val on = args.on
-        val manager = context.getSystemService(CameraManager::class.java)
-            ?: return ActionResult(false, "Camera service is not available.")
-        val cameraId = manager.cameraIdList.firstOrNull { id ->
-            manager.getCameraCharacteristics(id)
-                .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        } ?: return ActionResult(false, "This phone reports no flashlight.")
-
-        manager.setTorchMode(cameraId, on)
-        return ActionResult(
-            true,
-            if (on) "Flashlight on." else "Flashlight off.",
-            TorchResultData(on = on),
-        )
-    }
-
-    // ------------------------------------------------------------------ volume
-
-    private fun setVolume(args: VolumeArgsData): ActionResult {
-        val name = args.stream.lowercase(Locale.US)
-        val stream = when (name) {
-            "media" -> AudioManager.STREAM_MUSIC
-            "ring" -> AudioManager.STREAM_RING
-            "alarm" -> AudioManager.STREAM_ALARM
-            "notification" -> AudioManager.STREAM_NOTIFICATION
-            else -> return ActionResult(false, "Stream must be media, ring, alarm, or notification.")
-        }
-        val percent = args.percent
-        if (percent !in 0..100) return ActionResult(false, "Volume percent must be between 0 and 100.")
-
-        val audio = context.getSystemService(AudioManager::class.java)
-            ?: return ActionResult(false, "Audio service is not available.")
-        val max = audio.getStreamMaxVolume(stream)
-        val target = (max * percent / 100f).roundToInt()
-        audio.setStreamVolume(stream, target, 0)
-        val actual = audio.getStreamVolume(stream)
-        val actualPercent = if (max > 0) (actual * 100f / max).roundToInt() else 0
-        val verified = actual == target
-        return ActionResult(
-            true,
-            if (verified) {
-                "${name.replaceFirstChar { it.uppercase() }} volume set to $actualPercent percent."
-            } else {
-                "Asked for $percent percent, but $name volume is now $actualPercent percent."
-            },
-            VolumeResultData(
-                stream = name,
-                requestedPercent = percent,
-                actualPercent = actualPercent,
-                verified = verified,
-            ),
-        )
-    }
-
-    // ---------------------------------------------------------------- app / url
 
     private fun openApp(args: OpenAppArgsData): ActionResult {
         val query = args.name.trim()
@@ -564,60 +507,6 @@ class DeviceActions(context: Context) {
             stop = actions and PlaybackState.ACTION_STOP != 0L,
         )
     }
-
-    // --------------------------------------------------------------------- DND
-
-    private fun setDnd(args: SetDndArgsData): ActionResult {
-        val mode = args.mode.lowercase(Locale.US)
-        val filter = when (mode) {
-            "off" -> NotificationManager.INTERRUPTION_FILTER_ALL
-            "priority" -> NotificationManager.INTERRUPTION_FILTER_PRIORITY
-            "alarms" -> NotificationManager.INTERRUPTION_FILTER_ALARMS
-            "none" -> NotificationManager.INTERRUPTION_FILTER_NONE
-            else -> return ActionResult(false, "DND mode must be off, priority, alarms, or none.")
-        }
-        if (!CapabilityState.dndAccess(context)) {
-            return ActionResult(
-                false,
-                "Do Not Disturb access is not granted. Open Jude settings, Actions, Access, and grant DND access.",
-            )
-        }
-        val manager = CapabilityState.dndManager(context)
-            ?: return ActionResult(false, "Notification service is not available.")
-        if (manager.currentInterruptionFilter == filter) {
-            val current = dndMode(manager.currentInterruptionFilter)
-            return ActionResult(
-                true,
-                "Do Not Disturb is already ${describeDnd(current)}.",
-                DndResultData(requested = mode, actual = current, verified = true),
-            )
-        }
-        manager.setInterruptionFilter(filter)
-        val actual = dndMode(manager.currentInterruptionFilter)
-        return ActionResult(
-            true,
-            "Do Not Disturb is now ${describeDnd(actual)}.",
-            DndResultData(requested = mode, actual = actual, verified = actual == mode),
-        )
-    }
-
-    private fun dndMode(filter: Int): String = when (filter) {
-        NotificationManager.INTERRUPTION_FILTER_ALL -> "off"
-        NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "priority"
-        NotificationManager.INTERRUPTION_FILTER_ALARMS -> "alarms"
-        NotificationManager.INTERRUPTION_FILTER_NONE -> "none"
-        else -> "unknown"
-    }
-
-    private fun describeDnd(mode: String): String = when (mode) {
-        "off" -> "off"
-        "priority" -> "priority only"
-        "alarms" -> "alarms only"
-        "none" -> "total silence"
-        else -> mode
-    }
-
-    // ---------------------------------------------------------------- contacts
 
     private fun searchContacts(args: SearchContactsArgsData): ActionResult {
         val query = args.query.trim()
@@ -1303,118 +1192,6 @@ class DeviceActions(context: Context) {
         uri = hit.uri,
         id = hit.id,
     )
-
-    // ------------------------------------------------------------------ status
-
-    private fun deviceStatus(): ActionResult {
-        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-        val timezone = TimeZone.getDefault().id
-
-        var batteryPercent: Int? = null
-        var chargingNow: Boolean? = null
-        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        if (battery != null) {
-            val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-            val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-            batteryPercent = if (level >= 0 && scale > 0) (level * 100f / scale).roundToInt() else -1
-            val status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-            chargingNow = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                status == BatteryManager.BATTERY_STATUS_FULL
-        }
-
-        val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        val network = connectivity?.let { manager ->
-            val caps = manager.getNetworkCapabilities(manager.activeNetwork)
-            val transport = when {
-                caps == null -> "offline"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
-                else -> "other"
-            }
-            NetworkData(
-                transport = transport,
-                validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ?: false,
-            )
-        }
-
-        var volumes: VolumeLevelsData? = null
-        var ringerMode: String? = null
-        val audio = context.getSystemService(AudioManager::class.java)
-        if (audio != null) {
-            val levels = listOf(
-                "media" to AudioManager.STREAM_MUSIC,
-                "ring" to AudioManager.STREAM_RING,
-                "alarm" to AudioManager.STREAM_ALARM,
-                "notification" to AudioManager.STREAM_NOTIFICATION,
-            ).associate { (name, stream) ->
-                val max = audio.getStreamMaxVolume(stream)
-                val current = audio.getStreamVolume(stream)
-                name to if (max > 0) (current * 100f / max).roundToInt() else 0
-            }
-            volumes = VolumeLevelsData(
-                media = levels.getValue("media"),
-                ring = levels.getValue("ring"),
-                alarm = levels.getValue("alarm"),
-                notification = levels.getValue("notification"),
-            )
-            ringerMode = when (audio.ringerMode) {
-                AudioManager.RINGER_MODE_SILENT -> "silent"
-                AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
-                else -> "normal"
-            }
-        }
-
-        val notifications = context.getSystemService(NotificationManager::class.java)
-        var dndAccess: Boolean? = null
-        var dnd: String? = null
-        if (notifications != null) {
-            val access = notifications.isNotificationPolicyAccessGranted
-            dndAccess = access
-            if (access) {
-                dnd = dndMode(notifications.currentInterruptionFilter)
-            }
-        }
-
-        val power = context.getSystemService(PowerManager::class.java)
-        val data = DeviceStatusResultData(
-            time = time,
-            timezone = timezone,
-            batteryPercent = batteryPercent,
-            charging = chargingNow,
-            network = network,
-            volumes = volumes,
-            ringerMode = ringerMode,
-            dndAccess = dndAccess,
-            dnd = dnd,
-            notificationAccess = CapabilityState.notificationAccess(context),
-            contactsAccess = CapabilityState.contactsGranted(context),
-            callAccess = CapabilityState.callGranted(context),
-            screenOn = power?.isInteractive ?: true,
-            device = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
-            androidVersion = Build.VERSION.RELEASE,
-            sdkInt = Build.VERSION.SDK_INT,
-            appVersion = BuildConfig.VERSION_NAME,
-            appVersionCode = BuildConfig.VERSION_CODE,
-            locale = Locale.getDefault().toLanguageTag(),
-            actionsEnabled = ActionSettings.actionsEnabled(context),
-            backgroundBridge = ActionSettings.backgroundEnabled(context),
-            reminders = reminderStore.all().size,
-        )
-
-        val batteryText = batteryPercent
-            ?.let { if (it >= 0) "$it% battery" else "battery unknown" }
-            ?: "battery unknown"
-        val charging = if (chargingNow == true) " (charging)" else ""
-        val transport = network?.transport ?: "offline"
-        val media = volumes?.media ?: -1
-        return ActionResult(
-            true,
-            "It is $time, $batteryText$charging, $transport, media volume $media%.",
-            data,
-        )
-    }
 
     companion object {
         private const val SPOTIFY_PACKAGE = "com.spotify.music"
