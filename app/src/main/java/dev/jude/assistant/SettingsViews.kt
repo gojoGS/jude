@@ -33,8 +33,8 @@ class SettingsViews(
             val bars = insets.getInsets(
                 WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
             )
-            header.updatePadding(top = bars.top + dp(10))
-            content.updatePadding(bottom = bars.bottom + dp(32))
+            header.updatePadding(top = bars.top + activity.dp(10))
+            content.updatePadding(bottom = bars.bottom + activity.dp(32))
             insets
         }
         root.requestApplyInsets()
@@ -50,7 +50,7 @@ class SettingsViews(
                 textSize = 10f
                 letterSpacing = 0.16f
                 typeface = type.ui
-                setPadding(0, dp(24), 0, dp(6))
+                setPadding(0, activity.dp(24), 0, activity.dp(6))
             },
         )
     }
@@ -66,7 +66,7 @@ class SettingsViews(
         this.text = text
         setTextColor(palette.textSecondary)
         textSize = 12f
-        setPadding(0, dp(2), dp(12), 0)
+        setPadding(0, activity.dp(2), activity.dp(12), 0)
         typeface = type.body
     }
 
@@ -76,8 +76,8 @@ class SettingsViews(
             this.text = text
             setTextColor(palette.textSecondary)
             textSize = 12f
-            setPadding(0, dp(6), 0, 0)
-            setLineSpacing(dp(3).toFloat(), 1.15f)
+            setPadding(0, activity.dp(6), 0, 0)
+            setLineSpacing(activity.dp(3).toFloat(), 1.15f)
             typeface = type.body
         }
         content.addView(view)
@@ -93,7 +93,7 @@ class SettingsViews(
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10), 0, dp(10))
+            setPadding(0, activity.dp(10), 0, activity.dp(10))
         }
         val texts = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -122,7 +122,7 @@ class SettingsViews(
     fun buttonRow(title: String, subtitle: String, onClick: () -> Unit) {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(12), 0, dp(12))
+            setPadding(0, activity.dp(12), 0, activity.dp(12))
             isClickable = true
             isFocusable = true
         }
@@ -145,13 +145,11 @@ class SettingsViews(
     fun infoRow(title: String, subtitle: String) {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(12), 0, dp(12))
+            setPadding(0, activity.dp(12), 0, activity.dp(12))
         }
         row.addView(titleView(title))
         row.addView(subtitleView(subtitle))
         content.addView(row)
     }
-
-    fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
 }
 

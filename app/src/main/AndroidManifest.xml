@@ -55,12 +55,6 @@
             android:exported="false"
             android:launchMode="singleTask" />
 
-        <!-- Phase 0 diagnostics; no longer the launcher. -->
-        <activity
-            android:name=".MainActivity"
-            android:exported="false"
-            android:launchMode="singleTask" />
-
         <activity
             android:name=".SettingsActivity"
             android:exported="false"
@@ -193,12 +187,6 @@
                 <action android:name="android.speech.RecognitionService" />
             </intent-filter>
         </service>
-
-        <!-- Spike: continuous / background microphone feasibility -->
-        <service
-            android:name=".MicProbeService"
-            android:exported="false"
-            android:foregroundServiceType="microphone" />
     </application>
 
 </manifest>

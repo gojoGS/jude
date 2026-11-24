@@ -147,6 +147,4 @@ class ThemeActivity : JudeActivity() {
 
         content.addView(card)
     }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

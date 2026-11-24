@@ -92,10 +92,6 @@ class SettingsActivity : JudeActivity() {
                     .putExtra(ConversationActivity.EXTRA_DEV_TESTS, true),
             )
         }
-        views.buttonRow(
-            "Phase 0 diagnostics",
-            "Connection, microphone, and audio diagnostics",
-        ) { open(MainActivity::class.java) }
 
         views.section("ABOUT")
         views.infoRow("Version", "Jude ${BuildConfig.VERSION_NAME}")
@@ -147,7 +143,7 @@ class SettingsActivity : JudeActivity() {
             1 -> "1 access item missing"
             else -> "$missing access items missing"
         }
-        val enabled = ActionSettings.TOOLS.keys.count { ActionSettings.isToolEnabled(this, it) }
+        val enabled = PhoneAction.entries.count { ActionSettings.isToolEnabled(this, it.id) }
         val tools = if (enabled == 1) "1 tool enabled" else "$enabled tools enabled"
         return "$access - $tools"
     }

@@ -4,9 +4,6 @@ import android.content.Context
 import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** One persisted action-history record. Only what the history screen shows is stored. */
 data class ActionLogEntry(
@@ -17,35 +14,21 @@ data class ActionLogEntry(
 )
 
 /**
- * In-memory + logcat event log so spike results are observable both on screen
- * and via `adb logcat -s JUDE`. Action results are also kept in shared preferences
+ * Logcat event log for `adb logcat -s JUDE`. Action results are also kept in shared preferences
  * (last [MAX_ACTIONS]) for the Action history screen.
  */
 object EventLog {
     private const val TAG = "JUDE"
-    private const val MAX_LINES = 300
 
     private const val PREFS = "jude_event_log"
     private const val KEY_ACTIONS = "action_history"
     private const val MAX_ACTIONS = 50
 
-    private val lines = ArrayDeque<String>()
-    private val fmt = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
-
-    @Volatile
-    var onChange: ((String) -> Unit)? = null
+    private val lock = Any()
 
     fun add(message: String) {
-        val line = "${fmt.format(Date())} $message"
         Log.i(TAG, message)
-        synchronized(lines) {
-            lines.addLast(line)
-            while (lines.size > MAX_LINES) lines.removeFirst()
-        }
-        onChange?.invoke(line)
     }
-
-    fun snapshot(): List<String> = synchronized(lines) { lines.toList() }
 
     /** Record an executed phone action: logcat keeps the detail, history keeps the essentials. */
     fun addAction(context: Context, tool: String, ok: Boolean, message: String) {
@@ -56,7 +39,7 @@ object EventLog {
             ok = ok,
             summary = ActionCopy.clip(message, 180),
         )
-        synchronized(lines) {
+        synchronized(lock) {
             val entries = readActions(context).toMutableList()
             entries.add(0, entry)
             while (entries.size > MAX_ACTIONS) entries.removeAt(entries.lastIndex)
@@ -65,10 +48,10 @@ object EventLog {
     }
 
     fun actionHistory(context: Context): List<ActionLogEntry> =
-        synchronized(lines) { readActions(context) }
+        synchronized(lock) { readActions(context) }
 
     fun clearActions(context: Context) {
-        synchronized(lines) { writeActions(context, emptyList()) }
+        synchronized(lock) { writeActions(context, emptyList()) }
     }
 
     private fun prefs(context: Context) =
