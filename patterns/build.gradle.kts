@@ -6,19 +6,12 @@ kotlin {
     jvmToolchain(21)
 }
 
-dependencies {
-    implementation("io.github.gojogs.patterns:core")
-    implementation("io.github.gojogs.patterns:psi")
-}
-
 /**
- * Runs the AST pattern gates over the app source. The shell gates in `scripts/check-patterns.sh`
- * stay authoritative until every pattern here reports the same findings.
+ * Gate definitions only. The analyzer itself arrives through the `io.github.gojogs.patterns`
+ * plugin applied in :app, which resolves the CLI from Maven Local; this module is consumed as a
+ * provider artifact, so its patterns are discovered with ServiceLoader.
  */
-tasks.register<JavaExec>("checkPatterns") {
-    group = "verification"
-    description = "Runs the AST pattern gates over app/src/main/java."
-    classpath = sourceSets.main.get().runtimeClasspath
-    mainClass.set("dev.jude.patterns.PatternsKt")
-    args(rootDir.resolve("app/src/main/java").absolutePath)
+dependencies {
+    implementation("io.github.gojogs.patterns:core:0.3.0-SNAPSHOT")
+    implementation("io.github.gojogs.patterns:semantic:0.3.0-SNAPSHOT")
 }
