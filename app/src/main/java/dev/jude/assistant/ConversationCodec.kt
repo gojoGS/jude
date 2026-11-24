@@ -15,6 +15,7 @@ internal object ConversationCodec {
 
     const val INITIAL_TITLE = "New conversation"
     const val MAX_CONVERSATIONS = 50
+    /** Mirrors `dev.jude.contracts.SnapshotLimits`; pinned by `ContractLinkTest`. */
     const val MAX_MESSAGES = 200
     const val MAX_TITLE_CHARS = 52
 
