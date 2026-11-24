@@ -3,6 +3,7 @@ package dev.jude.assistant
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -30,7 +31,16 @@ class ThemePreviewView @JvmOverloads constructor(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val rect = RectF()
+    private val clipRect = RectF()
+    private val shaderMatrix = Matrix()
     private var glow: Shader? = null
+
+    /**
+     * The orb's body gradient is theme-dependent, not size-dependent, so it is built on first
+     * draw and rebuilt only when [setTheme] swaps the palette. It is positioned by scaling the
+     * unit-radius canonical gradient to the preview radius and translating it to the orb centre.
+     */
+    private var orbShader: RadialGradient? = null
 
     fun setTheme(theme: JudeTheme) {
         candidate = theme
@@ -38,6 +48,7 @@ class ThemePreviewView @JvmOverloads constructor(
         palette = JudePalette(themed)
         titleTypeface = JudeType(themed).display
         glow = null
+        orbShader = null
         invalidate()
     }
 
@@ -58,8 +69,9 @@ class ThemePreviewView @JvmOverloads constructor(
         val w = width.toFloat()
         val h = height.toFloat()
         val corner = context.dp(13f)
+        clipRect.set(0f, 0f, w, h)
         path.reset()
-        path.addRoundRect(RectF(0f, 0f, w, h), corner, corner, Path.Direction.CW)
+        path.addRoundRect(clipRect, corner, corner, Path.Direction.CW)
         canvas.save()
         canvas.clipPath(path)
 
@@ -170,6 +182,29 @@ class ThemePreviewView @JvmOverloads constructor(
         paint.style = Paint.Style.FILL
     }
 
+    /**
+     * Built once per theme and positioned per draw. The palette only changes through [setTheme],
+     * so this is the one gradient that is rebuilt instead of moved; the other preview gradients
+     * (the backdrop glow) are built in [onSizeChanged].
+     */
+    private fun orbGradient(): RadialGradient {
+        var shader = orbShader
+        if (shader == null) {
+            // Unit-radius canonical form of the old per-draw gradient at
+            // (cx - r * 0.25, cy - r * 0.3, r).
+            shader = RadialGradient(
+                -0.25f,
+                -0.3f,
+                1f,
+                intArrayOf(palette.orbCoreA, palette.orbCoreB),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+            orbShader = shader
+        }
+        return shader
+    }
+
     private fun drawOrb(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         paint.reset()
         paint.isAntiAlias = true
@@ -221,14 +256,11 @@ class ThemePreviewView @JvmOverloads constructor(
                 }
             }
             else -> {
-                paint.shader = RadialGradient(
-                    cx - r * 0.25f,
-                    cy - r * 0.3f,
-                    r,
-                    intArrayOf(palette.orbCoreA, palette.orbCoreB),
-                    null,
-                    Shader.TileMode.CLAMP,
-                )
+                val shader = orbGradient()
+                shaderMatrix.setScale(r, r)
+                shaderMatrix.postTranslate(cx, cy)
+                shader.setLocalMatrix(shaderMatrix)
+                paint.shader = shader
                 canvas.drawCircle(cx, cy, r, paint)
                 paint.shader = null
                 paint.style = Paint.Style.STROKE
