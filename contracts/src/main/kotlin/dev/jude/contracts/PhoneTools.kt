@@ -383,35 +383,35 @@ object PhoneTools {
             inputSchema = Schemas.obj(
                 properties = mapOf(
                     "title" to Schemas.str(
-                        minLength = 1,
-                        maxLength = 80,
+                        minLength = ConfirmLimits.TITLE_MIN,
+                        maxLength = ConfirmLimits.TITLE_MAX,
                         description = "Short action title, e.g. \"Send the invoice email\".",
                     ),
                     "message" to Schemas.str(
-                        maxLength = 300,
+                        maxLength = ConfirmLimits.MESSAGE_MAX,
                         description =
                             "Optional one-sentence summary of what will happen. Use fields for the critical " +
                                 "facts instead of packing them into this sentence.",
                     ),
                     "kind" to Schemas.str(
-                        maxLength = 24,
+                        maxLength = ConfirmLimits.KIND_MAX,
                         description = "Optional category shown above the title, e.g. \"Email\", \"Calendar\", \"Document\".",
                     ),
                     "fields" to Schemas.strArray(
                         description =
                             "Labelled facts rendered as form rows. Use one row per critical fact: recipient, " +
                                 "subject, event title, start time, document title, amount.",
-                        maxItems = 8,
+                        maxItems = ConfirmLimits.FIELDS_MAX,
                         items = Schemas.obj(
                             properties = mapOf(
                                 "label" to Schemas.str(
-                                    minLength = 1,
-                                    maxLength = 24,
+                                    minLength = ConfirmLimits.FIELD_LABEL_MIN,
+                                    maxLength = ConfirmLimits.FIELD_LABEL_MAX,
                                     description = "Row label, e.g. \"To\", \"Subject\", \"Start\".",
                                 ),
                                 "value" to Schemas.str(
-                                    minLength = 1,
-                                    maxLength = 160,
+                                    minLength = ConfirmLimits.FIELD_VALUE_MIN,
+                                    maxLength = ConfirmLimits.FIELD_VALUE_MAX,
                                     description = "Row value exactly as the user should see it.",
                                 ),
                             ),
@@ -419,11 +419,11 @@ object PhoneTools {
                         ),
                     ),
                     "note" to Schemas.str(
-                        maxLength = 200,
+                        maxLength = ConfirmLimits.NOTE_MAX,
                         description = "Optional caution shown in small print, e.g. \"This cannot be undone.\"",
                     ),
                     "allowLabel" to Schemas.str(
-                        maxLength = 24,
+                        maxLength = ConfirmLimits.ALLOW_LABEL_MAX,
                         description = "Optional button verb, e.g. \"Send\", \"Create\", \"Delete\". Defaults to \"Allow\".",
                     ),
                 ),

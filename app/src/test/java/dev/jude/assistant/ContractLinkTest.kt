@@ -1,6 +1,8 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.ConfirmLimits
 import dev.jude.contracts.PhoneTools
+import dev.jude.contracts.SnapshotLimits
 import dev.jude.contracts.ToolWire
 import dev.jude.contracts.WireEvents
 import org.json.JSONObject
@@ -58,5 +60,26 @@ class ContractLinkTest {
         for (action in PhoneAction.entries.filter { it.id !in noData }) {
             assertNotNull(action.id, ToolWire.resultSerializer(action.id))
         }
+    }
+
+    @Test
+    fun `transcript limits mirror the shared snapshot constants`() {
+        assertEquals(SnapshotLimits.MAX_MESSAGES, ConversationCodec.MAX_MESSAGES)
+        assertEquals(SnapshotLimits.PHONE_TITLE_CHARS, ConversationCodec.MAX_TITLE_CHARS)
+    }
+
+    @Test
+    fun `action limits mirror the shared confirmation constants`() {
+        assertEquals(ConfirmLimits.TITLE_MIN, ActionLimits.TITLE_MIN)
+        assertEquals(ConfirmLimits.TITLE_MAX, ActionLimits.TITLE_MAX)
+        assertEquals(ConfirmLimits.KIND_MAX, ActionLimits.KIND_MAX)
+        assertEquals(ConfirmLimits.MESSAGE_MAX, ActionLimits.MESSAGE_MAX)
+        assertEquals(ConfirmLimits.NOTE_MAX, ActionLimits.NOTE_MAX)
+        assertEquals(ConfirmLimits.ALLOW_LABEL_MAX, ActionLimits.ALLOW_LABEL_MAX)
+        assertEquals(ConfirmLimits.FIELDS_MAX, ActionLimits.FIELDS_MAX)
+        assertEquals(ConfirmLimits.FIELD_LABEL_MIN, ActionLimits.FIELD_LABEL_MIN)
+        assertEquals(ConfirmLimits.FIELD_LABEL_MAX, ActionLimits.FIELD_LABEL_MAX)
+        assertEquals(ConfirmLimits.FIELD_VALUE_MIN, ActionLimits.FIELD_VALUE_MIN)
+        assertEquals(ConfirmLimits.FIELD_VALUE_MAX, ActionLimits.FIELD_VALUE_MAX)
     }
 }
