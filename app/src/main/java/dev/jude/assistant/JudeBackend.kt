@@ -23,6 +23,23 @@ data class ChatAttachment(
 )
 
 /**
+ * SSE `type` values, mirrored from contracts' WireEvents. SseEventTest pins them together, so the
+ * app stays free of the serialization runtime.
+ */
+internal object SseEvent {
+    const val START = "start"
+    const val DELTA = "delta"
+    const val TOOL = "tool"
+    const val DONE = "done"
+    const val FAILED = "error"
+    const val CANCELLED = "cancelled"
+    const val RUNNING = "running"
+    const val FINISHED = "finished"
+
+    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED)
+}
+
+/**
  * Thin client for the Jude JVM backend (`backend/`).
  *
  * `/chat` streams Server-Sent Events: `start`, then `delta` text fragments, then one terminal
@@ -273,31 +290,31 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
                 if (raw.isEmpty()) continue
                 val json = runCatching { JSONObject(raw) }.getOrNull() ?: continue
                 when (json.optString("type")) {
-                    "start" -> listener.onStart()
-                    "delta" -> {
+                    SseEvent.START -> listener.onStart()
+                    SseEvent.DELTA -> {
                         val delta = json.optString("text")
                         if (delta.isNotEmpty()) {
                             full.append(delta)
                             listener.onDelta(delta)
                         }
                     }
-                    "tool" -> {
+                    SseEvent.TOOL -> {
                         val name = json.optString("name")
                         if (name.isNotEmpty()) {
-                            listener.onTool(name, json.optString("phase") != "finished")
+                            listener.onTool(name, json.optString("phase") != SseEvent.FINISHED)
                         }
                     }
-                    "done" -> {
+                    SseEvent.DONE -> {
                         sawTerminal = true
                         listener.onDone(json.optString("text").ifEmpty { full.toString() })
                         return
                     }
-                    "cancelled" -> {
+                    SseEvent.CANCELLED -> {
                         sawTerminal = true
                         listener.onCancelled(json.optString("text").ifEmpty { full.toString() })
                         return
                     }
-                    "error" -> {
+                    SseEvent.FAILED -> {
                         sawTerminal = true
                         listener.onError(json.optString("message").ifEmpty { "backend error" })
                         return
