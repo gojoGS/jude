@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -54,19 +55,22 @@ class IntegrationsActivity : JudeActivity() {
             views.paragraph(spotifySetupText())
         }
 
+        views.section("BACKEND")
+        val connection = BackendConfig(this).connection
+        views.buttonRow("Backend connection", backendSummary(connection)) {
+            startActivity(Intent(this, BackendSettingsActivity::class.java))
+        }
+        views.paragraph("Chat, voice keys, transcript sync, and Workspace reads use this endpoint.")
+
         views.section("GOOGLE WORKSPACE")
         views.infoRow(
             "Workspace reads",
             "Handled by the Jude backend on your laptop through your workspace MCP.",
         )
         views.paragraph("Calendar, Gmail, Contacts, Drive, and Docs are covered.")
-        views.paragraph(
-            if (backendConfigured()) {
-                "Backend configured in this build."
-            } else {
-                "Backend not configured in this build."
-            },
-        )
+        if (!connection.isConfigured) {
+            views.paragraph("Set the backend connection above to use these tools.")
+        }
         views.paragraph("Writes (send mail, manage events, create docs) always ask first.")
     }
 
@@ -128,7 +132,13 @@ class IntegrationsActivity : JudeActivity() {
         buildContent()
     }
 
-    private fun backendConfigured(): Boolean =
-        BuildConfig.BACKEND_URL.isNotBlank() && BuildConfig.BACKEND_TOKEN.isNotBlank()
+    private fun backendSummary(connection: BackendConnection): String = when {
+        connection.isConfigured && connection.source == BackendSource.SAVED ->
+            "SAVED · ${connection.url} · Token on this phone"
+        connection.isConfigured -> "DEFAULT · ${connection.url}"
+        connection.source == BackendSource.SAVED ->
+            "NOT CONFIGURED · Saved URL or token is blank. Tap to fix."
+        else -> "NOT CONFIGURED · Tap to add the URL and token."
+    }
 }
 
