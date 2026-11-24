@@ -12,7 +12,12 @@ import androidx.core.view.WindowCompat
  */
 open class JudeActivity : AppCompatActivity() {
 
-    private var appliedThemeId: String? = null
+    /**
+     * The theme this instance applied in [onCreate]. Screens read this instead of the store, so a
+     * row that reports the theme describes the resources actually installed in this activity.
+     */
+    protected var appliedTheme: JudeTheme = JudeTheme.defaultValue
+        private set
 
     protected val judePalette: JudePalette by lazy { JudePalette(this) }
     protected val judeType: JudeType by lazy { JudeType(this) }
@@ -20,7 +25,7 @@ open class JudeActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val theme = ThemeStore.current(this)
-        appliedThemeId = theme.id
+        appliedTheme = theme
         setTheme(theme.styleRes)
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -29,7 +34,7 @@ open class JudeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (ThemeStore.current(this).id != appliedThemeId) recreate()
+        if (ThemeStore.current(this).id != appliedTheme.id) recreate()
     }
 
     override fun setContentView(view: View?) {

@@ -26,17 +26,30 @@ data class ActionChip(
 )
 
 /**
- * Process-local action bus. The bridge service and the conversation screen share a process, so a
- * listener is enough; actions executed while the screen is away are still in [EventLog] history.
+ * Process-local action bus. The bridge service produces events and each visible screen registers
+ * itself, so events fan out through [ActionEventBus] instead of overwriting one slot. The object
+ * stays a singleton because there is exactly one bridge service and one conversation screen per
+ * process and the app has no DI container; [ActionEventBus] is the testable part.
+ *
+ * Actions executed while no screen is listening are still in [EventLog] history.
  */
-object ActionEvents {
+object ActionEvents : ActionEventSink {
     private val main = Handler(Looper.getMainLooper())
+    private val bus = ActionEventBus { failure ->
+        EventLog.add("Action listener failed: ${failure.javaClass.simpleName}: ${failure.message}")
+    }
 
-    @Volatile
-    var listener: ((ActionEvent) -> Unit)? = null
+    fun addListener(listener: (ActionEvent) -> Unit) {
+        bus.add(listener)
+    }
 
-    fun emit(event: ActionEvent) {
-        main.post { listener?.invoke(event) }
+    fun removeListener(listener: (ActionEvent) -> Unit) {
+        bus.remove(listener)
+    }
+
+    /** Posts to the main thread: every registered listener runs there, in emission order. */
+    override fun emit(event: ActionEvent) {
+        main.post { bus.dispatch(event) }
     }
 }
 
