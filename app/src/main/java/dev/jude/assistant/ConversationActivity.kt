@@ -601,11 +601,13 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                     updatePartial("")
                     val attachment = pendingAttachment
                     addMessage(fromUser = true, text = text, attachment = attachment?.toMeta())
-                    ConversationStore.appendUser(
-                        this@ConversationActivity,
-                        activeConversationId,
-                        text,
-                        attachment?.toMeta(),
+                    pushConversation(
+                        ConversationStore.appendUser(
+                            this@ConversationActivity,
+                            activeConversationId,
+                            text,
+                            attachment?.toMeta(),
+                        ),
                     )
                     clearAttachment()
                     respond(text, language, attachment)
@@ -1068,7 +1070,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         }
         binding.input.text?.clear()
         addMessage(fromUser = true, text = text, attachment = attachment?.toMeta())
-        ConversationStore.appendUser(this, activeConversationId, text, attachment?.toMeta())
+        pushConversation(
+            ConversationStore.appendUser(this, activeConversationId, text, attachment?.toMeta()),
+        )
         clearAttachment()
         respond(text, typedLanguage(), attachment)
     }
@@ -1234,7 +1238,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
                 result.onSuccess { id ->
                     val stored = attachment.copy(id = id)
-                    ConversationStore.setAttachmentId(this, replyConversationId, id)
+                    pushConversation(
+                        ConversationStore.setAttachmentId(this, replyConversationId, id),
+                    )
                     updateUploadedAttachment(stored, replyConversationId)
                     respondNow(userText, language, stored)
                 }.onFailure { e ->
@@ -1329,7 +1335,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             updateMessage(streamingMessageId!!, replyText.toString())
         }
         // One write per turn: streaming deltas only touch the UI.
-        ConversationStore.upsertAssistant(this, replyConversationId, replyText.toString())
+        pushConversation(
+            ConversationStore.upsertAssistant(this, replyConversationId, replyText.toString()),
+        )
         if (!speechActive && speechQueue.isEmpty() && state != AssistantState.LISTENING) {
             setState(AssistantState.IDLE)
         }
@@ -1355,6 +1363,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         }
         // A fresh id gets its own backend session on its first prompt; the old one is kept intact.
         val conversation = ConversationStore.create(this)
+        pushConversation(conversation)
         activeConversationId = conversation.id
         replyConversationId = conversation.id
         replyText.setLength(0)
@@ -1548,13 +1557,23 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         return message.id
     }
 
+    /**
+     * Storage and sync are separate phases: the store returns the changed transcript and this
+     * screen decides to push it. Null means the mutation was a no-op.
+     */
+    private fun pushConversation(conversation: Conversation?) {
+        conversation?.let { ConversationSync.push(this, it) }
+    }
+
     /** Shown inline as soon as the phone executes an action, before the reply is spoken. */
     private fun onActionEvent(event: ActionEvent) {
         val chip = ActionCopy.chip(event) ?: return
         addMessage(fromUser = false, text = "", chip = chip)
         // Persist the badge with the transcript so it survives a restart, like text turns do.
         val target = if (awaitingReply) replyConversationId else activeConversationId
-        ConversationStore.appendChip(this, target, chip.text, chip.ok, chip.detail)
+        pushConversation(
+            ConversationStore.appendChip(this, target, chip.text, chip.ok, chip.detail),
+        )
     }
 
     private fun updateMessage(id: Long, text: String) {

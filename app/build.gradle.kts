@@ -71,6 +71,8 @@ dependencies {
     implementation("dev.rikka.shizuku:provider:13.1.5")
 
     testImplementation("junit:junit:4.13.2")
+    // Real org.json for JVM tests; the Android stub throws on every method.
+    testImplementation("org.json:json:20240303")
     // Test-only: pins the app's action catalog and SSE names to the shared contract.
     testImplementation(project(":contracts"))
 }
