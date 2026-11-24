@@ -18,3 +18,6 @@ data class Message(
     /** Attachment sent with this turn; only its metadata survives sending. */
     val attachment: AttachmentMeta? = null,
 )
+
+/** Display metadata for a queued attachment; the bytes stay in the request. */
+internal fun ChatAttachment.toMeta(): AttachmentMeta = AttachmentMeta(name, mime, size, id)

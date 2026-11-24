@@ -1,27 +1,31 @@
 package dev.jude.assistant
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
- * Owns the pending attachment: the picker, the worker-thread read with its size limit, and the
- * cached copy opened through FileProvider.
+ * Owns the pending attachment: the worker-thread read with its size limit and the cached copy
+ * viewer. The picker itself stays on the screen, because an activity result launcher must be
+ * registered by the activity; [choose] takes the launch action and only owns the failure copy.
  *
  * Bytes are Base64 encoded once and kept in memory only, so the phone never persists a copy and
- * the backend can build a `data:` URL. [pending] changes only through [choose]/[clear], and the
- * screen is told to redraw through [Callbacks].
+ * the backend can build a `data:` URL. [pending] changes only through [load]/[clear]/[restore], and
+ * the screen is told to redraw through [Callbacks]. This object is retained across configuration
+ * changes, so the bytes survive a rotation that used to drop them.
  */
 internal class AttachmentFlow(
-    private val activity: AppCompatActivity,
+    private val context: Context,
     private val backend: () -> JudeBackend,
     private val callbacks: Callbacks,
 ) {
@@ -38,13 +42,12 @@ internal class AttachmentFlow(
     /** Attachment ids with a download in flight, so repeated taps do not fetch twice. */
     private val downloading = mutableSetOf<String>()
 
-    private val pick = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) load(uri)
-    }
+    private val handler = Handler(Looper.getMainLooper())
 
-    fun choose() {
+    /** Opens the system picker; the screen supplies the launcher, which only it can register. */
+    fun choose(launch: (Array<String>) -> Unit) {
         try {
-            pick.launch(arrayOf("image/*", "application/pdf", "text/*", "application/json"))
+            launch(MIME_TYPES)
         } catch (e: Exception) {
             callbacks.onError("No file picker available")
         }
@@ -56,14 +59,23 @@ internal class AttachmentFlow(
     }
 
     /**
+     * Restores the metadata saved across process death. The bytes were memory-only and are gone, so
+     * only an attachment the backend already stored (an id survives) is usable again.
+     */
+    fun restore(meta: AttachmentMeta?) {
+        pending = meta
+            ?.takeIf { !it.id.isNullOrBlank() }
+            ?.let { ChatAttachment(it.name, it.mime ?: "application/octet-stream", it.size, "", it.id) }
+    }
+
+    /**
      * Reads the chosen document on a worker thread. The bytes are Base64 encoded once and kept in
      * memory only, so the phone never persists a copy and the backend can build a `data:` URL.
      */
-    private fun load(uri: Uri) {
+    fun load(uri: Uri) {
         Thread {
             val result = runCatching { read(uri) }
-            activity.runOnUiThread {
-                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+            handler.post {
                 result.onSuccess { attachment ->
                     pending = attachment
                     callbacks.onPendingChanged()
@@ -76,7 +88,7 @@ internal class AttachmentFlow(
 
     private fun read(uri: Uri): ChatAttachment {
         var name = "attachment"
-        activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -85,8 +97,8 @@ internal class AttachmentFlow(
                     }
                 }
             }
-        val mime = activity.contentResolver.getType(uri) ?: "application/octet-stream"
-        val input = activity.contentResolver.openInputStream(uri)
+        val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+        val input = context.contentResolver.openInputStream(uri)
             ?: throw IllegalArgumentException("Could not open attachment")
         val bytes = input.use { stream ->
             val out = ByteArrayOutputStream()
@@ -116,10 +128,10 @@ internal class AttachmentFlow(
      * Opens the cached copy when one exists; otherwise downloads it once, then opens it. The bytes
      * are the only thing this screen ever writes to disk, under an id the backend already owns.
      */
-    fun open(attachment: AttachmentMeta) {
+    fun open(activity: Activity, attachment: AttachmentMeta) {
         val cached = AttachmentCache.existing(activity, attachment)
         if (cached != null) {
-            openCached(cached, attachment)
+            openCached(activity, cached, attachment)
             return
         }
         val target = AttachmentCache.fileFor(activity, attachment)
@@ -139,15 +151,15 @@ internal class AttachmentFlow(
             Toast.LENGTH_SHORT,
         ).show()
         backend().downloadAttachment(id, target) { result ->
-            activity.runOnUiThread {
+            handler.post {
                 downloading.remove(id)
-                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                if (activity.isFinishing || activity.isDestroyed) return@post
                 result.onSuccess {
                     val file = AttachmentCache.existing(activity, attachment)
                     if (file == null) {
                         callbacks.onError("Could not download attachment: the stored file is empty")
                     } else {
-                        openCached(file, attachment)
+                        openCached(activity, file, attachment)
                     }
                 }.onFailure { e ->
                     EventLog.add("Attachment download failed: ${e.message}")
@@ -158,7 +170,7 @@ internal class AttachmentFlow(
     }
 
     /** Hands the cached file to an external viewer through a read-only FileProvider URI. */
-    private fun openCached(file: File, attachment: AttachmentMeta) {
+    private fun openCached(activity: Activity, file: File, attachment: AttachmentMeta) {
         val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
         val mime = attachment.mime?.takeIf { it.isNotBlank() } ?: "application/octet-stream"
         val intent = Intent(Intent.ACTION_VIEW)
@@ -174,5 +186,12 @@ internal class AttachmentFlow(
 
     companion object {
         private const val MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
+
+        private val MIME_TYPES = arrayOf(
+            "image/*",
+            "application/pdf",
+            "text/*",
+            "application/json",
+        )
     }
 }

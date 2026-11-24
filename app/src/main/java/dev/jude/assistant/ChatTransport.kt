@@ -1,0 +1,22 @@
+package dev.jude.assistant
+
+/**
+ * The reply path's view of the backend: upload, chat, cancel.
+ *
+ * [JudeBackend] is the only production implementation; the interface exists so the turn's
+ * generation and accumulated text can be tested without a socket or a device.
+ */
+internal interface ChatTransport {
+
+    fun uploadAttachment(attachment: ChatAttachment, onResult: (Result<String>) -> Unit)
+
+    fun chat(
+        conversationId: String,
+        text: String,
+        attachment: ChatAttachment? = null,
+        language: String? = null,
+        listener: JudeBackend.Listener,
+    )
+
+    fun cancel(conversationId: String)
+}
