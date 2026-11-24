@@ -20,7 +20,6 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.service.notification.StatusBarNotification
-import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -29,8 +28,8 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToInt
 
-/** Result of one phone action. `data` is optional structured detail for the agent. */
-data class ActionResult(val ok: Boolean, val message: String, val data: JSONObject? = null)
+/** Result of one phone action. `payload` is optional structured detail for the agent. */
+data class ActionResult(val ok: Boolean, val message: String, val payload: ToolResult? = null)
 
 /**
  * Executes the `phone_*` MCP tools on the device. Non-UI actions work from the background service;
@@ -57,34 +56,41 @@ class DeviceActions(context: Context) {
         }
         val action = PhoneAction.fromId(tool)
             ?: return ActionResult(false, "Unknown action: $tool")
+        val typed = ToolPayloads.args(tool, args)
         return when (action) {
-            PhoneAction.SET_TIMER -> setTimer(args)
-            PhoneAction.SET_ALARM -> setAlarm(args)
-            PhoneAction.CONTROL_TORCH -> controlTorch(args)
-            PhoneAction.SET_VOLUME -> setVolume(args)
-            PhoneAction.OPEN_APP -> openApp(args)
-            PhoneAction.OPEN_URL -> openUrl(args)
+            PhoneAction.SET_TIMER -> setTimer(typed as? TimerArgsData ?: TimerArgsData())
+            PhoneAction.SET_ALARM -> setAlarm(typed as? AlarmArgsData ?: AlarmArgsData())
+            PhoneAction.CONTROL_TORCH -> controlTorch(typed as? TorchArgsData ?: TorchArgsData())
+            PhoneAction.SET_VOLUME -> setVolume(typed as? VolumeArgsData ?: VolumeArgsData())
+            PhoneAction.OPEN_APP -> openApp(typed as? OpenAppArgsData ?: OpenAppArgsData())
+            PhoneAction.OPEN_URL -> openUrl(typed as? OpenUrlArgsData ?: OpenUrlArgsData())
             PhoneAction.DEVICE_STATUS -> deviceStatus()
             PhoneAction.LIST_REMINDERS -> listReminders()
-            PhoneAction.CANCEL_REMINDER -> cancelReminder(args)
-            PhoneAction.LIST_NOTIFICATIONS -> listNotifications(args)
-            PhoneAction.READ_SMS -> readSms(args)
-            PhoneAction.DISMISS_NOTIFICATION -> dismissNotification(args)
+            PhoneAction.CANCEL_REMINDER ->
+                cancelReminder(typed as? CancelReminderArgsData ?: CancelReminderArgsData())
+            PhoneAction.LIST_NOTIFICATIONS ->
+                listNotifications(typed as? ListNotificationsArgsData ?: ListNotificationsArgsData())
+            PhoneAction.READ_SMS -> readSms(typed as? ReadSmsArgsData ?: ReadSmsArgsData())
+            PhoneAction.DISMISS_NOTIFICATION ->
+                dismissNotification(typed as? DismissNotificationArgsData ?: DismissNotificationArgsData())
             PhoneAction.MEDIA_STATUS -> mediaStatus()
-            PhoneAction.MEDIA_CONTROL -> mediaControl(args)
-            PhoneAction.SET_DND -> setDnd(args)
-            PhoneAction.SEARCH_CONTACTS -> searchContacts(args)
-            PhoneAction.CALL_CONTACT -> callContact(args)
-            PhoneAction.COMPOSE_SMS -> composeSms(args)
-            PhoneAction.COMPOSE_EMAIL -> composeEmail(args)
-            PhoneAction.OPEN_MAPS -> openMaps(args)
+            PhoneAction.MEDIA_CONTROL ->
+                mediaControl(typed as? MediaControlArgsData ?: MediaControlArgsData())
+            PhoneAction.SET_DND -> setDnd(typed as? SetDndArgsData ?: SetDndArgsData())
+            PhoneAction.SEARCH_CONTACTS ->
+                searchContacts(typed as? SearchContactsArgsData ?: SearchContactsArgsData())
+            PhoneAction.CALL_CONTACT -> callContact(typed as? CallContactArgsData ?: CallContactArgsData())
+            PhoneAction.COMPOSE_SMS -> composeSms(typed as? ComposeSmsArgsData ?: ComposeSmsArgsData())
+            PhoneAction.COMPOSE_EMAIL -> composeEmail(typed as? ComposeEmailArgsData ?: ComposeEmailArgsData())
+            PhoneAction.OPEN_MAPS -> openMaps(typed as? OpenMapsArgsData ?: OpenMapsArgsData())
             PhoneAction.SPOTIFY_STATUS -> spotifyStatus()
-            PhoneAction.SPOTIFY_SEARCH -> spotifySearch(args)
-            PhoneAction.SPOTIFY_PLAY -> spotifyPlay(args)
+            PhoneAction.SPOTIFY_SEARCH ->
+                spotifySearch(typed as? SpotifySearchArgsData ?: SpotifySearchArgsData())
+            PhoneAction.SPOTIFY_PLAY -> spotifyPlay(typed as? SpotifyPlayArgsData ?: SpotifyPlayArgsData())
             PhoneAction.SPOTIFY_PAUSE -> spotifyTransport("pause")
             PhoneAction.SPOTIFY_NEXT -> spotifyTransport("next")
             PhoneAction.SPOTIFY_PREVIOUS -> spotifyTransport("previous")
-            PhoneAction.SPOTIFY_OPEN -> spotifyOpen(args)
+            PhoneAction.SPOTIFY_OPEN -> spotifyOpen(typed as? SpotifyOpenArgsData ?: SpotifyOpenArgsData())
             PhoneAction.REQUEST_CONFIRMATION ->
                 ActionResult(false, "Confirmation prompts must go through the bridge.")
         }
@@ -101,11 +107,13 @@ class DeviceActions(context: Context) {
         if (!ActionSettings.isToolEnabled(context, "request_confirmation")) {
             return done(confirmationResult(false, "Confirmation prompts are turned off in Jude settings."))
         }
-        val title = args.optString("title").trim()
-        val message = args.optString("message").trim()
-        val kind = args.optString("kind").trim()
-        val note = args.optString("note").trim()
-        val allowLabel = args.optString("allowLabel").trim()
+        val confirmation = ToolPayloads.args("request_confirmation", args) as? ConfirmationArgsData
+            ?: ConfirmationArgsData()
+        val title = confirmation.title.trim()
+        val message = confirmation.message.trim()
+        val kind = confirmation.kind.trim()
+        val note = confirmation.note.trim()
+        val allowLabel = confirmation.allowLabel.trim()
         if (title.isEmpty() || title.length > 80) {
             return done(confirmationResult(false, "Confirmation title must be 1 to 80 characters."))
         }
@@ -122,26 +130,21 @@ class DeviceActions(context: Context) {
             return done(confirmationResult(false, "Confirmation button label can be at most 24 characters."))
         }
         val fields = ArrayList<DetailFact>()
-        val rawFields = args.optJSONArray("fields")
-        if (rawFields != null) {
-            if (rawFields.length() > 8) {
-                return done(confirmationResult(false, "A confirmation can show at most 8 fields."))
+        if (confirmation.fields.size > 8) {
+            return done(confirmationResult(false, "A confirmation can show at most 8 fields."))
+        }
+        for (field in confirmation.fields) {
+            val label = field.label.trim()
+            val value = field.value.trim()
+            if (label.isEmpty() || label.length > 24 || value.isEmpty() || value.length > 160) {
+                return done(
+                    confirmationResult(
+                        false,
+                        "A confirmation field needs a label of 1 to 24 and a value of 1 to 160 characters.",
+                    ),
+                )
             }
-            for (index in 0 until rawFields.length()) {
-                val field = rawFields.optJSONObject(index)
-                    ?: return done(confirmationResult(false, "Every confirmation field needs a label and a value."))
-                val label = field.optString("label").trim()
-                val value = field.optString("value").trim()
-                if (label.isEmpty() || label.length > 24 || value.isEmpty() || value.length > 160) {
-                    return done(
-                        confirmationResult(
-                            false,
-                            "A confirmation field needs a label of 1 to 24 and a value of 1 to 160 characters.",
-                        ),
-                    )
-                }
-                fields.add(DetailFact(label, value))
-            }
+            fields.add(DetailFact(label, value))
         }
         if (message.isEmpty() && fields.isEmpty()) {
             return done(confirmationResult(false, "Confirmation needs a message or at least one field."))
@@ -156,9 +159,6 @@ class DeviceActions(context: Context) {
         )
         val shown = ConfirmationGate.request(request) { allowed ->
             // Echo the request back so the transcript badge can show what was approved.
-            val echoedFields = JSONArray(
-                fields.map { JSONObject().put("label", it.label).put("value", it.value) },
-            )
             done(
                 ActionResult(
                     true,
@@ -167,14 +167,15 @@ class DeviceActions(context: Context) {
                     } else {
                         "The user declined \"$title\" or did not answer."
                     },
-                    JSONObject()
-                        .put("allowed", allowed)
-                        .put("title", title)
-                        .put("message", message)
-                        .put("kind", kind)
-                        .put("fields", echoedFields)
-                        .put("note", note)
-                        .put("allowLabel", request.allowLabel),
+                    ConfirmationResultData(
+                        allowed = allowed,
+                        title = title,
+                        message = message,
+                        kind = kind,
+                        fields = fields.map { ToolField(it.label, it.value) },
+                        note = note,
+                        allowLabel = request.allowLabel,
+                    ),
                 ),
             )
         }
@@ -189,15 +190,15 @@ class DeviceActions(context: Context) {
     }
 
     private fun confirmationResult(allowed: Boolean, message: String): ActionResult =
-        ActionResult(false, message, JSONObject().put("allowed", allowed))
+        ActionResult(false, message, ConfirmationResultData(allowed = allowed))
 
     // ------------------------------------------------------------------ timers
 
-    private fun setTimer(args: JSONObject): ActionResult {
-        val seconds = args.optInt("seconds", 0)
+    private fun setTimer(args: TimerArgsData): ActionResult {
+        val seconds = args.seconds
         if (seconds <= 0) return ActionResult(false, "Timer length must be at least one second.")
         if (seconds > 86400) return ActionResult(false, "Timers can run for at most 24 hours.")
-        val label = args.optString("label").trim().take(80)
+        val label = args.label.trim().take(80)
         val now = System.currentTimeMillis()
         val reminder = Reminder(
             id = reminders.nextId(),
@@ -222,30 +223,27 @@ class DeviceActions(context: Context) {
         return ActionResult(
             true,
             "Timer set for ${duration(seconds.toLong())}.$warning",
-            JSONObject()
-                .put("id", reminder.id)
-                .put("kind", "timer")
-                .put("triggerAt", reminder.triggerAt)
-                .put("exact", scheduled.exact)
-                .put("notifications", notificationsEnabled()),
+            TimerResultData(
+                id = reminder.id,
+                kind = "timer",
+                triggerAt = reminder.triggerAt,
+                exact = scheduled.exact,
+                notifications = notificationsEnabled(),
+            ),
         )
     }
 
-    private fun setAlarm(args: JSONObject): ActionResult {
-        val hour = args.optInt("hour", -1)
-        val minute = args.optInt("minute", -1)
+    private fun setAlarm(args: AlarmArgsData): ActionResult {
+        val hour = args.hour
+        val minute = args.minute
         if (hour !in 0..23 || minute !in 0..59) {
             return ActionResult(false, "Alarm needs an hour from 0 to 23 and a minute from 0 to 59.")
         }
-        val label = args.optString("label").trim().take(80)
+        val label = args.label.trim().take(80)
         val days = ArrayList<Int>()
-        val rawDays: JSONArray? = args.optJSONArray("days")
-        if (rawDays != null) {
-            for (i in 0 until rawDays.length()) {
-                val day = rawDays.optInt(i, 0)
-                if (day !in 1..7) return ActionResult(false, "Alarm days must be 1 (Sunday) to 7 (Saturday).")
-                days.add(day)
-            }
+        for (day in args.days) {
+            if (day !in 1..7) return ActionResult(false, "Alarm days must be 1 (Sunday) to 7 (Saturday).")
+            days.add(day)
         }
         val now = System.currentTimeMillis()
         val triggerAt = ReminderScheduler.nextAlarmTime(hour, minute, days.toSet(), now)
@@ -277,42 +275,41 @@ class DeviceActions(context: Context) {
         return ActionResult(
             true,
             "Alarm set for $time.$repeat$warning",
-            JSONObject()
-                .put("id", reminder.id)
-                .put("kind", "alarm")
-                .put("triggerAt", reminder.triggerAt)
-                .put("hour", hour)
-                .put("minute", minute)
-                .put("days", JSONArray(days))
-                .put("exact", scheduled.exact)
-                .put("notifications", notificationsEnabled()),
+            AlarmResultData(
+                id = reminder.id,
+                kind = "alarm",
+                triggerAt = reminder.triggerAt,
+                hour = hour,
+                minute = minute,
+                days = days,
+                exact = scheduled.exact,
+                notifications = notificationsEnabled(),
+            ),
         )
     }
 
     private fun listReminders(): ActionResult {
         val all = reminders.all()
         if (all.isEmpty()) return ActionResult(true, "There are no timers or alarms.")
-        val array = JSONArray()
-        for (reminder in all) {
-            array.put(
-                JSONObject()
-                    .put("id", reminder.id)
-                    .put("kind", reminder.kind)
-                    .put("triggerAt", reminder.triggerAt)
-                    .put("at", formatReminderTime(reminder))
-                    .put("label", reminder.label)
-                    .put("days", JSONArray(reminder.days)),
+        val items = all.map { reminder ->
+            ReminderItemData(
+                id = reminder.id,
+                kind = reminder.kind,
+                triggerAt = reminder.triggerAt,
+                at = formatReminderTime(reminder),
+                label = reminder.label,
+                days = reminder.days,
             )
         }
         return ActionResult(
             true,
             "You have ${all.size} reminder${if (all.size == 1) "" else "s"}.",
-            JSONObject().put("reminders", array),
+            RemindersResultData(items),
         )
     }
 
-    private fun cancelReminder(args: JSONObject): ActionResult {
-        val id = args.optLong("id", -1L)
+    private fun cancelReminder(args: CancelReminderArgsData): ActionResult {
+        val id = args.id
         if (id <= 0) return ActionResult(false, "A reminder id is required.")
         val reminder = reminders.get(id) ?: return ActionResult(false, "No reminder has id $id.")
         scheduler.cancel(id)
@@ -354,8 +351,8 @@ class DeviceActions(context: Context) {
 
     // ------------------------------------------------------------------- torch
 
-    private fun controlTorch(args: JSONObject): ActionResult {
-        val on = args.optBoolean("on", false)
+    private fun controlTorch(args: TorchArgsData): ActionResult {
+        val on = args.on
         val manager = context.getSystemService(CameraManager::class.java)
             ?: return ActionResult(false, "Camera service is not available.")
         val cameraId = try {
@@ -372,7 +369,7 @@ class DeviceActions(context: Context) {
             ActionResult(
                 true,
                 if (on) "Flashlight on." else "Flashlight off.",
-                JSONObject().put("on", on),
+                TorchResultData(on = on),
             )
         } catch (e: Exception) {
             ActionResult(false, "Could not switch the flashlight: ${e.message}")
@@ -381,8 +378,8 @@ class DeviceActions(context: Context) {
 
     // ------------------------------------------------------------------ volume
 
-    private fun setVolume(args: JSONObject): ActionResult {
-        val name = args.optString("stream").lowercase(Locale.US)
+    private fun setVolume(args: VolumeArgsData): ActionResult {
+        val name = args.stream.lowercase(Locale.US)
         val stream = when (name) {
             "media" -> AudioManager.STREAM_MUSIC
             "ring" -> AudioManager.STREAM_RING
@@ -390,7 +387,7 @@ class DeviceActions(context: Context) {
             "notification" -> AudioManager.STREAM_NOTIFICATION
             else -> return ActionResult(false, "Stream must be media, ring, alarm, or notification.")
         }
-        val percent = args.optInt("percent", -1)
+        val percent = args.percent
         if (percent !in 0..100) return ActionResult(false, "Volume percent must be between 0 and 100.")
 
         val audio = context.getSystemService(AudioManager::class.java)
@@ -409,11 +406,12 @@ class DeviceActions(context: Context) {
                 } else {
                     "Asked for $percent percent, but $name volume is now $actualPercent percent."
                 },
-                JSONObject()
-                    .put("stream", name)
-                    .put("requestedPercent", percent)
-                    .put("actualPercent", actualPercent)
-                    .put("verified", verified),
+                VolumeResultData(
+                    stream = name,
+                    requestedPercent = percent,
+                    actualPercent = actualPercent,
+                    verified = verified,
+                ),
             )
         } catch (e: Exception) {
             ActionResult(false, "Could not change $name volume: ${e.message}")
@@ -422,8 +420,8 @@ class DeviceActions(context: Context) {
 
     // ---------------------------------------------------------------- app / url
 
-    private fun openApp(args: JSONObject): ActionResult {
-        val query = args.optString("name").trim()
+    private fun openApp(args: OpenAppArgsData): ActionResult {
+        val query = args.name.trim()
         if (query.isEmpty()) return ActionResult(false, "App name is required.")
         val apps = launcherApps()
         if (apps.isEmpty()) {
@@ -448,14 +446,10 @@ class DeviceActions(context: Context) {
     private fun chooseApp(query: String, candidates: List<AppEntry>): ActionResult {
         val distinct = candidates.distinctBy { it.packageName }.take(5)
         val names = distinct.joinToString(", ") { it.label }
-        val data = JSONObject().put(
-            "candidates",
-            JSONArray(distinct.map { it.label }),
-        )
         return ActionResult(
             false,
             "Several apps match \"$query\": $names. Ask which one the user meant.",
-            data,
+            AppChoicesResultData(distinct.map { it.label }),
         )
     }
 
@@ -464,7 +458,7 @@ class DeviceActions(context: Context) {
             return ActionResult(
                 false,
                 "${app.label} is blocked in Jude settings, so I cannot open it.",
-                JSONObject().put("package", app.packageName).put("blocked", true),
+                AppBlockedResultData(packageName = app.packageName),
             )
         }
         val intent = Intent(Intent.ACTION_MAIN)
@@ -472,7 +466,7 @@ class DeviceActions(context: Context) {
             .setComponent(ComponentName(app.packageName, app.activityName))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return launch(intent, "Opening ${app.label}.", {
-            JSONObject().put("package", app.packageName).put("label", app.label)
+            AppOpenedResultData(packageName = app.packageName, label = app.label)
         })
     }
 
@@ -496,8 +490,8 @@ class DeviceActions(context: Context) {
         }
     }
 
-    private fun openUrl(args: JSONObject): ActionResult {
-        val raw = args.optString("url").trim()
+    private fun openUrl(args: OpenUrlArgsData): ActionResult {
+        val raw = args.url.trim()
         if (raw.isEmpty()) return ActionResult(false, "URL is required.")
         val uri = Uri.parse(raw)
         val scheme = uri.scheme?.lowercase(Locale.US)
@@ -505,21 +499,21 @@ class DeviceActions(context: Context) {
             return ActionResult(false, "Only http and https URLs can be opened.")
         }
         return launch(Intent(Intent.ACTION_VIEW, uri), "Opening the link.", {
-            JSONObject().put("url", raw)
+            LinkResultData(url = raw)
         })
     }
 
     private fun launch(
         intent: Intent,
         successMessage: String,
-        data: () -> JSONObject,
-    ): ActionResult = launch(listOf(intent), successMessage, data)
+        payload: () -> ToolResult,
+    ): ActionResult = launch(listOf(intent), successMessage, payload)
 
     /** Tries each intent in order, skipping handlers the phone does not have. */
     private fun launch(
         intents: List<Intent>,
         successMessage: String,
-        data: () -> JSONObject,
+        payload: () -> ToolResult,
     ): ActionResult {
         if (!AppVisibility.visible) {
             return ActionResult(
@@ -530,7 +524,7 @@ class DeviceActions(context: Context) {
         for (intent in intents) {
             try {
                 context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return ActionResult(true, successMessage, data())
+                return ActionResult(true, successMessage, payload())
             } catch (e: ActivityNotFoundException) {
                 continue
             } catch (e: SecurityException) {
@@ -544,8 +538,8 @@ class DeviceActions(context: Context) {
 
     // ----------------------------------------------------------- notifications
 
-    private fun listNotifications(args: JSONObject): ActionResult {
-        val limit = if (args.has("limit")) args.optInt("limit", 0) else 10
+    private fun listNotifications(args: ListNotificationsArgsData): ActionResult {
+        val limit = args.limit ?: 10
         if (limit !in 1..20) {
             return ActionResult(false, "Notification limit must be between 1 and 20.")
         }
@@ -561,39 +555,37 @@ class DeviceActions(context: Context) {
             return ActionResult(
                 true,
                 "No notifications are active.",
-                JSONObject().put("notifications", JSONArray()),
+                NotificationsResultData(notifications = emptyList()),
             )
         }
         val sorted = active.sortedByDescending { it.postTime }.take(limit)
-        val array = JSONArray()
-        for (notification in sorted) {
-            array.put(notificationJson(notification))
-        }
+        val items = sorted.map { notificationJson(it) }
         return ActionResult(
             true,
             "You have ${active.size} active notification${if (active.size == 1) "" else "s"}.",
-            JSONObject().put("notifications", array).put("total", active.size),
+            NotificationsResultData(notifications = items, total = active.size),
         )
     }
 
-    private fun notificationJson(notification: StatusBarNotification): JSONObject {
+    private fun notificationJson(notification: StatusBarNotification): NotificationItemData {
         val extras = notification.notification.extras
         val title = safeNotificationText(extras.getCharSequence(Notification.EXTRA_TITLE), 120)
         val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT)
-        return JSONObject()
-            .put("key", notification.key)
-            .put("package", notification.packageName)
-            .put("app", appLabel(notification.packageName))
-            .put("title", title)
-            .put("text", safeNotificationText(body, 240))
-            .put("postedAt", notification.postTime)
-            .put("ongoing", notification.isOngoing)
-            .put("clearable", notification.isClearable)
+        return NotificationItemData(
+            key = notification.key,
+            packageName = notification.packageName,
+            app = appLabel(notification.packageName),
+            title = title,
+            text = safeNotificationText(body, 240),
+            postedAt = notification.postTime,
+            ongoing = notification.isOngoing,
+            clearable = notification.isClearable,
+        )
     }
 
-    private fun dismissNotification(args: JSONObject): ActionResult {
-        val key = args.optString("key").trim()
+    private fun dismissNotification(args: DismissNotificationArgsData): ActionResult {
+        val key = args.key.trim()
         if (key.isEmpty() || key.length > 500) {
             return ActionResult(false, "A notification key is required.")
         }
@@ -617,7 +609,7 @@ class DeviceActions(context: Context) {
         return ActionResult(
             true,
             "Dismissed the $label notification.",
-            JSONObject().put("key", key).put("package", target.packageName).put("app", label),
+            DismissedResultData(key = key, packageName = target.packageName, app = label),
         )
     }
 
@@ -654,7 +646,7 @@ class DeviceActions(context: Context) {
             return ActionResult(
                 true,
                 "Nothing is playing.",
-                JSONObject().put("playing", false).put("controls", JSONObject()),
+                MediaStatusResultData(playing = false, controls = null),
             )
         }
         // Prefer the session that is actually playing; a paused session is still worth reporting.
@@ -676,19 +668,20 @@ class DeviceActions(context: Context) {
         return ActionResult(
             true,
             message,
-            JSONObject()
-                .put("package", controller.packageName)
-                .put("app", label)
-                .put("title", title)
-                .put("artist", artist)
-                .put("album", album)
-                .put("playing", playing)
-                .put("controls", mediaControls(controller)),
+            MediaStatusResultData(
+                packageName = controller.packageName,
+                app = label,
+                title = title,
+                artist = artist,
+                album = album,
+                playing = playing,
+                controls = mediaControls(controller),
+            ),
         )
     }
 
-    private fun mediaControl(args: JSONObject): ActionResult {
-        val action = args.optString("action").lowercase(Locale.US)
+    private fun mediaControl(args: MediaControlArgsData): ActionResult {
+        val action = args.action.lowercase(Locale.US)
         val required = when (action) {
             "play" -> PlaybackState.ACTION_PLAY
             "pause" -> PlaybackState.ACTION_PAUSE
@@ -735,11 +728,12 @@ class DeviceActions(context: Context) {
         return ActionResult(
             true,
             message,
-            JSONObject()
-                .put("action", action)
-                .put("package", controller.packageName)
-                .put("app", label)
-                .put("playing", playing),
+            MediaControlResultData(
+                action = action,
+                packageName = controller.packageName,
+                app = label,
+                playing = playing,
+            ),
         )
     }
 
@@ -754,20 +748,21 @@ class DeviceActions(context: Context) {
         }
     }
 
-    private fun mediaControls(controller: MediaController): JSONObject {
+    private fun mediaControls(controller: MediaController): MediaControlsData {
         val actions = controller.playbackState?.actions ?: 0L
-        return JSONObject()
-            .put("play", actions and PlaybackState.ACTION_PLAY != 0L)
-            .put("pause", actions and PlaybackState.ACTION_PAUSE != 0L)
-            .put("next", actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L)
-            .put("previous", actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L)
-            .put("stop", actions and PlaybackState.ACTION_STOP != 0L)
+        return MediaControlsData(
+            play = actions and PlaybackState.ACTION_PLAY != 0L,
+            pause = actions and PlaybackState.ACTION_PAUSE != 0L,
+            next = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
+            previous = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
+            stop = actions and PlaybackState.ACTION_STOP != 0L,
+        )
     }
 
     // --------------------------------------------------------------------- DND
 
-    private fun setDnd(args: JSONObject): ActionResult {
-        val mode = args.optString("mode").lowercase(Locale.US)
+    private fun setDnd(args: SetDndArgsData): ActionResult {
+        val mode = args.mode.lowercase(Locale.US)
         val filter = when (mode) {
             "off" -> NotificationManager.INTERRUPTION_FILTER_ALL
             "priority" -> NotificationManager.INTERRUPTION_FILTER_PRIORITY
@@ -788,7 +783,7 @@ class DeviceActions(context: Context) {
             return ActionResult(
                 true,
                 "Do Not Disturb is already ${describeDnd(current)}.",
-                JSONObject().put("requested", mode).put("actual", current).put("verified", true),
+                DndResultData(requested = mode, actual = current, verified = true),
             )
         }
         return try {
@@ -797,10 +792,7 @@ class DeviceActions(context: Context) {
             ActionResult(
                 true,
                 "Do Not Disturb is now ${describeDnd(actual)}.",
-                JSONObject()
-                    .put("requested", mode)
-                    .put("actual", actual)
-                    .put("verified", actual == mode),
+                DndResultData(requested = mode, actual = actual, verified = actual == mode),
             )
         } catch (e: Exception) {
             ActionResult(false, "Could not change Do Not Disturb: ${e.message}")
@@ -825,12 +817,12 @@ class DeviceActions(context: Context) {
 
     // ---------------------------------------------------------------- contacts
 
-    private fun searchContacts(args: JSONObject): ActionResult {
-        val query = args.optString("query").trim()
+    private fun searchContacts(args: SearchContactsArgsData): ActionResult {
+        val query = args.query.trim()
         if (query.isEmpty() || query.length > 80) {
             return ActionResult(false, "Contact search needs 1 to 80 characters.")
         }
-        val limit = if (args.has("limit")) args.optInt("limit", 0) else 5
+        val limit = args.limit ?: 5
         if (limit !in 1..10) {
             return ActionResult(false, "Contact limit must be between 1 and 10.")
         }
@@ -854,24 +846,21 @@ class DeviceActions(context: Context) {
             return ActionResult(
                 true,
                 "No contacts match \"$query\".",
-                JSONObject().put("contacts", JSONArray()),
+                ContactsResultData(contacts = emptyList()),
             )
-        }
-        val array = JSONArray()
-        for (entry in matches) {
-            array.put(contactJson(entry))
         }
         return ActionResult(
             true,
             "Found ${matches.size} contact${if (matches.size == 1) "" else "s"} matching \"$query\".",
-            JSONObject().put("contacts", array),
+            ContactsResultData(contacts = matches.map { contactJson(it) }),
         )
     }
 
-    private fun contactJson(entry: ContactEntry): JSONObject = JSONObject()
-        .put("name", ContactLookup.displayName(entry))
-        .put("phones", JSONArray(entry.phones))
-        .put("emails", JSONArray(entry.emails))
+    private fun contactJson(entry: ContactEntry): ContactItemData = ContactItemData(
+        name = ContactLookup.displayName(entry),
+        phones = entry.phones,
+        emails = entry.emails,
+    )
 
     private sealed class Recipient {
         data class One(val name: String, val number: String) : Recipient()
@@ -933,10 +922,10 @@ class DeviceActions(context: Context) {
         }
     }
 
-    private fun callContact(args: JSONObject): ActionResult {
+    private fun callContact(args: CallContactArgsData): ActionResult {
         val resolved = resolveRecipient(
-            args.optString("name").trim(),
-            args.optString("number").trim(),
+            args.name.trim(),
+            args.number.trim(),
         )
         when (resolved) {
             is Recipient.Failed -> return ActionResult(false, resolved.message)
@@ -952,7 +941,7 @@ class DeviceActions(context: Context) {
         }
         val uri = Uri.parse("tel:" + dialableNumber(target.number))
         return launch(Intent(Intent.ACTION_CALL, uri), "Calling ${target.name}.", {
-            JSONObject().put("name", target.name).put("number", target.number)
+            CallResultData(name = target.name, number = target.number)
         })
     }
 
@@ -968,10 +957,10 @@ class DeviceActions(context: Context) {
      * back to what the notification listener captured, so older history is invisible until access
      * is granted. OTP codes are kept: reading a one-time message is an explicit use case.
      */
-    private fun readSms(args: JSONObject): ActionResult {
-        val contact = args.optString("contact").trim()
-        val query = args.optString("query").trim()
-        val limit = if (args.has("limit")) args.optInt("limit", 0) else 10
+    private fun readSms(args: ReadSmsArgsData): ActionResult {
+        val contact = args.contact.trim()
+        val query = args.query.trim()
+        val limit = args.limit ?: 10
         if (contact.length > SmsInbox.MAX_FROM_CHARS) {
             return ActionResult(false, "SMS contact filter can be at most ${SmsInbox.MAX_FROM_CHARS} characters.")
         }
@@ -988,30 +977,28 @@ class DeviceActions(context: Context) {
         }
         val all = if (inboxAccess) SmsInboxReader.recent(context) else SmsMessageStore.all(context)
         val source = if (inboxAccess) "inbox" else "notifications"
-        val conversations = JSONArray()
-        for (conversation in SmsInbox.conversations(all)) {
-            conversations.put(
-                JSONObject()
-                    .put("from", conversation.from)
-                    .put("lastAt", conversation.lastAt)
-                    .put("time", smsTime(conversation.lastAt))
-                    .put("count", conversation.count),
+        val conversations = SmsInbox.conversations(all).map { conversation ->
+            SmsConversationData(
+                from = conversation.from,
+                lastAt = conversation.lastAt,
+                time = smsTime(conversation.lastAt),
+                count = conversation.count,
             )
         }
-        val base = JSONObject()
-            .put("messages", JSONArray())
-            .put("conversations", conversations)
-            .put("matched", 0)
-            .put("total", 0)
-            .put("source", source)
-        if (!inboxAccess) {
-            base.put(
-                "note",
+        var payload = SmsResultData(
+            messages = emptyList(),
+            conversations = conversations,
+            matched = 0,
+            total = 0,
+            source = source,
+            note = if (inboxAccess) {
+                null
+            } else {
                 "SMS inbox access is not granted. This only includes texts captured from " +
                     "notifications while notification access was on; older inbox history is " +
-                    "invisible. Grant READ_SMS with Shizuku or adb to read the inbox.",
-            )
-        }
+                    "invisible. Grant READ_SMS with Shizuku or adb to read the inbox."
+            },
+        )
         if (all.isEmpty()) {
             val summary = if (inboxAccess) {
                 "The SMS inbox has no readable texts."
@@ -1019,25 +1006,23 @@ class DeviceActions(context: Context) {
                 "SMS inbox access is not granted, and no texts have been captured from " +
                     "notifications. Jude cannot read inbox history without SMS access."
             }
-            return ActionResult(true, summary, base)
+            return ActionResult(true, summary, payload)
         }
         val matched = SmsInbox.filter(all, contact, query)
-        val messages = JSONArray()
-        for (message in matched.take(limit)) {
-            messages.put(
-                JSONObject()
-                    .put("from", message.from)
-                    .put("text", message.text)
-                    .put("at", message.at)
-                    .put("time", smsTime(message.at)),
+        val messages = matched.take(limit).map { message ->
+            SmsMessageData(
+                from = message.from,
+                text = message.text,
+                at = message.at,
+                time = smsTime(message.at),
             )
         }
         val label = if (inboxAccess) "inbox texts" else "captured texts"
         val filtered = contact.isNotEmpty() || query.isNotEmpty()
         val limitation = if (inboxAccess) "" else " SMS inbox access is not granted, so older texts are invisible."
         val summary = when {
-            matched.isNotEmpty() && matched.size > messages.length() ->
-                "Showing ${messages.length()} of ${matched.size} " +
+            matched.isNotEmpty() && matched.size > messages.size ->
+                "Showing ${messages.size} of ${matched.size} " +
                     (if (filtered) "matching " else "") +
                     "${if (inboxAccess) "inbox" else "captured"} " +
                     "text${if (matched.size == 1) "" else "s"}, newest first.$limitation"
@@ -1048,23 +1033,25 @@ class DeviceActions(context: Context) {
             contact.isNotEmpty() -> "No $label from ${ActionCopy.clip(contact, 60)}."
             else -> "No $label contain ${ActionCopy.clip(query, 60)}."
         }
-        base.put("messages", messages)
-            .put("matched", matched.size)
-            .put("shown", messages.length())
-            .put("total", all.size)
-        return ActionResult(true, summary, base)
+        payload = payload.copy(
+            messages = messages,
+            matched = matched.size,
+            shown = messages.size,
+            total = all.size,
+        )
+        return ActionResult(true, summary, payload)
     }
 
     private fun smsTime(at: Long): String =
         if (at <= 0L) "" else SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(at))
 
-    private fun composeSms(args: JSONObject): ActionResult {
-        val body = args.optString("body").trim()
+    private fun composeSms(args: ComposeSmsArgsData): ActionResult {
+        val body = args.body.trim()
         if (body.length > 2000) {
             return ActionResult(false, "Message body can be at most 2000 characters.")
         }
-        val name = args.optString("name").trim()
-        val number = args.optString("number").trim()
+        val name = args.name.trim()
+        val number = args.number.trim()
         var recipient = ""
         if (name.isNotBlank() || number.isNotBlank()) {
             when (val resolved = resolveRecipient(name, number)) {
@@ -1077,17 +1064,17 @@ class DeviceActions(context: Context) {
         val intent = Intent(Intent.ACTION_SENDTO, uri)
             .putExtra("sms_body", body)
         return launch(intent, "Opened the message composer.", {
-            JSONObject().put("number", recipient).put("hasBody", body.isNotEmpty())
+            ComposedSmsResultData(number = recipient, hasBody = body.isNotEmpty())
         })
     }
 
-    private fun composeEmail(args: JSONObject): ActionResult {
-        val to = args.optString("to").trim()
+    private fun composeEmail(args: ComposeEmailArgsData): ActionResult {
+        val to = args.to.trim()
         if (to.isEmpty() || to.length > 254 || !to.contains("@")) {
             return ActionResult(false, "A valid email address is required.")
         }
-        val subject = args.optString("subject").trim()
-        val body = args.optString("body").trim()
+        val subject = args.subject.trim()
+        val body = args.body.trim()
         if (subject.length > 200) return ActionResult(false, "Email subject can be at most 200 characters.")
         if (body.length > 2000) return ActionResult(false, "Email body can be at most 2000 characters.")
         val uri = Uri.parse(
@@ -1096,30 +1083,33 @@ class DeviceActions(context: Context) {
                 "&body=" + Uri.encode(body),
         )
         return launch(Intent(Intent.ACTION_SENDTO, uri), "Opened the email composer.", {
-            JSONObject()
-                .put("to", to)
-                .put("hasSubject", subject.isNotEmpty())
-                .put("hasBody", body.isNotEmpty())
+            ComposedEmailResultData(
+                to = to,
+                hasSubject = subject.isNotEmpty(),
+                hasBody = body.isNotEmpty(),
+            )
         })
     }
 
-    private fun openMaps(args: JSONObject): ActionResult {
-        val query = args.optString("query").trim()
+    private fun openMaps(args: OpenMapsArgsData): ActionResult {
+        val query = args.query.trim()
         if (query.isEmpty() || query.length > 200) {
             return ActionResult(false, "A map search or destination needs 1 to 200 characters.")
         }
-        val navigate = args.optBoolean("navigate", false)
-        val mode = args.optString("mode", "driving").trim().lowercase(Locale.US).ifEmpty { "driving" }
+        val navigate = args.navigate
+        val mode = args.mode.trim().lowercase(Locale.US).ifEmpty { "driving" }
         if (navigate && mode !in mapModes) {
             return ActionResult(false, "Travel mode must be driving, walking, cycling, or transit.")
         }
-        val data = JSONObject().put("query", query)
         if (!navigate) {
             val uri = Uri.parse("geo:0,0?q=" + Uri.encode(query))
-            return launch(Intent(Intent.ACTION_VIEW, uri), "Opened maps for \"$query\".", { data })
+            return launch(Intent(Intent.ACTION_VIEW, uri), "Opened maps for \"$query\".", {
+                MapsResultData(query = query)
+            })
         }
-        data.put("navigate", true).put("mode", mode)
-        return launch(navigationIntents(query, mode), "Opened $mode navigation to \"$query\".", { data })
+        return launch(navigationIntents(query, mode), "Opened $mode navigation to \"$query\".", {
+            MapsResultData(query = query, navigate = true, mode = mode)
+        })
     }
 
     /**
@@ -1157,30 +1147,24 @@ class DeviceActions(context: Context) {
     }
 
     private fun ambiguousRecipient(verb: String, candidates: List<Pair<String, String>>): ActionResult {
-        val array = JSONArray()
-        for ((name, number) in candidates) {
-            array.put(JSONObject().put("name", name).put("number", number))
-        }
         val names = candidates.joinToString(", ") { "${it.first} (${it.second})" }
         return ActionResult(
             false,
             "Several contacts match that $verb request: $names. Ask which one the user meant.",
-            JSONObject().put("candidates", array),
+            RecipientsResultData(
+                candidates = candidates.map { RecipientCandidateData(it.first, it.second) },
+            ),
         )
     }
 
     // ----------------------------------------------------------------- spotify
 
     private fun spotifyStatus(): ActionResult {
-        val data = JSONObject()
-            .put("configured", SpotifyAuth.configured())
-            .put("authenticated", SpotifyAuth.isConnected(context))
-            .put("activeDevice", JSONObject.NULL)
-            .put("track", "")
-            .put("artist", "")
-            .put("album", "")
-            .put("uri", "")
-            .put("playing", false)
+        var data = SpotifyStatusResultData(
+            configured = SpotifyAuth.configured(),
+            authenticated = SpotifyAuth.isConnected(context),
+            activeDevice = null,
+        )
         if (!SpotifyAuth.configured()) {
             return ActionResult(
                 true,
@@ -1200,37 +1184,39 @@ class DeviceActions(context: Context) {
                     data,
                 )
             }
-            data.put("playing", playback.playing)
-            data.put("track", playback.track)
-            data.put("artist", playback.artist)
-            data.put("album", playback.album)
-            data.put("uri", playback.uri)
-            if (playback.deviceName.isNotBlank() || playback.deviceType.isNotBlank()) {
-                data.put(
-                    "activeDevice",
-                    JSONObject()
-                        .put("id", playback.deviceId)
-                        .put("name", playback.deviceName)
-                        .put("type", playback.deviceType)
-                        .put("volumePercent", playback.deviceVolume),
-                )
-            }
+            data = data.copy(
+                playing = playback.playing,
+                track = playback.track,
+                artist = playback.artist,
+                album = playback.album,
+                uri = playback.uri,
+                activeDevice = if (playback.deviceName.isNotBlank() || playback.deviceType.isNotBlank()) {
+                    SpotifyDeviceData(
+                        id = playback.deviceId,
+                        name = playback.deviceName,
+                        type = playback.deviceType,
+                        volumePercent = playback.deviceVolume,
+                    )
+                } else {
+                    null
+                },
+            )
             ActionResult(true, describePlayback(playback), data)
         } catch (e: SpotifyApi.ApiException) {
             ActionResult(false, e.message ?: "Spotify status failed.", data)
         }
     }
 
-    private fun spotifySearch(args: JSONObject): ActionResult {
-        val query = args.optString("query").trim()
+    private fun spotifySearch(args: SpotifySearchArgsData): ActionResult {
+        val query = args.query.trim()
         if (query.isEmpty() || query.length > 200) {
             return ActionResult(false, "Spotify search needs 1 to 200 characters.")
         }
-        val type = args.optString("type", "track").trim().lowercase(Locale.US).ifEmpty { "track" }
+        val type = args.type.trim().lowercase(Locale.US).ifEmpty { "track" }
         if (type !in setOf("track", "album", "artist", "playlist")) {
             return ActionResult(false, "Spotify search type must be track, album, artist, or playlist.")
         }
-        val limit = if (args.has("limit")) args.optInt("limit", 0) else 5
+        val limit = args.limit ?: 5
         if (limit !in 1..10) {
             return ActionResult(false, "Spotify search limit must be between 1 and 10.")
         }
@@ -1246,8 +1232,6 @@ class DeviceActions(context: Context) {
         }
         return try {
             val hits = SpotifyApi.search(context, query, type, limit)
-            val results = JSONArray()
-            for (hit in hits) results.put(hitJson(hit))
             val noun = if (hits.size == 1) type else "${type}s"
             ActionResult(
                 true,
@@ -1256,23 +1240,24 @@ class DeviceActions(context: Context) {
                 } else {
                     "Found ${hits.size} Spotify $noun for \"$query\"."
                 },
-                JSONObject()
-                    .put("configured", true)
-                    .put("authenticated", true)
-                    .put("query", query)
-                    .put("type", type)
-                    .put("count", hits.size)
-                    .put("results", results),
+                SpotifySearchResultData(
+                    configured = true,
+                    authenticated = true,
+                    query = query,
+                    type = type,
+                    count = hits.size,
+                    results = hits.map { hitJson(it) },
+                ),
             )
         } catch (e: SpotifyApi.ApiException) {
             ActionResult(false, e.message ?: "Spotify search failed.")
         }
     }
 
-    private fun spotifyPlay(args: JSONObject): ActionResult {
+    private fun spotifyPlay(args: SpotifyPlayArgsData): ActionResult {
         spotifyReady()?.let { return it }
-        val query = args.optString("query").trim()
-        val requestedUri = args.optString("uri").trim()
+        val query = args.query.trim()
+        val requestedUri = args.uri.trim()
         if (query.isEmpty() && requestedUri.isEmpty()) {
             return ActionResult(false, "A Spotify search query or a Spotify URI is required.")
         }
@@ -1318,10 +1303,11 @@ class DeviceActions(context: Context) {
                         (!isContext && expectedName.isNotBlank() &&
                             playback.track.equals(expectedName, ignoreCase = true))
                     )
-            val data = playbackData(playback)
-                .put("requestedUri", uri)
-                .put("requestedType", type)
-                .put("verified", verified)
+            val data = playbackData(playback).copy(
+                requestedUri = uri,
+                requestedType = type,
+                verified = verified,
+            )
             when {
                 verified -> ActionResult(true, describePlayback(playback!!), data)
                 playback == null -> ActionResult(
@@ -1357,7 +1343,7 @@ class DeviceActions(context: Context) {
                 return ActionResult(
                     true,
                     if (current.track.isBlank()) "Spotify is already paused." else "Spotify is already paused on \"${current.track}\".",
-                    playbackData(current).put("action", action).put("verified", true),
+                    playbackData(current).copy(action = action, verified = true),
                 )
             }
             if ((action == "next" || action == "previous") && current?.contextUri.isNullOrBlank()) {
@@ -1379,23 +1365,23 @@ class DeviceActions(context: Context) {
                     else -> state != null && (before == null || state.uri != before.uri)
                 }
             }
-            val data = playbackData(after).put("action", action)
+            val data = playbackData(after).copy(action = action)
             when (action) {
                 "pause" -> when {
                     after == null -> ActionResult(
                         false,
                         "Spotify accepted pause, but no active device reports its state.",
-                        data.put("verified", false),
+                        data.copy(verified = false),
                     )
                     !after.playing -> ActionResult(
                         true,
                         if (after.track.isBlank()) "Paused Spotify." else "Paused \"${after.track}\".",
-                        data.put("verified", true),
+                        data.copy(verified = true),
                     )
                     else -> ActionResult(
                         false,
                         "Spotify still reports \"${after.track}\" as playing.",
-                        data.put("verified", false),
+                        data.copy(verified = false),
                     )
                 }
                 else -> {
@@ -1405,7 +1391,7 @@ class DeviceActions(context: Context) {
                         after == null -> ActionResult(
                             false,
                             "Spotify accepted the $action command, but no active device reports its state.",
-                            data.put("verified", false),
+                            data.copy(verified = false),
                         )
                         verified -> ActionResult(
                             true,
@@ -1414,12 +1400,12 @@ class DeviceActions(context: Context) {
                             } else {
                                 "$verb to \"${after.track}\"${byArtist(after)}."
                             },
-                            data.put("verified", true),
+                            data.copy(verified = true),
                         )
                         else -> ActionResult(
                             false,
                             "Spotify accepted the $action command, but still reports \"${after.track}\".",
-                            data.put("verified", false),
+                            data.copy(verified = false),
                         )
                     }
                 }
@@ -1429,8 +1415,8 @@ class DeviceActions(context: Context) {
         }
     }
 
-    private fun spotifyOpen(args: JSONObject): ActionResult {
-        val query = args.optString("query").trim()
+    private fun spotifyOpen(args: SpotifyOpenArgsData): ActionResult {
+        val query = args.query.trim()
         if (query.isEmpty()) return openSpotifyApp()
         if (query.length > 200) {
             return ActionResult(false, "A Spotify search needs 1 to 200 characters.")
@@ -1451,7 +1437,7 @@ class DeviceActions(context: Context) {
         return startSpotifyIntent(
             intent,
             "Opened Spotify.",
-            JSONObject().put("opened", true).put("package", SPOTIFY_PACKAGE),
+            SpotifyOpenResultData(opened = true, packageName = SPOTIFY_PACKAGE),
         )
     }
 
@@ -1462,18 +1448,19 @@ class DeviceActions(context: Context) {
         return startSpotifyIntent(
             intent,
             message,
-            JSONObject()
-                .put("opened", true)
-                .put("query", query)
-                .put("configured", SpotifyAuth.configured())
-                .put("authenticated", SpotifyAuth.isConnected(context)),
+            SpotifySearchResultData(
+                configured = SpotifyAuth.configured(),
+                authenticated = SpotifyAuth.isConnected(context),
+                query = query,
+                opened = true,
+            ),
         )
     }
 
     private fun startSpotifyIntent(
         intent: Intent,
         successMessage: String,
-        data: JSONObject,
+        payload: ToolResult,
     ): ActionResult {
         if (!AppVisibility.visible) {
             return ActionResult(
@@ -1483,9 +1470,9 @@ class DeviceActions(context: Context) {
         }
         return try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            ActionResult(true, successMessage, data)
+            ActionResult(true, successMessage, payload)
         } catch (e: ActivityNotFoundException) {
-            ActionResult(false, "Spotify is not installed on this phone.", data.put("opened", false))
+            ActionResult(false, "Spotify is not installed on this phone.", payload.opened(false))
         } catch (e: SecurityException) {
             ActionResult(false, "Android blocked opening Spotify: ${e.message}")
         } catch (e: Exception) {
@@ -1493,27 +1480,33 @@ class DeviceActions(context: Context) {
         }
     }
 
-    private fun playbackData(playback: SpotifyApi.Playback?): JSONObject {
-        val data = JSONObject()
-            .put("playing", playback?.playing ?: false)
-            .put("track", playback?.track.orEmpty())
-            .put("artist", playback?.artist.orEmpty())
-            .put("album", playback?.album.orEmpty())
-            .put("uri", playback?.uri.orEmpty())
-        if (playback != null && (playback.deviceName.isNotBlank() || playback.deviceType.isNotBlank())) {
-            data.put(
-                "activeDevice",
-                JSONObject()
-                    .put("id", playback.deviceId)
-                    .put("name", playback.deviceName)
-                    .put("type", playback.deviceType)
-                    .put("volumePercent", playback.deviceVolume),
-            )
-        } else {
-            data.put("activeDevice", JSONObject.NULL)
-        }
-        return data
+    private fun ToolResult.opened(value: Boolean): ToolResult = when (this) {
+        is SpotifyOpenResultData -> copy(opened = value)
+        is SpotifySearchResultData -> copy(opened = value)
+        else -> this
     }
+
+    private fun playbackData(playback: SpotifyApi.Playback?): SpotifyPlaybackResultData =
+        SpotifyPlaybackResultData(
+            playing = playback?.playing ?: false,
+            track = playback?.track.orEmpty(),
+            artist = playback?.artist.orEmpty(),
+            album = playback?.album.orEmpty(),
+            uri = playback?.uri.orEmpty(),
+            activeDevice = if (
+                playback != null &&
+                (playback.deviceName.isNotBlank() || playback.deviceType.isNotBlank())
+            ) {
+                SpotifyDeviceData(
+                    id = playback.deviceId,
+                    name = playback.deviceName,
+                    type = playback.deviceType,
+                    volumePercent = playback.deviceVolume,
+                )
+            } else {
+                null
+            },
+        )
 
     private fun describePlayback(playback: SpotifyApi.Playback): String {
         val on = if (playback.deviceName.isBlank()) "" else " on ${playback.deviceName}"
@@ -1532,35 +1525,32 @@ class DeviceActions(context: Context) {
     private fun byArtist(playback: SpotifyApi.Playback): String =
         if (playback.artist.isBlank()) "" else " by ${playback.artist}"
 
-    private fun hitJson(hit: SpotifyApi.Hit): JSONObject = JSONObject()
-        .put("type", hit.type)
-        .put("name", hit.name)
-        .put("artist", hit.artist)
-        .put("album", hit.album)
-        .put("uri", hit.uri)
-        .put("id", hit.id)
+    private fun hitJson(hit: SpotifyApi.Hit): SpotifyHitData = SpotifyHitData(
+        type = hit.type,
+        name = hit.name,
+        artist = hit.artist,
+        album = hit.album,
+        uri = hit.uri,
+        id = hit.id,
+    )
 
     // ------------------------------------------------------------------ status
 
 
     private fun deviceStatus(): ActionResult {
-        val data = JSONObject()
-        data.put(
-            "time",
-            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()),
-        )
-        data.put("timezone", TimeZone.getDefault().id)
+        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+        val timezone = TimeZone.getDefault().id
 
+        var batteryPercent: Int? = null
+        var chargingNow: Boolean? = null
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         if (battery != null) {
             val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-            val percent = if (level >= 0 && scale > 0) (level * 100f / scale).roundToInt() else -1
+            batteryPercent = if (level >= 0 && scale > 0) (level * 100f / scale).roundToInt() else -1
             val status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            chargingNow = status == BatteryManager.BATTERY_STATUS_CHARGING ||
                 status == BatteryManager.BATTERY_STATUS_FULL
-            data.put("batteryPercent", percent)
-            data.put("charging", charging)
         }
 
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -1574,71 +1564,85 @@ class DeviceActions(context: Context) {
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
                 else -> "other"
             }
-            JSONObject()
-                .put("transport", transport)
-                .put(
-                    "validated",
-                    caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ?: false,
-                )
+            NetworkData(
+                transport = transport,
+                validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ?: false,
+            )
         }
-        if (network != null) data.put("network", network)
 
+        var volumes: VolumeLevelsData? = null
+        var ringerMode: String? = null
         val audio = context.getSystemService(AudioManager::class.java)
         if (audio != null) {
-            val volumes = JSONObject()
-            for ((name, stream) in listOf(
+            val levels = listOf(
                 "media" to AudioManager.STREAM_MUSIC,
                 "ring" to AudioManager.STREAM_RING,
                 "alarm" to AudioManager.STREAM_ALARM,
                 "notification" to AudioManager.STREAM_NOTIFICATION,
-            )) {
+            ).associate { (name, stream) ->
                 val max = audio.getStreamMaxVolume(stream)
                 val current = audio.getStreamVolume(stream)
-                volumes.put(name, if (max > 0) (current * 100f / max).roundToInt() else 0)
+                name to if (max > 0) (current * 100f / max).roundToInt() else 0
             }
-            data.put("volumes", volumes)
-            data.put(
-                "ringerMode",
-                when (audio.ringerMode) {
-                    AudioManager.RINGER_MODE_SILENT -> "silent"
-                    AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
-                    else -> "normal"
-                },
+            volumes = VolumeLevelsData(
+                media = levels.getValue("media"),
+                ring = levels.getValue("ring"),
+                alarm = levels.getValue("alarm"),
+                notification = levels.getValue("notification"),
             )
+            ringerMode = when (audio.ringerMode) {
+                AudioManager.RINGER_MODE_SILENT -> "silent"
+                AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+                else -> "normal"
+            }
         }
 
         val notifications = context.getSystemService(NotificationManager::class.java)
+        var dndAccess: Boolean? = null
+        var dnd: String? = null
         if (notifications != null) {
             val access = notifications.isNotificationPolicyAccessGranted
-            data.put("dndAccess", access)
+            dndAccess = access
             if (access) {
-                data.put("dnd", dndMode(notifications.currentInterruptionFilter))
+                dnd = dndMode(notifications.currentInterruptionFilter)
             }
         }
-        data.put("notificationAccess", CapabilityState.notificationAccess(context))
-        data.put("contactsAccess", CapabilityState.contactsGranted(context))
-        data.put("callAccess", CapabilityState.callGranted(context))
 
         val power = context.getSystemService(PowerManager::class.java)
-        data.put("screenOn", power?.isInteractive ?: true)
-        data.put("device", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
-        data.put("androidVersion", Build.VERSION.RELEASE)
-        data.put("sdkInt", Build.VERSION.SDK_INT)
-        data.put("appVersion", BuildConfig.VERSION_NAME)
-        data.put("appVersionCode", BuildConfig.VERSION_CODE)
-        data.put("locale", Locale.getDefault().toLanguageTag())
-        data.put("actionsEnabled", ActionSettings.actionsEnabled(context))
-        data.put("backgroundBridge", ActionSettings.backgroundEnabled(context))
-        data.put("reminders", reminders.all().size)
+        val data = DeviceStatusResultData(
+            time = time,
+            timezone = timezone,
+            batteryPercent = batteryPercent,
+            charging = chargingNow,
+            network = network,
+            volumes = volumes,
+            ringerMode = ringerMode,
+            dndAccess = dndAccess,
+            dnd = dnd,
+            notificationAccess = CapabilityState.notificationAccess(context),
+            contactsAccess = CapabilityState.contactsGranted(context),
+            callAccess = CapabilityState.callGranted(context),
+            screenOn = power?.isInteractive ?: true,
+            device = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
+            androidVersion = Build.VERSION.RELEASE,
+            sdkInt = Build.VERSION.SDK_INT,
+            appVersion = BuildConfig.VERSION_NAME,
+            appVersionCode = BuildConfig.VERSION_CODE,
+            locale = Locale.getDefault().toLanguageTag(),
+            actionsEnabled = ActionSettings.actionsEnabled(context),
+            backgroundBridge = ActionSettings.backgroundEnabled(context),
+            reminders = reminders.all().size,
+        )
 
-        val batteryText = data.optInt("batteryPercent", -1)
-            .let { if (it >= 0) "$it% battery" else "battery unknown" }
-        val charging = if (data.optBoolean("charging", false)) " (charging)" else ""
-        val transport = data.optJSONObject("network")?.optString("transport") ?: "offline"
-        val media = data.optJSONObject("volumes")?.optInt("media", -1) ?: -1
+        val batteryText = batteryPercent
+            ?.let { if (it >= 0) "$it% battery" else "battery unknown" }
+            ?: "battery unknown"
+        val charging = if (chargingNow == true) " (charging)" else ""
+        val transport = network?.transport ?: "offline"
+        val media = volumes?.media ?: -1
         return ActionResult(
             true,
-            "It is ${data.optString("time")}, $batteryText$charging, $transport, media volume $media%.",
+            "It is $time, $batteryText$charging, $transport, media volume $media%.",
             data,
         )
     }

@@ -108,8 +108,9 @@ class DeviceActionClient(
                                 val raw = line.substring(5).trim()
                                 if (raw.isEmpty()) continue
                                 val event = runCatching { JSONObject(raw) }.getOrNull() ?: continue
-                                when (event.optString("type")) {
-                                    "call" -> handleCall(event)
+                                val call = ToolPayloads.call(event)
+                                when (call.type) {
+                                    "call" -> handleCall(call)
                                     "hello" -> Unit
                                 }
                             }
@@ -132,11 +133,11 @@ class DeviceActionClient(
         backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
     }
 
-    private fun handleCall(event: JSONObject) {
-        val callId = event.optString("callId")
-        val tool = event.optString("tool")
-        val args = event.optJSONObject("args") ?: JSONObject()
+    private fun handleCall(call: ToolCall) {
+        val callId = call.callId
         if (callId.isEmpty()) return
+        val tool = call.tool
+        val args = call.args
 
         main.post {
             when {
@@ -146,7 +147,7 @@ class DeviceActionClient(
                         finishCall(callId, tool, result)
                     }
                 }
-                event.optBoolean("confirm", false) -> askThenExecute(callId, tool, args)
+                call.confirm -> askThenExecute(callId, tool, args)
                 else -> executeAndFinish(callId, tool, args)
             }
         }
@@ -187,18 +188,19 @@ class DeviceActionClient(
     }
 
     private fun finishCall(callId: String, tool: String, result: ActionResult) {
+        val data = result.payload?.let(ToolPayloads::encodeResult)
         EventLog.addAction(appContext, tool, result.ok, result.message)
-        ActionEvents.emit(ActionEvent(tool, result.ok, result.message, result.data))
-        postResult(callId, result)
+        ActionEvents.emit(ActionEvent(tool, result.ok, result.message, data))
+        postResult(callId, result, data)
     }
 
-    private fun postResult(callId: String, result: ActionResult) {
+    private fun postResult(callId: String, result: ActionResult, data: JSONObject?) {
         if (!running) return
         val payload = JSONObject()
             .put("callId", callId)
             .put("ok", result.ok)
             .put("message", result.message)
-        if (result.data != null) payload.put("data", result.data)
+        if (data != null) payload.put("data", data)
         val request = Request.Builder()
             .url("${baseUrl.trimEnd('/')}/device/result")
             .header("Authorization", "Bearer $token")
