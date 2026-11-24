@@ -17,7 +17,7 @@ import dev.jude.assistant.databinding.ItemMessageAssistantBinding
 import dev.jude.assistant.databinding.ItemMessageUserBinding
 import java.util.Locale
 
-class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) {
+class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) {
 
     /** Chips the user opened, keyed by message id so a rebind keeps the expanded state. */
     private val expandedChips = mutableSetOf<Long>()
@@ -50,6 +50,18 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
         val message = getItem(position)
         when (holder) {
             is UserHolder -> {
+                holder.binding.text.typeface = skin.type.body
+                holder.binding.text.setTextColor(skin.palette.userText)
+                holder.binding.text.background = skin.bubbleUser()
+                holder.binding.attachmentRow.background = skin.partial()
+                holder.binding.attachmentText.typeface = skin.type.ui
+                holder.binding.attachmentText.setTextColor(skin.palette.textSecondary)
+                holder.binding.attachmentDetail.typeface = skin.type.body
+                holder.binding.attachmentDetail.setTextColor(skin.palette.textSecondary)
+                holder.binding.attachmentOpen.typeface = skin.type.ui
+                holder.binding.attachmentOpen.setTextColor(skin.palette.link)
+                holder.binding.attachmentExpand.imageTintList =
+                    android.content.res.ColorStateList.valueOf(skin.palette.textMuted)
                 val attachment = message.attachment
                 holder.binding.text.text = message.text
                 holder.binding.text.visibility = if (message.text.isBlank()) View.GONE else View.VISIBLE
@@ -80,7 +92,12 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
                     }
                 }
             }
-            is AssistantHolder -> holder.binding.text.text = message.text
+            is AssistantHolder -> {
+                holder.binding.text.text = message.text
+                holder.binding.text.typeface = skin.type.body
+                holder.binding.text.setTextColor(skin.palette.textPrimary)
+                holder.binding.text.background = skin.bubbleAssistant()
+            }
             is ActionHolder -> {
                 val chip = message.chip ?: return
                 holder.animator?.let {
@@ -92,15 +109,21 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
                 val detail = chip.detail?.takeIf { !it.isEmpty() }
                 val expanded = detail != null && message.id in expandedChips
                 holder.binding.text.text = chip.text
+                holder.binding.text.typeface = skin.type.body
                 holder.binding.text.setTextColor(
-                    ContextCompat.getColor(
-                        context,
-                        if (chip.ok) R.color.text_secondary else R.color.danger,
-                    ),
+                    if (chip.ok) skin.palette.textSecondary else skin.palette.danger,
                 )
-                holder.binding.dot.setBackgroundResource(
-                    if (chip.ok) R.drawable.bg_action_dot_ok else R.drawable.bg_action_dot_fail,
+                holder.binding.dot.background = skin.dot(
+                    if (chip.ok) skin.palette.accentAlt else skin.palette.danger,
                 )
+                holder.binding.expand.imageTintList =
+                    android.content.res.ColorStateList.valueOf(skin.palette.textMuted)
+                holder.binding.detailKind.typeface = skin.type.ui
+                holder.binding.detailKind.setTextColor(skin.palette.textMuted)
+                holder.binding.detailSummary.typeface = skin.type.body
+                holder.binding.detailSummary.setTextColor(skin.palette.textSecondary)
+                holder.binding.detailNoteText.typeface = skin.type.body
+                holder.binding.detailNoteText.setTextColor(skin.palette.textMuted)
                 holder.binding.expand.visibility = if (detail == null) View.GONE else View.VISIBLE
                 holder.binding.expand.rotation = if (expanded) 180f else 0f
                 if (expanded && detail != null) bindDetail(holder, detail)
@@ -136,9 +159,7 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
         binding.detail.layoutParams = binding.detail.layoutParams.apply {
             height = ViewGroup.LayoutParams.WRAP_CONTENT
         }
-        binding.chip.setBackgroundResource(
-            if (expanded) R.drawable.bg_action_badge else R.drawable.bg_action_chip,
-        )
+        binding.chip.background = skin.chip(expanded)
         binding.chip.layoutParams = binding.chip.layoutParams.apply {
             width = if (expanded) {
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -171,7 +192,7 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
         val targetWidth: Int
         val targetHeight: Int
         if (expanding) {
-            binding.chip.setBackgroundResource(R.drawable.bg_action_badge)
+            binding.chip.background = skin.chip(true)
             binding.detail.visibility = View.VISIBLE
             binding.detail.alpha = 0f
             targetWidth = binding.root.width.coerceAtLeast(binding.chip.width)
@@ -223,7 +244,7 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
                         binding.chip.layoutParams = binding.chip.layoutParams.apply {
                             width = ViewGroup.LayoutParams.WRAP_CONTENT
                         }
-                        binding.chip.setBackgroundResource(R.drawable.bg_action_chip)
+                        binding.chip.background = skin.chip(false)
                     }
                     binding.chip.requestLayout()
                 }
@@ -249,7 +270,7 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
             .coerceAtMost(binding.root.width.coerceAtLeast(binding.chip.width))
     }
 
-    private class UserHolder(val binding: ItemMessageUserBinding) :
+    private inner class UserHolder(val binding: ItemMessageUserBinding) :
         RecyclerView.ViewHolder(binding.root) {
         init {
             MessageCopy.install(binding.text)
@@ -275,14 +296,14 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
         else -> "$bytes B"
     }
 
-    private class AssistantHolder(val binding: ItemMessageAssistantBinding) :
+    private inner class AssistantHolder(val binding: ItemMessageAssistantBinding) :
         RecyclerView.ViewHolder(binding.root) {
         init {
             MessageCopy.install(binding.text)
         }
     }
 
-    private class ActionHolder(val binding: ItemActionChipBinding) :
+    private inner class ActionHolder(val binding: ItemActionChipBinding) :
         RecyclerView.ViewHolder(binding.root) {
         var animator: ValueAnimator? = null
     }
@@ -311,3 +332,4 @@ class ConversationAdapter : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) 
         }
     }
 }
+

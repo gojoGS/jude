@@ -1,0 +1,304 @@
+/* Concept 02 — Yellow Submarine */
+
+.c2 {
+  --page-bg: #FBEECB;
+  --page-ink: #143A40;
+  --page-muted: #5F7268;
+  --page-line: rgba(20, 58, 64, .22);
+  --page-display: "Shrikhand", cursive;
+  --page-body: "Fredoka", sans-serif;
+  --page-ui: "Fredoka", sans-serif;
+  --page-display-weight: 400;
+  --page-display-tracking: .01em;
+  --panel-bg: rgba(255, 246, 220, .72);
+  --panel-line: #143A40;
+  --nav-active: #F1BC3E;
+  --grain: .1;
+  --phone-frame: #143A40;
+  --phone-frame-edge: rgba(241, 188, 62, .85);
+  --phone-bg: #FFF4D8;
+  --phone-wash:
+    radial-gradient(circle at 88% 0%, rgba(241, 188, 62, .45), transparent 48%),
+    radial-gradient(circle at 0% 100%, rgba(45, 156, 144, .12), transparent 55%),
+    #FFF4D8;
+  --phone-ink: #143A40;
+  --phone-muted: #64786E;
+  --phone-display: "Shrikhand", cursive;
+  --phone-ui: "Fredoka", sans-serif;
+  --phone-punch: #143A40;
+  --icon-bg: #F1BC3E;
+  --icon-weight: 2.2;
+  --bubble-bg: #FFF9E8;
+  --bubble-ink: #143A40;
+  --user-bg: #2D9C90;
+  --user-ink: #FFF9E8;
+  --card-bg: #FFF9E8;
+  --card-line: #143A40;
+  --card-active: #F1BC3E;
+  --row-line: rgba(20, 58, 64, .18);
+  --cover-bg: #E05A3C;
+  --pill-bg: #E05A3C;
+  --pill-line: #143A40;
+  --dot: #FFF4D8;
+  --orb-bg: radial-gradient(circle at 36% 30%, #4FBDB0 0%, #2D9C90 58%, #1E7E76 100%);
+  --orb-ink: #FFF9E8;
+  --orb-shadow: 0 8px 0 #143A40, inset 0 0 0 3px rgba(255, 249, 232, .22);
+  --orb-ring: 8px solid #F1BC3E;
+  --orb-ring-inset: -10px;
+  --orb-ring2: 2.5px solid #143A40;
+  --orb-ring2-inset: -18px;
+  --orb-icon-weight: 2;
+  --orb-label-ink: #FFF9E8;
+  --link: #C34A30;
+  --btn-bg: #E05A3C;
+  --btn-ink: #FFF9E8;
+  --tag-bg: #F1BC3E;
+  --tag-ink: #143A40;
+  --tag-line: #143A40;
+  --tog-on: #2D9C90;
+  --tog-knob: #FFF9E8;
+  --field-bg: #FFF9E8;
+  --toggle-off: #D9CEB5;
+  --toggle-knob: #FFF9E8;
+  --toggle-on: #2D9C90;
+  --avatar-bg: #E05A3C;
+  --avatar-ink: #FFF9E8;
+  --dock-bg: transparent;
+}
+
+body.c2 {
+  background:
+    radial-gradient(circle at 8% 12%, rgba(224, 90, 60, .12), transparent 26%),
+    radial-gradient(circle at 92% 2%, rgba(241, 188, 62, .45), transparent 34%),
+    radial-gradient(circle, rgba(20, 58, 64, .1) 1.1px, transparent 1.4px) 0 0 / 19px 19px,
+    #FBEECB;
+}
+
+.c2 ::selection { background: #F1BC3E; color: #143A40; }
+
+.c2 .wordmark {
+  color: #143A40;
+  -webkit-text-stroke: 1px #143A40;
+  text-shadow: 3px 3px 0 #F1BC3E;
+  font-size: 30px;
+  letter-spacing: .02em;
+}
+
+.c2 .concept-nav a { border: 1.5px solid transparent; }
+.c2 .concept-nav a.active { border-color: #143A40; box-shadow: 2px 2px 0 #143A40; }
+
+.c2 .kicker {
+  display: inline-block;
+  padding: 6px 11px;
+  border: 1.5px solid #143A40;
+  border-radius: 999px;
+  background: #F1BC3E;
+  color: #143A40;
+  letter-spacing: .14em;
+  font-weight: 600;
+  box-shadow: 2px 2px 0 #143A40;
+}
+
+.c2 .intro h1 {
+  color: #E05A3C;
+  text-shadow: 4px 4px 0 #F1BC3E, 7px 7px 0 #143A40;
+  line-height: 1.02;
+  margin-top: 22px;
+}
+
+.c2 .intro h1 em { font-style: normal; color: #2D9C90; }
+
+.c2 .lede { color: #3D5852; font-size: 17px; }
+
+.c2 .intro-note {
+  border: 2px solid #143A40;
+  border-radius: 20px 8px 20px 8px;
+  background: #FFF6DC;
+  padding: 19px 21px;
+  transform: rotate(1.1deg);
+  box-shadow: 5px 5px 0 #143A40;
+}
+
+.c2 .moodlist { font-size: 13.5px; }
+.c2 .moodlist li::before { content: "★"; color: #E05A3C; font-size: 10px; }
+
+.c2 .section-label { font-weight: 600; letter-spacing: .16em; }
+.c2 .section-label::after { background: rgba(20, 58, 64, .22); height: 2px; }
+
+.c2 .phone { transform: rotate(-.8deg); }
+.c2 .phone:nth-child(2) { transform: rotate(.7deg); }
+.c2 .phone:nth-child(3) { transform: rotate(-.5deg); }
+
+.c2 .screen {
+  border: 2px solid #143A40;
+  border-radius: 40px;
+}
+
+.c2 .screen::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 7px;
+  background: repeating-linear-gradient(90deg, #143A40 0 9px, transparent 9px 18px);
+  opacity: .25;
+  pointer-events: none;
+}
+
+.c2 .statusbar { font-weight: 600; font-size: 10px; }
+
+.c2 .app-title { font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 21px; letter-spacing: -.02em; }
+.c2 .app-title.shout { font-family: "Shrikhand", cursive; font-weight: 400; letter-spacing: .01em; }
+
+.c2 .icon-btn {
+  width: 34px;
+  height: 34px;
+  border: 2px solid #143A40;
+  background: #F1BC3E;
+  box-shadow: 2px 2px 0 #143A40;
+}
+
+.c2 .icon-btn svg.icon { stroke-width: 2.4; }
+
+.c2 .daymark {
+  background: #FFF9E8;
+  border: 1.5px solid #143A40;
+  border-radius: 999px;
+  padding: 4px 10px 3px;
+  color: #143A40;
+  font-weight: 600;
+  letter-spacing: .08em;
+}
+
+.c2 .bubble {
+  border: 2px solid #143A40;
+  box-shadow: 3px 3px 0 #143A40;
+  border-radius: 16px 16px 16px 5px;
+  font-size: 13px;
+  line-height: 1.38;
+}
+
+.c2 .msg.user .bubble {
+  border-radius: 16px 16px 5px 16px;
+  box-shadow: 3px 3px 0 #143A40;
+}
+
+.c2 .msg.jude .bubble em { font-style: normal; color: #C34A30; font-weight: 600; }
+
+.c2 .mini-card {
+  border: 2px solid #143A40;
+  box-shadow: 3px 3px 0 #143A40;
+  background: #FFF9E8;
+  border-radius: 11px;
+}
+
+.c2 .cover {
+  border-radius: 8px;
+  border: 2px solid #143A40;
+  background:
+    linear-gradient(135deg, transparent 45%, #F1BC3E 45% 55%, transparent 55%),
+    #E05A3C;
+}
+
+.c2 .msg-meta { color: #64786E; font-weight: 600; }
+
+.c2 .status-pill {
+  background: #E05A3C;
+  border: 2px solid #143A40;
+  color: #FFF9E8;
+  box-shadow: 2px 2px 0 #143A40;
+  font-weight: 600;
+  font-size: 9px;
+  padding: 5px 11px;
+}
+
+.c2 .orb {
+  border: 8px solid #F1BC3E;
+  outline: 2.5px solid #143A40;
+  box-shadow: 0 7px 0 #143A40, inset 0 0 0 2px #143A40;
+}
+.c2 .orb::before {
+  inset: 3px;
+  border: 1.5px dotted rgba(20, 58, 64, .75);
+  z-index: 1;
+  pointer-events: none;
+}
+.c2 .orb::after { display: none; }
+.c2 .orb svg.icon { position: relative; z-index: 2; }
+
+.c2 .orb:hover { transform: translateY(-1px); }
+
+.c2 .hint { font-weight: 500; font-size: 11.5px; letter-spacing: .05em; }
+.c2 .text-link { font-weight: 600; color: #C34A30; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+
+.c2 .conv-card {
+  border: 2px solid #143A40;
+  border-radius: 13px;
+  box-shadow: 3px 3px 0 #143A40;
+}
+
+.c2 .conv-card:nth-of-type(2) { background: #FFF9E8; }
+.c2 .conv-card.active { box-shadow: 4px 4px 0 #143A40; }
+
+.c2 .conv-title { font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 13.5px; }
+.c2 .conv-time { color: #143A40; font-weight: 600; }
+
+.c2 .list-caption { font-weight: 600; letter-spacing: .14em; color: #143A40; }
+
+.c2 .primary-pill {
+  border: 2px solid #143A40;
+  background: #2D9C90;
+  color: #FFF9E8;
+  box-shadow: 3px 3px 0 #143A40;
+  font-weight: 500;
+  font-size: 11.5px;
+}
+
+.c2 .set-card {
+  border: 2px solid #143A40;
+  border-radius: 13px;
+  box-shadow: 2px 2px 0 rgba(20, 58, 64, .9);
+}
+
+.c2 .set-hero { background: #F1BC3E; }
+
+.c2 .set-section {
+  color: #143A40;
+  font-weight: 600;
+  font-size: 9px;
+  letter-spacing: .16em;
+}
+
+.c2 .set-title { font-weight: 600; font-size: 12px; }
+.c2 .toggle { border: 2px solid #143A40; }
+.c2 .set-hero .avatar { border: 2px solid #143A40; }
+.c2 .set-hero .set-title { font-size: 14px; }
+
+.c2 .panel {
+  border: 2px solid #143A40;
+  border-radius: 22px;
+  box-shadow: 5px 5px 0 rgba(20, 58, 64, .92);
+}
+
+.c2 .panel h2 { color: #E05A3C; }
+.c2 .panel .panel-note { font-weight: 600; color: #143A40; }
+.c2 .swatch .chip { border: 2px solid #143A40; border-radius: 10px; }
+.c2 .swatch b { font-weight: 600; }
+
+.c2 .type-sample .display-line { color: #E05A3C; text-shadow: 2.5px 2.5px 0 #F1BC3E; font-size: 48px; }
+.c2 .type-sample .display-line em { font-style: normal; color: #2D9C90; }
+.c2 .type-sample .body-line { font-size: 15px; color: #34504A; }
+
+.c2 .btn {
+  border: 2px solid #143A40;
+  box-shadow: 2.5px 2.5px 0 #143A40;
+  font-weight: 500;
+  font-size: 11px;
+}
+.c2 .btn.ghost { background: #FFF9E8; }
+.c2 .chip-tag { border: 1.5px solid #143A40; font-weight: 500; }
+.c2 .field { border: 2px solid #143A40; font-family: "Fredoka", sans-serif; }
+.c2 .spec-block { border: 1.5px dashed rgba(20, 58, 64, .45); }
+.c2 .spec-bubble { border: 1.5px solid #143A40; box-shadow: 2px 2px 0 #143A40; font-size: 11px; }
+.c2 .confirm-mini { border: 1.5px solid #143A40; }

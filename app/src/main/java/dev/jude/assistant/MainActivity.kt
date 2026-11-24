@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
@@ -19,7 +18,7 @@ import android.widget.TextView
  * Spike control panel. Not the product UI: everything here exists to answer Phase 0 questions
  * and to show results without needing a debugger.
  */
-class MainActivity : Activity() {
+class MainActivity : JudeActivity() {
 
     private lateinit var output: TextView
 
@@ -34,6 +33,8 @@ class MainActivity : Activity() {
         val title = TextView(this).apply {
             text = "Jude spike controls"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            typeface = judeType.title
+            setTextColor(judePalette.textPrimary)
         }
         root.addView(title)
 
@@ -43,6 +44,8 @@ class MainActivity : Activity() {
         output = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTextIsSelectable(true)
+            setTextColor(judePalette.textSecondary)
+            typeface = judeType.body
             setPadding(0, dp(8), 0, dp(8))
         }
         scroll.addView(output)
@@ -103,7 +106,7 @@ class MainActivity : Activity() {
 
     private fun renderLog() {
         output.text = EventLog.snapshot().joinToString("\n")
-        output.setTextColor(Color.DKGRAY)
+        output.setTextColor(judePalette.textSecondary)
     }
 
     private fun requestPermissionsCompat() {
@@ -170,3 +173,5 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
+
+

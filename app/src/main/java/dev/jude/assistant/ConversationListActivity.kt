@@ -23,7 +23,7 @@ import kotlin.math.abs
  * Local conversation history. Rows are built in code so the screen keeps the settings grammar
  * without a second adapter; the store caps history, so there is never much to inflate.
  */
-class ConversationListActivity : AppCompatActivity() {
+class ConversationListActivity : JudeActivity() {
 
     private lateinit var binding: ActivityConversationListBinding
 
@@ -60,11 +60,12 @@ class ConversationListActivity : AppCompatActivity() {
                 WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
             )
             binding.header.updatePadding(top = bars.top + dp(10))
+            binding.content.updatePadding(bottom = bars.bottom + dp(32))
             insets
         }
         binding.root.requestApplyInsets()
 
-        binding.title.typeface = resources.getFont(R.font.poppins_bold)
+        binding.title.typeface = judeType.title
         binding.back.setOnClickListener { finish() }
     }
 
@@ -190,11 +191,11 @@ class ConversationListActivity : AppCompatActivity() {
         titleRow.addView(
             TextView(this).apply {
                 text = title
-                setTextColor(getColor(if (accent) R.color.accent_end else R.color.text_primary))
-                textSize = 15f
+                setTextColor(if (accent) judePalette.link else judePalette.textPrimary)
+                textSize = 16f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                typeface = resources.getFont(R.font.poppins_medium)
+                typeface = judeType.title
                 layoutParams = LinearLayout.LayoutParams(
                     0,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -205,7 +206,7 @@ class ConversationListActivity : AppCompatActivity() {
         if (active) {
             titleRow.addView(
                 View(this).apply {
-                    setBackgroundResource(R.drawable.bg_status_dot)
+                    background = judeSkin.dot(judePalette.accentAlt)
                     layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
                         marginStart = dp(10)
                     }
@@ -214,11 +215,11 @@ class ConversationListActivity : AppCompatActivity() {
             titleRow.addView(
                 TextView(this).apply {
                     text = "Active"
-                    setTextColor(getColor(R.color.accent_end))
+                    setTextColor(judePalette.link)
                     textSize = 11f
                     letterSpacing = 0.08f
                     setPadding(dp(6), 0, 0, 0)
-                    typeface = resources.getFont(R.font.poppins_semibold)
+                    typeface = judeType.ui
                 },
             )
         }
@@ -226,10 +227,10 @@ class ConversationListActivity : AppCompatActivity() {
         row.addView(
             TextView(this).apply {
                 text = subtitle
-                setTextColor(getColor(R.color.text_secondary))
+                setTextColor(judePalette.textSecondary)
                 textSize = 12f
                 setPadding(0, dp(2), dp(12), 0)
-                typeface = resources.getFont(R.font.poppins_regular)
+                typeface = judeType.body
             },
         )
         row.setOnClickListener { onClick() }
@@ -240,7 +241,7 @@ class ConversationListActivity : AppCompatActivity() {
     private fun addDivider() {
         binding.content.addView(
             View(this).apply {
-                setBackgroundColor(getColor(R.color.stroke))
+                setBackgroundColor(judePalette.stroke)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     dp(1),
@@ -253,10 +254,10 @@ class ConversationListActivity : AppCompatActivity() {
         binding.content.addView(
             TextView(this).apply {
                 text = title
-                setTextColor(getColor(R.color.text_muted))
+                setTextColor(judePalette.textMuted)
                 textSize = 10f
                 letterSpacing = 0.16f
-                typeface = resources.getFont(R.font.poppins_semibold)
+                typeface = judeType.ui
                 setPadding(0, dp(24), 0, dp(2))
             },
         )
@@ -295,6 +296,7 @@ class ConversationListActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+            .also { judeSkin.applyDialog(it) }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -304,3 +306,5 @@ class ConversationListActivity : AppCompatActivity() {
         private const val SWIPE_MS = 700L
     }
 }
+
+

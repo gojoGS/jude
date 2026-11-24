@@ -43,7 +43,7 @@ import kotlin.math.abs
  * Swipe up from the bottom bar to swap the orb for the composer; swipe sideways to start a new
  * conversation or open the list. Diagnostics live in Settings; this screen is the product.
  */
-class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
+class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     private lateinit var binding: ActivityConversationBinding
     private lateinit var adapter: ConversationAdapter
@@ -222,7 +222,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
 
         applyWindowInsets()
 
-        adapter = ConversationAdapter()
+        adapter = ConversationAdapter(judeSkin)
         adapter.onOpenAttachment = { attachment -> openAttachment(attachment) }
         binding.messages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.messages.adapter = adapter
@@ -230,6 +230,23 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             addDuration = 180
             changeDuration = 110
         }
+
+        binding.emptyTitle.typeface = judeType.display
+        binding.emptySubtitle.typeface = judeType.body
+        binding.wordmark.typeface = judeType.display
+        binding.emptySubtitle.setTextColor(judePalette.textSecondary)
+        binding.partial.background = judeSkin.partial()
+        binding.pendingAttachment.background = judeSkin.partial()
+        binding.statusPill.background = judeSkin.pill()
+        binding.statusDot.background = judeSkin.dot(judePalette.accentAlt)
+        binding.statusText.setTextColor(
+            if (ThemeStore.current(this) == JudeTheme.SUBMARINE) {
+                judePalette.userText
+            } else {
+                judePalette.textSecondary
+            },
+        )
+        binding.inputFrame.background = judeSkin.input()
 
         // Restore the last active transcript before anything can write to the store again.
         binding.emptyState.alpha = 1f
@@ -395,7 +412,12 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     }
 
     private fun applyGreeting() {
-        binding.emptyTitle.typeface = resources.getFont(R.font.poppins_bold)
+        binding.emptyTitle.typeface = judeType.display
+        binding.emptyTitle.textSize = when (ThemeStore.current(this)) {
+            JudeTheme.SUBMARINE -> 27f
+            JudeTheme.SEVEN_INCH -> 25f
+            else -> 23f
+        }
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val part = when (hour) {
             in 5..11 -> "Good morning"
@@ -1618,7 +1640,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
     private fun setState(newState: UiState) {
         state = newState
         mainHandler.removeCallbacks(thinkingDots)
-        binding.hint.setTextColor(getColor(R.color.text_muted))
+        binding.hint.setTextColor(judePalette.textMuted)
         when (newState) {
             UiState.IDLE -> {
                 binding.orb.mode = MicOrbView.Mode.IDLE
@@ -1758,7 +1780,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         state = UiState.ERROR
         mainHandler.removeCallbacks(thinkingDots)
         binding.orb.mode = MicOrbView.Mode.IDLE
-        binding.hint.setTextColor(getColor(R.color.danger))
+        binding.hint.setTextColor(judePalette.danger)
         binding.hint.text = message
         setPill(null)
         updateOrbControls()
@@ -1790,6 +1812,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
             }
             .setNegativeButton("Close", null)
             .show()
+            .also { judeSkin.applyDialog(it) }
     }
 
     private fun speakTest(text: String, language: String) {
@@ -1897,6 +1920,7 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         sheet.setCancelable(false)
 
         ConfirmationSheet.populate(view, request)
+        judeSkin.applyConfirmation(view)
 
         // Long requests scroll inside the sheet so the Allow / Cancel row stays visible.
         view.findViewById<MaxHeightScrollView>(R.id.confirmScroll).maxHeight =
@@ -1999,3 +2023,4 @@ class ConversationActivity : AppCompatActivity(), ConfirmationGate.Host {
         private const val MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
     }
 }
+

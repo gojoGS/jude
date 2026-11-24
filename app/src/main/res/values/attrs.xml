@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Semantic colors resolved by each selectable Jude theme. -->
+    <attr name="judeBg" format="color" />
+    <attr name="judeBgGlow" format="color" />
+    <attr name="judeSurface" format="color" />
+    <attr name="judeSurfaceHigh" format="color" />
+    <attr name="judeStroke" format="color" />
+    <attr name="judeTextPrimary" format="color" />
+    <attr name="judeTextSecondary" format="color" />
+    <attr name="judeTextMuted" format="color" />
+    <attr name="judeAccent" format="color" />
+    <attr name="judeAccentAlt" format="color" />
+    <attr name="judeAccentSoft" format="color" />
+    <attr name="judeLink" format="color" />
+    <attr name="judeDanger" format="color" />
+    <attr name="judeScrim" format="color" />
+    <attr name="judeUserA" format="color" />
+    <attr name="judeUserB" format="color" />
+    <attr name="judeUserText" format="color" />
+    <attr name="judeSendIcon" format="color" />
+    <attr name="judeTrackOff" format="color" />
+    <attr name="judeRipple" format="color" />
+    <attr name="judeOrbCoreA" format="color" />
+    <attr name="judeOrbCoreB" format="color" />
+    <attr name="judeOrbRim" format="color" />
+    <attr name="judeOrbInk" format="color" />
+
+    <!-- Per-theme type. Each points at the weight that should be used, not a synthetic bold. -->
+    <attr name="judeDisplayFont" format="reference" />
+    <attr name="judeTitleFont" format="reference" />
+    <attr name="judeBodyFont" format="reference" />
+    <attr name="judeBodyStrongFont" format="reference" />
+    <attr name="judeUiFont" format="reference" />
+</resources>

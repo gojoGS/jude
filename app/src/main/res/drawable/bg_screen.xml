@@ -2,7 +2,7 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/bg" />
+            <solid android:color="?attr/judeBg" />
         </shape>
     </item>
     <item>
@@ -12,9 +12,9 @@
                 android:centerX="0.5"
                 android:centerY="0.05"
                 android:gradientRadius="520dp"
-                android:startColor="#331C1533"
-                android:centerColor="#1A0E0B18"
-                android:endColor="#0007070B" />
+                android:startColor="?attr/judeBgGlow"
+                android:centerColor="?attr/judeBg"
+                android:endColor="?attr/judeBg" />
         </shape>
     </item>
 </layer-list>

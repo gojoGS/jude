@@ -8,7 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import dev.jude.assistant.databinding.ActivitySettingsBinding
 
 /** The settings hub: each section opens a focused sub-screen. */
-class SettingsActivity : AppCompatActivity() {
+class SettingsActivity : JudeActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private lateinit var views: SettingsViews
@@ -42,6 +42,13 @@ class SettingsActivity : AppCompatActivity() {
 
         views.section("ASSISTANT")
         assistantRow()
+
+        views.section("APPEARANCE")
+        val theme = ThemeStore.current(this)
+        views.buttonRow(
+            "Theme",
+            "${theme.label} · ${theme.tagline}",
+        ) { open(ThemeActivity::class.java) }
 
         views.section("VOICE & INPUT")
         views.buttonRow(
@@ -154,3 +161,4 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 }
+

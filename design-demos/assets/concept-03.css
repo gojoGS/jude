@@ -1,0 +1,350 @@
+/* Concept 03 — Let It Be */
+
+.c3 {
+  --page-bg: #F6F2EA;
+  --page-ink: #33302A;
+  --page-muted: #7C776C;
+  --page-line: rgba(51, 48, 42, .15);
+  --page-display: "Instrument Serif", Georgia, serif;
+  --page-body: "Newsreader", Georgia, serif;
+  --page-ui: "Newsreader", Georgia, serif;
+  --page-display-weight: 400;
+  --page-display-tracking: -.018em;
+  --panel-bg: rgba(252, 249, 242, .55);
+  --panel-line: rgba(51, 48, 42, .13);
+  --nav-active: rgba(255, 253, 247, .75);
+  --grain: .13;
+  --phone-frame: #3B3831;
+  --phone-frame-edge: rgba(255, 247, 230, .25);
+  --phone-bg: #FBF7EE;
+  --phone-wash:
+    radial-gradient(230px 170px at 50% 0%, rgba(229, 211, 164, .34), transparent 75%),
+    radial-gradient(120px 120px at 100% 100%, rgba(127, 139, 114, .08), transparent 70%);
+  --phone-ink: #33302A;
+  --phone-muted: #8B8578;
+  --phone-display: "Instrument Serif", Georgia, serif;
+  --phone-ui: "Newsreader", Georgia, serif;
+  --phone-punch: rgba(51, 48, 42, .45);
+  --icon-bg: transparent;
+  --icon-weight: 1.25;
+  --bubble-bg: transparent;
+  --bubble-ink: #33302A;
+  --user-bg: #EAE4D7;
+  --user-ink: #3B372F;
+  --card-bg: rgba(255, 251, 242, .55);
+  --card-line: rgba(51, 48, 42, .12);
+  --card-active: rgba(229, 211, 164, .22);
+  --row-line: rgba(51, 48, 42, .1);
+  --cover-bg: #DED6C4;
+  --pill-bg: transparent;
+  --pill-line: rgba(51, 48, 42, .2);
+  --dot: #B08D57;
+  --orb-bg:
+    radial-gradient(circle at 38% 32%, rgba(255, 252, 244, .96) 0%, rgba(240, 226, 191, .92) 46%, rgba(213, 186, 128, .88) 100%);
+  --orb-ink: #4A4032;
+  --orb-shadow: 0 18px 40px -22px rgba(160, 127, 63, .45), inset 0 0 24px rgba(255, 252, 240, .7);
+  --orb-ring: 1px solid rgba(51, 48, 42, .22);
+  --orb-ring-inset: -8px;
+  --orb-ring2: 1px solid rgba(51, 48, 42, .1);
+  --orb-ring2-inset: -16px;
+  --orb-icon-weight: 1.15;
+  --orb-label-ink: #4A4032;
+  --link: #6F7C63;
+  --btn-bg: #3E4A3A;
+  --btn-ink: #F8F4E9;
+  --tag-bg: rgba(229, 211, 164, .3);
+  --tag-ink: #5F553F;
+  --tag-line: rgba(51, 48, 42, .14);
+  --tog-on: #7F8B72;
+  --tog-knob: #FBF7EE;
+  --field-bg: rgba(255, 252, 245, .7);
+  --toggle-off: rgba(51, 48, 42, .14);
+  --toggle-knob: #FBF7EE;
+  --toggle-on: #7F8B72;
+  --avatar-bg: #E6D9BA;
+  --avatar-ink: #4A4032;
+  --dock-bg: linear-gradient(180deg, rgba(251, 247, 238, 0), #FBF7EE 46%);
+}
+
+body.c3 {
+  background:
+    radial-gradient(900px 600px at 82% -12%, rgba(229, 211, 164, .38), transparent 70%),
+    radial-gradient(600px 500px at 0% 100%, rgba(133, 152, 167, .1), transparent 70%),
+    #F6F2EA;
+}
+
+body.c3::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: .4;
+  background-image: repeating-linear-gradient(180deg, transparent 0 38px, rgba(51, 48, 42, .035) 38px 39px);
+  mask-image: radial-gradient(ellipse at 50% 40%, black, transparent 82%);
+}
+
+.c3 .wordmark { font-style: italic; font-size: 30px; letter-spacing: -.03em; }
+.c3 .wordmark::after { content: "."; color: #B08D57; }
+
+.c3 .concept-nav a { font-family: "Bricolage Grotesque", sans-serif; font-size: 9px; letter-spacing: .13em; }
+
+.c3 .kicker { letter-spacing: .28em; font-family: "Bricolage Grotesque", sans-serif; font-size: 9px; }
+
+.c3 .intro h1 {
+  font-size: clamp(56px, 7.4vw, 104px);
+  line-height: .9;
+  margin-bottom: 26px;
+}
+
+.c3 .intro h1 em { color: #7F8B72; }
+
+.c3 .lede { font-size: 18px; line-height: 1.7; max-width: 600px; }
+
+.c3 .intro-note { border-left: 0; padding: 20px 0 0; border-top: 1px solid rgba(51,48,42,.18); }
+.c3 .note-label { font-family: "Bricolage Grotesque", sans-serif; font-size: 8.5px; letter-spacing: .22em; }
+.c3 .moodlist { font-size: 15px; line-height: 1.45; }
+.c3 .moodlist li::before { content: "·"; font-size: 22px; vertical-align: middle; line-height: 0; margin-right: 6px; color: #B08D57; }
+
+.c3 .section-label { font-family: "Bricolage Grotesque", sans-serif; font-size: 9px; letter-spacing: .24em; }
+
+.c3 .phone { transform: none; }
+.c3 .phone:nth-child(2) { margin-top: 28px; }
+.c3 .phone:nth-child(3) { margin-top: 10px; }
+
+.c3 .screen { border: 1px solid rgba(51, 48, 42, .2); }
+
+.c3 .statusbar { font-size: 9.5px; font-family: "Bricolage Grotesque", sans-serif; }
+
+.c3 .appbar { min-height: 54px; padding: 6px 20px 8px; }
+
+.c3 .icon-btn { width: 32px; height: 32px; }
+.c3 .icon-btn svg.icon { width: 18px; height: 18px; stroke-width: 1.1; }
+
+.c3 .app-title { font-size: 26px; font-style: italic; letter-spacing: -.01em; }
+
+.c3 .daymark {
+  align-self: flex-start;
+  font-family: "Instrument Serif", serif;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #33302A;
+  margin: 4px 0 12px;
+}
+
+.c3 .thread { padding-left: 22px; padding-right: 22px; gap: 15px; }
+
+.c3 .msg { max-width: 94%; }
+
+.c3 .bubble {
+  padding: 0 0 0 13px;
+  border-left: 1px solid rgba(176, 141, 87, .55);
+  font-size: 13.5px;
+  line-height: 1.52;
+  border-radius: 0;
+}
+
+.c3 .msg.jude .bubble { padding: 0 0 0 13px; }
+
+.c3 .msg.user .bubble {
+  padding: 10px 14px;
+  border-left: 0;
+  border-radius: 17px 17px 5px 17px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.c3 .msg.jude .bubble em { font-style: italic; }
+
+.c3 .msg-meta {
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 8px;
+  letter-spacing: .15em;
+  margin-top: 7px;
+  padding-left: 13px;
+}
+
+.c3 .mini-card {
+  margin: 8px 0 0 13px;
+  padding: 9px 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid rgba(51, 48, 42, .12);
+  border-bottom: 1px solid rgba(51, 48, 42, .12);
+  border-radius: 0;
+}
+
+.c3 .cover {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, #B08D57 0 12%, transparent 13%),
+    repeating-radial-gradient(circle at center, #D9D1C0 0 1px, #E9E2D3 1.2px 3px);
+  border: 1px solid rgba(51, 48, 42, .18);
+}
+
+.c3 .card-title { font-family: "Newsreader", serif; font-size: 11.5px; font-weight: 500; }
+.c3 .card-sub { font-family: "Bricolage Grotesque", sans-serif; font-size: 8px; letter-spacing: .1em; text-transform: uppercase; }
+
+.c3 .dock { padding: 8px 22px 24px; }
+
+.c3 .status-pill {
+  border: 0;
+  padding: 0;
+  margin-bottom: 14px;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 8px;
+  letter-spacing: .24em;
+}
+
+.c3 .status-pill .dot { width: 4px; height: 4px; box-shadow: 0 0 0 3px rgba(176, 141, 87, .16); }
+
+.c3 .orb { width: 86px; height: 86px; }
+.c3 .orb svg.icon { width: 26px; height: 26px; opacity: .8; }
+
+.c3 .hint {
+  margin-top: 15px;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 8px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+
+.c3 .text-link {
+  font-family: "Instrument Serif", serif;
+  font-size: 15px;
+  font-style: italic;
+  color: #6F7C63;
+  margin-top: 5px;
+}
+
+.c3 .list-screen { padding: 6px 22px 20px; }
+
+.c3 .list-caption {
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 8px;
+  letter-spacing: .22em;
+  margin-top: 13px;
+  margin-bottom: 2px;
+}
+
+.c3 .conv-card {
+  padding: 13px 4px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(51, 48, 42, .1);
+  border-radius: 0;
+}
+
+.c3 .conv-card.active {
+  background: transparent;
+  border-bottom-color: rgba(51, 48, 42, .18);
+  box-shadow: inset 2px 0 0 #B08D57;
+  padding-left: 12px;
+}
+
+.c3 .conv-title { font-family: "Instrument Serif", serif; font-size: 18px; font-weight: 400; letter-spacing: 0; }
+.c3 .conv-time { font-family: "Bricolage Grotesque", sans-serif; font-size: 8px; letter-spacing: .08em; }
+.c3 .conv-preview { font-size: 10.5px; line-height: 1.45; }
+
+.c3 .primary-pill {
+  background: transparent;
+  color: #33302A;
+  border: 1px solid rgba(51, 48, 42, .24);
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 8.5px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  padding: 11px 17px;
+}
+
+.c3 .settings-screen { padding: 6px 22px 20px; }
+
+.c3 .set-card {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(51, 48, 42, .1);
+  border-radius: 0;
+  padding: 7px 2px;
+}
+
+.c3 .set-hero { padding: 8px 2px 14px; border-bottom: 1px solid rgba(51, 48, 42, .15); }
+.c3 .set-hero .avatar { background: transparent; border: 1px solid rgba(51, 48, 42, .2); font-style: italic; font-size: 20px; }
+.c3 .set-hero .set-title { font-family: "Instrument Serif", serif; font-size: 22px; font-weight: 400; }
+.c3 .set-hero .set-sub { font-family: "Bricolage Grotesque", sans-serif; font-size: 8px; letter-spacing: .16em; text-transform: uppercase; }
+
+.c3 .set-section {
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 8px;
+  letter-spacing: .24em;
+  margin: 15px 2px 4px;
+}
+
+.c3 .set-row { border-bottom: 0; padding: 8px 2px; }
+.c3 .set-title { font-family: "Newsreader", serif; font-size: 13px; font-weight: 500; }
+.c3 .set-sub { font-size: 10px; }
+.c3 .toggle { width: 30px; height: 17px; }
+.c3 .toggle::after { width: 11px; height: 11px; }
+.c3 .toggle.on::after { left: 16px; }
+.c3 .set-screen-footer { font-family: "Bricolage Grotesque", sans-serif; font-size: 7px; letter-spacing: .2em; }
+
+/* evening variant */
+.c3 .screen.night {
+  --phone-bg: #1D1B17;
+  --phone-wash:
+    radial-gradient(220px 180px at 50% 0%, rgba(176, 141, 87, .2), transparent 74%),
+    radial-gradient(240px 200px at 100% 100%, rgba(133, 152, 167, .08), transparent 70%);
+  --phone-ink: #EFE7D6;
+  --phone-muted: #9B9384;
+  --phone-punch: rgba(239, 231, 214, .25);
+  --card-bg: rgba(255, 255, 255, .02);
+  --card-line: rgba(239, 231, 214, .12);
+  --row-line: rgba(239, 231, 214, .1);
+  --icon-bg: transparent;
+  --toggle-off: rgba(239, 231, 214, .16);
+  --toggle-on: #B08D57;
+  --toggle-knob: #F6F2EA;
+  --dock-bg: transparent;
+  --user-bg: #2B2823;
+  --user-ink: #EFE7D6;
+}
+
+.c3 .screen.night .app-title,
+.c3 .screen.night .daymark { color: #EFE7D6; }
+.c3 .screen.night .set-card { border-bottom-color: rgba(239, 231, 214, .1); }
+.c3 .screen.night .set-hero { border-bottom-color: rgba(239, 231, 214, .16); }
+.c3 .screen.night .set-hero .avatar { border-color: rgba(239, 231, 214, .24); color: #EFE7D6; }
+.c3 .screen.night .privacy-note { color: #B08D57; }
+
+.c3 .privacy-note {
+  margin: 14px 3px 0;
+  font-family: "Instrument Serif", serif;
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #7F8B72;
+}
+
+.c3 .panel { border-radius: 4px; }
+.c3 .panel h2 { font-size: 27px; font-style: italic; }
+.c3 .panel .panel-note { font-family: "Bricolage Grotesque", sans-serif; font-size: 8px; letter-spacing: .18em; }
+
+.c3 .swatch .chip { border-radius: 3px; }
+.c3 .swatch b { font-family: "Bricolage Grotesque", sans-serif; font-weight: 500; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; }
+
+.c3 .type-sample .display-line { font-size: 66px; font-style: italic; }
+.c3 .type-sample .display-line em { color: #7F8B72; }
+.c3 .type-sample .body-line { font-size: 16px; line-height: 1.65; }
+.c3 .type-scale div b { font-family: "Bricolage Grotesque", sans-serif; font-size: 8px; }
+.c3 .type-scale div span { font-size: 12px; }
+
+.c3 .btn { font-family: "Bricolage Grotesque", sans-serif; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; padding: 11px 17px; }
+.c3 .chip-tag { font-family: "Bricolage Grotesque", sans-serif; font-size: 8px; letter-spacing: .1em; padding: 7px 10px; }
+.c3 .field { font-family: "Newsreader", serif; font-size: 13px; border-radius: 3px; }
+.c3 .spec-block { border-radius: 4px; border-style: solid; border-color: rgba(51,48,42,.12); }
+.c3 .spec-title { font-family: "Bricolage Grotesque", sans-serif; font-size: 8px; letter-spacing: .2em; }
+.c3 .spec-bubble { border-left: 1px solid rgba(176,141,87,.5); border-radius: 0; padding: 2px 0 2px 11px; }
+.c3 .spec-bubble.user { border-left: 0; border-radius: 12px 12px 4px 12px; padding: 9px 12px; }
+.c3 .confirm-mini { border-radius: 4px; }

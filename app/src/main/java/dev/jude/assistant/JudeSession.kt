@@ -7,7 +7,6 @@ import android.service.voice.VoiceInteractionSession
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
-import androidx.core.content.ContextCompat
 
 /**
  * Thin assistant session: the system gesture starts this session, and the session hands the
@@ -33,12 +32,16 @@ class JudeSession(context: Context) : VoiceInteractionSession(context) {
         if (launched) return
 
         setUiEnabled(true)
+        val themed = androidx.appcompat.view.ContextThemeWrapper(
+            context,
+            ThemeStore.current(context).styleRes,
+        )
         val content = FrameLayout(context).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            setBackgroundColor(ContextCompat.getColor(context, R.color.bg))
+            background = JudeSkin(themed).backdrop()
         }
         setContentView(content)
 

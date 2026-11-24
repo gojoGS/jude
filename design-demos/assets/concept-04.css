@@ -1,0 +1,452 @@
+/* Concept 04 — Penny Lane Collage */
+
+.c4 {
+  --page-bg: #F6EDD9;
+  --page-ink: #35322A;
+  --page-muted: #776E5F;
+  --page-line: rgba(53, 50, 42, .22);
+  --page-display: "Gochi Hand", cursive;
+  --page-body: "Patrick Hand", cursive;
+  --page-ui: "Bricolage Grotesque", sans-serif;
+  --page-display-weight: 400;
+  --page-display-tracking: 0;
+  --panel-bg: rgba(253, 248, 236, .8);
+  --panel-line: rgba(53, 50, 42, .26);
+  --nav-active: #F4CE6A;
+  --grain: .18;
+  --phone-frame: #3C382E;
+  --phone-frame-edge: rgba(244, 206, 106, .55);
+  --phone-bg: #FBF5E6;
+  --phone-wash:
+    radial-gradient(180px 140px at 92% 3%, rgba(169, 202, 217, .5), transparent 70%),
+    radial-gradient(150px 120px at 0% 88%, rgba(143, 169, 111, .16), transparent 70%),
+    #FBF5E6;
+  --phone-ink: #35322A;
+  --phone-muted: #827767;
+  --phone-display: "Gochi Hand", cursive;
+  --phone-ui: "Patrick Hand", cursive;
+  --phone-punch: rgba(53, 50, 42, .55);
+  --icon-bg: #F4CE6A;
+  --icon-weight: 1.8;
+  --bubble-bg: #F8E5A8;
+  --bubble-ink: #35322A;
+  --user-bg: #B9D6E2;
+  --user-ink: #2F3A3D;
+  --card-bg: #FDF7E8;
+  --card-line: rgba(53, 50, 42, .35);
+  --card-active: #F8E5A8;
+  --row-line: rgba(53, 50, 42, .18);
+  --cover-bg: #E98B72;
+  --pill-bg: #AFC894;
+  --pill-line: #35322A;
+  --dot: #35322A;
+  --orb-bg: radial-gradient(circle at 36% 30%, #F2A48D 0%, #E98B72 62%, #D5745A 100%);
+  --orb-ink: #3A2A24;
+  --orb-shadow: 0 10px 22px -12px rgba(166, 91, 70, .55);
+  --orb-ring: 2px dashed rgba(53, 50, 42, .55);
+  --orb-ring-inset: -8px;
+  --orb-ring2: 0 solid transparent;
+  --orb-ring2-inset: -24px;
+  --orb-icon-weight: 1.7;
+  --orb-label-ink: #3A2A24;
+  --link: #A9563C;
+  --btn-bg: #E98B72;
+  --btn-ink: #352B26;
+  --tag-bg: #C7B3DD;
+  --tag-ink: #3A3143;
+  --tag-line: #35322A;
+  --tog-on: #8FA96F;
+  --tog-knob: #FDF7E8;
+  --field-bg: #FDF7E8;
+  --toggle-off: #D8CFBB;
+  --toggle-knob: #FDF7E8;
+  --toggle-on: #8FA96F;
+  --avatar-bg: #F4CE6A;
+  --avatar-ink: #35322A;
+  --dock-bg: transparent;
+}
+
+body.c4 {
+  background:
+    radial-gradient(circle at 6% 4%, rgba(244, 206, 106, .5), transparent 24%),
+    radial-gradient(circle at 96% 18%, rgba(169, 202, 217, .55), transparent 26%),
+    radial-gradient(circle at 82% 94%, rgba(192, 168, 214, .28), transparent 24%),
+    radial-gradient(circle, rgba(53, 50, 42, .09) 1px, transparent 1.3px) 0 0 / 23px 23px,
+    #F6EDD9;
+}
+
+.c4 .wordmark {
+  font-size: 32px;
+  transform: rotate(-2deg);
+  color: #35322A;
+  position: relative;
+}
+
+.c4 .wordmark::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 3px;
+  bottom: -3px;
+  height: 6px;
+  background: #F4CE6A;
+  border-radius: 60% 40% 55% 45%;
+  z-index: -1;
+  transform: rotate(-1.5deg);
+}
+
+.c4 .concept-nav a { font-size: 9px; letter-spacing: .1em; }
+.c4 .concept-nav a.active { border-color: #35322A; box-shadow: 2px 2px 0 rgba(53, 50, 42, .9); }
+
+.c4 .kicker {
+  display: inline-block;
+  padding: 3px 9px;
+  background: #C7B3DD;
+  border: 1.5px solid #35322A;
+  border-radius: 8px 4px 9px 5px;
+  transform: rotate(-1.2deg);
+  color: #35322A;
+  font-size: 9px;
+  letter-spacing: .14em;
+}
+
+.c4 .intro h1 {
+  font-size: clamp(58px, 7.2vw, 100px);
+  line-height: .9;
+  margin-top: 18px;
+  position: relative;
+}
+
+.c4 .intro h1 em {
+  font-style: normal;
+  color: #C9654B;
+  position: relative;
+  display: inline-block;
+}
+
+.c4 .intro h1 em::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 4px;
+  bottom: 1px;
+  height: 10px;
+  background: #F4CE6A;
+  border-radius: 55% 45% 60% 40%;
+  z-index: -1;
+  transform: rotate(-1deg);
+}
+
+.c4 .lede { font-family: "Patrick Hand", cursive; font-size: 19px; line-height: 1.45; color: #5E574B; }
+
+.c4 .intro-note {
+  border: 0;
+  padding: 22px 24px 20px;
+  background: #F9E7AC;
+  transform: rotate(1.6deg);
+  box-shadow: 3px 4px 0 rgba(53, 50, 42, .16);
+  position: relative;
+}
+
+.c4 .intro-note::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 38%;
+  width: 74px;
+  height: 18px;
+  background: rgba(255, 251, 236, .72);
+  border-left: 1px dashed rgba(53, 50, 42, .18);
+  border-right: 1px dashed rgba(53, 50, 42, .18);
+  transform: rotate(-2deg);
+}
+
+.c4 .note-label { font-family: "Gochi Hand", cursive; font-size: 13px; letter-spacing: .04em; text-transform: none; color: #A9563C; }
+.c4 .moodlist { font-family: "Patrick Hand", cursive; font-size: 16px; }
+.c4 .moodlist li::before { content: "✿"; color: #8FA96F; font-size: 11px; margin-right: 7px; }
+
+.c4 .section-label { font-family: "Gochi Hand", cursive; font-size: 14px; letter-spacing: .06em; text-transform: none; color: #776E5F; }
+.c4 .section-label::after { background: none; border-top: 2px dashed rgba(53, 50, 42, .22); height: 0; }
+
+.c4 .phone { transform: rotate(-1.4deg); }
+.c4 .phone:nth-child(2) { transform: rotate(1.1deg); }
+.c4 .phone:nth-child(3) { transform: rotate(-.7deg); }
+
+.c4 .phone::after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 82px;
+  height: 22px;
+  transform: translateX(-50%) rotate(-1.5deg);
+  background: rgba(240, 226, 185, .82);
+  border-left: 1px dashed rgba(53, 50, 42, .14);
+  border-right: 1px dashed rgba(53, 50, 42, .14);
+  z-index: 5;
+}
+
+.c4 .phone:nth-child(2)::after { transform: translateX(-50%) rotate(1.4deg); background: rgba(190, 215, 226, .7); }
+
+.c4 .screen { border: 1.5px solid rgba(53, 50, 42, .55); }
+
+.c4 .screen::after {
+  content: "✦";
+  position: absolute;
+  right: 17px;
+  bottom: 10px;
+  font-size: 10px;
+  color: #C9654B;
+  opacity: .55;
+  pointer-events: none;
+}
+
+.c4 .statusbar { font-family: "Bricolage Grotesque", sans-serif; font-weight: 500; }
+
+.c4 .app-title { font-family: "Gochi Hand", cursive; font-size: 26px; letter-spacing: .02em; }
+.c4 .app-title::after { content: "."; color: #C9654B; }
+
+.c4 .icon-btn {
+  width: 33px;
+  height: 33px;
+  border: 1.5px solid #35322A;
+  background: #F4CE6A;
+  border-radius: 11px 7px 12px 8px;
+  box-shadow: 1.5px 1.5px 0 rgba(53, 50, 42, .8);
+}
+
+.c4 .thread { padding-left: 16px; padding-right: 16px; gap: 13px; }
+
+.c4 .daymark {
+  align-self: flex-start;
+  font-family: "Gochi Hand", cursive;
+  font-size: 22px;
+  letter-spacing: .01em;
+  text-transform: none;
+  color: #35322A;
+  transform: rotate(-1deg);
+}
+
+.c4 .bubble {
+  border: 1.5px solid #35322A;
+  border-radius: 15px 11px 14px 9px / 12px 15px 10px 14px;
+  box-shadow: 2.5px 3px 0 rgba(53, 50, 42, .18);
+  font-family: "Patrick Hand", cursive;
+  font-size: 14.5px;
+  line-height: 1.38;
+}
+
+.c4 .msg.jude { transform: rotate(-.4deg); }
+.c4 .msg.user { transform: rotate(.5deg); }
+
+.c4 .msg.jude .bubble { border-radius: 13px 10px 15px 8px / 11px 14px 9px 13px; }
+.c4 .msg.user .bubble { border: 1.5px solid #35322A; border-radius: 12px 15px 9px 14px / 14px 10px 15px 11px; }
+.c4 .msg.jude .bubble em { font-family: "Gochi Hand", cursive; font-style: normal; color: #A9563C; }
+
+.c4 .mini-card {
+  border: 1.5px dashed rgba(53, 50, 42, .55);
+  background: #FDF7E8;
+  border-radius: 10px 7px 11px 8px;
+  transform: rotate(-1deg);
+  box-shadow: 2px 2px 0 rgba(53, 50, 42, .12);
+}
+
+.c4 .cover {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, #F4CE6A 0 14%, #35322A 14.5% 16%, transparent 16.5%),
+    repeating-radial-gradient(circle at center, #A9CAD9 0 1.5px, #8FB5C7 1.6px 3.5px);
+  border: 1.5px solid #35322A;
+}
+
+.c4 .msg-meta { font-family: "Gochi Hand", cursive; font-size: 11px; letter-spacing: .02em; text-transform: none; }
+
+.c4 .status-pill {
+  background: #AFC894;
+  border: 1.5px solid #35322A;
+  color: #35322A;
+  transform: rotate(-1.4deg);
+  font-family: "Gochi Hand", cursive;
+  font-size: 13px;
+  letter-spacing: .03em;
+  text-transform: none;
+  box-shadow: 1.5px 2px 0 rgba(53, 50, 42, .25);
+}
+
+.c4 .orb-wrap { margin-top: 2px; }
+
+.c4 .orb { border: 1.5px solid #35322A; isolation: isolate; }
+
+.c4 .orb::before { border: 2px dashed rgba(53, 50, 42, .5); }
+.c4 .orb::after {
+  inset: -22px;
+  border: 0;
+  background: repeating-conic-gradient(#35322A 0deg 2deg, transparent 2deg 30deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 49px, #000 50px 57px, transparent 58px);
+  mask: radial-gradient(circle, transparent 0 49px, #000 50px 57px, transparent 58px);
+  opacity: .55;
+}
+
+.c4 .orb svg.icon { position: relative; z-index: 2; }
+
+.c4 .hint { font-family: "Patrick Hand", cursive; font-size: 14px; color: #6D6456; }
+.c4 .text-link { font-family: "Gochi Hand", cursive; font-size: 13px; color: #A9563C; text-decoration: underline wavy; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
+.c4 .conv-card {
+  border: 1.5px solid #35322A;
+  border-radius: 12px 8px 13px 9px;
+  box-shadow: 2px 3px 0 rgba(53, 50, 42, .14);
+  transform: rotate(-.4deg);
+}
+
+.c4 .conv-card:nth-of-type(2) { transform: rotate(.5deg); background: #FDF7E8; }
+.c4 .conv-card:nth-of-type(4) { transform: rotate(.3deg); }
+
+.c4 .conv-card.active { background: #F8E5A8; }
+.c4 .conv-card.active::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 18px;
+  width: 38px;
+  height: 13px;
+  background: rgba(255, 251, 236, .8);
+  transform: rotate(-4deg);
+  border-left: 1px dashed rgba(53, 50, 42, .16);
+  border-right: 1px dashed rgba(53, 50, 42, .16);
+}
+
+.c4 .conv-title { font-family: "Gochi Hand", cursive; font-size: 15px; font-weight: 400; }
+.c4 .conv-time { font-family: "Patrick Hand", cursive; font-size: 10px; }
+.c4 .conv-preview { font-family: "Patrick Hand", cursive; font-size: 11.5px; }
+
+.c4 .list-caption { font-family: "Gochi Hand", cursive; font-size: 13px; letter-spacing: .04em; text-transform: none; color: #A9563C; }
+
+.c4 .primary-pill {
+  border: 1.5px solid #35322A;
+  background: #F4CE6A;
+  color: #35322A;
+  box-shadow: 2px 3px 0 rgba(53, 50, 42, .28);
+  font-family: "Patrick Hand", cursive;
+  font-size: 12px;
+  transform: rotate(-1deg);
+}
+
+.c4 .set-card {
+  border: 1.5px solid #35322A;
+  border-radius: 12px 8px 13px 9px;
+  box-shadow: 2px 2px 0 rgba(53, 50, 42, .12);
+}
+
+.c4 .set-hero { background: #C7B3DD; transform: rotate(-.6deg); }
+.c4 .set-hero .avatar { border: 1.5px solid #35322A; }
+.c4 .set-hero .set-title { font-family: "Gochi Hand", cursive; font-size: 17px; }
+.c4 .set-hero .set-sub { font-family: "Patrick Hand", cursive; font-size: 10.5px; }
+
+.c4 .set-section {
+  font-family: "Gochi Hand", cursive;
+  font-size: 14px;
+  letter-spacing: .03em;
+  text-transform: none;
+  color: #A9563C;
+  margin-top: 10px;
+}
+
+.c4 .set-title { font-family: "Patrick Hand", cursive; font-size: 13px; }
+.c4 .set-sub { font-family: "Patrick Hand", cursive; font-size: 10px; }
+.c4 .toggle { border: 1.5px solid #35322A; }
+.c4 .set-screen-footer { font-family: "Patrick Hand", cursive; font-size: 9px; letter-spacing: .06em; text-transform: none; }
+
+.c4 .panel {
+  border: 1.5px solid #35322A;
+  border-radius: 16px 10px 18px 11px;
+  box-shadow: 4px 4px 0 rgba(53, 50, 42, .12);
+  position: relative;
+}
+
+.c4 .panel::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  right: 44px;
+  width: 60px;
+  height: 16px;
+  background: rgba(240, 226, 185, .85);
+  transform: rotate(1.4deg);
+}
+
+.c4 .panel h2 { font-family: "Gochi Hand", cursive; color: #35322A; font-size: 26px; }
+.c4 .panel .panel-note { font-family: "Patrick Hand", cursive; font-size: 11px; letter-spacing: .03em; text-transform: none; }
+
+.c4 .swatch .chip { border: 1.5px solid rgba(53, 50, 42, .75); border-radius: 9px 6px 10px 7px; }
+.c4 .swatch b { font-family: "Gochi Hand", cursive; font-size: 13px; font-weight: 400; }
+.c4 .swatch span { font-family: "Patrick Hand", cursive; font-size: 9.5px; }
+
+.c4 .type-sample .display-line { font-family: "Gochi Hand", cursive; font-size: 58px; color: #35322A; }
+.c4 .type-sample .display-line em { font-style: normal; color: #A9563C; }
+.c4 .type-sample .body-line { font-family: "Patrick Hand", cursive; font-size: 16px; line-height: 1.5; }
+.c4 .type-scale div b { font-family: "Gochi Hand", cursive; font-size: 12px; letter-spacing: 0; text-transform: none; }
+.c4 .type-scale div span { font-family: "Patrick Hand", cursive; font-size: 12px; }
+
+.c4 .btn {
+  border: 1.5px solid #35322A;
+  box-shadow: 2px 2px 0 rgba(53, 50, 42, .3);
+  font-family: "Patrick Hand", cursive;
+  font-size: 12px;
+  border-radius: 10px 7px 11px 8px;
+  transform: rotate(-.6deg);
+}
+.c4 .btn.ghost { background: #A9CAD9; }
+.c4 .chip-tag { border: 1.5px solid #35322A; font-family: "Patrick Hand", cursive; font-size: 10px; border-radius: 8px 5px 9px 6px; }
+.c4 .field { border: 1.5px dashed rgba(53, 50, 42, .55); font-family: "Patrick Hand", cursive; font-size: 14px; border-radius: 9px 6px 10px 7px; }
+.c4 .spec-block { border: 1.5px dashed rgba(53, 50, 42, .4); border-radius: 11px 7px 12px 8px; }
+.c4 .spec-title { font-family: "Gochi Hand", cursive; font-size: 12px; letter-spacing: .03em; text-transform: none; }
+.c4 .spec-bubble { border: 1.5px solid #35322A; font-family: "Patrick Hand", cursive; font-size: 12.5px; border-radius: 11px 8px 10px 6px; }
+.c4 .confirm-mini { border: 1.5px dashed rgba(53, 50, 42, .55); border-radius: 9px 6px 10px 7px; }
+.c4 .confirm-mini p { font-family: "Patrick Hand", cursive; font-size: 12.5px; }
+
+.c4 .privacy-note { font-family: "Gochi Hand", cursive; }
+
+/* Friendly grotesque + rounded body: collage energy without handwriting. */
+.c4 { --page-display: "Bricolage Grotesque", sans-serif; --page-body: "Nunito", sans-serif; --phone-display: "Bricolage Grotesque", sans-serif; --phone-ui: "Nunito", sans-serif; --page-display-weight: 700; --page-display-tracking: -.03em; }
+
+.c4 .wordmark { font-weight: 700; letter-spacing: -.02em; }
+.c4 .intro h1 { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; letter-spacing: -.035em; }
+.c4 .lede { font-family: "Nunito", sans-serif; font-size: 17px; line-height: 1.55; }
+.c4 .note-label { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+.c4 .moodlist { font-family: "Nunito", sans-serif; font-size: 15px; }
+.c4 .section-label { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; }
+.c4 .app-title { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -.02em; }
+.c4 .daymark { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 21px; letter-spacing: -.02em; }
+.c4 .bubble { font-family: "Nunito", sans-serif; font-weight: 400; font-size: 13.5px; line-height: 1.45; }
+.c4 .msg.jude .bubble em { font-family: "Bricolage Grotesque", sans-serif; font-style: normal; font-weight: 700; }
+.c4 .msg-meta { font-family: "Nunito", sans-serif; font-size: 10px; font-weight: 600; letter-spacing: .02em; }
+.c4 .status-pill { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; }
+.c4 .hint { font-family: "Nunito", sans-serif; font-size: 12.5px; font-weight: 600; }
+.c4 .text-link { font-family: "Nunito", sans-serif; font-size: 12px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 1.5px; }
+.c4 .conv-title { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 14px; letter-spacing: -.01em; }
+.c4 .conv-time { font-family: "Nunito", sans-serif; font-size: 10px; font-weight: 600; }
+.c4 .conv-preview { font-family: "Nunito", sans-serif; font-size: 11.5px; }
+.c4 .list-caption { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+.c4 .primary-pill { font-family: "Nunito", sans-serif; font-weight: 700; font-size: 12px; }
+.c4 .set-hero .set-title { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 16px; }
+.c4 .set-hero .set-sub { font-family: "Nunito", sans-serif; font-size: 10.5px; }
+.c4 .set-section { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+.c4 .set-title { font-family: "Nunito", sans-serif; font-weight: 700; font-size: 12.5px; }
+.c4 .set-sub { font-family: "Nunito", sans-serif; font-size: 10px; }
+.c4 .set-screen-footer { font-family: "Nunito", sans-serif; font-size: 9px; font-weight: 600; }
+.c4 .panel h2 { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 25px; letter-spacing: -.02em; }
+.c4 .panel .panel-note { font-family: "Nunito", sans-serif; font-size: 10.5px; letter-spacing: .02em; }
+.c4 .swatch b { font-family: "Bricolage Grotesque", sans-serif; font-size: 11px; font-weight: 700; }
+.c4 .swatch span { font-family: "Nunito", sans-serif; font-size: 9.5px; }
+.c4 .type-sample .display-line { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 54px; letter-spacing: -.03em; }
+.c4 .type-sample .body-line { font-family: "Nunito", sans-serif; font-size: 15.5px; line-height: 1.55; }
+.c4 .type-scale div b { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
+.c4 .type-scale div span { font-family: "Nunito", sans-serif; font-size: 11.5px; }
+.c4 .btn { font-family: "Nunito", sans-serif; font-size: 12px; font-weight: 700; }
+.c4 .chip-tag { font-family: "Nunito", sans-serif; font-size: 10.5px; font-weight: 600; }
+.c4 .field { font-family: "Nunito", sans-serif; font-size: 13.5px; }
+.c4 .spec-title { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; }
+.c4 .spec-bubble { font-family: "Nunito", sans-serif; font-size: 12px; }
+.c4 .confirm-mini p { font-family: "Nunito", sans-serif; font-size: 12px; }
+.c4 .privacy-note { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 12px; }
