@@ -14,4 +14,50 @@
     <string name="backend_settings_testing">Testing /health…</string>
     <string name="backend_settings_test_ok">Backend answered /health.</string>
     <string name="backend_settings_test_failed">No answer from /health. Check the URL and token, and that the laptop is awake.</string>
+
+    <!-- Shared chrome -->
+    <string name="settings_title">Settings</string>
+    <string name="conversations_title">Conversations</string>
+
+    <!-- Conversation -->
+    <string name="conversation_greeting_evening">Good evening.</string>
+    <string name="conversation_empty_subtitle">Tap the orb, or swipe up to type.</string>
+    <string name="conversation_status_thinking">Thinking</string>
+    <string name="conversation_hint_tap_to_speak">Tap to speak</string>
+    <string name="conversation_edit_as_text">Edit as text</string>
+    <string name="conversation_input_hint">Message Jude</string>
+    <string name="conversation_remove_attachment">Remove attachment</string>
+    <string name="conversation_stop_speaking">Stop speaking</string>
+    <string name="conversation_cancel_voice_turn">Cancel voice turn</string>
+    <string name="conversation_add_attachment">Add attachment</string>
+    <string name="conversation_orb_talk">Talk</string>
+    <string name="conversation_pause_listening">Pause listening</string>
+    <string name="conversation_dictate">Dictate a message</string>
+    <string name="conversation_send">Send message</string>
+
+    <!-- Transcript item -->
+    <string name="action_chip_show_detail">Show what was approved</string>
+    <string name="attachment_show_details">Show attachment details</string>
+    <string name="attachment_open_file">Open file</string>
+
+    <!-- Confirmation sheet -->
+    <string name="confirmation_phone_action">Phone action</string>
+    <string name="confirmation_title_default">Allow this action?</string>
+    <string name="confirmation_cancel">Cancel</string>
+    <string name="confirmation_allow">Allow</string>
+    <string name="field_label">Label</string>
+    <string name="field_value">Value</string>
+
+    <!-- Action history -->
+    <string name="action_history_title">Action history</string>
+    <string name="action_history_subtitle">LAST 50 ACTIONS</string>
+
+    <!-- Action permissions -->
+    <string name="action_permissions_title">Action permissions</string>
+
+    <!-- Integrations -->
+    <string name="integrations_title">Integrations</string>
+
+    <!-- Voice settings -->
+    <string name="voice_settings_title">Voice &amp; input</string>
 </resources>

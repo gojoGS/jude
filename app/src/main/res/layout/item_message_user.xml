@@ -5,8 +5,8 @@
     android:layout_height="wrap_content"
     android:gravity="end"
     android:orientation="vertical"
-    android:paddingTop="3dp"
-    android:paddingBottom="3dp">
+    android:paddingTop="@dimen/space_3"
+    android:paddingBottom="@dimen/space_3">
 
     <TextView
         android:id="@+id/text"
@@ -15,30 +15,30 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_user_bubble"
-        android:maxWidth="320dp"
-        android:paddingStart="17dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="17dp"
-        android:paddingBottom="12dp"
+        android:maxWidth="@dimen/bubble_max_width"
+        android:paddingStart="@dimen/space_17"
+        android:paddingTop="@dimen/space_12"
+        android:paddingEnd="@dimen/space_17"
+        android:paddingBottom="@dimen/space_12"
         android:textColor="?attr/judeUserText"
         android:textIsSelectable="true"
-        android:textSize="15sp" />
+        android:textSize="@dimen/text_body_large" />
 
     <LinearLayout
         android:id="@+id/attachmentRow"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:layout_marginEnd="4dp"
+        android:layout_marginTop="@dimen/space_4"
+        android:layout_marginEnd="@dimen/space_4"
         android:background="@drawable/bg_action_chip"
         android:clickable="true"
         android:focusable="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="11dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="6dp"
+        android:paddingStart="@dimen/space_11"
+        android:paddingTop="@dimen/space_6"
+        android:paddingEnd="@dimen/space_10"
+        android:paddingBottom="@dimen/space_6"
         android:visibility="gone">
 
         <TextView
@@ -48,17 +48,17 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="middle"
-            android:maxWidth="260dp"
+            android:maxWidth="@dimen/attachment_text_max_width"
             android:singleLine="true"
             android:textColor="?attr/judeTextSecondary"
-            android:textSize="11sp" />
+            android:textSize="@dimen/text_small" />
 
         <ImageView
             android:id="@+id/attachmentExpand"
-            android:layout_width="12dp"
-            android:layout_height="12dp"
-            android:layout_marginStart="6dp"
-            android:contentDescription="Show attachment details"
+            android:layout_width="@dimen/space_12"
+            android:layout_height="@dimen/space_12"
+            android:layout_marginStart="@dimen/space_6"
+            android:contentDescription="@string/attachment_show_details"
             android:src="@drawable/ic_chevron_down"
             app:tint="?attr/judeTextMuted" />
     </LinearLayout>
@@ -69,12 +69,12 @@
                 android:tag="jude_ui"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:layout_marginEnd="4dp"
-        android:maxWidth="300dp"
-        android:paddingEnd="6dp"
+        android:layout_marginTop="@dimen/space_5"
+        android:layout_marginEnd="@dimen/space_4"
+        android:maxWidth="@dimen/attachment_detail_max_width"
+        android:paddingEnd="@dimen/space_6"
         android:textColor="?attr/judeTextSecondary"
-        android:textSize="11sp"
+        android:textSize="@dimen/text_small"
         android:visibility="gone" />
 
     <TextView
@@ -83,17 +83,17 @@
                 android:tag="jude_ui"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:layout_marginEnd="4dp"
+        android:layout_marginTop="@dimen/space_6"
+        android:layout_marginEnd="@dimen/space_4"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:clickable="true"
         android:focusable="true"
-        android:paddingTop="4dp"
-        android:paddingEnd="4dp"
-        android:paddingBottom="4dp"
-        android:text="Open file"
+        android:paddingTop="@dimen/space_4"
+        android:paddingEnd="@dimen/space_4"
+        android:paddingBottom="@dimen/space_4"
+        android:text="@string/attachment_open_file"
         android:textColor="?attr/judeLink"
-        android:textSize="11sp"
+        android:textSize="@dimen/text_small"
         android:textStyle="bold"
         android:visibility="gone" />
 </LinearLayout>
