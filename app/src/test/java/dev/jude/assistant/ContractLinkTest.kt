@@ -1,8 +1,11 @@
 package dev.jude.assistant
 
 import dev.jude.contracts.PhoneTools
+import dev.jude.contracts.ToolWire
 import dev.jude.contracts.WireEvents
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,5 +41,22 @@ class ContractLinkTest {
     fun `tool phases match the contract`() {
         assertEquals(WireEvents.RUNNING, SseEvent.RUNNING)
         assertEquals(WireEvents.FINISHED, SseEvent.FINISHED)
+    }
+
+    @Test
+    fun `every action has a typed args payload on both sides`() {
+        for (action in PhoneAction.entries) {
+            assertNotNull(action.id, ToolWire.argsSerializer(action.id))
+            assertNotNull(action.id, ToolPayloads.args(action.id, JSONObject()))
+        }
+    }
+
+    @Test
+    fun `every data-producing action has a typed result payload`() {
+        // Cancelling a reminder is the one tool that answers with a message only.
+        val noData = setOf("cancel_reminder")
+        for (action in PhoneAction.entries.filter { it.id !in noData }) {
+            assertNotNull(action.id, ToolWire.resultSerializer(action.id))
+        }
     }
 }

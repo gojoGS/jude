@@ -52,26 +52,32 @@ object ActionCopy {
         }
         val action = PhoneAction.fromId(event.tool) ?: return null
         if (action.readOnly) return null
-        if (action == PhoneAction.REQUEST_CONFIRMATION) return confirmationChip(event.data)
-        val data = event.data
+        val payload = ToolPayloads.result(event.tool, event.data)
+        if (action == PhoneAction.REQUEST_CONFIRMATION) {
+            return confirmationChip(payload as? ConfirmationResultData)
+        }
         val text = when (action) {
-            PhoneAction.SET_TIMER -> timeLabel("Timer set", data?.optLong("triggerAt", 0L) ?: 0L)
-            PhoneAction.SET_ALARM -> timeLabel("Alarm set", data?.optLong("triggerAt", 0L) ?: 0L)
-            PhoneAction.CONTROL_TORCH -> if (data?.optBoolean("on", false) == true) "Flashlight on" else "Flashlight off"
+            PhoneAction.SET_TIMER ->
+                timeLabel("Timer set", (payload as? TimerResultData)?.triggerAt ?: 0L)
+            PhoneAction.SET_ALARM ->
+                timeLabel("Alarm set", (payload as? AlarmResultData)?.triggerAt ?: 0L)
+            PhoneAction.CONTROL_TORCH ->
+                if ((payload as? TorchResultData)?.on == true) "Flashlight on" else "Flashlight off"
             PhoneAction.SET_VOLUME -> {
-                val stream = data?.optString("stream").orEmpty()
-                val percent = data?.optInt("actualPercent", -1) ?: -1
+                val volume = payload as? VolumeResultData
+                val stream = volume?.stream.orEmpty()
+                val percent = volume?.actualPercent ?: -1
                 val prefix = stream.replaceFirstChar { it.uppercase(Locale.US) }
                 if (percent >= 0 && prefix.isNotEmpty()) "$prefix volume · $percent%" else "Volume changed"
             }
-            PhoneAction.OPEN_APP -> data?.optString("label").orEmpty().let {
+            PhoneAction.OPEN_APP -> (payload as? AppOpenedResultData)?.label.orEmpty().let {
                 if (it.isEmpty()) "App opened" else "Opened $it"
             }
             PhoneAction.OPEN_URL -> "Link opened"
             PhoneAction.CANCEL_REMINDER -> "Reminder cancelled"
             PhoneAction.DISMISS_NOTIFICATION -> "Notification dismissed"
             PhoneAction.MEDIA_CONTROL -> {
-                val verb = data?.optString("action").orEmpty()
+                val verb = (payload as? MediaControlResultData)?.action.orEmpty()
                 when (verb) {
                     "play" -> "Media playing"
                     "pause" -> "Media paused"
@@ -81,31 +87,34 @@ object ActionCopy {
                     else -> "Media changed"
                 }
             }
-            PhoneAction.SET_DND -> when (data?.optString("actual").orEmpty()) {
+            PhoneAction.SET_DND -> when ((payload as? DndResultData)?.actual.orEmpty()) {
                 "off" -> "Do Not Disturb off"
                 "priority" -> "DND · priority only"
                 "alarms" -> "DND · alarms only"
                 "none" -> "DND · total silence"
                 else -> "Do Not Disturb changed"
             }
-            PhoneAction.CALL_CONTACT -> data?.optString("name").orEmpty().let {
+            PhoneAction.CALL_CONTACT -> (payload as? CallResultData)?.name.orEmpty().let {
                 if (it.isEmpty()) "Call started" else "Calling $it"
             }
             PhoneAction.COMPOSE_SMS -> "Message ready"
             PhoneAction.COMPOSE_EMAIL -> "Email ready"
-            PhoneAction.OPEN_MAPS -> if (data?.optBoolean("navigate", false) == true) {
+            PhoneAction.OPEN_MAPS -> if ((payload as? MapsResultData)?.navigate == true) {
                 "Navigation started"
             } else {
                 "Maps opened"
             }
-            PhoneAction.SPOTIFY_SEARCH -> if (data?.optBoolean("opened", false) == true) {
-                "Spotify search opened"
-            } else {
-                val count = data?.optInt("count", 0) ?: 0
-                "Spotify · $count result${if (count == 1) "" else "s"}"
+            PhoneAction.SPOTIFY_SEARCH -> {
+                val search = payload as? SpotifySearchResultData
+                if (search?.opened == true) {
+                    "Spotify search opened"
+                } else {
+                    val count = search?.count ?: 0
+                    "Spotify · $count result${if (count == 1) "" else "s"}"
+                }
             }
             PhoneAction.SPOTIFY_PLAY -> {
-                val track = data?.optString("track").orEmpty()
+                val track = (payload as? SpotifyPlaybackResultData)?.track.orEmpty()
                 if (track.isEmpty()) "Spotify playing" else "Spotify · $track"
             }
             PhoneAction.SPOTIFY_PAUSE -> "Spotify paused"
@@ -121,30 +130,24 @@ object ActionCopy {
      * Approval badges keep the summary in the collapsed state and the structured request behind
      * a tap, because "Allowed" alone says nothing about what the user actually approved.
      */
-    private fun confirmationChip(data: JSONObject?): ActionChip {
-        val allowed = data?.optBoolean("allowed", false) == true
-        val title = data?.optString("title").orEmpty().trim()
+    private fun confirmationChip(payload: ConfirmationResultData?): ActionChip {
+        val allowed = payload?.allowed == true
+        val title = payload?.title.orEmpty().trim()
         val status = if (allowed) "Allowed" else "Declined"
         val text = if (title.isEmpty()) status else "$status · ${clip(title, 44)}"
-        val rawFields = data?.optJSONArray("fields")
-        val fields = buildList {
-            if (rawFields != null) {
-                for (index in 0 until rawFields.length()) {
-                    val field = rawFields.optJSONObject(index) ?: continue
-                    val label = field.optString("label").trim()
-                    val value = field.optString("value").trim()
-                    if (label.isNotEmpty() && value.isNotEmpty()) add(DetailFact(label, value))
-                }
-            }
+        val fields = payload?.fields.orEmpty().mapNotNull { field ->
+            val label = field.label.trim()
+            val value = field.value.trim()
+            if (label.isEmpty() || value.isEmpty()) null else DetailFact(label, value)
         }
         val note = buildList {
             if (!allowed) add("You declined this action, so nothing was run.")
-            val caution = data?.optString("note").orEmpty().trim()
+            val caution = payload?.note.orEmpty().trim()
             if (caution.isNotEmpty()) add(caution)
         }.joinToString(" ")
         val detail = ActionDetail(
-            kind = data?.optString("kind").orEmpty().trim(),
-            summary = data?.optString("message").orEmpty().trim(),
+            kind = payload?.kind.orEmpty().trim(),
+            summary = payload?.message.orEmpty().trim(),
             fields = fields,
             note = note,
         )
@@ -158,23 +161,26 @@ object ActionCopy {
     fun confirmation(tool: String, args: JSONObject): ConfirmationRequest {
         val kind = "Phone action"
         val action = PhoneAction.fromId(tool)
+        val payload = ToolPayloads.args(tool, args)
         return when (action) {
             PhoneAction.SET_TIMER -> {
-                val seconds = args.optInt("seconds", 0)
+                val typed = payload as? TimerArgsData ?: TimerArgsData()
+                val seconds = typed.seconds
                 ConfirmationRequest(
                     title = "Set a timer",
                     summary = "The timer starts counting down as soon as you allow it.",
                     kind = kind,
                     fields = fields(
                         "Duration" to if (seconds > 0) duration(seconds.toLong()) else "",
-                        "Label" to args.optString("label"),
+                        "Label" to typed.label,
                     ),
                     allowLabel = "Start timer",
                 )
             }
             PhoneAction.SET_ALARM -> {
-                val hour = args.optInt("hour", -1)
-                val minute = args.optInt("minute", -1)
+                val typed = payload as? AlarmArgsData ?: AlarmArgsData()
+                val hour = typed.hour
+                val minute = typed.minute
                 val time = if (hour in 0..23 && minute in 0..59) {
                     String.format(Locale.US, "%02d:%02d", hour, minute)
                 } else {
@@ -186,13 +192,13 @@ object ActionCopy {
                     kind = kind,
                     fields = fields(
                         "Time" to time,
-                        "Days" to alarmDays(args),
+                        "Days" to alarmDays(typed.days),
                     ),
                     allowLabel = "Set alarm",
                 )
             }
             PhoneAction.CONTROL_TORCH -> {
-                val on = args.optBoolean("on", false)
+                val on = (payload as? TorchArgsData)?.on == true
                 ConfirmationRequest(
                     title = if (on) "Turn on the flashlight" else "Turn off the flashlight",
                     summary = if (on) {
@@ -206,8 +212,9 @@ object ActionCopy {
                 )
             }
             PhoneAction.SET_VOLUME -> {
-                val stream = args.optString("stream").trim()
-                val percent = args.optInt("percent", -1)
+                val typed = payload as? VolumeArgsData ?: VolumeArgsData()
+                val stream = typed.stream.trim()
+                val percent = typed.percent
                 ConfirmationRequest(
                     title = "Change the volume",
                     kind = kind,
@@ -222,18 +229,18 @@ object ActionCopy {
                 title = "Open an app",
                 summary = "The app opens on this phone.",
                 kind = kind,
-                fields = fields("App" to args.optString("name")),
+                fields = fields("App" to (payload as? OpenAppArgsData)?.name),
                 allowLabel = "Open app",
             )
             PhoneAction.OPEN_URL -> ConfirmationRequest(
                 title = "Open a link",
                 summary = "The link opens in your browser.",
                 kind = kind,
-                fields = fields("Link" to args.optString("url")),
+                fields = fields("Link" to (payload as? OpenUrlArgsData)?.url),
                 allowLabel = "Open link",
             )
             PhoneAction.CANCEL_REMINDER -> {
-                val id = args.optLong("id", -1L)
+                val id = (payload as? CancelReminderArgsData)?.id ?: -1L
                 ConfirmationRequest(
                     title = "Cancel a reminder",
                     summary = "The reminder is removed from this phone.",
@@ -243,7 +250,7 @@ object ActionCopy {
                 )
             }
             PhoneAction.SET_DND -> {
-                val mode = args.optString("mode").lowercase(Locale.US)
+                val mode = (payload as? SetDndArgsData)?.mode.orEmpty().lowercase(Locale.US)
                 val summary = when (mode) {
                     "off" -> "Do Not Disturb turns off, so notifications can sound again."
                     "priority" -> "Only priority notifications will be allowed through."
@@ -267,8 +274,9 @@ object ActionCopy {
                 )
             }
             PhoneAction.CALL_CONTACT -> {
-                val name = args.optString("name").trim()
-                val number = args.optString("number").trim()
+                val typed = payload as? CallContactArgsData ?: CallContactArgsData()
+                val name = typed.name.trim()
+                val number = typed.number.trim()
                 val who = name.ifEmpty { number }
                 ConfirmationRequest(
                     title = if (who.isEmpty()) "Place a call" else "Call $who",
@@ -292,15 +300,12 @@ object ActionCopy {
             if (text.isEmpty()) null else DetailFact(label, text)
         }
 
-    private fun alarmDays(args: JSONObject): String {
-        val raw = args.optJSONArray("days") ?: return "One time"
-        val days = (0 until raw.length()).mapNotNull { index ->
-            raw.optInt(index, 0).takeIf { it in 1..7 }
-        }.distinct()
-        if (days.isEmpty()) return "One time"
-        if (days.size == 7) return "Every day"
+    private fun alarmDays(days: List<Int>): String {
+        val valid = days.filter { it in 1..7 }.distinct()
+        if (valid.isEmpty()) return "One time"
+        if (valid.size == 7) return "Every day"
         val names = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-        return days.sorted().joinToString(", ") { names[it - 1] }
+        return valid.sorted().joinToString(", ") { names[it - 1] }
     }
 
     private fun timeLabel(prefix: String, triggerAt: Long): String {
