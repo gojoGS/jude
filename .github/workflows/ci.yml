@@ -8,6 +8,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Reads the analyzer artifacts from GitHub Packages; the plugin and its modules are private.
+      GITHUB_ACTOR: ${{ github.actor }}
+      GITHUB_TOKEN: ${{ secrets.GH__PKG_READ_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
