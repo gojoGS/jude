@@ -1,0 +1,516 @@
+package dev.jude.assistant
+
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.lifecycle.AndroidViewModel
+import java.util.Locale
+
+/**
+ * Retains everything a conversation turn needs across a configuration change.
+ *
+ * The activity owns only what is drawn: presenters, views, the confirmation sheet, gestures, and
+ * the gesture-related flags. This holder owns the turn itself, the speech queue, capture, the
+ * pending attachment, the backend clients, and the conversation ids, so a rotation can never
+ * cancel a reply or bump its generation. It renders through [ConversationUi]; with no screen
+ * attached, events still update [ConversationState] and the next screen draws that state.
+ *
+ * It is an [AndroidViewModel] because view models already survive rotation and are cleared when
+ * the activity really finishes; using one needs no new dependency (appcompat pulls it in).
+ * [ConversationSaved] covers process death, where no turn can survive.
+ */
+internal class ConversationHolder(application: Application) : AndroidViewModel(application) {
+
+    private val context: Context = application.applicationContext
+    private val handler = Handler(Looper.getMainLooper())
+
+    var connection: BackendConnection = BackendConfig(context).connection
+        private set
+
+    private var tokens = TokenProvider(connection.url, connection.token)
+    private var backend = JudeBackend(connection.url, connection.token)
+
+    val state = ConversationState(ConversationStore.active(context).id)
+
+    /** True until the first screen had its chance to apply a process-death bundle. */
+    var fresh = true
+        private set
+
+    private var cleared = false
+
+    /** Set while the system microphone prompt is open, so the grant resumes the right action. */
+    var wantsDictation = false
+
+    private val speech: SpeechQueue = SpeechQueue(
+        context,
+        tokens = { tokens },
+        tts = SonioxTtsEngine(),
+        callbacks = object : SpeechQueue.Callbacks {
+            override fun isListening(): Boolean = voiceCtl.listening
+
+            override fun isReplyComplete(): Boolean = reply.complete
+
+            override fun currentState(): AssistantState = state.assistantState
+
+            override fun onState(state: AssistantState) = applyState(state)
+
+            override fun onError(message: String) = showError(message)
+        },
+    )
+
+    private val voiceCtl: VoiceTurnController = VoiceTurnController(
+        context,
+        tokens = { tokens },
+        callbacks = object : VoiceTurnController.Callbacks {
+            override fun onState(state: AssistantState) = applyState(state)
+
+            override fun onLevel(level: Float) {
+                state.emit(ConversationUiEvent.Level(level))
+            }
+
+            override fun onPartial(text: String) = state.setPartial(text)
+
+            override fun onDictationPartial(text: String) {
+                val merged = voiceCtl.mergeDictation(text.trim())
+                state.emit(ConversationUiEvent.DictationPartial(merged))
+            }
+
+            override fun onSegment(text: String, language: String) = onVoiceSegment(text, language)
+
+            override fun onDictationFinished(merged: String?) {
+                state.emit(ConversationUiEvent.DictationFinished(merged))
+            }
+
+            override fun onDictationUi(active: Boolean) {
+                state.emit(ConversationUiEvent.DictationUi(active))
+            }
+
+            override fun onDictationFinishingUi() {
+                state.emit(ConversationUiEvent.DictationFinishing)
+            }
+
+            override fun onTranscribing() =
+                state.setBusy(text(R.string.conversation_status_transcribing))
+
+            override fun onNoSpeech() =
+                state.showNotice(text(R.string.conversation_hint_nothing_heard))
+
+            override fun onError(message: String) = showError(message)
+
+            override fun isReplyBusy(): Boolean = reply.awaiting || speech.active
+        },
+    )
+
+    private val attachments: AttachmentFlow = AttachmentFlow(
+        context,
+        backend = { backend },
+        callbacks = object : AttachmentFlow.Callbacks {
+            override fun onPendingChanged() {
+                state.emit(ConversationUiEvent.PendingAttachmentChanged)
+            }
+
+            override fun onError(message: String) = showError(message)
+        },
+    )
+
+    private val reply: ReplyTurn = ReplyTurn(
+        backend = { backend },
+        callbacks = object : ReplyTurn.Callbacks {
+            override fun conversationId(): String = state.activeConversationId
+
+            override fun isActive(): Boolean = !cleared
+
+            override fun onTurnStarted(language: String) {
+                speech.replyLanguage = language
+                speech.resetBuffer()
+                state.beginReply()
+            }
+
+            override fun onState(state: AssistantState) = applyState(state)
+
+            override fun onDelta(delta: String, text: String) {
+                speech.appendReply(delta)
+                state.appendReply(text)
+            }
+
+            override fun onFinished(text: String) = finishReply(text)
+
+            override fun onCancelled(text: String) {
+                speech.cancel()
+                finishReply(text)
+                if (state.assistantState != AssistantState.LISTENING) {
+                    applyState(AssistantState.IDLE)
+                }
+            }
+
+            override fun onTool(name: String, running: Boolean) = onToolStatus(name, running)
+
+            override fun onError(message: String) = showError(message)
+
+            override fun storeAttachmentId(conversationId: String, id: String): Conversation? =
+                ConversationStore.setAttachmentId(context, conversationId, id)
+
+            override fun onAttachmentUploaded(attachment: ChatAttachment, conversationId: String) {
+                if (conversationId == state.activeConversationId) {
+                    state.emit(ConversationUiEvent.AttachmentUploaded(attachment.toMeta()))
+                }
+            }
+
+            override fun storeAssistant(conversationId: String, text: String): Conversation? =
+                ConversationStore.upsertAssistant(context, conversationId, text)
+
+            override fun push(conversation: Conversation?) =
+                this@ConversationHolder.push(conversation)
+        },
+        post = { runnable -> handler.post(runnable) },
+    )
+
+    // ------------------------------------------------------------- lifecycle
+
+    /**
+     * Hands the screen to the holder. Replays the current state so a rotated screen shows the
+     * streaming reply, live partial, status and mode that were on the old one.
+     */
+    fun attach(ui: ConversationUi) {
+        state.attach(ui)
+        if (attachments.pending != null) {
+            state.emit(ConversationUiEvent.PendingAttachmentChanged)
+        }
+    }
+
+    fun detach(ui: ConversationUi) {
+        state.detach(ui)
+    }
+
+    /** Applies a process-death bundle once; a rotation keeps the live holder and ignores it. */
+    fun restoreIfFresh(saved: ConversationSaved?) {
+        if (!fresh) return
+        fresh = false
+        if (saved == null) return
+        val conversationId = saved.activeConversationId
+            ?.takeIf { ConversationStore.snapshot(context, it) != null }
+        val restored = if (conversationId == null) {
+            saved
+        } else {
+            saved.copy(activeConversationId = conversationId)
+        }
+        state.restore(restored)
+        attachments.restore(saved.attachment)
+    }
+
+    fun save(): ConversationSaved = ConversationSaved(
+        activeConversationId = state.activeConversationId,
+        assistantState = state.assistantState,
+        partial = state.partial,
+        busyStatus = state.busyStatus,
+        textMode = state.textMode,
+        devTestsShown = state.devTestsShown,
+        backendReachable = state.backendReachable,
+        offlineBlocked = state.offlineBlocked,
+        error = state.error,
+        notice = state.notice,
+        attachment = attachments.pending?.toMeta(),
+    )
+
+    override fun onCleared() {
+        cleared = true
+        voiceCtl.dispose()
+        speech.dispose()
+        reply.dispose()
+        handler.removeCallbacksAndMessages(null)
+        super.onCleared()
+    }
+
+    // ---------------------------------------------------------------- state
+
+    val busy: Boolean
+        get() = voiceCtl.active || reply.awaiting || speech.active || speech.hasPending
+
+    val replyAwaiting: Boolean get() = reply.awaiting
+
+    /** Conversation that owns the streaming reply, even if the screen switched away. */
+    val replyConversationId: String get() = reply.conversationId
+
+    val listening: Boolean get() = voiceCtl.listening
+
+    val dictating: Boolean get() = voiceCtl.dictating
+
+    val speaking: Boolean get() = speech.active
+
+    val isConfigured: Boolean get() = backend.isConfigured
+
+    val devTestsShown: Boolean get() = state.devTestsShown
+
+    val pendingAttachment: ChatAttachment? get() = attachments.pending
+
+    /** The stored transcript the screen should draw right now. */
+    fun conversation(): Conversation {
+        ConversationStore.snapshot(context, state.activeConversationId)?.let { return it }
+        val active = ConversationStore.active(context)
+        state.setActiveConversationId(active.id)
+        return active
+    }
+
+    fun markDevTestsShown() = state.markDevTestsShown()
+
+    fun setActiveConversationId(id: String) = state.setActiveConversationId(id)
+
+    fun setTextMode(text: Boolean, animate: Boolean = true) = state.setTextMode(text, animate)
+
+    /** Swipes and the composer toggle: only a quiet conversation may swap modes. */
+    fun toggleTextMode(): Boolean {
+        if (state.assistantState != AssistantState.IDLE &&
+            state.assistantState != AssistantState.ERROR
+        ) {
+            return false
+        }
+        if (busy) return false
+        state.setTextMode(!state.textMode)
+        return true
+    }
+
+    fun setBusy(label: String) = state.setBusy(label)
+
+    fun setIdle() = applyState(AssistantState.IDLE)
+
+    fun clearReachability() = state.clearReachable()
+
+    /** Returning from Settings with readback off: stop the sentence that is already playing. */
+    fun stopSpeech() = speech.cancel()
+
+    // ------------------------------------------------------------ developer tests
+
+    fun setSpeechLanguage(language: String) {
+        speech.replyLanguage = language
+    }
+
+    /** Developer tests bypass the readback setting on purpose. */
+    fun speak(text: String, language: String, explicit: Boolean) =
+        speech.enqueue(text, language, explicit)
+
+    /** Plays a phrase without touching conversation state, so STT can listen to it. */
+    fun playPhrase(text: String, language: String, onFailure: (Throwable) -> Unit) =
+        speech.playPhrase(text, language, onFailure)
+
+    fun settleReply() = reply.settle()
+
+    fun showError(message: String, offline: Boolean = false) {
+        voiceCtl.abort()
+        reply.settle()
+        speech.cancel()
+        state.showError(message, offline)
+    }
+
+    fun onProbeResult(reachable: Boolean) {
+        val changed = state.backendReachable != reachable
+        state.setReachable(reachable)
+        if (changed) {
+            EventLog.add(if (reachable) "Backend reachable" else "Backend unreachable")
+        }
+        when {
+            state.assistantState == AssistantState.IDLE && changed ->
+                applyState(AssistantState.IDLE)
+            reachable && state.offlineBlocked && state.assistantState == AssistantState.ERROR ->
+                applyState(AssistantState.IDLE)
+        }
+    }
+
+    fun probe(onResult: (Boolean) -> Unit) {
+        backend.probe { reachable -> handler.post { onResult(reachable) } }
+    }
+
+    // --------------------------------------------------------------- engines
+
+    /**
+     * Settings is the only place the endpoint changes. Rebuild the clients on return instead of
+     * waiting for a process restart, but never while a turn or reply is in flight.
+     *
+     * Returns true when the clients were rebuilt, so the screen can reset the reachability hint.
+     */
+    fun refreshEnginesIfEndpointChanged(): Boolean {
+        val updated = BackendConfig(context).connection
+        if (updated == connection) return false
+        if (busy) return false
+        tokens = TokenProvider(updated.url, updated.token)
+        backend = JudeBackend(updated.url, updated.token)
+        connection = updated
+        return true
+    }
+
+    // -------------------------------------------------------------- listening
+
+    /** The offline pre-check, before capture exists: same copy and probe retry as before. */
+    fun blockForOffline() {
+        EventLog.add("Voice turn blocked: backend unreachable")
+        showError(text(R.string.conversation_error_laptop_offline_type), offline = true)
+    }
+
+    fun startListening() {
+        stopEverything(setIdle = false)
+        // Capture starts now, before any key fetch or socket: the pre-roll covers both.
+        voiceCtl.startTurn()
+    }
+
+    fun stopListening() = voiceCtl.stopListening()
+
+    fun resumeListening() = voiceCtl.resumeListening()
+
+    fun pauseListening() = voiceCtl.pauseListening()
+
+    fun cancelVoiceTurn() = voiceCtl.cancelTurn()
+
+    // -------------------------------------------------------------- composer
+
+    fun startDictation(base: String) {
+        stopEverything()
+        voiceCtl.startDictation(base)
+    }
+
+    fun stopDictation() = voiceCtl.stopDictation()
+
+    fun cancelDictation() = voiceCtl.cancelDictation()
+
+    fun onPauseCapture() = voiceCtl.onPauseCapture()
+
+    fun canSend(text: String): Boolean = text.isNotBlank() || attachments.pending != null
+
+    fun sendTypedMessage(text: String) {
+        val attachment = attachments.pending
+        voiceCtl.cancelDictation()
+        // A typed turn interrupts an in-flight voice turn or spoken reply, like tapping the orb.
+        if (voiceCtl.listening || reply.awaiting || speech.active || speech.hasPending) {
+            stopEverything(setIdle = false)
+        }
+        val meta = attachment?.toMeta()
+        state.emit(ConversationUiEvent.UserTurn(text, meta))
+        push(ConversationStore.appendUser(context, state.activeConversationId, text, meta))
+        clearAttachment()
+        reply.start(text, typedLanguage(), attachment)
+    }
+
+    /**
+     * Typed messages have no STT language identification. The same hint pins the reply language
+     * and picks the TTS voice: only English and Hungarian are supported, so any other system
+     * locale falls back to English. Hungarian typing on an English phone reads back in English.
+     */
+    private fun typedLanguage(): String {
+        val language = Locale.getDefault().language
+        return if (language == "en" || language == "hu") language else "en"
+    }
+
+    // ----------------------------------------------------------- conversations
+
+    /** Swiping left: reuse an untouched thread, otherwise mint an id the backend has never seen. */
+    fun newConversation(): Conversation {
+        reply.invalidate()
+        voiceCtl.cancelDictation()
+        stopEverything()
+        clearAttachment()
+        val current = ConversationStore.active(context)
+        if (current.messages.isEmpty()) {
+            state.setActiveConversationId(current.id)
+            reply.clearText()
+            return current
+        }
+        val conversation = ConversationStore.create(context)
+        push(conversation)
+        state.setActiveConversationId(conversation.id)
+        reply.clearText()
+        return conversation
+    }
+
+    /** Switches to a stored conversation chosen on the list screen; null when nothing changed. */
+    fun selectConversation(id: String): Conversation? {
+        if (id == state.activeConversationId) return null
+        val conversation = ConversationStore.list(context).firstOrNull { it.id == id } ?: return null
+        reply.invalidate()
+        voiceCtl.cancelDictation()
+        stopEverything()
+        clearAttachment()
+        ConversationStore.select(context, id)
+        state.setActiveConversationId(id)
+        reply.clearText()
+        return conversation
+    }
+
+    /** A selection made on the conversation list applies as soon as the screen is back. */
+    fun syncActiveFromStore(): Conversation? {
+        val stored = ConversationStore.activeId(context)
+        if (stored == state.activeConversationId) return null
+        return selectConversation(stored)
+    }
+
+    // ------------------------------------------------------------ attachments
+
+    fun chooseAttachment(launch: (Array<String>) -> Unit) = attachments.choose(launch)
+
+    fun loadAttachment(uri: Uri) = attachments.load(uri)
+
+    fun openAttachment(activity: Activity, attachment: AttachmentMeta) =
+        attachments.open(activity, attachment)
+
+    fun clearAttachment() = attachments.clear()
+
+    // ----------------------------------------------------------- reply/turn
+
+    private fun onVoiceSegment(text: String, language: String) {
+        val attachment = attachments.pending
+        val meta = attachment?.toMeta()
+        state.emit(ConversationUiEvent.UserTurn(text, meta))
+        push(ConversationStore.appendUser(context, state.activeConversationId, text, meta))
+        clearAttachment()
+        reply.start(text, language, attachment)
+    }
+
+    /** Interrupt: drop capture, speech, and the turn, keeping whatever text was streamed. */
+    fun stopEverything(setIdle: Boolean = true) {
+        voiceCtl.stopCaptureForInterrupt()
+        speech.cancel()
+        speech.resetBuffer()
+        reply.stop()
+        state.setPartial("")
+        state.settleReply(reply.textSnapshot)
+        if (setIdle) applyState(AssistantState.IDLE)
+    }
+
+    private fun finishReply(text: String) {
+        speech.finishReply()
+        state.finishReply(text)
+        // One write per turn: streaming deltas only touch the UI.
+        push(ConversationStore.upsertAssistant(context, reply.conversationId, text))
+        if (!speech.active && !speech.hasPending && state.assistantState != AssistantState.LISTENING) {
+            applyState(AssistantState.IDLE)
+        }
+    }
+
+    /**
+     * A running tool replaces "Thinking" with a friendly label; finishing returns to "Thinking"
+     * only while the turn is still reasoning, never over a terminal or speaking state.
+     */
+    private fun onToolStatus(name: String, running: Boolean) {
+        if (state.assistantState != AssistantState.THINKING) return
+        val thinking = text(R.string.conversation_status_thinking)
+        state.setBusy(if (running) ToolStatus.label(name) ?: thinking else thinking)
+    }
+
+    /** Keeps the busy label durable across a rotation without drawing it a second time. */
+    private fun applyState(newState: AssistantState) {
+        when (newState) {
+            AssistantState.SENDING ->
+                state.adoptBusy(text(R.string.conversation_status_sending))
+            AssistantState.THINKING ->
+                state.adoptBusy(text(R.string.conversation_status_thinking))
+            else -> Unit
+        }
+        state.setState(newState)
+    }
+
+    private fun push(conversation: Conversation?) {
+        conversation?.let { ConversationSync.push(context, it) }
+    }
+
+    private fun text(id: Int): String = context.getString(id)
+}

@@ -1,8 +1,5 @@
 package dev.jude.assistant
 
-import android.os.Handler
-import android.os.Looper
-
 /**
  * Owns one assistant reply: the upload-before-chat step, the SSE listener, the accumulated text,
  * and the generation that invalidates callbacks after a switch or a new turn.
@@ -11,10 +8,13 @@ import android.os.Looper
  * points are unchanged: [start] and [startNow] mint a new generation, the conversation
  * switch/new-turn paths call [invalidate], and a cancelled turn deliberately keeps its
  * generation until the next turn starts, exactly as before.
+ *
+ * [post] is the main-thread hop, injected so a plain JUnit test can run the turn synchronously.
  */
 internal class ReplyTurn(
-    private val backend: () -> JudeBackend,
+    private val backend: () -> ChatTransport,
     private val callbacks: Callbacks,
+    private val post: (Runnable) -> Unit,
 ) {
 
     interface Callbacks {
@@ -54,11 +54,13 @@ internal class ReplyTurn(
         fun push(conversation: Conversation?)
     }
 
-    private val handler = Handler(Looper.getMainLooper())
     private var disposed = false
 
     /** Invalidates late backend callbacks after the user switches or starts a new conversation. */
     private var generation = 0
+
+    /** Read-only view for the lifecycle test: attach/detach must never mint a generation. */
+    internal val turnGeneration: Int get() = generation
 
     var awaiting = false
         private set
@@ -88,7 +90,7 @@ internal class ReplyTurn(
         complete = false
         callbacks.onState(AssistantState.SENDING)
         backend().uploadAttachment(attachment) { result ->
-            handler.post {
+            post {
                 if (disposed) return@post
                 if (!callbacks.isActive()) return@post
                 if (turn != generation || !awaiting) return@post
@@ -122,23 +124,23 @@ internal class ReplyTurn(
             attachment,
             language,
             object : JudeBackend.Listener {
-                override fun onStart() { handler.post {
+                override fun onStart() { post {
                     if (disposed || turn != generation || !awaiting) return@post
                     callbacks.onState(AssistantState.THINKING)
                 } }
 
-                override fun onTool(name: String, running: Boolean) { handler.post {
+                override fun onTool(name: String, running: Boolean) { post {
                     if (disposed || turn != generation || !awaiting) return@post
                     callbacks.onTool(name, running)
                 } }
 
-                override fun onDelta(delta: String) { handler.post {
+                override fun onDelta(delta: String) { post {
                     if (disposed || turn != generation || !awaiting) return@post
                     text.append(delta)
                     callbacks.onDelta(delta, text.toString())
                 } }
 
-                override fun onDone(text: String) { handler.post {
+                override fun onDone(text: String) { post {
                     if (disposed || turn != generation) return@post
                     if (this@ReplyTurn.text.isEmpty() && text.isNotEmpty()) this@ReplyTurn.text.append(text)
                     awaiting = false
@@ -146,7 +148,7 @@ internal class ReplyTurn(
                     callbacks.onFinished(this@ReplyTurn.text.toString())
                 } }
 
-                override fun onCancelled(text: String) { handler.post {
+                override fun onCancelled(text: String) { post {
                     if (disposed || turn != generation) return@post
                     if (this@ReplyTurn.text.isEmpty() && text.isNotEmpty()) this@ReplyTurn.text.append(text)
                     awaiting = false
@@ -154,7 +156,7 @@ internal class ReplyTurn(
                     callbacks.onCancelled(this@ReplyTurn.text.toString())
                 } }
 
-                override fun onError(message: String) { handler.post {
+                override fun onError(message: String) { post {
                     if (disposed || turn != generation) return@post
                     awaiting = false
                     complete = true
@@ -189,6 +191,5 @@ internal class ReplyTurn(
 
     fun dispose() {
         disposed = true
-        handler.removeCallbacksAndMessages(null)
     }
 }
