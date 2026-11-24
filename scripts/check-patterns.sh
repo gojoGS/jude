@@ -24,12 +24,14 @@ compute() {
       { grep -rnE "dp\([0-9]" $app || true; } | wc -l ;;
     hardcoded_ui_assignments)
       { grep -rnE '\.text = "|setText\("|Toast\.makeText\([^,]+, *"' $app || true; } | wc -l ;;
+    store_sync_references)
+      { grep -c "ConversationSync" "$app/dev/jude/assistant/ConversationStore.kt" || true; } ;;
     *)
       echo "unknown pattern: $1" >&2; exit 2 ;;
   esac
 }
 
-keys="theme_switch_outside_skin theme_store_reads buildconfig_backend_reads non_test_bangbang deviceactions_catch dp_literals hardcoded_ui_assignments"
+keys="theme_switch_outside_skin theme_store_reads buildconfig_backend_reads non_test_bangbang deviceactions_catch dp_literals hardcoded_ui_assignments store_sync_references"
 
 if [ "${1:-}" = "--update" ]; then
   : > "$budget_file"

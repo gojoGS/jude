@@ -43,22 +43,11 @@ object ConversationSync {
     /** One debounce slot per conversation id; the last write wins. */
     private val pendingPushes = ConcurrentHashMap<String, Runnable>()
 
-    /** Set while a pull writes remote data, so those writes are not pushed straight back. */
-    @Volatile
-    private var suppressPushes = false
-
-    internal fun suppress(block: () -> Unit) {
-        suppressPushes = true
-        try {
-            block()
-        } finally {
-            suppressPushes = false
-        }
-    }
-
-    /** Schedules a debounced snapshot push. The store calls this after every local mutation. */
+    /**
+     * Schedules a debounced snapshot push. Callers invoke this after a local store mutation; the
+     * store itself has no network dependency, and a pull only writes local data.
+     */
     fun push(context: Context, conversation: Conversation) {
-        if (suppressPushes) return
         val connection = configuredConnection(context) ?: return
         val appContext = context.applicationContext
         val id = conversation.id
@@ -110,7 +99,7 @@ object ConversationSync {
 
     private fun putConversation(connection: BackendConnection, conversation: Conversation) {
         val url = conversationUrl(connection, conversation.id) ?: return
-        val body = ConversationStore.toJson(conversation).toString().toRequestBody(JSON)
+        val body = ConversationCodec.encode(conversation).toRequestBody(JSON)
         val request = authorized(connection, Request.Builder().url(url)).put(body).build()
         try {
             client.newCall(request).execute().use { response ->

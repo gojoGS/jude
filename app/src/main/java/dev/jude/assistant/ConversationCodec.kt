@@ -1,0 +1,245 @@
+package dev.jude.assistant
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Storage shape and size caps for local transcripts. Pure string-in/string-out so the unit tests
+ * can pin round-trips and the legacy split without an Android context.
+ *
+ * A conversation is one JSON object with the same shape the backend expects on
+ * `PUT /conversations/:id`: `{id, title, updatedAt, messages[]}`. The store keeps one such object
+ * per preference key (`conv_<id>`) instead of one array holding every transcript.
+ */
+internal object ConversationCodec {
+
+    const val INITIAL_TITLE = "New conversation"
+    const val MAX_CONVERSATIONS = 50
+    const val MAX_MESSAGES = 200
+    const val MAX_TITLE_CHARS = 52
+
+    /** Legacy key: one JSON array with every conversation, split on first read. */
+    const val KEY_LEGACY = "conversations"
+    const val KEY_ACTIVE = "active_id"
+    const val KEY_PREFIX = "conv_"
+
+    fun conversationKey(id: String): String = KEY_PREFIX + id
+
+    fun isConversationKey(key: String): Boolean =
+        key.startsWith(KEY_PREFIX) && key.length > KEY_PREFIX.length
+
+    /** Serializes one conversation. The message cap is applied here so no write can exceed it. */
+    fun encode(conversation: Conversation): String =
+        toJson(conversation).toString()
+
+    /** Parses one per-conversation value; malformed JSON or a missing id yields null. */
+    fun decode(raw: String?): Conversation? {
+        if (raw.isNullOrBlank()) return null
+        return try {
+            parseObject(JSONObject(raw))
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Parses the legacy `conversations` array. Malformed JSON is an empty history. */
+    fun parseLegacy(raw: String?): List<Conversation> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    parseObject(item)?.let { add(it) }
+                }
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Parses the backend's `{ conversations: [...] }` response. Session-only entries without a
+     * usable timestamp are skipped.
+     */
+    fun decodeRemote(raw: String?): List<Conversation> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val array = JSONObject(raw).optJSONArray("conversations") ?: return emptyList()
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val conversation = parseObject(item) ?: continue
+                    if (conversation.updatedAt <= 0L) continue
+                    add(conversation)
+                }
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Per-conversation preference values plus the active id, produced by the legacy split. */
+    data class LegacySplit(
+        val conversations: Map<String, String>,
+        val activeId: String?,
+    )
+
+    /**
+     * Splits the legacy whole-store array into one encoded value per conversation. A missing or
+     * malformed legacy value yields an empty split, which makes a repeated migration a no-op.
+     */
+    fun splitLegacy(raw: String?, storedActiveId: String?): LegacySplit {
+        val conversations = parseLegacy(raw)
+        val activeId = storedActiveId?.takeIf { candidate ->
+            conversations.any { it.id == candidate }
+        } ?: conversations.firstOrNull()?.id
+        return LegacySplit(
+            conversations = conversations.associate { conversationKey(it.id) to encode(it) },
+            activeId = activeId,
+        )
+    }
+
+    /**
+     * Plans the one-shot legacy migration from a preference snapshot: null when the legacy key is
+     * already gone (the idempotent case), otherwise the values to write and the active id to keep.
+     */
+    fun planLegacyMigration(entries: Map<String, String?>): LegacySplit? {
+        if (!entries.containsKey(KEY_LEGACY)) return null
+        return splitLegacy(entries[KEY_LEGACY], entries[KEY_ACTIVE])
+    }
+
+    /** Local first-message title: one line, at most [MAX_TITLE_CHARS] characters plus an ellipsis. */
+    fun titleFor(text: String): String {
+        val collapsed = text.replace(Regex("\\s+"), " ").trim()
+        if (collapsed.isEmpty()) return INITIAL_TITLE
+        if (collapsed.length <= MAX_TITLE_CHARS) return collapsed
+        return collapsed.take(MAX_TITLE_CHARS).trimEnd() + "…"
+    }
+
+    // ------------------------------------------------------------------ json
+
+    private fun toJson(conversation: Conversation): JSONObject {
+        val messages = JSONArray()
+        for (message in conversation.messages.takeLast(MAX_MESSAGES)) {
+            messages.put(
+                JSONObject()
+                    .put("fromUser", message.fromUser)
+                    .put("text", message.text)
+                    .apply {
+                        message.attachment?.let { attachment ->
+                            put("attachment", attachment.name)
+                            attachment.mime?.takeIf { it.isNotBlank() }?.let {
+                                put("attachmentMime", it)
+                            }
+                            if (attachment.size > 0L) put("attachmentSize", attachment.size)
+                            attachment.id?.takeIf { it.isNotBlank() }?.let {
+                                put("attachmentId", it)
+                            }
+                        }
+                        message.chip?.let { chip ->
+                            put(
+                                "chip",
+                                JSONObject()
+                                    .put("text", chip.text)
+                                    .put("ok", chip.ok)
+                                    .apply { putDetail(chip.detail) },
+                            )
+                        }
+                    },
+            )
+        }
+        return JSONObject()
+            .put("id", conversation.id)
+            .put("title", conversation.title)
+            .put("updatedAt", conversation.updatedAt)
+            .put("messages", messages)
+    }
+
+    private fun JSONObject.putDetail(detail: ActionDetail?) {
+        if (detail == null) return
+        if (detail.kind.isNotBlank()) put("kind", detail.kind)
+        if (detail.summary.isNotBlank()) put("summary", detail.summary)
+        if (detail.fields.isNotEmpty()) {
+            put(
+                "fields",
+                JSONArray(
+                    detail.fields.map {
+                        JSONObject().put("label", it.label).put("value", it.value)
+                    },
+                ),
+            )
+        }
+        if (detail.note.isNotBlank()) put("note", detail.note)
+    }
+
+    private fun parseObject(item: JSONObject): Conversation? {
+        val id = item.optString("id").takeIf { it.isNotBlank() } ?: return null
+        return Conversation(
+            id = id,
+            title = item.optString("title").ifBlank { INITIAL_TITLE },
+            updatedAt = item.optLong("updatedAt", 0L),
+            messages = parseMessages(item.optJSONArray("messages")).takeLast(MAX_MESSAGES),
+        )
+    }
+
+    private fun parseMessages(array: JSONArray?): List<StoredMessage> {
+        if (array == null) return emptyList()
+        return try {
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val text = item.optString("text")
+                    val attachment = item.optString("attachment")
+                        .takeIf { it.isNotBlank() }
+                        ?.let { name ->
+                            AttachmentMeta(
+                                name = name,
+                                mime = item.optString("attachmentMime")
+                                    .takeIf { it.isNotBlank() },
+                                size = item.optLong("attachmentSize", 0L),
+                                id = item.optString("attachmentId")
+                                    .takeIf { it.isNotBlank() },
+                            )
+                        }
+                    val chip = parseChip(item.optJSONObject("chip"))
+                    if (chip == null && text.isEmpty() && attachment == null) continue
+                    add(StoredMessage(item.optBoolean("fromUser", false), text, attachment, chip))
+                }
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun parseChip(item: JSONObject?): StoredChip? {
+        if (item == null) return null
+        val text = item.optString("text").trim()
+        if (text.isEmpty()) return null
+        return StoredChip(text, item.optBoolean("ok", false), parseDetail(item))
+    }
+
+    /**
+     * Reads the structured detail, falling back to the `detail` paragraph older transcripts used,
+     * so existing conversations stay expandable after the upgrade.
+     */
+    private fun parseDetail(item: JSONObject): ActionDetail? {
+        val kind = item.optString("kind").trim()
+        val summary = item.optString("summary").trim()
+        val note = item.optString("note").trim()
+        val fields = buildList {
+            val raw = item.optJSONArray("fields") ?: return@buildList
+            for (index in 0 until raw.length()) {
+                val field = raw.optJSONObject(index) ?: continue
+                val label = field.optString("label").trim()
+                val value = field.optString("value").trim()
+                if (label.isNotEmpty() && value.isNotEmpty()) add(DetailFact(label, value))
+            }
+        }
+        if (kind.isEmpty() && summary.isEmpty() && fields.isEmpty() && note.isEmpty()) {
+            val legacy = item.optString("detail").trim()
+            return legacy.takeIf { it.isNotEmpty() }?.let { ActionDetail(summary = it) }
+        }
+        return ActionDetail(kind, summary, fields, note).takeIf { !it.isEmpty() }
+    }
+}
