@@ -40,6 +40,7 @@ class DeviceActions(context: Context) {
     private val context = context.applicationContext
     private val reminders = ReminderActions(this.context)
     private val system = SystemActions(this.context)
+    private val media = MediaActions(this.context)
 
     private data class AppEntry(val label: String, val packageName: String, val activityName: String)
 
@@ -72,9 +73,9 @@ class DeviceActions(context: Context) {
             PhoneAction.READ_SMS -> readSms(typed as? ReadSmsArgsData ?: ReadSmsArgsData())
             PhoneAction.DISMISS_NOTIFICATION ->
                 dismissNotification(typed as? DismissNotificationArgsData ?: DismissNotificationArgsData())
-            PhoneAction.MEDIA_STATUS -> mediaStatus()
+            PhoneAction.MEDIA_STATUS -> media.mediaStatus()
             PhoneAction.MEDIA_CONTROL ->
-                mediaControl(typed as? MediaControlArgsData ?: MediaControlArgsData())
+                media.mediaControl(typed as? MediaControlArgsData ?: MediaControlArgsData())
             PhoneAction.SET_DND -> system.setDnd(typed as? SetDndArgsData ?: SetDndArgsData())
             PhoneAction.SEARCH_CONTACTS ->
                 searchContacts(typed as? SearchContactsArgsData ?: SearchContactsArgsData())
@@ -387,125 +388,6 @@ class DeviceActions(context: Context) {
         // Messaging and bank codes are one-time secrets; keep the notification useful but not the code.
         if (otpHint.containsMatchIn(text)) text = otpCode.replace(text, "••••")
         return if (text.length <= limit) text else text.take(limit - 1).trimEnd() + "…"
-    }
-
-    // ------------------------------------------------------------------- media
-
-    private fun mediaStatus(): ActionResult {
-        if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, CapabilityState.notificationAccessHint())
-        }
-        val sessions = activeMediaSessions()
-            ?: return ActionResult(false, CapabilityState.notificationAccessHint())
-        if (sessions.isEmpty()) {
-            return ActionResult(
-                true,
-                "Nothing is playing.",
-                MediaStatusResultData(playing = false, controls = null),
-            )
-        }
-        // Prefer the session that is actually playing; a paused session is still worth reporting.
-        val controller = sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: sessions.first()
-        val label = AppLabel.of(context, controller.packageName)
-        val metadata = controller.metadata
-        val title = metadata?.description?.title?.toString()?.trim().orEmpty()
-        val artist = metadata?.description?.subtitle?.toString()?.trim()
-            ?: metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.trim().orEmpty()
-        val album = metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM)?.trim().orEmpty()
-        val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
-        val what = listOfNotNull(
-            label.takeIf { it.isNotBlank() },
-            title.takeIf { it.isNotBlank() },
-            artist.takeIf { it.isNotBlank() },
-        ).joinToString(" · ")
-        val message = if (playing) "Playing $what." else "$what is paused."
-        return ActionResult(
-            true,
-            message,
-            MediaStatusResultData(
-                packageName = controller.packageName,
-                app = label,
-                title = title,
-                artist = artist,
-                album = album,
-                playing = playing,
-                controls = mediaControls(controller),
-            ),
-        )
-    }
-
-    private fun mediaControl(args: MediaControlArgsData): ActionResult {
-        val action = args.action.lowercase(Locale.US)
-        val required = when (action) {
-            "play" -> PlaybackState.ACTION_PLAY
-            "pause" -> PlaybackState.ACTION_PAUSE
-            "next" -> PlaybackState.ACTION_SKIP_TO_NEXT
-            "previous" -> PlaybackState.ACTION_SKIP_TO_PREVIOUS
-            "stop" -> PlaybackState.ACTION_STOP
-            else -> return ActionResult(false, "Media action must be play, pause, next, previous, or stop.")
-        }
-        if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, CapabilityState.notificationAccessHint())
-        }
-        val sessions = activeMediaSessions()
-            ?: return ActionResult(false, CapabilityState.notificationAccessHint())
-        if (sessions.isEmpty()) {
-            return ActionResult(false, "Nothing is playing, so there is no media session to control.")
-        }
-        val controller = sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: sessions.first()
-        val label = AppLabel.of(context, controller.packageName)
-        val available = controller.playbackState?.actions ?: 0L
-        if (available and required == 0L) {
-            return ActionResult(false, "$label does not offer that control right now.")
-        }
-        val controls = controller.transportControls
-        when (action) {
-            "play" -> controls.play()
-            "pause" -> controls.pause()
-            "next" -> controls.skipToNext()
-            "previous" -> controls.skipToPrevious()
-            "stop" -> controls.stop()
-        }
-        val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
-        val message = when (action) {
-            "play" -> "Playing $label."
-            "pause" -> "Paused $label."
-            "next" -> "Skipped to the next track."
-            "previous" -> "Went back to the previous track."
-            else -> "Stopped $label."
-        }
-        return ActionResult(
-            true,
-            message,
-            MediaControlResultData(
-                action = action,
-                packageName = controller.packageName,
-                app = label,
-                playing = playing,
-            ),
-        )
-    }
-
-    private fun activeMediaSessions(): List<MediaController>? {
-        val manager = context.getSystemService(MediaSessionManager::class.java) ?: return null
-        return try {
-            manager.getActiveSessions(CapabilityState.listenerComponent(context))
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    private fun mediaControls(controller: MediaController): MediaControlsData {
-        val actions = controller.playbackState?.actions ?: 0L
-        return MediaControlsData(
-            play = actions and PlaybackState.ACTION_PLAY != 0L,
-            pause = actions and PlaybackState.ACTION_PAUSE != 0L,
-            next = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
-            previous = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
-            stop = actions and PlaybackState.ACTION_STOP != 0L,
-        )
     }
 
     private fun searchContacts(args: SearchContactsArgsData): ActionResult {
