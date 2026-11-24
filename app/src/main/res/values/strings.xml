@@ -78,6 +78,39 @@
     <string name="file_size_kb">%1$d KB</string>
     <string name="file_size_b">%1$d B</string>
 
+    <!-- Conversation list -->
+    <string name="conversations_new">New conversation</string>
+    <string name="conversations_new_subtitle">Start a fresh thread</string>
+    <string name="conversations_active">Active</string>
+    <string name="conversation_no_messages">No messages</string>
+    <string name="conversations_row_summary">%1$s · %2$s</string>
+    <plurals name="conversation_message_count">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
+    <string name="conversation_delete_title">Delete conversation?</string>
+    <string name="conversation_delete_message">\"%1$s\" and its transcript will be removed from this phone. This cannot be undone.</string>
+    <string name="conversation_delete_confirm">Delete</string>
+
+    <!-- Shared section labels -->
+    <string name="section_recent">RECENT</string>
+    <string name="section_history">HISTORY</string>
+
+    <!-- Action history -->
+    <string name="action_history_empty_title">No actions yet.</string>
+    <string name="action_history_empty_subtitle">Timers, alarms, flashlight, and other phone actions will appear here after Jude runs them.</string>
+    <string name="action_history_clear">Clear action history</string>
+    <string name="action_history_clear_title">Clear action history?</string>
+    <string name="action_history_clear_message">This only removes the local list. Actions already taken are not undone.</string>
+    <string name="action_history_clear_confirm">Clear</string>
+    <string name="action_history_cleared">Action history cleared.</string>
+    <string name="action_detail_completed">Completed</string>
+    <string name="action_detail_failed">Failed</string>
+    <plurals name="action_history_clear_summary">
+        <item quantity="one">Removes %1$d entry from this phone. It does not undo anything.</item>
+        <item quantity="other">Removes %1$d entries from this phone. It does not undo anything.</item>
+    </plurals>
+
     <!-- Transcript item -->
     <string name="action_chip_show_detail">Show what was approved</string>
     <string name="attachment_show_details">Show attachment details</string>
