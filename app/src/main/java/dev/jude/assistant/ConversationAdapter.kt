@@ -3,6 +3,7 @@ package dev.jude.assistant
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -73,11 +74,13 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
                 } else {
                     val expanded = message.id in expandedAttachments
                     val hasStoredCopy = AttachmentCache.isValidId(attachment.id)
+                    val context = holder.binding.root.context
                     holder.binding.attachmentRow.visibility = View.VISIBLE
-                    holder.binding.attachmentText.text = "Attached · ${attachment.name}"
+                    holder.binding.attachmentText.text =
+                        context.getString(R.string.attachment_badge, attachment.name)
                     holder.binding.attachmentExpand.rotation = if (expanded) 180f else 0f
                     holder.binding.attachmentDetail.text =
-                        attachmentDetail(attachment, hasStoredCopy)
+                        attachmentDetail(context, attachment, hasStoredCopy)
                     holder.binding.attachmentDetail.visibility =
                         if (expanded) View.VISIBLE else View.GONE
                     holder.binding.attachmentOpen.visibility =
@@ -277,23 +280,36 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
         }
     }
 
-    private fun attachmentDetail(attachment: AttachmentMeta, hasStoredCopy: Boolean): String {
-        val facts = mutableListOf("File · ${attachment.name}")
-        if (!attachment.mime.isNullOrBlank()) facts += "Type · ${attachment.mime}"
-        if (attachment.size > 0L) facts += "Size · ${attachmentSize(attachment.size)}"
-        facts += if (hasStoredCopy) {
-            "Stored on the Jude backend; not kept on this phone."
-        } else {
-            "No stored copy of this file is available."
+    private fun attachmentDetail(
+        context: Context,
+        attachment: AttachmentMeta,
+        hasStoredCopy: Boolean,
+    ): String {
+        val facts = mutableListOf(context.getString(R.string.attachment_fact_file, attachment.name))
+        if (!attachment.mime.isNullOrBlank()) {
+            facts += context.getString(R.string.attachment_fact_type, attachment.mime)
         }
+        if (attachment.size > 0L) {
+            val size = attachmentSize(context, attachment.size)
+            facts += context.getString(R.string.attachment_fact_size, size)
+        }
+        facts += context.getString(
+            if (hasStoredCopy) {
+                R.string.attachment_stored_note
+            } else {
+                R.string.attachment_missing_note
+            },
+        )
         return facts.joinToString("\n")
     }
 
-    private fun attachmentSize(bytes: Long): String = when {
-        bytes >= 1024L * 1024L ->
-            String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
-        bytes >= 1024L -> "${bytes / 1024} KB"
-        else -> "$bytes B"
+    private fun attachmentSize(context: Context, bytes: Long): String = when {
+        bytes >= 1024L * 1024L -> context.getString(
+            R.string.file_size_mb,
+            String.format(Locale.US, "%.1f", bytes / (1024.0 * 1024.0)),
+        )
+        bytes >= 1024L -> context.getString(R.string.file_size_kb, bytes / 1024)
+        else -> context.getString(R.string.file_size_b, bytes)
     }
 
     private inner class AssistantHolder(val binding: ItemMessageAssistantBinding) :

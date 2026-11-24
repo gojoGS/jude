@@ -22,6 +22,16 @@ compute() {
       { grep -c "catch (" "$app/dev/jude/assistant/DeviceActions.kt" || true; } ;;
     dp_literals)
       { grep -rnE "dp\([0-9]" $app || true; } | wc -l ;;
+    dp_layout_literals)
+      # Layout spacing in the screens converted in #25. Drawing/canvas geometry in
+      # JudeSkin, OrbPainter, MicOrbView, and ThemePreviewView stays in dp().
+      { grep -nE "dp\([0-9]" \
+        "$app/dev/jude/assistant/ActionHistoryActivity.kt" \
+        "$app/dev/jude/assistant/ConfirmationPresenter.kt" \
+        "$app/dev/jude/assistant/ConversationListActivity.kt" \
+        "$app/dev/jude/assistant/SettingsViews.kt" \
+        "$app/dev/jude/assistant/ThemeActivity.kt" \
+        "$app/dev/jude/assistant/TurnStatusPresenter.kt" || true; } | wc -l ;;
     hardcoded_ui_assignments)
       { grep -rnE '\.text = "|setText\("|Toast\.makeText\([^,]+, *"' $app || true; } | wc -l ;;
     store_sync_references)
@@ -45,7 +55,7 @@ compute() {
   esac
 }
 
-keys="theme_switch_outside_skin theme_store_reads buildconfig_backend_reads non_test_bangbang deviceactions_catch dp_literals hardcoded_ui_assignments store_sync_references tool_json_reads deviceactions_confirmation_literals listener_blocking_waits"
+keys="theme_switch_outside_skin theme_store_reads buildconfig_backend_reads non_test_bangbang deviceactions_catch dp_literals dp_layout_literals hardcoded_ui_assignments store_sync_references tool_json_reads deviceactions_confirmation_literals listener_blocking_waits"
 
 if [ "${1:-}" = "--update" ]; then
   : > "$budget_file"
