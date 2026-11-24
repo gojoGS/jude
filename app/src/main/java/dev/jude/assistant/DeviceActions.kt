@@ -1,39 +1,12 @@
 package dev.jude.assistant
 
-import android.app.Notification
-import android.app.NotificationManager
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraManager
-import android.media.AudioManager
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.net.Uri
-import android.os.BatteryManager
-import android.os.Build
-import android.os.PowerManager
-import android.service.notification.StatusBarNotification
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
-import kotlin.math.roundToInt
 
 /**
- * Executes the `phone_*` MCP tools on the device. Non-UI actions work from the background service;
- * intents that open another app require a visible Jude activity because Android blocks background
- * activity launches.
- *
- * Timers and alarms are owned by Jude (AlarmManager + reminder store), so they work with the screen
- * off and survive a reboot, unlike the Clock intents used before.
+ * Composition root for the `phone_*` MCP tools: resolves the [PhoneAction], applies the user's
+ * settings, and delegates to the capability that owns the work. Each capability lives in its own
+ * file and needs only a [Context].
  */
 class DeviceActions(context: Context) {
 
@@ -45,6 +18,7 @@ class DeviceActions(context: Context) {
     private val spotify = SpotifyActions(this.context)
     private val contacts = ContactActions(this.context)
     private val apps = AppActions(this.context)
+    private val confirmation = ConfirmationActions(this.context)
 
     fun execute(tool: String, args: JSONObject): ActionResult =
         ActionFailure.wrap(tool, BuildConfig.DEBUG) { executeUnchecked(tool, args) }
@@ -111,119 +85,9 @@ class DeviceActions(context: Context) {
         ActionFailure.guard(
             tool = "request_confirmation",
             debug = BuildConfig.DEBUG,
-            onFailure = { failure -> done(confirmationResult(false, failure.message)) },
+            onFailure = { failure -> done(confirmation.failure(failure.message)) },
         ) {
-            requestConfirmationUnchecked(args, done)
+            confirmation.request(args, done)
         }
     }
-
-    private fun requestConfirmationUnchecked(args: JSONObject, done: (ActionResult) -> Unit) {
-        if (!ActionSettings.actionsEnabled(context)) {
-            return done(confirmationResult(false, "Actions are turned off in Jude settings."))
-        }
-        if (!ActionSettings.isToolEnabled(context, "request_confirmation")) {
-            return done(confirmationResult(false, "Confirmation prompts are turned off in Jude settings."))
-        }
-        val confirmation = ToolPayloads.args("request_confirmation", args) as? ConfirmationArgsData
-            ?: ConfirmationArgsData()
-        val title = confirmation.title.trim()
-        val message = confirmation.message.trim()
-        val kind = confirmation.kind.trim()
-        val note = confirmation.note.trim()
-        val allowLabel = confirmation.allowLabel.trim()
-        if (title.length < ActionLimits.TITLE_MIN || title.length > ActionLimits.TITLE_MAX) {
-            return done(
-                confirmationResult(
-                    false,
-                    "Confirmation title must be ${ActionLimits.TITLE_MIN} to ${ActionLimits.TITLE_MAX} characters.",
-                ),
-            )
-        }
-        if (kind.length > ActionLimits.KIND_MAX) {
-            return done(confirmationResult(false, "Confirmation kind can be at most ${ActionLimits.KIND_MAX} characters."))
-        }
-        if (message.length > ActionLimits.MESSAGE_MAX) {
-            return done(confirmationResult(false, "Confirmation message can be at most ${ActionLimits.MESSAGE_MAX} characters."))
-        }
-        if (note.length > ActionLimits.NOTE_MAX) {
-            return done(confirmationResult(false, "Confirmation note can be at most ${ActionLimits.NOTE_MAX} characters."))
-        }
-        if (allowLabel.length > ActionLimits.ALLOW_LABEL_MAX) {
-            return done(
-                confirmationResult(
-                    false,
-                    "Confirmation button label can be at most ${ActionLimits.ALLOW_LABEL_MAX} characters.",
-                ),
-            )
-        }
-        val fields = ArrayList<DetailFact>()
-        if (confirmation.fields.size > ActionLimits.FIELDS_MAX) {
-            return done(confirmationResult(false, "A confirmation can show at most ${ActionLimits.FIELDS_MAX} fields."))
-        }
-        for (field in confirmation.fields) {
-            val label = field.label.trim()
-            val value = field.value.trim()
-            if (
-                label.length < ActionLimits.FIELD_LABEL_MIN ||
-                label.length > ActionLimits.FIELD_LABEL_MAX ||
-                value.length < ActionLimits.FIELD_VALUE_MIN ||
-                value.length > ActionLimits.FIELD_VALUE_MAX
-            ) {
-                return done(
-                    confirmationResult(
-                        false,
-                        "A confirmation field needs a label of ${ActionLimits.FIELD_LABEL_MIN} to " +
-                            "${ActionLimits.FIELD_LABEL_MAX} and a value of ${ActionLimits.FIELD_VALUE_MIN} to " +
-                            "${ActionLimits.FIELD_VALUE_MAX} characters.",
-                    ),
-                )
-            }
-            fields.add(DetailFact(label, value))
-        }
-        if (message.isEmpty() && fields.isEmpty()) {
-            return done(confirmationResult(false, "Confirmation needs a message or at least one field."))
-        }
-        val request = ConfirmationRequest(
-            title = title,
-            summary = message,
-            kind = kind,
-            fields = fields,
-            note = note,
-            allowLabel = allowLabel.ifEmpty { "Allow" },
-        )
-        val shown = ConfirmationGate.request(request) { allowed ->
-            // Echo the request back so the transcript badge can show what was approved.
-            done(
-                ActionResult(
-                    true,
-                    if (allowed) {
-                        "The user allowed \"$title\"."
-                    } else {
-                        "The user declined \"$title\" or did not answer."
-                    },
-                    ConfirmationResultData(
-                        allowed = allowed,
-                        title = title,
-                        message = message,
-                        kind = kind,
-                        fields = fields.map { ToolField(it.label, it.value) },
-                        note = note,
-                        allowLabel = request.allowLabel,
-                    ),
-                ),
-            )
-        }
-        if (!shown) {
-            done(
-                confirmationResult(
-                    false,
-                    "Jude needs the conversation screen open to ask for confirmation.",
-                ),
-            )
-        }
-    }
-
-    private fun confirmationResult(allowed: Boolean, message: String): ActionResult =
-        ActionResult(false, message, ConfirmationResultData(allowed = allowed))
-
 }
