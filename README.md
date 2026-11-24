@@ -97,3 +97,17 @@ Allow inbound TCP 8787 in the host firewall.
    restricted `READ_SMS` grant: the same screen can apply it through Shizuku (wireless debugging) or
    copy the `adb shell pm grant …` command. Without it Jude only reads texts captured from
    notifications.
+
+## Pattern gates
+
+`bash scripts/check-patterns.sh` is the text ratchet and stays authoritative. Four of its gates also
+exist as AST patterns in `patterns/`, run by the `io.github.gojogs.patterns` Gradle plugin:
+
+```powershell
+gradle :app:patternsCheck
+```
+
+The plugin and analyzer artifacts are a `0.3.0-SNAPSHOT` set that must be in Maven Local; build them
+from the `kotlin-patterns` repository with `gradle publishToMavenLocal` first. `patternsCheck` is
+not attached to `check` or CI on purpose: it reports every `tool_json_reads` site in the app, not
+just the device-action files the text budget covers.
