@@ -44,7 +44,8 @@ class SettingsActivity : JudeActivity() {
         assistantRow()
 
         views.section(getString(R.string.section_appearance))
-        val theme = ThemeStore.current(this)
+        // The base activity already resolved the theme for this instance: no second store read.
+        val theme = appliedTheme
         views.buttonRow(
             getString(R.string.settings_theme_row),
             getString(R.string.settings_theme_summary, theme.label, theme.tagline),
