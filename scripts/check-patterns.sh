@@ -34,12 +34,18 @@ compute() {
     deviceactions_confirmation_literals)
       { awk '/val confirmation = ToolPayloads.args\("request_confirmation"/,/if \(message.isEmpty\(\) && fields.isEmpty\(\)\)/' \
         "$app/dev/jude/assistant/DeviceActions.kt" | grep -oE '\b(80|24|300|200|160|8)\b' || true; } | wc -l ;;
+    listener_blocking_waits)
+      { grep -rnE "awaitNanos|Thread\.sleep" \
+        "$app/dev/jude/assistant/JudeNotificationListener.kt" \
+        "$app/dev/jude/assistant/ListenerConnection.kt" \
+        "$app/dev/jude/assistant/DeviceActions.kt" \
+        "$app/dev/jude/assistant/DeviceActionClient.kt" || true; } | wc -l ;;
     *)
       echo "unknown pattern: $1" >&2; exit 2 ;;
   esac
 }
 
-keys="theme_switch_outside_skin theme_store_reads buildconfig_backend_reads non_test_bangbang deviceactions_catch dp_literals hardcoded_ui_assignments store_sync_references tool_json_reads deviceactions_confirmation_literals"
+keys="theme_switch_outside_skin theme_store_reads buildconfig_backend_reads non_test_bangbang deviceactions_catch dp_literals hardcoded_ui_assignments store_sync_references tool_json_reads deviceactions_confirmation_literals listener_blocking_waits"
 
 if [ "${1:-}" = "--update" ]; then
   : > "$budget_file"
