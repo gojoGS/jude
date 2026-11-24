@@ -126,33 +126,50 @@ class DeviceActions(context: Context) {
         val kind = confirmation.kind.trim()
         val note = confirmation.note.trim()
         val allowLabel = confirmation.allowLabel.trim()
-        if (title.isEmpty() || title.length > 80) {
-            return done(confirmationResult(false, "Confirmation title must be 1 to 80 characters."))
+        if (title.length < ActionLimits.TITLE_MIN || title.length > ActionLimits.TITLE_MAX) {
+            return done(
+                confirmationResult(
+                    false,
+                    "Confirmation title must be ${ActionLimits.TITLE_MIN} to ${ActionLimits.TITLE_MAX} characters.",
+                ),
+            )
         }
-        if (kind.length > 24) {
-            return done(confirmationResult(false, "Confirmation kind can be at most 24 characters."))
+        if (kind.length > ActionLimits.KIND_MAX) {
+            return done(confirmationResult(false, "Confirmation kind can be at most ${ActionLimits.KIND_MAX} characters."))
         }
-        if (message.length > 300) {
-            return done(confirmationResult(false, "Confirmation message can be at most 300 characters."))
+        if (message.length > ActionLimits.MESSAGE_MAX) {
+            return done(confirmationResult(false, "Confirmation message can be at most ${ActionLimits.MESSAGE_MAX} characters."))
         }
-        if (note.length > 200) {
-            return done(confirmationResult(false, "Confirmation note can be at most 200 characters."))
+        if (note.length > ActionLimits.NOTE_MAX) {
+            return done(confirmationResult(false, "Confirmation note can be at most ${ActionLimits.NOTE_MAX} characters."))
         }
-        if (allowLabel.length > 24) {
-            return done(confirmationResult(false, "Confirmation button label can be at most 24 characters."))
+        if (allowLabel.length > ActionLimits.ALLOW_LABEL_MAX) {
+            return done(
+                confirmationResult(
+                    false,
+                    "Confirmation button label can be at most ${ActionLimits.ALLOW_LABEL_MAX} characters.",
+                ),
+            )
         }
         val fields = ArrayList<DetailFact>()
-        if (confirmation.fields.size > 8) {
-            return done(confirmationResult(false, "A confirmation can show at most 8 fields."))
+        if (confirmation.fields.size > ActionLimits.FIELDS_MAX) {
+            return done(confirmationResult(false, "A confirmation can show at most ${ActionLimits.FIELDS_MAX} fields."))
         }
         for (field in confirmation.fields) {
             val label = field.label.trim()
             val value = field.value.trim()
-            if (label.isEmpty() || label.length > 24 || value.isEmpty() || value.length > 160) {
+            if (
+                label.length < ActionLimits.FIELD_LABEL_MIN ||
+                label.length > ActionLimits.FIELD_LABEL_MAX ||
+                value.length < ActionLimits.FIELD_VALUE_MIN ||
+                value.length > ActionLimits.FIELD_VALUE_MAX
+            ) {
                 return done(
                     confirmationResult(
                         false,
-                        "A confirmation field needs a label of 1 to 24 and a value of 1 to 160 characters.",
+                        "A confirmation field needs a label of ${ActionLimits.FIELD_LABEL_MIN} to " +
+                            "${ActionLimits.FIELD_LABEL_MAX} and a value of ${ActionLimits.FIELD_VALUE_MIN} to " +
+                            "${ActionLimits.FIELD_VALUE_MAX} characters.",
                     ),
                 )
             }

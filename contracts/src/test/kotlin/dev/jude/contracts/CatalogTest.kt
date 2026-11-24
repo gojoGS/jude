@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -62,4 +63,32 @@ class CatalogTest {
         assertEquals(28, PhoneTools.all.size)
         assertEquals(listOf("file_issue"), FeedbackTools.all.map { it.name })
     }
+
+    @Test
+    fun `confirmation schema limits match the shared constants`() {
+        val schema = PhoneTools.all.single { it.name == "request_confirmation" }.inputSchema
+        val properties = schema["properties"] as JsonObject
+        assertEquals(ConfirmLimits.TITLE_MIN, properties.limit("title", "minLength"))
+        assertEquals(ConfirmLimits.TITLE_MAX, properties.limit("title", "maxLength"))
+        assertEquals(ConfirmLimits.MESSAGE_MAX, properties.limit("message", "maxLength"))
+        assertEquals(ConfirmLimits.KIND_MAX, properties.limit("kind", "maxLength"))
+        assertEquals(ConfirmLimits.NOTE_MAX, properties.limit("note", "maxLength"))
+        assertEquals(ConfirmLimits.ALLOW_LABEL_MAX, properties.limit("allowLabel", "maxLength"))
+
+        val fields = properties["fields"] as JsonObject
+        assertEquals(ConfirmLimits.FIELDS_MAX, (fields["maxItems"] as JsonPrimitive).int)
+        val fieldProperties = (fields["items"] as JsonObject)["properties"] as JsonObject
+        assertEquals(ConfirmLimits.FIELD_LABEL_MIN, fieldProperties.limit("label", "minLength"))
+        assertEquals(ConfirmLimits.FIELD_LABEL_MAX, fieldProperties.limit("label", "maxLength"))
+        assertEquals(ConfirmLimits.FIELD_VALUE_MIN, fieldProperties.limit("value", "minLength"))
+        assertEquals(ConfirmLimits.FIELD_VALUE_MAX, fieldProperties.limit("value", "maxLength"))
+    }
+
+    @Test
+    fun `phone and backend title caps stay distinct on purpose`() {
+        assertTrue(SnapshotLimits.PHONE_TITLE_CHARS < SnapshotLimits.BACKEND_TITLE_CHARS)
+    }
+
+    private fun JsonObject.limit(property: String, key: String): Int =
+        ((this[property] as JsonObject)[key] as JsonPrimitive).int
 }
