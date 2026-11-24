@@ -37,12 +37,13 @@
             <TextView
                 android:id="@+id/text"
                 style="@style/Jude.Meta"
+                android:tag="jude_ui"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxWidth="280dp"
                 android:maxLines="2"
                 android:ellipsize="end"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/judeTextSecondary"
                 android:textSize="11sp" />
 
             <ImageView
@@ -52,7 +53,7 @@
                 android:layout_marginStart="6dp"
                 android:contentDescription="Show what was approved"
                 android:src="@drawable/ic_chevron_down"
-                android:tint="@color/text_muted" />
+                android:tint="?attr/judeTextMuted" />
         </LinearLayout>
 
         <LinearLayout
@@ -67,27 +68,29 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="@color/stroke" />
+                android:background="?attr/judeStroke" />
 
             <TextView
                 android:id="@+id/detailKind"
                 style="@style/Jude.Meta"
+                android:tag="jude_ui"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:letterSpacing="0.12"
-                android:textColor="@color/text_muted"
+                android:textColor="?attr/judeTextMuted"
                 android:textSize="9sp"
                 android:visibility="gone" />
 
             <TextView
                 android:id="@+id/detailSummary"
                 style="@style/Jude.Body"
+                android:tag="jude_body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:lineSpacingMultiplier="1.2"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/judeTextSecondary"
                 android:textSize="12sp"
                 android:visibility="gone" />
 
@@ -114,19 +117,22 @@
                     android:layout_marginTop="1dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_info"
-                    android:tint="@color/text_muted" />
+                    android:tint="?attr/judeTextMuted" />
 
                 <TextView
                     android:id="@+id/detailNoteText"
                     style="@style/Jude.Body"
+                android:tag="jude_body"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:lineSpacingMultiplier="1.2"
-                    android:textColor="@color/text_muted"
+                    android:textColor="?attr/judeTextMuted"
                     android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
+
+

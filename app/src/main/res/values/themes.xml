@@ -1,41 +1,303 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorBackground">@color/bg</item>
-        <item name="colorPrimary">@color/accent_start</item>
-        <item name="colorSecondary">@color/accent_end</item>
-        <item name="colorSurface">@color/surface</item>
-        <item name="colorOnSurface">@color/text_primary</item>
+
+    <!-- Splash / preview theme. Every activity swaps this for the selected Jude theme. -->
+    <style name="AppTheme" parent="Theme.Jude.SevenInch" />
+
+    <style name="Theme.Jude.SevenInch" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/seven_bg</item>
+        <item name="android:colorBackground">@color/seven_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-        <item name="android:fontFamily">@font/family_poppins</item>
-        <item name="fontFamily">@font/family_poppins</item>
-        <item name="android:textColorPrimary">@color/text_primary</item>
-        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:fontFamily">@font/lora</item>
+        <item name="fontFamily">@font/lora</item>
+        <item name="android:textColorPrimary">@color/seven_text</item>
+        <item name="android:textColorSecondary">@color/seven_text_secondary</item>
+        <item name="android:textColorHint">@color/seven_text_muted</item>
+        <item name="colorPrimary">@color/seven_accent</item>
+        <item name="colorOnPrimary">@color/seven_bg</item>
+        <item name="colorSecondary">@color/seven_accent_alt</item>
+        <item name="colorOnSecondary">@color/seven_bg</item>
+        <item name="colorSurface">@color/seven_surface</item>
+        <item name="colorOnSurface">@color/seven_text</item>
+        <item name="colorSurfaceVariant">@color/seven_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/seven_text_secondary</item>
+        <item name="colorControlHighlight">@color/seven_ripple</item>
+
+        <item name="judeBg">@color/seven_bg</item>
+        <item name="judeBgGlow">@color/seven_bg_glow</item>
+        <item name="judeSurface">@color/seven_surface</item>
+        <item name="judeSurfaceHigh">@color/seven_surface_high</item>
+        <item name="judeStroke">@color/seven_stroke</item>
+        <item name="judeTextPrimary">@color/seven_text</item>
+        <item name="judeTextSecondary">@color/seven_text_secondary</item>
+        <item name="judeTextMuted">@color/seven_text_muted</item>
+        <item name="judeAccent">@color/seven_accent</item>
+        <item name="judeAccentAlt">@color/seven_accent_alt</item>
+        <item name="judeAccentSoft">@color/seven_accent_soft</item>
+        <item name="judeLink">@color/seven_link</item>
+        <item name="judeDanger">@color/seven_danger</item>
+        <item name="judeScrim">@color/seven_scrim</item>
+        <item name="judeUserA">@color/seven_user_a</item>
+        <item name="judeUserB">@color/seven_user_b</item>
+        <item name="judeUserText">@color/seven_user_text</item>
+        <item name="judeSendIcon">@color/seven_send_icon</item>
+        <item name="judeTrackOff">@color/seven_track_off</item>
+        <item name="judeRipple">@color/seven_ripple</item>
+        <item name="judeOrbCoreA">@color/seven_orb_a</item>
+        <item name="judeOrbCoreB">@color/seven_orb_b</item>
+        <item name="judeOrbRim">@color/seven_orb_rim</item>
+        <item name="judeOrbInk">@color/seven_orb_ink</item>
+
+        <item name="judeDisplayFont">@font/dm_serif_display_italic</item>
+        <item name="judeTitleFont">@font/dm_serif_display</item>
+        <item name="judeBodyFont">@font/lora</item>
+        <item name="judeBodyStrongFont">@font/lora_500</item>
+        <item name="judeUiFont">@font/ibm_plex_mono</item>
+    </style>
+
+    <style name="Theme.Jude.Paper" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper_bg</item>
+        <item name="android:colorBackground">@color/paper_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:fontFamily">@font/karla</item>
+        <item name="fontFamily">@font/karla</item>
+        <item name="android:textColorPrimary">@color/paper_text</item>
+        <item name="android:textColorSecondary">@color/paper_text_secondary</item>
+        <item name="android:textColorHint">@color/paper_text_muted</item>
+        <item name="colorPrimary">@color/paper_accent</item>
+        <item name="colorOnPrimary">@color/paper_user_text</item>
+        <item name="colorSecondary">@color/paper_accent_alt</item>
+        <item name="colorOnSecondary">@color/paper_user_text</item>
+        <item name="colorSurface">@color/paper_surface</item>
+        <item name="colorOnSurface">@color/paper_text</item>
+        <item name="colorSurfaceVariant">@color/paper_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/paper_text_secondary</item>
+        <item name="colorControlHighlight">@color/paper_ripple</item>
+
+        <item name="judeBg">@color/paper_bg</item>
+        <item name="judeBgGlow">@color/paper_bg_glow</item>
+        <item name="judeSurface">@color/paper_surface</item>
+        <item name="judeSurfaceHigh">@color/paper_surface_high</item>
+        <item name="judeStroke">@color/paper_stroke</item>
+        <item name="judeTextPrimary">@color/paper_text</item>
+        <item name="judeTextSecondary">@color/paper_text_secondary</item>
+        <item name="judeTextMuted">@color/paper_text_muted</item>
+        <item name="judeAccent">@color/paper_accent</item>
+        <item name="judeAccentAlt">@color/paper_accent_alt</item>
+        <item name="judeAccentSoft">@color/paper_accent_soft</item>
+        <item name="judeLink">@color/paper_link</item>
+        <item name="judeDanger">@color/paper_danger</item>
+        <item name="judeScrim">@color/paper_scrim</item>
+        <item name="judeUserA">@color/paper_user_a</item>
+        <item name="judeUserB">@color/paper_user_b</item>
+        <item name="judeUserText">@color/paper_user_text</item>
+        <item name="judeSendIcon">@color/paper_send_icon</item>
+        <item name="judeTrackOff">@color/paper_track_off</item>
+        <item name="judeRipple">@color/paper_ripple</item>
+        <item name="judeOrbCoreA">@color/paper_orb_a</item>
+        <item name="judeOrbCoreB">@color/paper_orb_b</item>
+        <item name="judeOrbRim">@color/paper_orb_rim</item>
+        <item name="judeOrbInk">@color/paper_orb_ink</item>
+
+        <item name="judeDisplayFont">@font/fraunces_600</item>
+        <item name="judeTitleFont">@font/fraunces_600</item>
+        <item name="judeBodyFont">@font/karla</item>
+        <item name="judeBodyStrongFont">@font/karla_700</item>
+        <item name="judeUiFont">@font/karla_700</item>
+    </style>
+
+    <style name="Theme.Jude.Submarine" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sub_bg</item>
+        <item name="android:colorBackground">@color/sub_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:fontFamily">@font/fredoka</item>
+        <item name="fontFamily">@font/fredoka</item>
+        <item name="android:textColorPrimary">@color/sub_text</item>
+        <item name="android:textColorSecondary">@color/sub_text_secondary</item>
+        <item name="android:textColorHint">@color/sub_text_muted</item>
+        <item name="colorPrimary">@color/sub_accent</item>
+        <item name="colorOnPrimary">@color/sub_user_text</item>
+        <item name="colorSecondary">@color/sub_accent_alt</item>
+        <item name="colorOnSecondary">@color/sub_user_text</item>
+        <item name="colorSurface">@color/sub_surface</item>
+        <item name="colorOnSurface">@color/sub_text</item>
+        <item name="colorSurfaceVariant">@color/sub_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/sub_text_secondary</item>
+        <item name="colorControlHighlight">@color/sub_ripple</item>
+
+        <item name="judeBg">@color/sub_bg</item>
+        <item name="judeBgGlow">@color/sub_bg_glow</item>
+        <item name="judeSurface">@color/sub_surface</item>
+        <item name="judeSurfaceHigh">@color/sub_surface_high</item>
+        <item name="judeStroke">@color/sub_stroke</item>
+        <item name="judeTextPrimary">@color/sub_text</item>
+        <item name="judeTextSecondary">@color/sub_text_secondary</item>
+        <item name="judeTextMuted">@color/sub_text_muted</item>
+        <item name="judeAccent">@color/sub_accent</item>
+        <item name="judeAccentAlt">@color/sub_accent_alt</item>
+        <item name="judeAccentSoft">@color/sub_accent_soft</item>
+        <item name="judeLink">@color/sub_link</item>
+        <item name="judeDanger">@color/sub_danger</item>
+        <item name="judeScrim">@color/sub_scrim</item>
+        <item name="judeUserA">@color/sub_user_a</item>
+        <item name="judeUserB">@color/sub_user_b</item>
+        <item name="judeUserText">@color/sub_user_text</item>
+        <item name="judeSendIcon">@color/sub_send_icon</item>
+        <item name="judeTrackOff">@color/sub_track_off</item>
+        <item name="judeRipple">@color/sub_ripple</item>
+        <item name="judeOrbCoreA">@color/sub_orb_a</item>
+        <item name="judeOrbCoreB">@color/sub_orb_b</item>
+        <item name="judeOrbRim">@color/sub_orb_rim</item>
+        <item name="judeOrbInk">@color/sub_orb_ink</item>
+
+        <item name="judeDisplayFont">@font/shrikhand</item>
+        <item name="judeTitleFont">@font/fredoka_600</item>
+        <item name="judeBodyFont">@font/fredoka</item>
+        <item name="judeBodyStrongFont">@font/fredoka_600</item>
+        <item name="judeUiFont">@font/fredoka_600</item>
+    </style>
+
+    <style name="Theme.Jude.LetItBe" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@color/let_bg</item>
+        <item name="android:colorBackground">@color/let_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:fontFamily">@font/newsreader</item>
+        <item name="fontFamily">@font/newsreader</item>
+        <item name="android:textColorPrimary">@color/let_text</item>
+        <item name="android:textColorSecondary">@color/let_text_secondary</item>
+        <item name="android:textColorHint">@color/let_text_muted</item>
+        <item name="colorPrimary">@color/let_accent</item>
+        <item name="colorOnPrimary">@color/let_send_icon</item>
+        <item name="colorSecondary">@color/let_accent_alt</item>
+        <item name="colorOnSecondary">@color/let_send_icon</item>
+        <item name="colorSurface">@color/let_surface</item>
+        <item name="colorOnSurface">@color/let_text</item>
+        <item name="colorSurfaceVariant">@color/let_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/let_text_secondary</item>
+        <item name="colorControlHighlight">@color/let_ripple</item>
+
+        <item name="judeBg">@color/let_bg</item>
+        <item name="judeBgGlow">@color/let_bg_glow</item>
+        <item name="judeSurface">@color/let_surface</item>
+        <item name="judeSurfaceHigh">@color/let_surface_high</item>
+        <item name="judeStroke">@color/let_stroke</item>
+        <item name="judeTextPrimary">@color/let_text</item>
+        <item name="judeTextSecondary">@color/let_text_secondary</item>
+        <item name="judeTextMuted">@color/let_text_muted</item>
+        <item name="judeAccent">@color/let_accent</item>
+        <item name="judeAccentAlt">@color/let_accent_alt</item>
+        <item name="judeAccentSoft">@color/let_accent_soft</item>
+        <item name="judeLink">@color/let_link</item>
+        <item name="judeDanger">@color/let_danger</item>
+        <item name="judeScrim">@color/let_scrim</item>
+        <item name="judeUserA">@color/let_user_a</item>
+        <item name="judeUserB">@color/let_user_b</item>
+        <item name="judeUserText">@color/let_user_text</item>
+        <item name="judeSendIcon">@color/let_send_icon</item>
+        <item name="judeTrackOff">@color/let_track_off</item>
+        <item name="judeRipple">@color/let_ripple</item>
+        <item name="judeOrbCoreA">@color/let_orb_a</item>
+        <item name="judeOrbCoreB">@color/let_orb_b</item>
+        <item name="judeOrbRim">@color/let_orb_rim</item>
+        <item name="judeOrbInk">@color/let_orb_ink</item>
+
+        <item name="judeDisplayFont">@font/instrument_serif_italic</item>
+        <item name="judeTitleFont">@font/instrument_serif</item>
+        <item name="judeBodyFont">@font/newsreader</item>
+        <item name="judeBodyStrongFont">@font/newsreader_500</item>
+        <item name="judeUiFont">@font/bricolage_grotesque_700</item>
+    </style>
+
+    <style name="Theme.Jude.PennyLane" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@color/penny_bg</item>
+        <item name="android:colorBackground">@color/penny_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:fontFamily">@font/nunito</item>
+        <item name="fontFamily">@font/nunito</item>
+        <item name="android:textColorPrimary">@color/penny_text</item>
+        <item name="android:textColorSecondary">@color/penny_text_secondary</item>
+        <item name="android:textColorHint">@color/penny_text_muted</item>
+        <item name="colorPrimary">@color/penny_accent</item>
+        <item name="colorOnPrimary">@color/penny_send_icon</item>
+        <item name="colorSecondary">@color/penny_accent_alt</item>
+        <item name="colorOnSecondary">@color/penny_user_text</item>
+        <item name="colorSurface">@color/penny_surface</item>
+        <item name="colorOnSurface">@color/penny_text</item>
+        <item name="colorSurfaceVariant">@color/penny_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/penny_text_secondary</item>
+        <item name="colorControlHighlight">@color/penny_ripple</item>
+
+        <item name="judeBg">@color/penny_bg</item>
+        <item name="judeBgGlow">@color/penny_bg_glow</item>
+        <item name="judeSurface">@color/penny_surface</item>
+        <item name="judeSurfaceHigh">@color/penny_surface_high</item>
+        <item name="judeStroke">@color/penny_stroke</item>
+        <item name="judeTextPrimary">@color/penny_text</item>
+        <item name="judeTextSecondary">@color/penny_text_secondary</item>
+        <item name="judeTextMuted">@color/penny_text_muted</item>
+        <item name="judeAccent">@color/penny_accent</item>
+        <item name="judeAccentAlt">@color/penny_accent_alt</item>
+        <item name="judeAccentSoft">@color/penny_accent_soft</item>
+        <item name="judeLink">@color/penny_link</item>
+        <item name="judeDanger">@color/penny_danger</item>
+        <item name="judeScrim">@color/penny_scrim</item>
+        <item name="judeUserA">@color/penny_user_a</item>
+        <item name="judeUserB">@color/penny_user_b</item>
+        <item name="judeUserText">@color/penny_user_text</item>
+        <item name="judeSendIcon">@color/penny_send_icon</item>
+        <item name="judeTrackOff">@color/penny_track_off</item>
+        <item name="judeRipple">@color/penny_ripple</item>
+        <item name="judeOrbCoreA">@color/penny_orb_a</item>
+        <item name="judeOrbCoreB">@color/penny_orb_b</item>
+        <item name="judeOrbRim">@color/penny_orb_rim</item>
+        <item name="judeOrbInk">@color/penny_orb_ink</item>
+
+        <item name="judeDisplayFont">@font/bricolage_grotesque_700</item>
+        <item name="judeTitleFont">@font/bricolage_grotesque_700</item>
+        <item name="judeBodyFont">@font/nunito</item>
+        <item name="judeBodyStrongFont">@font/nunito_700</item>
+        <item name="judeUiFont">@font/nunito_700</item>
     </style>
 
     <style name="Jude.Headline" parent="">
-        <item name="android:fontFamily">@font/family_poppins</item>
-        <item name="android:textFontWeight">700</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textColor">@color/text_primary</item>
-        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:fontFamily">?attr/judeTitleFont</item>
+        <item name="android:textColor">?attr/judeTextPrimary</item>
+        <item name="android:letterSpacing">-0.01</item>
     </style>
 
     <style name="Jude.Body" parent="">
-        <item name="android:fontFamily">@font/family_poppins</item>
-        <item name="android:textFontWeight">400</item>
-        <item name="android:textColor">@color/text_primary</item>
-        <item name="android:lineSpacingMultiplier">1.25</item>
+        <item name="android:fontFamily">?attr/judeBodyFont</item>
+        <item name="android:textColor">?attr/judeTextPrimary</item>
+        <item name="android:lineSpacingMultiplier">1.28</item>
     </style>
 
     <style name="Jude.Meta" parent="">
-        <item name="android:fontFamily">@font/family_poppins</item>
-        <item name="android:textFontWeight">500</item>
-        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:fontFamily">?attr/judeUiFont</item>
+        <item name="android:textColor">?attr/judeTextSecondary</item>
     </style>
 </resources>

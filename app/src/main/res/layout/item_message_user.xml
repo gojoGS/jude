@@ -10,6 +10,7 @@
     <TextView
         android:id="@+id/text"
         style="@style/Jude.Body"
+                android:tag="jude_body"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_user_bubble"
@@ -18,7 +19,7 @@
         android:paddingTop="12dp"
         android:paddingEnd="17dp"
         android:paddingBottom="12dp"
-        android:textColor="#FFFFFFFF"
+        android:textColor="?attr/judeUserText"
         android:textIsSelectable="true"
         android:textSize="15sp" />
 
@@ -42,12 +43,13 @@
         <TextView
             android:id="@+id/attachmentText"
             style="@style/Jude.Meta"
+                android:tag="jude_ui"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="middle"
             android:maxWidth="260dp"
             android:singleLine="true"
-            android:textColor="@color/text_secondary"
+            android:textColor="?attr/judeTextSecondary"
             android:textSize="11sp" />
 
         <ImageView
@@ -57,25 +59,27 @@
             android:layout_marginStart="6dp"
             android:contentDescription="Show attachment details"
             android:src="@drawable/ic_chevron_down"
-            android:tint="@color/text_muted" />
+            android:tint="?attr/judeTextMuted" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/attachmentDetail"
         style="@style/Jude.Meta"
+                android:tag="jude_ui"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="5dp"
         android:layout_marginEnd="4dp"
         android:maxWidth="300dp"
         android:paddingEnd="6dp"
-        android:textColor="@color/text_secondary"
+        android:textColor="?attr/judeTextSecondary"
         android:textSize="11sp"
         android:visibility="gone" />
 
     <TextView
         android:id="@+id/attachmentOpen"
         style="@style/Jude.Meta"
+                android:tag="jude_ui"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
@@ -87,8 +91,12 @@
         android:paddingEnd="4dp"
         android:paddingBottom="4dp"
         android:text="Open file"
-        android:textColor="@color/accent_end"
+        android:textColor="?attr/judeLink"
         android:textSize="11sp"
         android:textStyle="bold"
         android:visibility="gone" />
 </LinearLayout>
+
+
+
+

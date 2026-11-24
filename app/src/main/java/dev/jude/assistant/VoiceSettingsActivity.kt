@@ -5,7 +5,7 @@ import androidx.appcompat.app.AppCompatActivity
 import dev.jude.assistant.databinding.ActivityVoiceSettingsBinding
 
 /** Voice and input options. Input settings arrive in follow-up work. */
-class VoiceSettingsActivity : AppCompatActivity() {
+class VoiceSettingsActivity : JudeActivity() {
 
     private lateinit var binding: ActivityVoiceSettingsBinding
     private lateinit var views: SettingsViews
@@ -50,3 +50,4 @@ class VoiceSettingsActivity : AppCompatActivity() {
         ) { enabled -> VoiceSettings.setSpokenReplies(this, enabled) }
     }
 }
+

@@ -11,25 +11,30 @@
     <TextView
         android:id="@+id/fieldLabel"
         style="@style/Jude.Meta"
+                android:tag="jude_ui"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:letterSpacing="0.14"
         android:text="Label"
         android:textAllCaps="true"
-        android:textColor="@color/accent_end"
+        android:textColor="?attr/judeLink"
         android:textFontWeight="600"
         android:textSize="9sp" />
 
     <TextView
         android:id="@+id/fieldValue"
         style="@style/Jude.Body"
+                android:tag="jude_body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:breakStrategy="simple"
         android:lineSpacingMultiplier="1.15"
         android:text="Value"
-        android:textColor="@color/text_primary"
+        android:textColor="?attr/judeTextPrimary"
         android:textIsSelectable="true"
         android:textSize="13sp" />
 </LinearLayout>
+
+
+

@@ -1,0 +1,238 @@
+/* Concept 01 — Paper & Piano */
+
+.c1 {
+  --page-bg: #F1E7D4;
+  --page-ink: #2E251D;
+  --page-muted: #74624F;
+  --page-line: rgba(46, 37, 29, .18);
+  --page-display: "Fraunces", Georgia, serif;
+  --page-body: "Karla", sans-serif;
+  --page-ui: "Karla", sans-serif;
+  --page-display-weight: 400;
+  --page-display-tracking: -.028em;
+  --panel-bg: rgba(255, 250, 238, .62);
+  --panel-line: rgba(46, 37, 29, .16);
+  --nav-active: rgba(255, 251, 241, .6);
+  --grain: .2;
+  --phone-frame: #382C23;
+  --phone-frame-edge: rgba(255, 236, 200, .22);
+  --phone-bg: #F7EFDF;
+  --phone-wash:
+    radial-gradient(150px 150px at 88% 5%, rgba(228, 176, 74, .34), transparent 72%),
+    linear-gradient(180deg, #FAF3E4 0%, #F4EAD7 100%);
+  --phone-ink: #2E251D;
+  --phone-muted: #8A7864;
+  --phone-display: "Fraunces", Georgia, serif;
+  --phone-ui: "Karla", sans-serif;
+  --phone-punch: rgba(46, 37, 29, .55);
+  --icon-bg: rgba(255, 251, 241, .55);
+  --icon-weight: 1.7;
+  --bubble-bg: #FFFBF1;
+  --bubble-ink: #2E251D;
+  --user-bg: #3F607D;
+  --user-ink: #F9F2E3;
+  --card-bg: rgba(255, 251, 241, .78);
+  --card-line: rgba(46, 37, 29, .14);
+  --card-active: #FFFBF1;
+  --row-line: rgba(46, 37, 29, .1);
+  --cover-bg: #E8BC5D;
+  --pill-bg: rgba(255, 251, 241, .7);
+  --pill-line: rgba(46, 37, 29, .15);
+  --dot: #C1633C;
+  --orb-bg: radial-gradient(circle at 35% 28%, #F4CB72 0%, #E4B04A 58%, #CE9435 100%);
+  --orb-ink: #3A2A17;
+  --orb-shadow: 0 14px 30px -12px rgba(163, 111, 39, .65), inset 0 -7px 14px rgba(150, 99, 30, .18);
+  --orb-ring: 1px dashed rgba(46, 37, 29, .34);
+  --orb-ring-inset: -9px;
+  --orb-ring2: 1px solid rgba(46, 37, 29, .13);
+  --orb-ring2-inset: -17px;
+  --orb-icon-weight: 1.6;
+  --orb-label-ink: #3A2A17;
+  --link: #A24E2E;
+  --btn-bg: #3F607D;
+  --btn-ink: #FFF7E7;
+  --tag-bg: rgba(228, 176, 74, .24);
+  --tag-ink: #6B4A21;
+  --tag-line: rgba(163, 111, 39, .32);
+  --tog-on: #3F607D;
+  --tog-knob: #FFFBF1;
+  --field-bg: rgba(255, 251, 241, .55);
+  --toggle-off: rgba(46, 37, 29, .18);
+  --toggle-knob: #FFFBF1;
+  --toggle-on: #3F607D;
+  --avatar-bg: #E4B04A;
+  --avatar-ink: #3A2A17;
+  --dock-bg: linear-gradient(180deg, rgba(247, 239, 223, 0), #F5EBD8 42%);
+}
+
+.c1 body,
+body.c1 {
+  background:
+    radial-gradient(700px 500px at 90% -10%, rgba(228, 176, 74, .3), transparent 70%),
+    radial-gradient(500px 400px at -4% 40%, rgba(193, 99, 60, .09), transparent 72%),
+    #F1E7D4;
+}
+
+.c1 .wordmark { font-style: italic; color: #2E251D; }
+.c1 .wordmark::after { content: "·"; color: #C1633C; margin-left: 4px; }
+
+.c1 .intro h1 em {
+  font-style: italic;
+  color: #A24E2E;
+}
+
+.c1 .intro-note { font-family: "Caveat", cursive; font-size: 19px; }
+.c1 .intro-note .note-label { font-family: "Karla", sans-serif; font-size: 9.5px; }
+.c1 .moodlist { font-size: 16px; line-height: 1.3; gap: 10px; }
+.c1 .moodlist li::before { content: "✳"; font-size: 10px; color: #A24E2E; }
+
+.c1 .phone { transform: rotate(-.5deg); }
+.c1 .phone:nth-child(2) { transform: rotate(.4deg); }
+.c1 .phone:nth-child(3) { transform: rotate(-.3deg); }
+
+.c1 .screen { border: 1px solid rgba(46, 37, 29, .25); }
+
+.c1 .statusbar { font-size: 10px; font-weight: 600; }
+
+.c1 .appbar { padding-top: 2px; }
+
+.c1 .app-title { font-style: italic; font-size: 23px; }
+
+.c1 .icon-btn {
+  width: 35px;
+  height: 35px;
+  border: 1px solid rgba(46, 37, 29, .16);
+  background: rgba(255, 251, 241, .5);
+}
+
+.c1 .daymark {
+  font-family: "Caveat", cursive;
+  font-size: 14px;
+  letter-spacing: .02em;
+  text-transform: none;
+  color: #A24E2E;
+}
+
+.c1 .bubble {
+  border: 1px solid rgba(46, 37, 29, .13);
+  box-shadow: 0 2px 0 rgba(46, 37, 29, .05);
+}
+
+.c1 .msg.jude .bubble {
+  border-radius: 20px 20px 20px 6px;
+}
+
+.c1 .msg.user .bubble {
+  border: 0;
+  border-radius: 20px 20px 6px 20px;
+  box-shadow: 0 4px 10px -6px rgba(43, 64, 84, .7);
+}
+
+.c1 .msg.jude .bubble em {
+  font-family: "Fraunces", serif;
+  font-size: 14.5px;
+}
+
+.c1 .msg-meta {
+  font-family: "Caveat", cursive;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12.5px;
+}
+
+.c1 .mini-card {
+  border-radius: 12px;
+  padding: 7px;
+  box-shadow: 0 2px 0 rgba(46, 37, 29, .04);
+}
+
+.c1 .cover {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, #E4B04A 0 15%, #2E251D 15.5% 17%, transparent 17.5%),
+    repeating-radial-gradient(circle at center, #3B322A 0 1.5px, #2C241D 1.6px 3.5px);
+  border: 1px solid rgba(255, 251, 241, .3);
+}
+
+.c1 .status-pill {
+  font-family: "Caveat", cursive;
+  font-size: 14px;
+  letter-spacing: .01em;
+  text-transform: none;
+  padding: 4px 12px 4px 10px;
+}
+
+.c1 .orb:hover { filter: brightness(1.03); }
+
+.c1 .hint {
+  font-family: "Caveat", cursive;
+  font-size: 18.5px;
+  letter-spacing: 0;
+  color: #A24E2E;
+  margin-top: 11px;
+}
+
+.c1 .text-link {
+  font-family: "Caveat", cursive;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: #74624F;
+}
+
+.c1 .dock { padding-bottom: 19px; }
+
+.c1 .conv-card {
+  box-shadow: 0 2px 0 rgba(46, 37, 29, .04);
+}
+
+.c1 .conv-card.active {
+  box-shadow: inset 3px 0 0 #E4B04A, 0 3px 10px -8px rgba(46, 37, 29, .5);
+}
+
+.c1 .conv-title { font-family: "Fraunces", serif; font-size: 14px; font-weight: 600; }
+.c1 .conv-time { font-family: "Caveat", cursive; font-size: 13px; letter-spacing: 0; }
+
+.c1 .list-caption {
+  font-family: "Caveat", cursive;
+  font-size: 14px;
+  letter-spacing: .02em;
+  text-transform: none;
+  color: #A24E2E;
+}
+
+.c1 .primary-pill {
+  border: 1px solid rgba(46, 37, 29, .12);
+  box-shadow: 0 3px 9px -5px rgba(43, 64, 84, .8);
+}
+
+.c1 .set-section {
+  font-family: "Caveat", cursive;
+  font-size: 14.5px;
+  letter-spacing: .02em;
+  text-transform: none;
+  color: #A24E2E;
+  margin-top: 10px;
+}
+
+.c1 .set-row { padding-top: 8px; padding-bottom: 8px; border-bottom-style: dotted; }
+.c1 .set-title { font-size: 12px; font-weight: 700; }
+.c1 .set-sub { font-family: "Karla", sans-serif; }
+.c1 .toggle { border: 1px solid rgba(46, 37, 29, .12); }
+.c1 .set-hero .set-title { font-family: "Fraunces", serif; font-size: 15px; }
+
+.c1 .panel { backdrop-filter: blur(2px); }
+.c1 .panel h2 { font-style: italic; }
+.c1 .type-sample .display-line { color: #2E251D; }
+.c1 .type-sample .display-line em { color: #A24E2E; }
+.c1 .type-sample .body-line { font-size: 15.5px; }
+
+.c1 .comp-hand {
+  font-family: "Caveat", cursive;
+  font-size: 19px;
+  color: #A24E2E;
+  margin: 0;
+}
+
+/* index card accents */
+.c1.card-cover { background: #F1E7D4; }

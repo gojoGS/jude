@@ -1,0 +1,182 @@
+[
+  {
+    "family": "Fraunces",
+    "style": "italic",
+    "weight": "400",
+    "file": "fraunces-italic-400.woff2"
+  },
+  {
+    "family": "Fraunces",
+    "style": "normal",
+    "weight": "400",
+    "file": "fraunces-normal-400.woff2"
+  },
+  {
+    "family": "Fraunces",
+    "style": "normal",
+    "weight": "600",
+    "file": "fraunces-normal-600.woff2"
+  },
+  {
+    "family": "Caveat",
+    "style": "normal",
+    "weight": "500",
+    "file": "caveat-normal-500.woff2"
+  },
+  {
+    "family": "Caveat",
+    "style": "normal",
+    "weight": "600",
+    "file": "caveat-normal-600.woff2"
+  },
+  {
+    "family": "Shrikhand",
+    "style": "normal",
+    "weight": "400",
+    "file": "shrikhand-normal-400.woff2"
+  },
+  {
+    "family": "Fredoka",
+    "style": "normal",
+    "weight": "400",
+    "file": "fredoka-normal-400.woff2"
+  },
+  {
+    "family": "Fredoka",
+    "style": "normal",
+    "weight": "500",
+    "file": "fredoka-normal-500.woff2"
+  },
+  {
+    "family": "Fredoka",
+    "style": "normal",
+    "weight": "600",
+    "file": "fredoka-normal-600.woff2"
+  },
+  {
+    "family": "Nunito",
+    "style": "normal",
+    "weight": "400",
+    "file": "nunito-normal-400.woff2"
+  },
+  {
+    "family": "Nunito",
+    "style": "normal",
+    "weight": "600",
+    "file": "nunito-normal-600.woff2"
+  },
+  {
+    "family": "Nunito",
+    "style": "normal",
+    "weight": "700",
+    "file": "nunito-normal-700.woff2"
+  },
+  {
+    "family": "Instrument Serif",
+    "style": "italic",
+    "weight": "400",
+    "file": "instrument-serif-italic-400.woff2"
+  },
+  {
+    "family": "Instrument Serif",
+    "style": "normal",
+    "weight": "400",
+    "file": "instrument-serif-normal-400.woff2"
+  },
+  {
+    "family": "Newsreader",
+    "style": "italic",
+    "weight": "400",
+    "file": "newsreader-italic-400.woff2"
+  },
+  {
+    "family": "Newsreader",
+    "style": "normal",
+    "weight": "300",
+    "file": "newsreader-normal-300.woff2"
+  },
+  {
+    "family": "Newsreader",
+    "style": "normal",
+    "weight": "400",
+    "file": "newsreader-normal-400.woff2"
+  },
+  {
+    "family": "Newsreader",
+    "style": "normal",
+    "weight": "500",
+    "file": "newsreader-normal-500.woff2"
+  },
+  {
+    "family": "Gochi Hand",
+    "style": "normal",
+    "weight": "400",
+    "file": "gochi-hand-normal-400.woff2"
+  },
+  {
+    "family": "Patrick Hand",
+    "style": "normal",
+    "weight": "400",
+    "file": "patrick-hand-normal-400.woff2"
+  },
+  {
+    "family": "Bricolage Grotesque",
+    "style": "normal",
+    "weight": "400",
+    "file": "bricolage-grotesque-normal-400.woff2"
+  },
+  {
+    "family": "Bricolage Grotesque",
+    "style": "normal",
+    "weight": "600",
+    "file": "bricolage-grotesque-normal-600.woff2"
+  },
+  {
+    "family": "Bricolage Grotesque",
+    "style": "normal",
+    "weight": "700",
+    "file": "bricolage-grotesque-normal-700.woff2"
+  },
+  {
+    "family": "DM Serif Display",
+    "style": "italic",
+    "weight": "400",
+    "file": "dm-serif-display-italic-400.woff2"
+  },
+  {
+    "family": "DM Serif Display",
+    "style": "normal",
+    "weight": "400",
+    "file": "dm-serif-display-normal-400.woff2"
+  },
+  {
+    "family": "Lora",
+    "style": "italic",
+    "weight": "400",
+    "file": "lora-italic-400.woff2"
+  },
+  {
+    "family": "Lora",
+    "style": "normal",
+    "weight": "400",
+    "file": "lora-normal-400.woff2"
+  },
+  {
+    "family": "Lora",
+    "style": "normal",
+    "weight": "500",
+    "file": "lora-normal-500.woff2"
+  },
+  {
+    "family": "IBM Plex Mono",
+    "style": "normal",
+    "weight": "400",
+    "file": "ibm-plex-mono-normal-400.woff2"
+  },
+  {
+    "family": "IBM Plex Mono",
+    "style": "normal",
+    "weight": "500",
+    "file": "ibm-plex-mono-normal-500.woff2"
+  }
+]

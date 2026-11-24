@@ -3,7 +3,8 @@
     android:shape="rectangle">
     <gradient
         android:angle="0"
-        android:startColor="@color/accent_start"
-        android:endColor="@color/accent_end" />
+        android:startColor="?attr/judeAccent"
+        android:endColor="?attr/judeAccentAlt" />
     <corners android:radius="100dp" />
 </shape>
+

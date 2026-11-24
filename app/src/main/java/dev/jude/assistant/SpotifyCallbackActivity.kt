@@ -12,7 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
  * code on a background thread, then returns to Settings, Integrations. The tokens go straight into
  * the Keystore-backed store; this screen never displays or logs them.
  */
-class SpotifyCallbackActivity : AppCompatActivity() {
+class SpotifyCallbackActivity : JudeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,10 +54,10 @@ class SpotifyCallbackActivity : AppCompatActivity() {
     private fun showProgress() {
         val view = TextView(this).apply {
             text = "Connecting Spotify…"
-            setTextColor(getColor(R.color.text_primary))
+            setTextColor(judePalette.textPrimary)
             textSize = 15f
             gravity = Gravity.CENTER
-            typeface = resources.getFont(R.font.poppins_medium)
+            typeface = judeType.bodyStrong
         }
         setContentView(view)
     }
@@ -70,3 +70,5 @@ class SpotifyCallbackActivity : AppCompatActivity() {
         finish()
     }
 }
+
+

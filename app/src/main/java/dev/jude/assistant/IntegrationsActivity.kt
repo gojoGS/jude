@@ -7,7 +7,7 @@ import androidx.appcompat.app.AppCompatActivity
 import dev.jude.assistant.databinding.ActivityIntegrationsBinding
 
 /** External services: Spotify on the phone and Google Workspace through the laptop backend. */
-class IntegrationsActivity : AppCompatActivity() {
+class IntegrationsActivity : JudeActivity() {
 
     private lateinit var binding: ActivityIntegrationsBinding
     private lateinit var views: SettingsViews
@@ -109,6 +109,7 @@ class IntegrationsActivity : AppCompatActivity() {
             .setMessage(message)
             .setPositiveButton("Close", null)
             .show()
+            .also { judeSkin.applyDialog(it) }
     }
 
     private fun connectSpotify() {
@@ -130,3 +131,4 @@ class IntegrationsActivity : AppCompatActivity() {
     private fun backendConfigured(): Boolean =
         BuildConfig.BACKEND_URL.isNotBlank() && BuildConfig.BACKEND_TOKEN.isNotBlank()
 }
+

@@ -33,16 +33,18 @@
             <TextView
                 android:id="@+id/confirmKind"
                 style="@style/Jude.Meta"
+                android:tag="jude_ui"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.16"
                 android:text="Phone action"
-                android:textColor="@color/text_muted"
+                android:textColor="?attr/judeTextMuted"
                 android:textSize="10sp" />
 
             <TextView
                 android:id="@+id/confirmTitle"
                 style="@style/Jude.Headline"
+                android:tag="jude_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
@@ -52,11 +54,12 @@
             <TextView
                 android:id="@+id/confirmMessage"
                 style="@style/Jude.Body"
+                android:tag="jude_body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:lineSpacingMultiplier="1.2"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/judeTextSecondary"
                 android:textSize="13sp" />
 
             <LinearLayout
@@ -82,17 +85,18 @@
                     android:layout_marginTop="2dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_info"
-                    android:tint="@color/text_muted" />
+                    android:tint="?attr/judeTextMuted" />
 
                 <TextView
                     android:id="@+id/confirmNoteText"
                     style="@style/Jude.Body"
+                android:tag="jude_body"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
                     android:layout_weight="1"
                     android:lineSpacingMultiplier="1.2"
-                    android:textColor="@color/text_muted"
+                    android:textColor="?attr/judeTextMuted"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
@@ -107,6 +111,7 @@
         <TextView
             android:id="@+id/confirmCancel"
             style="@style/Jude.Meta"
+                android:tag="jude_ui"
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
@@ -115,12 +120,13 @@
             android:focusable="true"
             android:gravity="center"
             android:text="Cancel"
-            android:textColor="@color/text_primary"
+            android:textColor="?attr/judeTextPrimary"
             android:textSize="15sp" />
 
         <TextView
             android:id="@+id/confirmAllow"
             style="@style/Jude.Meta"
+                android:tag="jude_ui"
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_marginStart="12dp"
@@ -130,7 +136,9 @@
             android:focusable="true"
             android:gravity="center"
             android:text="Allow"
-            android:textColor="@color/text_primary"
+            android:textColor="?attr/judeTextPrimary"
             android:textSize="15sp" />
     </LinearLayout>
 </LinearLayout>
+
+

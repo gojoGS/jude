@@ -16,7 +16,7 @@ import java.util.Date
 import java.util.Locale
 
 /** The last 50 phone actions, most recent first. Read-only except for clearing. */
-class ActionHistoryActivity : AppCompatActivity() {
+class ActionHistoryActivity : JudeActivity() {
 
     private lateinit var binding: ActivityActionHistoryBinding
     private val timeFormat = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
@@ -30,11 +30,12 @@ class ActionHistoryActivity : AppCompatActivity() {
         binding.root.setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             binding.header.updatePadding(top = bars.top + dp(10))
+            binding.content.updatePadding(bottom = bars.bottom + dp(32))
             insets
         }
         binding.root.requestApplyInsets()
 
-        binding.title.typeface = resources.getFont(R.font.poppins_bold)
+        binding.title.typeface = judeType.title
         binding.back.setOnClickListener { finish() }
         render()
     }
@@ -48,9 +49,9 @@ class ActionHistoryActivity : AppCompatActivity() {
             content.addView(
                 TextView(this).apply {
                     text = "No actions yet."
-                    setTextColor(getColor(R.color.text_primary))
+                    setTextColor(judePalette.textPrimary)
                     textSize = 15f
-                    typeface = resources.getFont(R.font.poppins_medium)
+                    typeface = judeType.bodyStrong
                     setPadding(0, dp(24), 0, dp(6))
                 },
             )
@@ -81,18 +82,18 @@ class ActionHistoryActivity : AppCompatActivity() {
         top.addView(
             TextView(this).apply {
                 text = ActionCopy.label(entry.tool)
-                setTextColor(getColor(R.color.text_primary))
+                setTextColor(judePalette.textPrimary)
                 textSize = 15f
-                typeface = resources.getFont(R.font.poppins_medium)
+                typeface = judeType.bodyStrong
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             },
         )
         top.addView(
             TextView(this).apply {
                 text = timeFormat.format(Date(entry.at))
-                setTextColor(getColor(R.color.text_muted))
+                setTextColor(judePalette.textMuted)
                 textSize = 12f
-                typeface = resources.getFont(R.font.poppins_regular)
+                typeface = judeType.body
             },
         )
         row.addView(top)
@@ -104,8 +105,8 @@ class ActionHistoryActivity : AppCompatActivity() {
         }
         detail.addView(
             android.view.View(this).apply {
-                setBackgroundResource(
-                    if (entry.ok) R.drawable.bg_action_dot_ok else R.drawable.bg_action_dot_fail,
+                background = judeSkin.dot(
+                    if (entry.ok) judePalette.accentAlt else judePalette.danger,
                 )
                 layoutParams = LinearLayout.LayoutParams(dp(5), dp(5)).apply {
                     marginEnd = dp(8)
@@ -115,11 +116,11 @@ class ActionHistoryActivity : AppCompatActivity() {
         detail.addView(
             TextView(this).apply {
                 text = entry.summary.ifBlank { if (entry.ok) "Completed" else "Failed" }
-                setTextColor(getColor(if (entry.ok) R.color.text_secondary else R.color.danger))
+                setTextColor(if (entry.ok) judePalette.textSecondary else judePalette.danger)
                 textSize = 12f
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                typeface = resources.getFont(R.font.poppins_regular)
+                typeface = judeType.body
             },
         )
         row.addView(detail)
@@ -127,7 +128,7 @@ class ActionHistoryActivity : AppCompatActivity() {
         content.addView(row)
         content.addView(
             android.view.View(this).apply {
-                setBackgroundColor(getColor(R.color.stroke))
+                setBackgroundColor(judePalette.stroke)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     dp(1),
@@ -150,9 +151,9 @@ class ActionHistoryActivity : AppCompatActivity() {
         row.addView(
             TextView(this).apply {
                 text = "Clear action history"
-                setTextColor(getColor(R.color.danger))
+                setTextColor(judePalette.danger)
                 textSize = 15f
-                typeface = resources.getFont(R.font.poppins_medium)
+                typeface = judeType.bodyStrong
             },
         )
         row.addView(
@@ -175,15 +176,16 @@ class ActionHistoryActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+            .also { judeSkin.applyDialog(it) }
     }
 
     private fun addSection(title: String) {
         val label = TextView(this).apply {
             text = title
-            setTextColor(getColor(R.color.text_muted))
+            setTextColor(judePalette.textMuted)
             textSize = 10f
             letterSpacing = 0.16f
-            typeface = resources.getFont(R.font.poppins_semibold)
+            typeface = judeType.ui
             setPadding(0, dp(24), 0, dp(6))
         }
         binding.content.addView(label)
@@ -191,11 +193,14 @@ class ActionHistoryActivity : AppCompatActivity() {
 
     private fun subtitleView(text: String): TextView = TextView(this).apply {
         this.text = text
-        setTextColor(getColor(R.color.text_secondary))
+        setTextColor(judePalette.textSecondary)
         textSize = 12f
         setPadding(0, dp(2), dp(12), 0)
-        typeface = resources.getFont(R.font.poppins_regular)
+        typeface = judeType.body
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
+
+
+

@@ -1,6 +1,7 @@
 package dev.jude.assistant
 
 import android.app.Activity
+import android.content.res.ColorStateList
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -24,16 +25,20 @@ class SettingsViews(
     private val content: LinearLayout,
 ) {
 
+    private val palette = JudePalette(activity)
+    private val type = JudeType(activity)
+
     init {
         root.setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(
                 WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
             )
             header.updatePadding(top = bars.top + dp(10))
+            content.updatePadding(bottom = bars.bottom + dp(32))
             insets
         }
         root.requestApplyInsets()
-        title.typeface = activity.resources.getFont(R.font.poppins_bold)
+        title.typeface = type.title
         back.setOnClickListener { activity.finish() }
     }
 
@@ -41,10 +46,10 @@ class SettingsViews(
         content.addView(
             TextView(activity).apply {
                 text = title
-                setTextColor(activity.getColor(R.color.text_muted))
+                setTextColor(palette.textMuted)
                 textSize = 10f
                 letterSpacing = 0.16f
-                typeface = activity.resources.getFont(R.font.poppins_semibold)
+                typeface = type.ui
                 setPadding(0, dp(24), 0, dp(6))
             },
         )
@@ -52,28 +57,28 @@ class SettingsViews(
 
     fun titleView(text: String): TextView = TextView(activity).apply {
         this.text = text
-        setTextColor(activity.getColor(R.color.text_primary))
+        setTextColor(palette.textPrimary)
         textSize = 15f
-        typeface = activity.resources.getFont(R.font.poppins_medium)
+        typeface = type.bodyStrong
     }
 
     fun subtitleView(text: String): TextView = TextView(activity).apply {
         this.text = text
-        setTextColor(activity.getColor(R.color.text_secondary))
+        setTextColor(palette.textSecondary)
         textSize = 12f
         setPadding(0, dp(2), dp(12), 0)
-        typeface = activity.resources.getFont(R.font.poppins_regular)
+        typeface = type.body
     }
 
     /** Secondary body text for setup steps and section explanations. */
     fun paragraph(text: String): TextView {
         val view = TextView(activity).apply {
             this.text = text
-            setTextColor(activity.getColor(R.color.text_secondary))
+            setTextColor(palette.textSecondary)
             textSize = 12f
             setPadding(0, dp(6), 0, 0)
             setLineSpacing(dp(3).toFloat(), 1.15f)
-            typeface = activity.resources.getFont(R.font.poppins_regular)
+            typeface = type.body
         }
         content.addView(view)
         return view
@@ -100,6 +105,14 @@ class SettingsViews(
 
         val toggle = SwitchMaterial(activity).apply {
             isChecked = checked
+            thumbTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(palette.accent, palette.textMuted),
+            )
+            trackTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(palette.accent, palette.trackOff),
+            )
             setOnCheckedChangeListener { _, value -> onChange(value) }
         }
         row.addView(toggle)
@@ -141,3 +154,4 @@ class SettingsViews(
 
     fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
 }
+

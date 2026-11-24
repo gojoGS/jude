@@ -34,16 +34,26 @@ object DetailViews {
             return
         }
         container.visibility = View.VISIBLE
+        val palette = JudePalette(container.context)
+        val type = JudeType(container.context)
         fields.forEachIndexed { index, field ->
-            if (index > 0) container.addView(divider(container.context))
+            if (index > 0) container.addView(divider(container.context, palette.stroke))
             val row = View.inflate(container.context, R.layout.item_confirmation_field, null)
-            row.findViewById<TextView>(R.id.fieldLabel).text = field.label
-            row.findViewById<TextView>(R.id.fieldValue).text = field.value
+            row.findViewById<TextView>(R.id.fieldLabel).apply {
+                text = field.label
+                typeface = type.ui
+                setTextColor(palette.link)
+            }
+            row.findViewById<TextView>(R.id.fieldValue).apply {
+                text = field.value
+                typeface = type.body
+                setTextColor(palette.textPrimary)
+            }
             container.addView(row)
         }
     }
 
-    private fun divider(context: Context): View = View(context).apply {
+    private fun divider(context: Context, color: Int): View = View(context).apply {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             TypedValue.applyDimension(
@@ -52,6 +62,6 @@ object DetailViews {
                 context.resources.displayMetrics,
             ).toInt().coerceAtLeast(1),
         )
-        setBackgroundColor(context.getColor(R.color.stroke))
+        setBackgroundColor(color)
     }
 }

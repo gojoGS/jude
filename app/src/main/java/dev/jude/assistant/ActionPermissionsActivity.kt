@@ -16,7 +16,7 @@ import rikka.shizuku.Shizuku
 import java.util.Locale
 
 /** What the agent may do on the phone: controls, system grants, tools, and blocked apps. */
-class ActionPermissionsActivity : AppCompatActivity() {
+class ActionPermissionsActivity : JudeActivity() {
 
     private lateinit var binding: ActivityActionPermissionsBinding
     private lateinit var views: SettingsViews
@@ -210,6 +210,7 @@ class ActionPermissionsActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+            .also { judeSkin.applyDialog(it) }
     }
 
     private fun launcherApps(): List<AppLabel> {
@@ -325,6 +326,7 @@ class ActionPermissionsActivity : AppCompatActivity() {
             }
             .setNegativeButton("Close", null)
             .show()
+            .also { judeSkin.applyDialog(it) }
     }
 
     private fun openSystemSettings(action: String) {
@@ -338,3 +340,4 @@ class ActionPermissionsActivity : AppCompatActivity() {
     private fun backendConfigured(): Boolean =
         BuildConfig.BACKEND_URL.isNotBlank() && BuildConfig.BACKEND_TOKEN.isNotBlank()
 }
+

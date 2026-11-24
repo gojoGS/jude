@@ -33,6 +33,20 @@
             android:layout_height="1dp"
             android:layout_weight="1" />
 
+        <TextView
+            android:id="@+id/wordmark"
+            style="@style/Jude.Headline"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="jude_title"
+            android:text="Jude"
+            android:textSize="23sp" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
         <ImageButton
             android:id="@+id/settings"
             android:layout_width="44dp"
@@ -59,6 +73,7 @@
         <TextView
             android:id="@+id/emptyTitle"
             style="@style/Jude.Headline"
+                android:tag="jude_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Good evening."
@@ -67,12 +82,13 @@
         <TextView
             android:id="@+id/emptySubtitle"
             style="@style/Jude.Body"
+                android:tag="jude_body"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:gravity="center"
             android:text="Tap the orb, or swipe up to type."
-            android:textColor="@color/text_secondary"
+            android:textColor="?attr/judeTextSecondary"
             android:textSize="15sp" />
     </LinearLayout>
 
@@ -107,6 +123,7 @@
         <TextView
             android:id="@+id/partial"
             style="@style/Jude.Body"
+                android:tag="jude_body"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
@@ -118,7 +135,7 @@
             android:paddingTop="11dp"
             android:paddingEnd="16dp"
             android:paddingBottom="11dp"
-            android:textColor="@color/text_secondary"
+            android:textColor="?attr/judeTextSecondary"
             android:textSize="14sp"
             android:visibility="gone" />
 
@@ -144,12 +161,13 @@
             <TextView
                 android:id="@+id/pendingAttachmentName"
                 style="@style/Jude.Meta"
+                android:tag="jude_ui"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="middle"
                 android:maxWidth="220dp"
                 android:singleLine="true"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/judeTextSecondary"
                 android:textSize="13sp" />
 
             <ImageButton
@@ -185,10 +203,11 @@
             <TextView
                 android:id="@+id/statusText"
                 style="@style/Jude.Meta"
+                android:tag="jude_ui"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Thinking"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/judeTextSecondary"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -257,16 +276,18 @@
             <TextView
                 android:id="@+id/hint"
                 style="@style/Jude.Meta"
+                android:tag="jude_ui"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="Tap to speak"
-                android:textColor="@color/text_muted"
+                android:textColor="?attr/judeTextMuted"
                 android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/useText"
                 style="@style/Jude.Meta"
+                android:tag="jude_ui"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
@@ -278,7 +299,7 @@
                 android:paddingEnd="12dp"
                 android:paddingBottom="8dp"
                 android:text="Edit as text"
-                android:textColor="@color/accent_end"
+                android:textColor="?attr/judeLink"
                 android:textSize="13sp"
                 android:visibility="gone" />
         </LinearLayout>
@@ -302,6 +323,7 @@
                 android:src="@drawable/ic_plus" />
 
             <FrameLayout
+                android:id="@+id/inputFrame"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -310,6 +332,7 @@
                 <EditText
                     android:id="@+id/input"
                     style="@style/Jude.Body"
+                android:tag="jude_body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@null"
@@ -322,8 +345,8 @@
                     android:paddingEnd="48dp"
                     android:paddingBottom="12dp"
                     android:scrollbars="vertical"
-                    android:textColor="@color/text_primary"
-                    android:textColorHint="@color/text_muted"
+                    android:textColor="?attr/judeTextPrimary"
+                    android:textColorHint="?attr/judeTextMuted"
                     android:textSize="15sp" />
 
                 <ImageButton
@@ -351,3 +374,5 @@
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
+
+
