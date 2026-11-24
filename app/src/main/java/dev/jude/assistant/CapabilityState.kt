@@ -34,6 +34,10 @@ object CapabilityState {
     fun listenerComponent(context: Context): ComponentName =
         ComponentName(context.applicationContext, JudeNotificationListener::class.java)
 
+    /** What to tell the user when notification access is missing. */
+    fun notificationAccessHint(): String =
+        "Notification access is not granted. Open Jude settings, Actions, Access, and turn on notification access for Jude."
+
     /** Opens the system screen where the user enables Jude's notification listener. */
     fun notificationAccessIntent(context: Context): android.content.Intent =
         android.content.Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
