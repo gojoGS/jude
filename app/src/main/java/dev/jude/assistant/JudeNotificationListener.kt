@@ -3,11 +3,11 @@ package dev.jude.assistant
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
+import android.os.Looper
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
-import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Holds the notification-listener connection so [DeviceActions] can list and dismiss
@@ -23,7 +23,7 @@ class JudeNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
-        notifyConnectionChanged()
+        connection.onConnected()
         EventLog.add("Notification listener connected")
         // Active MessagingStyle notifications carry recent messages, so the inbox is useful at once.
         seedActiveSms()
@@ -108,14 +108,18 @@ class JudeNotificationListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
-        if (instance === this) instance = null
-        notifyConnectionChanged()
+        if (instance === this) {
+            instance = null
+            connection.onDisconnected()
+        }
         EventLog.add("Notification listener disconnected")
     }
 
     override fun onDestroy() {
-        if (instance === this) instance = null
-        notifyConnectionChanged()
+        if (instance === this) {
+            instance = null
+            connection.onDisconnected()
+        }
         super.onDestroy()
     }
 
@@ -136,8 +140,7 @@ class JudeNotificationListener : NotificationListenerService() {
         @Volatile
         private var instance: JudeNotificationListener? = null
 
-        private val connectionLock = ReentrantLock()
-        private val connectionChanged = connectionLock.newCondition()
+        private val connection = ListenerConnection()
         private val rebindLock = Any()
         private val rebindThrottle = ListenerRebindThrottle(REBIND_THROTTLE_MS * 1_000_000L)
 
@@ -154,26 +157,12 @@ class JudeNotificationListener : NotificationListenerService() {
         }
 
         /**
-         * Wait until the system binds the listener, up to [timeoutMs]. Blocking, so call it only
-         * from a worker thread.
+         * Wait until the system binds the listener, up to [timeoutMs]. Delegates to
+         * [ListenerConnection], which wakes on the listener callbacks instead of polling.
          */
-        fun awaitConnection(timeoutMs: Long): Boolean {
-            if (instance != null) return true
-            val deadline = ListenerConnectDeadline(timeoutMs)
-            connectionLock.lock()
-            try {
-                while (instance == null) {
-                    val remaining = deadline.remainingNanos()
-                    if (remaining <= 0L) return false
-                    connectionChanged.awaitNanos(remaining)
-                }
-                return true
-            } catch (e: InterruptedException) {
-                Thread.currentThread().interrupt()
-                return instance != null
-            } finally {
-                connectionLock.unlock()
-            }
+        private fun awaitConnection(timeoutMs: Long): Boolean {
+            val wait = connection.await(timeoutMs)
+            return wait == ListenerConnection.Wait.READY && instance != null
         }
 
         /**
@@ -181,20 +170,22 @@ class JudeNotificationListener : NotificationListenerService() {
          * yet, requests one rebind and waits up to [timeoutMs] for onListenerConnected. Never
          * requests a rebind when already connected, and never requests another while the previous
          * one is still within the throttle window, so a pending bind is not reset by tool calls.
+         *
+         * Blocks, so the device-action worker is the only allowed caller: [DeviceActionClient]
+         * runs every tool handler on its single-thread executor. Calling it on the main thread
+         * throws in debug builds and returns false in release builds.
          */
         fun ensureConnected(context: Context, timeoutMs: Long = CONNECT_TIMEOUT_MS): Boolean {
+            if (!ListenerConnection.callerAllowed(Looper.myLooper() == Looper.getMainLooper())) {
+                val message = "JudeNotificationListener.ensureConnected blocks its caller; " +
+                    "run it on the device-action worker, never on the main thread."
+                if (BuildConfig.DEBUG) throw IllegalStateException(message)
+                EventLog.add(message)
+                return false
+            }
             if (instance != null) return true
             rebind(context)
             return awaitConnection(timeoutMs)
-        }
-
-        private fun notifyConnectionChanged() {
-            connectionLock.lock()
-            try {
-                connectionChanged.signalAll()
-            } finally {
-                connectionLock.unlock()
-            }
         }
 
         /** Null when access is missing or the system has not bound the listener yet. */
