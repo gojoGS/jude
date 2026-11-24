@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
@@ -43,6 +44,35 @@ class MicOrbView @JvmOverloads constructor(
         strokeCap = Paint.Cap.ROUND
     }
 
+    /**
+     * The glow and the thinking arc are built once in centre-relative coordinates: the glow is a
+     * unit-radius gradient that [shaderMatrix] scales to the view and the arc is a sweep gradient
+     * that only needs a translation. The glow's own alpha no longer changes with the pulse, so the
+     * shader keeps full strength and [Paint.alpha] carries the per-frame amplitude; Skia multiplies
+     * paint alpha into the shader's premultiplied output, which is the same product the old
+     * constructor put into the colour ramp.
+     */
+    private val glowShader = RadialGradient(
+        0f,
+        0f,
+        1f,
+        intArrayOf(withAlpha(accentA, 255), withAlpha(accentA, 0)),
+        floatArrayOf(0.15f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    private val arcShader = SweepGradient(
+        0f,
+        0f,
+        intArrayOf(
+            withAlpha(rim, 0),
+            withAlpha(rim, 220),
+            withAlpha(accentA, 220),
+            withAlpha(rim, 0),
+        ),
+        floatArrayOf(0f, 0.55f, 0.8f, 1f),
+    )
+    private val shaderMatrix = Matrix()
+
     var state: AssistantState = AssistantState.IDLE
         set(value) {
             field = value
@@ -63,6 +93,8 @@ class MicOrbView @JvmOverloads constructor(
     init {
         isClickable = true
         isFocusable = true
+        glowPaint.shader = glowShader
+        arcPaint.shader = arcShader
     }
 
     fun setLevel(value: Float) {
@@ -98,12 +130,10 @@ class MicOrbView @JvmOverloads constructor(
             AssistantState.SPEAKING -> 0.16f + 0.09f * sin(t * 3.2f)
         }
         val glowRadius = min(width, height) * 0.5f
-        glowPaint.shader = RadialGradient(
-            cx, cy, glowRadius,
-            intArrayOf(withAlpha(accentA, (glow * 255).toInt()), withAlpha(accentA, 0)),
-            floatArrayOf(0.15f, 1f),
-            Shader.TileMode.CLAMP,
-        )
+        shaderMatrix.setScale(glowRadius, glowRadius)
+        shaderMatrix.postTranslate(cx, cy)
+        glowShader.setLocalMatrix(shaderMatrix)
+        glowPaint.alpha = (glow * 255).toInt().coerceIn(0, 255)
         canvas.drawCircle(cx, cy, glowRadius, glowPaint)
 
         if (state == AssistantState.ARMED || state == AssistantState.LISTENING) {
@@ -117,16 +147,8 @@ class MicOrbView @JvmOverloads constructor(
 
         if (state == AssistantState.SENDING || state == AssistantState.THINKING) {
             arcPaint.strokeWidth = context.dp(2.2f)
-            arcPaint.shader = SweepGradient(
-                cx, cy,
-                intArrayOf(
-                    withAlpha(rim, 0),
-                    withAlpha(rim, 220),
-                    withAlpha(accentA, 220),
-                    withAlpha(rim, 0),
-                ),
-                floatArrayOf(0f, 0.55f, 0.8f, 1f),
-            )
+            shaderMatrix.setTranslate(cx, cy)
+            arcShader.setLocalMatrix(shaderMatrix)
             val start = (t * 220f) % 360f
             val inset = coreR + context.dp(8f)
             canvas.drawArc(cx - inset, cy - inset, cx + inset, cy + inset, start, 120f, false, arcPaint)
