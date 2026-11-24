@@ -86,7 +86,10 @@ class ConversationListActivity : JudeActivity() {
                 if (isFinishing || isDestroyed || titles.isEmpty()) return@runOnUiThread
                 var changed = false
                 for ((id, title) in titles) {
-                    if (ConversationStore.updateTitle(this, id, title)) changed = true
+                    ConversationStore.updateTitle(this, id, title)?.let { updated ->
+                        ConversationSync.push(this, updated)
+                        changed = true
+                    }
                 }
                 if (changed) render()
             }
@@ -132,7 +135,7 @@ class ConversationListActivity : JudeActivity() {
             accent = true,
             active = false,
             onClick = {
-                ConversationStore.create(this)
+                ConversationSync.push(this, ConversationStore.create(this))
                 finish()
             },
         )
@@ -288,7 +291,9 @@ class ConversationListActivity : JudeActivity() {
                     "This cannot be undone.",
             )
             .setPositiveButton("Delete") { _, _ ->
-                ConversationStore.delete(this, conversation.id)
+                if (ConversationStore.delete(this, conversation.id)) {
+                    ConversationSync.delete(this, conversation.id)
+                }
                 render()
             }
             .setNegativeButton("Cancel", null)
