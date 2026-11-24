@@ -46,7 +46,7 @@ internal object SseEvent {
  * event (`done`, `cancelled`, `error`). Reading happens on an OkHttp thread; callers must post to
  * the UI thread themselves.
  */
-class JudeBackend(private val baseUrl: String, private val token: String) {
+class JudeBackend(private val baseUrl: String, private val token: String) : ChatTransport {
 
     interface Listener {
         fun onStart()
@@ -110,7 +110,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
     }
 
     /** Uploads the bytes once; the returned id is content-addressed and safe to cache. */
-    fun uploadAttachment(attachment: ChatAttachment, onResult: (Result<String>) -> Unit) {
+    override fun uploadAttachment(attachment: ChatAttachment, onResult: (Result<String>) -> Unit) {
         if (!isConfigured) {
             onResult(Result.failure(IllegalStateException("Backend not configured. Add it in Settings > Integrations.")))
             return
@@ -222,11 +222,11 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
         })
     }
 
-    fun chat(
+    override fun chat(
         conversationId: String,
         text: String,
-        attachment: ChatAttachment? = null,
-        language: String? = null,
+        attachment: ChatAttachment?,
+        language: String?,
         listener: Listener,
     ) {
         if (!isConfigured) {
@@ -333,7 +333,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
         }
     }
 
-    fun cancel(conversationId: String) {
+    override fun cancel(conversationId: String) {
         chatCall?.cancel()
         chatCall = null
         if (!isConfigured) return

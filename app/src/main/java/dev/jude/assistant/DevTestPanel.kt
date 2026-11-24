@@ -1,7 +1,6 @@
 package dev.jude.assistant
 
 import android.content.Intent
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.appcompat.app.AlertDialog
@@ -20,9 +19,6 @@ internal class DevTestPanel(
 ) {
 
     interface Callbacks {
-        /** Builds the backend/speech engines before a test starts. */
-        fun ensureEngines()
-
         /** Speaks a test phrase, bypassing the readback setting. */
         fun speak(text: String, language: String)
 
@@ -46,12 +42,9 @@ internal class DevTestPanel(
         shown = true
     }
 
-    fun restore(savedInstanceState: Bundle?) {
-        shown = savedInstanceState?.getBoolean(KEY_SHOWN) == true
-    }
-
-    fun save(outState: Bundle) {
-        outState.putBoolean(KEY_SHOWN, shown)
+    /** The holder keeps "already shown" so a rotation does not reopen the dialog. */
+    fun restore(alreadyShown: Boolean) {
+        shown = alreadyShown
     }
 
     /** One-shot extra from Settings; true means the caller should open the dialog. */
@@ -88,12 +81,10 @@ internal class DevTestPanel(
     }
 
     private fun speakTest(text: String, language: String) {
-        callbacks.ensureEngines()
         callbacks.speak(text, language)
     }
 
     private fun runLoopbackTest(phrase: String, language: String) {
-        callbacks.ensureEngines()
         callbacks.beginLoopback(language)
         handler.postDelayed({ callbacks.playPhrase(phrase, language) }, 1500)
         handler.postDelayed({ if (callbacks.isListening()) callbacks.stopListening() }, 7000)
@@ -105,6 +96,5 @@ internal class DevTestPanel(
 
     companion object {
         const val EXTRA_TESTS = "dev_tests"
-        private const val KEY_SHOWN = "dev_tests_shown"
     }
 }

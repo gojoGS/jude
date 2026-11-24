@@ -27,9 +27,6 @@ internal class TurnStatusPresenter(
 ) {
 
     interface Callbacks {
-        /** True while a voice turn, reply, or spoken reply owns the conversation. */
-        fun isTurnBusy(): Boolean
-
         fun pendingAttachment(): ChatAttachment?
 
         fun autoSend(): Boolean
@@ -142,15 +139,6 @@ internal class TurnStatusPresenter(
             if (state == AssistantState.IDLE) binding.hint.text = idleHint()
         }
         updateOrbControls()
-    }
-
-    fun toggleMode(): Boolean {
-        // Only an idle or failed conversation may switch: SPEAKING owns the stop button and the
-        // live audio states own the mic.
-        if (state != AssistantState.IDLE && state != AssistantState.ERROR) return false
-        if (callbacks.isTurnBusy()) return false
-        applyMode(text = !textMode, animate = true)
-        return true
     }
 
     fun hideKeyboard() {
