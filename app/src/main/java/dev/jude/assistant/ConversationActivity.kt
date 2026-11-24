@@ -239,13 +239,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         binding.pendingAttachment.background = judeSkin.partial()
         binding.statusPill.background = judeSkin.pill()
         binding.statusDot.background = judeSkin.dot(judePalette.accentAlt)
-        binding.statusText.setTextColor(
-            if (ThemeStore.current(this) == JudeTheme.SUBMARINE) {
-                judePalette.userText
-            } else {
-                judePalette.textSecondary
-            },
-        )
+        binding.statusText.setTextColor(judeSkin.statusTextColor)
         binding.inputFrame.background = judeSkin.input()
 
         // Restore the last active transcript before anything can write to the store again.
@@ -413,11 +407,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     private fun applyGreeting() {
         binding.emptyTitle.typeface = judeType.display
-        binding.emptyTitle.textSize = when (ThemeStore.current(this)) {
-            JudeTheme.SUBMARINE -> 27f
-            JudeTheme.SEVEN_INCH -> 25f
-            else -> 23f
-        }
+        binding.emptyTitle.textSize = judeSkin.greetingSize
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val part = when (hour) {
             in 5..11 -> "Good morning"

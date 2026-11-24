@@ -37,10 +37,38 @@ class JudeSkin(val context: Context) {
 
     val theme: JudeTheme = ThemeStore.current(context)
     val palette = JudePalette(context)
-    val type = JudeType(context)
+
+    /** Loaded on first text use; orb-only consumers such as the backdrop and mic never pay for it. */
+    val type: JudeType by lazy { JudeType(context) }
+
+    private val spec = SkinSpec.of(theme)
+
+    /** Empty-state greeting size in sp; themes differ only by how loud the greeting is. */
+    val greetingSize: Float = spec.greetingSizeSp
+
+    /** Status line color; submarine puts cream type on the accent pill. */
+    val statusTextColor: Int =
+        if (spec.statusTextUsesUserColor) palette.userText else palette.textSecondary
 
     private val density = context.resources.displayMetrics.density
     private fun px(value: Float): Float = value * density
+
+    private val orbBody: OrbBody = when (spec.orbBody) {
+        SkinSpec.OrbBody.PAPER_SUN -> PaperSunOrb
+        SkinSpec.OrbBody.PENNY_SUN -> PennySunOrb
+        SkinSpec.OrbBody.PORTHOLE -> PortholeOrb
+        SkinSpec.OrbBody.CANDLE -> CandleOrb
+        SkinSpec.OrbBody.RECORD -> RecordOrb
+    }
+    private val orbPainter = OrbPainter(palette, density)
+
+    /** Body radius before the view applies its breathing and press scale. */
+    fun orbRadius(base: Float): Float = base * spec.orbCoreScale
+
+    /** Draws the theme's orb body; the view owns only motion, glow, and rings. */
+    fun drawOrb(canvas: Canvas, cx: Float, cy: Float, radius: Float, t: Float) {
+        orbBody.draw(orbPainter, canvas, cx, cy, radius, t)
+    }
 
     private fun radii(tl: Float, tr: Float, br: Float, bl: Float): FloatArray {
         val a = px(tl)
