@@ -27,9 +27,6 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToInt
 
-/** Result of one phone action. `payload` is optional structured detail for the agent. */
-data class ActionResult(val ok: Boolean, val message: String, val payload: ToolResult? = null)
-
 /**
  * Executes the `phone_*` MCP tools on the device. Non-UI actions work from the background service;
  * intents that open another app require a visible Jude activity because Android blocks background
@@ -482,7 +479,7 @@ class DeviceActions(context: Context) {
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .setComponent(ComponentName(app.packageName, app.activityName))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return launch(intent, "Opening ${app.label}.", {
+        return ActionLaunch.open(context, listOf(intent), "Opening ${app.label}.", {
             AppOpenedResultData(packageName = app.packageName, label = app.label)
         })
     }
@@ -515,34 +512,9 @@ class DeviceActions(context: Context) {
         if (scheme != "http" && scheme != "https") {
             return ActionResult(false, "Only http and https URLs can be opened.")
         }
-        return launch(Intent(Intent.ACTION_VIEW, uri), "Opening the link.", {
+        return ActionLaunch.open(context, listOf(Intent(Intent.ACTION_VIEW, uri)), "Opening the link.", {
             LinkResultData(url = raw)
         })
-    }
-
-    private fun launch(
-        intent: Intent,
-        successMessage: String,
-        payload: () -> ToolResult,
-    ): ActionResult = launch(listOf(intent), successMessage, payload)
-
-    /** Tries each intent in order, skipping handlers the phone does not have. */
-    private fun launch(
-        intents: List<Intent>,
-        successMessage: String,
-        payload: () -> ToolResult,
-    ): ActionResult {
-        if (!AppVisibility.visible) {
-            return ActionResult(
-                false,
-                "That needs Jude open on screen. Android blocks background app launches.",
-            )
-        }
-        val failure = ActionFailure.startFirst(context, intents) {
-            ActionResult(false, "No app on the phone can handle that action.")
-        }
-        if (failure != null) return failure
-        return ActionResult(true, successMessage, payload())
     }
 
     // ----------------------------------------------------------- notifications
@@ -553,7 +525,7 @@ class DeviceActions(context: Context) {
             return ActionResult(false, "Notification limit must be between 1 and 20.")
         }
         if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, notificationAccessHint())
+            return ActionResult(false, CapabilityState.notificationAccessHint())
         }
         if (!JudeNotificationListener.ensureConnected(context)) {
             return ActionResult(false, listenerNotConnectedMessage)
@@ -584,7 +556,7 @@ class DeviceActions(context: Context) {
         return NotificationItemData(
             key = notification.key,
             packageName = notification.packageName,
-            app = appLabel(notification.packageName),
+            app = AppLabel.of(context, notification.packageName),
             title = title,
             text = safeNotificationText(body, 240),
             postedAt = notification.postTime,
@@ -599,7 +571,7 @@ class DeviceActions(context: Context) {
             return ActionResult(false, "A notification key is required.")
         }
         if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, notificationAccessHint())
+            return ActionResult(false, CapabilityState.notificationAccessHint())
         }
         if (!JudeNotificationListener.ensureConnected(context)) {
             return ActionResult(false, listenerNotConnectedMessage)
@@ -614,16 +586,13 @@ class DeviceActions(context: Context) {
         if (!JudeNotificationListener.cancelNotification(key)) {
             return ActionResult(false, "Android did not dismiss that notification.")
         }
-        val label = appLabel(target.packageName)
+        val label = AppLabel.of(context, target.packageName)
         return ActionResult(
             true,
             "Dismissed the $label notification.",
             DismissedResultData(key = key, packageName = target.packageName, app = label),
         )
     }
-
-    private fun notificationAccessHint(): String =
-        "Notification access is not granted. Open Jude settings, Actions, Access, and turn on notification access for Jude."
 
     private val listenerNotConnectedMessage =
         "Notification access is enabled, but the listener is not connected yet. Open Jude once, then try again."
@@ -636,21 +605,14 @@ class DeviceActions(context: Context) {
         return if (text.length <= limit) text else text.take(limit - 1).trimEnd() + "…"
     }
 
-    private fun appLabel(packageName: String): String = try {
-        val info = context.packageManager.getApplicationInfo(packageName, 0)
-        context.packageManager.getApplicationLabel(info).toString()
-    } catch (e: Exception) {
-        packageName
-    }
-
     // ------------------------------------------------------------------- media
 
     private fun mediaStatus(): ActionResult {
         if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, notificationAccessHint())
+            return ActionResult(false, CapabilityState.notificationAccessHint())
         }
         val sessions = activeMediaSessions()
-            ?: return ActionResult(false, notificationAccessHint())
+            ?: return ActionResult(false, CapabilityState.notificationAccessHint())
         if (sessions.isEmpty()) {
             return ActionResult(
                 true,
@@ -661,7 +623,7 @@ class DeviceActions(context: Context) {
         // Prefer the session that is actually playing; a paused session is still worth reporting.
         val controller = sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: sessions.first()
-        val label = appLabel(controller.packageName)
+        val label = AppLabel.of(context, controller.packageName)
         val metadata = controller.metadata
         val title = metadata?.description?.title?.toString()?.trim().orEmpty()
         val artist = metadata?.description?.subtitle?.toString()?.trim()
@@ -700,16 +662,16 @@ class DeviceActions(context: Context) {
             else -> return ActionResult(false, "Media action must be play, pause, next, previous, or stop.")
         }
         if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, notificationAccessHint())
+            return ActionResult(false, CapabilityState.notificationAccessHint())
         }
         val sessions = activeMediaSessions()
-            ?: return ActionResult(false, notificationAccessHint())
+            ?: return ActionResult(false, CapabilityState.notificationAccessHint())
         if (sessions.isEmpty()) {
             return ActionResult(false, "Nothing is playing, so there is no media session to control.")
         }
         val controller = sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: sessions.first()
-        val label = appLabel(controller.packageName)
+        val label = AppLabel.of(context, controller.packageName)
         val available = controller.playbackState?.actions ?: 0L
         if (available and required == 0L) {
             return ActionResult(false, "$label does not offer that control right now.")
@@ -923,7 +885,7 @@ class DeviceActions(context: Context) {
             )
         }
         val uri = Uri.parse("tel:" + dialableNumber(target.number))
-        return launch(Intent(Intent.ACTION_CALL, uri), "Calling ${target.name}.", {
+        return ActionLaunch.open(context, listOf(Intent(Intent.ACTION_CALL, uri)), "Calling ${target.name}.", {
             CallResultData(name = target.name, number = target.number)
         })
     }
@@ -1046,7 +1008,7 @@ class DeviceActions(context: Context) {
         val uri = Uri.parse("smsto:" + dialableNumber(recipient))
         val intent = Intent(Intent.ACTION_SENDTO, uri)
             .putExtra("sms_body", body)
-        return launch(intent, "Opened the message composer.", {
+        return ActionLaunch.open(context, listOf(intent), "Opened the message composer.", {
             ComposedSmsResultData(number = recipient, hasBody = body.isNotEmpty())
         })
     }
@@ -1065,7 +1027,7 @@ class DeviceActions(context: Context) {
                 "?subject=" + Uri.encode(subject) +
                 "&body=" + Uri.encode(body),
         )
-        return launch(Intent(Intent.ACTION_SENDTO, uri), "Opened the email composer.", {
+        return ActionLaunch.open(context, listOf(Intent(Intent.ACTION_SENDTO, uri)), "Opened the email composer.", {
             ComposedEmailResultData(
                 to = to,
                 hasSubject = subject.isNotEmpty(),
@@ -1086,11 +1048,11 @@ class DeviceActions(context: Context) {
         }
         if (!navigate) {
             val uri = Uri.parse("geo:0,0?q=" + Uri.encode(query))
-            return launch(Intent(Intent.ACTION_VIEW, uri), "Opened maps for \"$query\".", {
+            return ActionLaunch.open(context, listOf(Intent(Intent.ACTION_VIEW, uri)), "Opened maps for \"$query\".", {
                 MapsResultData(query = query)
             })
         }
-        return launch(navigationIntents(query, mode), "Opened $mode navigation to \"$query\".", {
+        return ActionLaunch.open(context, navigationIntents(query, mode), "Opened $mode navigation to \"$query\".", {
             MapsResultData(query = query, navigate = true, mode = mode)
         })
     }
