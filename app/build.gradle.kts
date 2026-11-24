@@ -72,15 +72,14 @@ android {
 
 // AST pattern gates, defined in patterns/. Deliberately not attached to `check`: the semantic
 // gates report more than the text budgets allow, and narrowing them is a separate decision.
-val androidSdkDir: String? = localProps.getProperty("sdk.dir")?.trim()?.takeIf { it.isNotEmpty() }
-    ?: System.getenv("ANDROID_HOME")?.trim()?.takeIf { it.isNotEmpty() }
-val androidJar: File = androidSdkDir
-    ?.let { rootProject.file("$it/platforms/android-$compileSdkLevel/android.jar") }
-    ?.takeIf { it.isFile }
-    ?: error(
-        "patterns: android.jar for compileSdk $compileSdkLevel not found. Set sdk.dir in " +
-            "local.properties or ANDROID_HOME.",
-    )
+// Resolved lazily so a build that never runs the gates (server, contracts) works without an SDK.
+val androidJar = provider {
+    val sdk = localProps.getProperty("sdk.dir")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("ANDROID_HOME")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: error("patterns: set sdk.dir in local.properties or ANDROID_HOME to locate android.jar")
+    File("$sdk/platforms/android-$compileSdkLevel/android.jar").takeIf { it.isFile }
+        ?: error("patterns: android.jar for compileSdk $compileSdkLevel not found under $sdk")
+}
 
 patterns {
     sourceRoots.from(
