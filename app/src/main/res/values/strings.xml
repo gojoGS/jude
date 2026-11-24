@@ -4,4 +4,14 @@
     <string name="mic_channel">Jude mic probe</string>
     <string name="copy_message">Copy message</string>
     <string name="message_copied">Message copied</string>
+    <string name="back">Back</string>
+    <string name="backend_settings_title">Backend connection</string>
+    <string name="backend_settings_saved">Backend connection saved.</string>
+    <string name="backend_settings_missing_token">Enter the backend token, or clear both fields to use the build default.</string>
+    <string name="backend_settings_blank_url">Enter the backend URL.</string>
+    <string name="backend_settings_bad_url">Use a full URL such as https://laptop.example:8443.</string>
+    <string name="backend_settings_insecure_url">Release builds require an https:// backend URL.</string>
+    <string name="backend_settings_testing">Testing /health…</string>
+    <string name="backend_settings_test_ok">Backend answered /health.</string>
+    <string name="backend_settings_test_failed">No answer from /health. Check the URL and token, and that the laptop is awake.</string>
 </resources>

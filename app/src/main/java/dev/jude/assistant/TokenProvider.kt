@@ -22,8 +22,7 @@ class KeyRequestException(message: String) : IOException(message)
  * Hands out short-lived Soniox keys.
  *
  * With a configured backend the key is minted per stream (single-use, ~60 s), so the phone never
- * holds the long-lived key. Without a backend (debug builds only) the static developer key from
- * `local.properties` is used.
+ * holds the long-lived key. Without a backend the fetch fails; speech needs a configured endpoint.
  */
 class TokenProvider(
     private val backendUrl: String,
@@ -44,7 +43,7 @@ class TokenProvider(
 
     fun fetch(usage: String, callback: (Result<String>) -> Unit) {
         if (!usesBackend) {
-            callback(Result.failure(KeyRequestException("backend not configured in this build")))
+            callback(Result.failure(KeyRequestException("backend not configured")))
             return
         }
         val body = JSONObject()

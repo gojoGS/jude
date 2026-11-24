@@ -27,10 +27,6 @@ class ConversationListActivity : JudeActivity() {
 
     private lateinit var binding: ActivityConversationListBinding
 
-    private val backend by lazy {
-        JudeBackend(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_TOKEN)
-    }
-
     private var touchDownX = 0f
     private var touchDownY = 0f
     private var touchDownTime = 0L
@@ -83,8 +79,9 @@ class ConversationListActivity : JudeActivity() {
 
     /** Newest OpenCode title wins; local first-message titles fill the gap until a session exists. */
     private fun refreshTitles() {
-        if (BuildConfig.BACKEND_URL.isBlank() || BuildConfig.BACKEND_TOKEN.isBlank()) return
-        backend.sessionTitles { titles ->
+        val connection = BackendConfig(this).connection
+        if (!connection.isConfigured) return
+        JudeBackend(connection.url, connection.token).sessionTitles { titles ->
             runOnUiThread {
                 if (isFinishing || isDestroyed || titles.isEmpty()) return@runOnUiThread
                 var changed = false

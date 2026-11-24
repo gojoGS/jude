@@ -112,7 +112,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
     /** Uploads the bytes once; the returned id is content-addressed and safe to cache. */
     fun uploadAttachment(attachment: ChatAttachment, onResult: (Result<String>) -> Unit) {
         if (!isConfigured) {
-            onResult(Result.failure(IllegalStateException("Backend not configured in this build")))
+            onResult(Result.failure(IllegalStateException("Backend not configured. Add it in Settings > Integrations.")))
             return
         }
         val payload = JSONObject()
@@ -158,7 +158,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
      */
     fun downloadAttachment(id: String, target: File, onResult: (Result<Unit>) -> Unit) {
         if (!isConfigured) {
-            onResult(Result.failure(IllegalStateException("Backend not configured in this build")))
+            onResult(Result.failure(IllegalStateException("Backend not configured. Add it in Settings > Integrations.")))
             return
         }
         if (id.isBlank()) {
@@ -230,7 +230,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
         listener: Listener,
     ) {
         if (!isConfigured) {
-            listener.onError("Backend not configured in this build")
+            listener.onError("Backend not configured. Add it in Settings > Integrations.")
             return
         }
         val payload = JSONObject()

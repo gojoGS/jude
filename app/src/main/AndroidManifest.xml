@@ -88,6 +88,11 @@
             android:launchMode="singleTask" />
 
         <activity
+            android:name=".BackendSettingsActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
+        <activity
             android:name=".ActionPermissionsActivity"
             android:exported="false"
             android:launchMode="singleTask" />
