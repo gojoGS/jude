@@ -33,7 +33,10 @@ internal class ConfirmationPresenter(
 
         // Long requests scroll inside the sheet so the Allow / Cancel row stays visible.
         view.findViewById<MaxHeightScrollView>(R.id.confirmScroll).maxHeight =
-            (activity.resources.displayMetrics.heightPixels - activity.dp(320)).coerceAtLeast(activity.dp(220))
+            (
+                activity.resources.displayMetrics.heightPixels -
+                    activity.dimen(R.dimen.confirmation_sheet_max_height_inset)
+                ).coerceAtLeast(activity.dimen(R.dimen.confirmation_sheet_min_height))
 
         // The sheet starts expanded, can be dragged down to a small header, and never dismisses
         // by drag: the decision stays pending until the user taps Allow or Cancel.
@@ -41,7 +44,7 @@ internal class ConfirmationPresenter(
         behavior.isFitToContents = true
         behavior.isHideable = false
         behavior.skipCollapsed = false
-        behavior.peekHeight = activity.dp(96)
+        behavior.peekHeight = activity.dimen(R.dimen.confirmation_sheet_peek_height)
         view.findViewById<View>(R.id.confirmHandle).setOnClickListener {
             behavior.state =
                 if (behavior.state == BottomSheetBehavior.STATE_COLLAPSED) {

@@ -127,7 +127,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
             override fun playPhrase(text: String, language: String) {
                 speech.playPhrase(text, language) { e ->
-                    showError("Voice key: ${e.message}")
+                    showError(getString(R.string.conversation_error_voice_key, e.message))
                 }
             }
         })
@@ -176,10 +176,10 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         })
         status.updateSendState()
 
-        binding.orb.contentDescription = "Talk"
+        binding.orb.contentDescription = getString(R.string.conversation_orb_talk)
 
         if (!backend.isConfigured) {
-            showError("Backend not configured. Add the URL and token in Settings > Integrations.")
+            showError(getString(R.string.conversation_error_backend_missing))
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -430,13 +430,14 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         override fun onDictationUi(active: Boolean) = status.setDictationUi(active)
 
         override fun onDictationFinishingUi() {
-            binding.input.contentDescription = "Finishing dictation"
+            binding.input.contentDescription = getString(R.string.conversation_dictation_finishing)
         }
 
-        override fun onTranscribing() = status.setBusyStatus("Transcribing")
+        override fun onTranscribing() =
+            status.setBusyStatus(getString(R.string.conversation_status_transcribing))
 
         override fun onNoSpeech() {
-            binding.hint.text = "Nothing heard. Tap to speak."
+            binding.hint.text = getString(R.string.conversation_hint_nothing_heard)
         }
 
         override fun onError(message: String) = showError(message)
@@ -520,7 +521,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         // A known-offline laptop cannot mint a speech key: say so before the user starts talking.
         if (status.backendReachable == false) {
             EventLog.add("Voice turn blocked: backend unreachable")
-            showError("Laptop offline — start the backend, or swipe up to type")
+            showError(getString(R.string.conversation_error_laptop_offline_type))
             status.markOfflineBlocked()
             // The cached result may be up to 15 s old; check again so a recovered laptop is usable.
             mainHandler.removeCallbacks(backendProbe)
@@ -584,7 +585,11 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private fun startDictation() {
         if (status.backendReachable == false) {
             EventLog.add("Dictation blocked: backend unreachable")
-            Toast.makeText(this, "Laptop offline — dictation needs the backend", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                getString(R.string.conversation_error_dictation_offline),
+                Toast.LENGTH_SHORT,
+            ).show()
             return
         }
         ensureEngines()
@@ -796,7 +801,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         if (granted) {
             if (forDictation) startDictation() else startListening()
         } else {
-            showError("Microphone permission is required.")
+            showError(getString(R.string.conversation_error_mic_required))
         }
     }
 

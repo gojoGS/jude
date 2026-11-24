@@ -52,7 +52,7 @@ internal class TurnStatusPresenter(
     }
 
     /** Label under the animated dots: Sending, Thinking, or a friendly tool status. */
-    private var busyStatus = "Thinking"
+    private var busyStatus = context.getString(R.string.conversation_status_thinking)
     private var dots = 0
 
     /**
@@ -65,7 +65,11 @@ internal class TurnStatusPresenter(
         override fun run() {
             if (state != AssistantState.SENDING && state != AssistantState.THINKING) return
             dots = (dots + 1) % 4
-            binding.statusText.text = busyStatus + ".".repeat(dots)
+            binding.statusText.text = context.getString(
+                R.string.conversation_status_with_progress,
+                busyStatus,
+                ".".repeat(dots),
+            )
             handler.postDelayed(this, 340)
         }
     }
@@ -90,9 +94,11 @@ internal class TurnStatusPresenter(
                 WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
             )
             val ime = insets.getInsets(WindowInsets.Type.ime())
-            binding.header.updatePadding(top = bars.top + context.dp(10))
+            binding.header.updatePadding(top = bars.top + context.dimen(R.dimen.space_10))
             // Lift the composer above the keyboard, but never below the system bars.
-            binding.bottomBar.updatePadding(bottom = maxOf(bars.bottom, ime.bottom) + context.dp(16))
+            binding.bottomBar.updatePadding(
+                bottom = maxOf(bars.bottom, ime.bottom) + context.dimen(R.dimen.space_16),
+            )
             insets
         }
         binding.root.requestApplyInsets()
@@ -102,13 +108,13 @@ internal class TurnStatusPresenter(
         binding.emptyTitle.typeface = type.display
         binding.emptyTitle.textSize = skin.greetingSize
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val part = when (hour) {
-            in 5..11 -> "Good morning"
-            in 12..17 -> "Good afternoon"
-            else -> "Good evening"
+        val greeting = when (hour) {
+            in 5..11 -> R.string.conversation_greeting_morning
+            in 12..17 -> R.string.conversation_greeting_afternoon
+            else -> R.string.conversation_greeting_evening
         }
-        binding.emptyTitle.text = "$part."
-        binding.emptySubtitle.text = "Tap the orb, or swipe up to type."
+        binding.emptyTitle.text = context.getString(greeting)
+        binding.emptySubtitle.text = context.getString(R.string.conversation_empty_subtitle)
     }
 
     /** Orb mode shows the orb and hint; text mode shows the composer and the keyboard. */
@@ -174,9 +180,25 @@ internal class TurnStatusPresenter(
 
     fun setDictationUi(active: Boolean) {
         binding.dictate.setImageResource(if (active) R.drawable.ic_stop else R.drawable.ic_mic)
-        binding.dictate.contentDescription = if (active) "Stop dictation" else "Dictate a message"
-        binding.input.contentDescription = if (active) "Dictating. Tap stop to finish." else "Message Jude"
-        binding.input.setHint(if (active) "Listening… tap stop to finish" else "Message Jude")
+        binding.dictate.contentDescription = context.getString(
+            if (active) R.string.conversation_dictation_stop else R.string.conversation_dictate,
+        )
+        binding.input.contentDescription = context.getString(
+            if (active) {
+                R.string.conversation_dictation_input_description
+            } else {
+                R.string.conversation_input_hint
+            },
+        )
+        binding.input.setHint(
+            context.getString(
+                if (active) {
+                    R.string.conversation_dictation_hint
+                } else {
+                    R.string.conversation_input_hint
+                },
+            ),
+        )
     }
 
     fun applyDictationPartial(merged: String) {
@@ -231,49 +253,55 @@ internal class TurnStatusPresenter(
             }
             AssistantState.ARMED -> {
                 // Capture is already live: rings react to the mic before any key fetch or socket.
-                binding.hint.text = "Speak · tap to cancel"
+                binding.hint.text = context.getString(R.string.conversation_hint_speak_cancel)
                 setPill(null)
             }
             AssistantState.CONNECTING -> {
-                binding.hint.text = "Tap to cancel"
-                setPill("Connecting")
+                binding.hint.text = context.getString(R.string.conversation_hint_tap_cancel)
+                setPill(context.getString(R.string.conversation_status_connecting))
             }
             AssistantState.LISTENING -> {
-                binding.hint.text = if (callbacks.autoSend()) {
-                    "Pause to send · tap to finish"
-                } else {
-                    "Tap to send"
-                }
+                binding.hint.text = context.getString(
+                    if (callbacks.autoSend()) {
+                        R.string.conversation_hint_pause_to_send
+                    } else {
+                        R.string.conversation_hint_tap_to_send
+                    },
+                )
                 setPill(null)
             }
             AssistantState.PAUSED -> {
-                binding.hint.text = "Paused · tap orb to resume"
+                binding.hint.text = context.getString(R.string.conversation_hint_paused)
                 setPill(null)
             }
             AssistantState.SENDING -> {
-                binding.hint.text = "Tap to interrupt"
-                setBusyStatus("Sending")
+                binding.hint.text = context.getString(R.string.conversation_hint_tap_interrupt)
+                setBusyStatus(context.getString(R.string.conversation_status_sending))
             }
             AssistantState.THINKING -> {
-                binding.hint.text = "Tap to interrupt"
-                setBusyStatus("Thinking")
+                binding.hint.text = context.getString(R.string.conversation_hint_tap_interrupt)
+                setBusyStatus(context.getString(R.string.conversation_status_thinking))
             }
             AssistantState.SPEAKING -> {
-                binding.hint.text = "Tap to interrupt"
-                setPill("Speaking")
+                binding.hint.text = context.getString(R.string.conversation_hint_tap_interrupt)
+                setPill(context.getString(R.string.conversation_status_speaking))
             }
             AssistantState.ERROR -> {
                 setPill(null)
             }
         }
-        binding.orb.contentDescription = when (newState) {
-            AssistantState.LISTENING -> "Stop listening"
-            AssistantState.PAUSED -> "Resume listening"
-            AssistantState.ARMED, AssistantState.CONNECTING -> "Cancel voice turn"
-            AssistantState.SENDING, AssistantState.THINKING -> "Interrupt the assistant"
-            AssistantState.SPEAKING -> "Talk to the assistant"
-            else -> "Talk"
-        }
+        binding.orb.contentDescription = context.getString(
+            when (newState) {
+                AssistantState.LISTENING -> R.string.conversation_orb_stop_listening
+                AssistantState.PAUSED -> R.string.conversation_orb_resume_listening
+                AssistantState.ARMED, AssistantState.CONNECTING ->
+                    R.string.conversation_cancel_voice_turn
+                AssistantState.SENDING, AssistantState.THINKING ->
+                    R.string.conversation_orb_interrupt
+                AssistantState.SPEAKING -> R.string.conversation_orb_talk_to_assistant
+                else -> R.string.conversation_orb_talk
+            },
+        )
         updateOrbControls()
     }
 
@@ -291,8 +319,13 @@ internal class TurnStatusPresenter(
         binding.pauseTurn.setImageResource(
             if (state == AssistantState.PAUSED) R.drawable.ic_play else R.drawable.ic_pause,
         )
-        binding.pauseTurn.contentDescription =
-            if (state == AssistantState.PAUSED) "Resume listening" else "Pause listening"
+        binding.pauseTurn.contentDescription = context.getString(
+            if (state == AssistantState.PAUSED) {
+                R.string.conversation_orb_resume_listening
+            } else {
+                R.string.conversation_pause_listening
+            },
+        )
         binding.stopVoice.visibility = if (state == AssistantState.SPEAKING) View.VISIBLE else View.GONE
         binding.attachOrb.visibility = if (voiceTurn || state == AssistantState.SPEAKING || textMode) {
             View.GONE
@@ -319,7 +352,8 @@ internal class TurnStatusPresenter(
      */
     fun showToolStatus(name: String, running: Boolean) {
         if (state != AssistantState.THINKING) return
-        setBusyStatus(if (running) ToolStatus.label(name) ?: "Thinking" else "Thinking")
+        val thinking = context.getString(R.string.conversation_status_thinking)
+        setBusyStatus(if (running) ToolStatus.label(name) ?: thinking else thinking)
     }
 
     private fun setPill(text: String?) {
@@ -353,12 +387,13 @@ internal class TurnStatusPresenter(
     }
 
     /** Idle guidance matches what the app can actually do right now. */
-    private fun idleHint(): String =
+    private fun idleHint(): String = context.getString(
         if (backendReachable == false) {
-            "Laptop offline · tap to type"
+            R.string.conversation_hint_idle_offline
         } else {
-            "Tap to speak · swipe up to type"
-        }
+            R.string.conversation_hint_idle
+        },
+    )
 
     companion object {
         private const val MODE_FADE_MS = 160L

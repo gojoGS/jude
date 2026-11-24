@@ -20,10 +20,27 @@
     <string name="conversations_title">Conversations</string>
 
     <!-- Conversation -->
+    <string name="conversation_greeting_morning">Good morning.</string>
+    <string name="conversation_greeting_afternoon">Good afternoon.</string>
     <string name="conversation_greeting_evening">Good evening.</string>
     <string name="conversation_empty_subtitle">Tap the orb, or swipe up to type.</string>
     <string name="conversation_status_thinking">Thinking</string>
+    <string name="conversation_status_sending">Sending</string>
+    <string name="conversation_status_transcribing">Transcribing</string>
+    <string name="conversation_status_connecting">Connecting</string>
+    <string name="conversation_status_speaking">Speaking</string>
+    <!-- Busy label plus a growing run of dots; the dots are the second argument. -->
+    <string name="conversation_status_with_progress">%1$s%2$s</string>
     <string name="conversation_hint_tap_to_speak">Tap to speak</string>
+    <string name="conversation_hint_speak_cancel">Speak · tap to cancel</string>
+    <string name="conversation_hint_tap_cancel">Tap to cancel</string>
+    <string name="conversation_hint_pause_to_send">Pause to send · tap to finish</string>
+    <string name="conversation_hint_tap_to_send">Tap to send</string>
+    <string name="conversation_hint_paused">Paused · tap orb to resume</string>
+    <string name="conversation_hint_tap_interrupt">Tap to interrupt</string>
+    <string name="conversation_hint_nothing_heard">Nothing heard. Tap to speak.</string>
+    <string name="conversation_hint_idle">Tap to speak · swipe up to type</string>
+    <string name="conversation_hint_idle_offline">Laptop offline · tap to type</string>
     <string name="conversation_edit_as_text">Edit as text</string>
     <string name="conversation_input_hint">Message Jude</string>
     <string name="conversation_remove_attachment">Remove attachment</string>
@@ -31,9 +48,35 @@
     <string name="conversation_cancel_voice_turn">Cancel voice turn</string>
     <string name="conversation_add_attachment">Add attachment</string>
     <string name="conversation_orb_talk">Talk</string>
+    <string name="conversation_orb_stop_listening">Stop listening</string>
+    <string name="conversation_orb_resume_listening">Resume listening</string>
+    <string name="conversation_orb_interrupt">Interrupt the assistant</string>
+    <string name="conversation_orb_talk_to_assistant">Talk to the assistant</string>
     <string name="conversation_pause_listening">Pause listening</string>
     <string name="conversation_dictate">Dictate a message</string>
+    <string name="conversation_dictation_stop">Stop dictation</string>
+    <string name="conversation_dictation_input_description">Dictating. Tap stop to finish.</string>
+    <string name="conversation_dictation_hint">Listening… tap stop to finish</string>
+    <string name="conversation_dictation_finishing">Finishing dictation</string>
     <string name="conversation_send">Send message</string>
+    <string name="conversation_error_voice_key">Voice key: %1$s</string>
+    <string name="conversation_error_backend_missing">Backend not configured. Add the URL and token in Settings &gt; Integrations.</string>
+    <string name="conversation_error_laptop_offline_type">Laptop offline — start the backend, or swipe up to type</string>
+    <string name="conversation_error_dictation_offline">Laptop offline — dictation needs the backend</string>
+    <string name="conversation_error_mic_required">Microphone permission is required.</string>
+
+    <!-- Attachments -->
+    <string name="attachment_badge">Attached · %1$s</string>
+    <string name="attachment_fact_file">File · %1$s</string>
+    <string name="attachment_fact_type">Type · %1$s</string>
+    <string name="attachment_fact_size">Size · %1$s</string>
+    <string name="attachment_stored_note">Stored on the Jude backend; not kept on this phone.</string>
+    <string name="attachment_missing_note">No stored copy of this file is available.</string>
+    <string name="attachment_no_stored_copy">No stored copy of this file is available</string>
+    <string name="attachment_downloading">Downloading…</string>
+    <string name="file_size_mb">%1$s MB</string>
+    <string name="file_size_kb">%1$d KB</string>
+    <string name="file_size_b">%1$d B</string>
 
     <!-- Transcript item -->
     <string name="action_chip_show_detail">Show what was approved</string>
