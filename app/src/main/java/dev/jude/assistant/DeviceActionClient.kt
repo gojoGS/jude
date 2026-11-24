@@ -175,11 +175,7 @@ class DeviceActionClient(
     private fun executeAndFinish(callId: String, tool: String, args: JSONObject) {
         try {
             worker.execute {
-                val result = try {
-                    actions.execute(tool, args)
-                } catch (e: Throwable) {
-                    ActionResult(false, "Action crashed: ${e.javaClass.simpleName}: ${e.message}")
-                }
+                val result = actions.execute(tool, args)
                 main.post { finishCall(callId, tool, result) }
             }
         } catch (e: Exception) {

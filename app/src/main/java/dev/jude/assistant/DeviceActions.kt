@@ -2,7 +2,6 @@ package dev.jude.assistant
 
 import android.app.Notification
 import android.app.NotificationManager
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -47,7 +46,10 @@ class DeviceActions(context: Context) {
 
     private data class AppEntry(val label: String, val packageName: String, val activityName: String)
 
-    fun execute(tool: String, args: JSONObject): ActionResult {
+    fun execute(tool: String, args: JSONObject): ActionResult =
+        ActionFailure.wrap(tool, BuildConfig.DEBUG) { executeUnchecked(tool, args) }
+
+    private fun executeUnchecked(tool: String, args: JSONObject): ActionResult {
         if (!ActionSettings.actionsEnabled(context)) {
             return ActionResult(false, "Actions are turned off in Jude settings.")
         }
@@ -101,6 +103,16 @@ class DeviceActions(context: Context) {
      * `{ allowed }`; a timeout or an unavailable screen reports `allowed:false`.
      */
     fun requestConfirmation(args: JSONObject, done: (ActionResult) -> Unit) {
+        ActionFailure.guard(
+            tool = "request_confirmation",
+            debug = BuildConfig.DEBUG,
+            onFailure = { failure -> done(confirmationResult(false, failure.message)) },
+        ) {
+            requestConfirmationUnchecked(args, done)
+        }
+    }
+
+    private fun requestConfirmationUnchecked(args: JSONObject, done: (ActionResult) -> Unit) {
         if (!ActionSettings.actionsEnabled(context)) {
             return done(confirmationResult(false, "Actions are turned off in Jude settings."))
         }
@@ -355,25 +367,17 @@ class DeviceActions(context: Context) {
         val on = args.on
         val manager = context.getSystemService(CameraManager::class.java)
             ?: return ActionResult(false, "Camera service is not available.")
-        val cameraId = try {
-            manager.cameraIdList.firstOrNull { id ->
-                manager.getCameraCharacteristics(id)
-                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            }
-        } catch (e: Exception) {
-            return ActionResult(false, "Could not query the camera: ${e.message}")
+        val cameraId = manager.cameraIdList.firstOrNull { id ->
+            manager.getCameraCharacteristics(id)
+                .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
         } ?: return ActionResult(false, "This phone reports no flashlight.")
 
-        return try {
-            manager.setTorchMode(cameraId, on)
-            ActionResult(
-                true,
-                if (on) "Flashlight on." else "Flashlight off.",
-                TorchResultData(on = on),
-            )
-        } catch (e: Exception) {
-            ActionResult(false, "Could not switch the flashlight: ${e.message}")
-        }
+        manager.setTorchMode(cameraId, on)
+        return ActionResult(
+            true,
+            if (on) "Flashlight on." else "Flashlight off.",
+            TorchResultData(on = on),
+        )
     }
 
     // ------------------------------------------------------------------ volume
@@ -392,30 +396,26 @@ class DeviceActions(context: Context) {
 
         val audio = context.getSystemService(AudioManager::class.java)
             ?: return ActionResult(false, "Audio service is not available.")
-        return try {
-            val max = audio.getStreamMaxVolume(stream)
-            val target = (max * percent / 100f).roundToInt()
-            audio.setStreamVolume(stream, target, 0)
-            val actual = audio.getStreamVolume(stream)
-            val actualPercent = if (max > 0) (actual * 100f / max).roundToInt() else 0
-            val verified = actual == target
-            ActionResult(
-                true,
-                if (verified) {
-                    "${name.replaceFirstChar { it.uppercase() }} volume set to $actualPercent percent."
-                } else {
-                    "Asked for $percent percent, but $name volume is now $actualPercent percent."
-                },
-                VolumeResultData(
-                    stream = name,
-                    requestedPercent = percent,
-                    actualPercent = actualPercent,
-                    verified = verified,
-                ),
-            )
-        } catch (e: Exception) {
-            ActionResult(false, "Could not change $name volume: ${e.message}")
-        }
+        val max = audio.getStreamMaxVolume(stream)
+        val target = (max * percent / 100f).roundToInt()
+        audio.setStreamVolume(stream, target, 0)
+        val actual = audio.getStreamVolume(stream)
+        val actualPercent = if (max > 0) (actual * 100f / max).roundToInt() else 0
+        val verified = actual == target
+        return ActionResult(
+            true,
+            if (verified) {
+                "${name.replaceFirstChar { it.uppercase() }} volume set to $actualPercent percent."
+            } else {
+                "Asked for $percent percent, but $name volume is now $actualPercent percent."
+            },
+            VolumeResultData(
+                stream = name,
+                requestedPercent = percent,
+                actualPercent = actualPercent,
+                verified = verified,
+            ),
+        )
     }
 
     // ---------------------------------------------------------------- app / url
@@ -521,19 +521,11 @@ class DeviceActions(context: Context) {
                 "That needs Jude open on screen. Android blocks background app launches.",
             )
         }
-        for (intent in intents) {
-            try {
-                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return ActionResult(true, successMessage, payload())
-            } catch (e: ActivityNotFoundException) {
-                continue
-            } catch (e: SecurityException) {
-                return ActionResult(false, "Android blocked that action: ${e.message}")
-            } catch (e: Exception) {
-                return ActionResult(false, "Could not start the action: ${e.message}")
-            }
+        val failure = ActionFailure.startFirst(context, intents) {
+            ActionResult(false, "No app on the phone can handle that action.")
         }
-        return ActionResult(false, "No app on the phone can handle that action.")
+        if (failure != null) return failure
+        return ActionResult(true, successMessage, payload())
     }
 
     // ----------------------------------------------------------- notifications
@@ -705,17 +697,13 @@ class DeviceActions(context: Context) {
         if (available and required == 0L) {
             return ActionResult(false, "$label does not offer that control right now.")
         }
-        try {
-            val controls = controller.transportControls
-            when (action) {
-                "play" -> controls.play()
-                "pause" -> controls.pause()
-                "next" -> controls.skipToNext()
-                "previous" -> controls.skipToPrevious()
-                "stop" -> controls.stop()
-            }
-        } catch (e: Exception) {
-            return ActionResult(false, "Could not control $label: ${e.message}")
+        val controls = controller.transportControls
+        when (action) {
+            "play" -> controls.play()
+            "pause" -> controls.pause()
+            "next" -> controls.skipToNext()
+            "previous" -> controls.skipToPrevious()
+            "stop" -> controls.stop()
         }
         val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
         val message = when (action) {
@@ -741,8 +729,6 @@ class DeviceActions(context: Context) {
         val manager = context.getSystemService(MediaSessionManager::class.java) ?: return null
         return try {
             manager.getActiveSessions(CapabilityState.listenerComponent(context))
-        } catch (e: SecurityException) {
-            null
         } catch (e: Exception) {
             null
         }
@@ -786,17 +772,13 @@ class DeviceActions(context: Context) {
                 DndResultData(requested = mode, actual = current, verified = true),
             )
         }
-        return try {
-            manager.setInterruptionFilter(filter)
-            val actual = dndMode(manager.currentInterruptionFilter)
-            ActionResult(
-                true,
-                "Do Not Disturb is now ${describeDnd(actual)}.",
-                DndResultData(requested = mode, actual = actual, verified = actual == mode),
-            )
-        } catch (e: Exception) {
-            ActionResult(false, "Could not change Do Not Disturb: ${e.message}")
-        }
+        manager.setInterruptionFilter(filter)
+        val actual = dndMode(manager.currentInterruptionFilter)
+        return ActionResult(
+            true,
+            "Do Not Disturb is now ${describeDnd(actual)}.",
+            DndResultData(requested = mode, actual = actual, verified = actual == mode),
+        )
     }
 
     private fun dndMode(filter: Int): String = when (filter) {
@@ -832,16 +814,7 @@ class DeviceActions(context: Context) {
                 "Jude does not have contacts permission. Open Jude settings, Actions, Access, and grant contacts.",
             )
         }
-        val matches = try {
-            ContactLookup.search(context, query, limit)
-        } catch (e: SecurityException) {
-            return ActionResult(
-                false,
-                "Android blocked the contacts lookup. Grant contacts access in Jude settings, Actions, Access.",
-            )
-        } catch (e: Exception) {
-            return ActionResult(false, "Could not read contacts: ${e.message}")
-        }
+        val matches = ContactLookup.search(context, query, limit)
         if (matches.isEmpty()) {
             return ActionResult(
                 true,
@@ -887,11 +860,7 @@ class DeviceActions(context: Context) {
                     "Jude does not have contacts permission. Open Jude settings, Actions, Access, and grant contacts.",
                 )
             }
-            val entries = try {
-                ContactLookup.search(context, name, 10)
-            } catch (e: Exception) {
-                return Recipient.Failed("Could not read contacts: ${e.message}")
-            }
+            val entries = ContactLookup.search(context, name, 10)
             for (entry in entries) {
                 entry.phones.firstOrNull { ContactLookup.sameNumber(it, number) }?.let {
                     return Recipient.One(ContactLookup.displayName(entry), it)
@@ -905,11 +874,8 @@ class DeviceActions(context: Context) {
                 "Jude does not have contacts permission. Open Jude settings, Actions, Access, and grant contacts.",
             )
         }
-        val entries = try {
-            ContactLookup.search(context, name, 10)
-        } catch (e: Exception) {
-            return Recipient.Failed("Could not read contacts: ${e.message}")
-        }.filter { it.phones.isNotEmpty() }
+        val entries = ContactLookup.search(context, name, 10)
+            .filter { it.phones.isNotEmpty() }
         if (entries.isEmpty()) return Recipient.Failed("No contact with a phone number matches \"$name\".")
 
         val candidates = entries
@@ -1175,35 +1141,36 @@ class DeviceActions(context: Context) {
         if (!SpotifyAuth.isConnected(context)) {
             return ActionResult(true, SpotifyAuth.notConnectedMessage(), data)
         }
-        return try {
+        return ActionFailure.wrapWithPayload("spotify_status", BuildConfig.DEBUG, data) {
             val playback = SpotifyApi.playback(context)
             if (playback == null) {
-                return ActionResult(
+                ActionResult(
                     true,
                     "Spotify is connected, but no device is active. Open Spotify on the phone once, then try again.",
                     data,
                 )
+            } else {
+                data = data.copy(
+                    playing = playback.playing,
+                    track = playback.track,
+                    artist = playback.artist,
+                    album = playback.album,
+                    uri = playback.uri,
+                    activeDevice = if (
+                        playback.deviceName.isNotBlank() || playback.deviceType.isNotBlank()
+                    ) {
+                        SpotifyDeviceData(
+                            id = playback.deviceId,
+                            name = playback.deviceName,
+                            type = playback.deviceType,
+                            volumePercent = playback.deviceVolume,
+                        )
+                    } else {
+                        null
+                    },
+                )
+                ActionResult(true, describePlayback(playback), data)
             }
-            data = data.copy(
-                playing = playback.playing,
-                track = playback.track,
-                artist = playback.artist,
-                album = playback.album,
-                uri = playback.uri,
-                activeDevice = if (playback.deviceName.isNotBlank() || playback.deviceType.isNotBlank()) {
-                    SpotifyDeviceData(
-                        id = playback.deviceId,
-                        name = playback.deviceName,
-                        type = playback.deviceType,
-                        volumePercent = playback.deviceVolume,
-                    )
-                } else {
-                    null
-                },
-            )
-            ActionResult(true, describePlayback(playback), data)
-        } catch (e: SpotifyApi.ApiException) {
-            ActionResult(false, e.message ?: "Spotify status failed.", data)
         }
     }
 
@@ -1230,28 +1197,24 @@ class DeviceActions(context: Context) {
                 },
             )
         }
-        return try {
-            val hits = SpotifyApi.search(context, query, type, limit)
-            val noun = if (hits.size == 1) type else "${type}s"
-            ActionResult(
-                true,
-                if (hits.isEmpty()) {
-                    "No Spotify $noun found for \"$query\"."
-                } else {
-                    "Found ${hits.size} Spotify $noun for \"$query\"."
-                },
-                SpotifySearchResultData(
-                    configured = true,
-                    authenticated = true,
-                    query = query,
-                    type = type,
-                    count = hits.size,
-                    results = hits.map { hitJson(it) },
-                ),
-            )
-        } catch (e: SpotifyApi.ApiException) {
-            ActionResult(false, e.message ?: "Spotify search failed.")
-        }
+        val hits = SpotifyApi.search(context, query, type, limit)
+        val noun = if (hits.size == 1) type else "${type}s"
+        return ActionResult(
+            true,
+            if (hits.isEmpty()) {
+                "No Spotify $noun found for \"$query\"."
+            } else {
+                "Found ${hits.size} Spotify $noun for \"$query\"."
+            },
+            SpotifySearchResultData(
+                configured = true,
+                authenticated = true,
+                query = query,
+                type = type,
+                count = hits.size,
+                results = hits.map { hitJson(it) },
+            ),
+        )
     }
 
     private fun spotifyPlay(args: SpotifyPlayArgsData): ActionResult {
@@ -1267,151 +1230,143 @@ class DeviceActions(context: Context) {
         if (requestedUri.length > 300 || (requestedUri.isNotEmpty() && !requestedUri.startsWith("spotify:"))) {
             return ActionResult(false, "That does not look like a Spotify URI.")
         }
-        return try {
-            val uri: String
-            val type: String
-            val expectedName: String
-            if (requestedUri.isNotEmpty()) {
-                uri = requestedUri
-                type = uri.removePrefix("spotify:").substringBefore(":").ifEmpty { "track" }
-                expectedName = ""
-            } else {
-                val hit = SpotifyApi.searchTop(context, query)
-                    ?: return ActionResult(
-                        false,
-                        "No Spotify track, album, or artist matches \"$query\".",
-                    )
-                uri = hit.uri
-                type = hit.type
-                expectedName = hit.name
-            }
-            val isContext = type != "track" && type != "episode"
-            SpotifyApi.play(context, uri, isContext)
-            val playback = SpotifyApi.awaitPlayback(context, attempts = 3) { state ->
-                state != null && state.playing &&
-                    (
-                        state.uri == uri ||
-                            state.contextUri == uri ||
-                            (!isContext && expectedName.isNotBlank() &&
-                                state.track.equals(expectedName, ignoreCase = true))
-                        )
-            }
-            val verified = playback != null && playback.playing &&
+        val uri: String
+        val type: String
+        val expectedName: String
+        if (requestedUri.isNotEmpty()) {
+            uri = requestedUri
+            type = uri.removePrefix("spotify:").substringBefore(":").ifEmpty { "track" }
+            expectedName = ""
+        } else {
+            val hit = SpotifyApi.searchTop(context, query)
+                ?: return ActionResult(
+                    false,
+                    "No Spotify track, album, or artist matches \"$query\".",
+                )
+            uri = hit.uri
+            type = hit.type
+            expectedName = hit.name
+        }
+        val isContext = type != "track" && type != "episode"
+        SpotifyApi.play(context, uri, isContext)
+        val playback = SpotifyApi.awaitPlayback(context, attempts = 3) { state ->
+            state != null && state.playing &&
                 (
-                    playback.uri == uri ||
-                        playback.contextUri == uri ||
+                    state.uri == uri ||
+                        state.contextUri == uri ||
                         (!isContext && expectedName.isNotBlank() &&
-                            playback.track.equals(expectedName, ignoreCase = true))
+                            state.track.equals(expectedName, ignoreCase = true))
                     )
-            val data = playbackData(playback).copy(
-                requestedUri = uri,
-                requestedType = type,
-                verified = verified,
+        }
+        val verified = playback != null && playback.playing &&
+            (
+                playback.uri == uri ||
+                    playback.contextUri == uri ||
+                    (!isContext && expectedName.isNotBlank() &&
+                        playback.track.equals(expectedName, ignoreCase = true))
+                )
+        val data = playbackData(playback).copy(
+            requestedUri = uri,
+            requestedType = type,
+            verified = verified,
+        )
+        return when {
+            verified -> ActionResult(true, describePlayback(playback!!), data)
+            playback == null -> ActionResult(
+                false,
+                "Spotify accepted the play command, but no active device reports playback.",
+                data,
             )
-            when {
-                verified -> ActionResult(true, describePlayback(playback!!), data)
-                playback == null -> ActionResult(
-                    false,
-                    "Spotify accepted the play command, but no active device reports playback.",
-                    data,
-                )
-                playback.playing -> ActionResult(
-                    false,
-                    "Spotify is playing \"${playback.track}\" instead of the requested item.",
-                    data,
-                )
-                else -> ActionResult(
-                    false,
-                    "Spotify accepted the play command, but reports \"${playback.track}\" as paused.",
-                    data,
-                )
-            }
-        } catch (e: SpotifyApi.ApiException) {
-            ActionResult(false, e.message ?: "Spotify playback failed.")
+            playback.playing -> ActionResult(
+                false,
+                "Spotify is playing \"${playback.track}\" instead of the requested item.",
+                data,
+            )
+            else -> ActionResult(
+                false,
+                "Spotify accepted the play command, but reports \"${playback.track}\" as paused.",
+                data,
+            )
         }
     }
 
     private fun spotifyTransport(action: String): ActionResult {
         spotifyReady()?.let { return it }
-        return try {
-            val current = if (action == "pause" || action == "next" || action == "previous") {
-                SpotifyApi.playback(context)
-            } else {
-                null
+        val current = if (action == "pause" || action == "next" || action == "previous") {
+            SpotifyApi.playback(context)
+        } else {
+            null
+        }
+        if (action == "pause" && current != null && !current.playing) {
+            return ActionResult(
+                true,
+                if (current.track.isBlank()) "Spotify is already paused." else "Spotify is already paused on \"${current.track}\".",
+                playbackData(current).copy(action = action, verified = true),
+            )
+        }
+        if ((action == "next" || action == "previous") && current?.contextUri.isNullOrBlank()) {
+            return ActionResult(
+                false,
+                "Spotify is playing a single track. Open an album or playlist to ${if (action == "next") "skip" else "go back"}.",
+            )
+        }
+        val before = if (action == "pause") null else current
+        when (action) {
+            "pause" -> SpotifyApi.pause(context)
+            "next" -> SpotifyApi.next(context)
+            "previous" -> SpotifyApi.previous(context)
+            else -> return ActionResult(false, "Unknown Spotify transport action.")
+        }
+        val after = SpotifyApi.awaitPlayback(context, attempts = 3) { state ->
+            when (action) {
+                "pause" -> state != null && !state.playing
+                else -> state != null && (before == null || state.uri != before.uri)
             }
-            if (action == "pause" && current != null && !current.playing) {
-                return ActionResult(
-                    true,
-                    if (current.track.isBlank()) "Spotify is already paused." else "Spotify is already paused on \"${current.track}\".",
-                    playbackData(current).copy(action = action, verified = true),
-                )
-            }
-            if ((action == "next" || action == "previous") && current?.contextUri.isNullOrBlank()) {
-                return ActionResult(
+        }
+        val data = playbackData(after).copy(action = action)
+        return when (action) {
+            "pause" -> when {
+                after == null -> ActionResult(
                     false,
-                    "Spotify is playing a single track. Open an album or playlist to ${if (action == "next") "skip" else "go back"}.",
+                    "Spotify accepted pause, but no active device reports its state.",
+                    data.copy(verified = false),
+                )
+                !after.playing -> ActionResult(
+                    true,
+                    if (after.track.isBlank()) "Paused Spotify." else "Paused \"${after.track}\".",
+                    data.copy(verified = true),
+                )
+                else -> ActionResult(
+                    false,
+                    "Spotify still reports \"${after.track}\" as playing.",
+                    data.copy(verified = false),
                 )
             }
-            val before = if (action == "pause") null else current
-            when (action) {
-                "pause" -> SpotifyApi.pause(context)
-                "next" -> SpotifyApi.next(context)
-                "previous" -> SpotifyApi.previous(context)
-                else -> return ActionResult(false, "Unknown Spotify transport action.")
-            }
-            val after = SpotifyApi.awaitPlayback(context, attempts = 3) { state ->
-                when (action) {
-                    "pause" -> state != null && !state.playing
-                    else -> state != null && (before == null || state.uri != before.uri)
-                }
-            }
-            val data = playbackData(after).copy(action = action)
-            when (action) {
-                "pause" -> when {
+            else -> {
+                val verified = after != null && (before == null || after.uri != before.uri)
+                val verb = if (action == "next") "Skipped" else "Went back"
+                when {
                     after == null -> ActionResult(
                         false,
-                        "Spotify accepted pause, but no active device reports its state.",
+                        "Spotify accepted the $action command, but no active device reports its state.",
                         data.copy(verified = false),
                     )
-                    !after.playing -> ActionResult(
+                    verified -> ActionResult(
                         true,
-                        if (after.track.isBlank()) "Paused Spotify." else "Paused \"${after.track}\".",
+                        if (after.track.isBlank()) {
+                            "Spotify $verb."
+                        } else {
+                            "$verb to \"${after.track}\"${byArtist(after)}."
+                        },
                         data.copy(verified = true),
                     )
                     else -> ActionResult(
                         false,
-                        "Spotify still reports \"${after.track}\" as playing.",
+                        "Spotify accepted the $action command, but still reports \"${after.track}\".",
                         data.copy(verified = false),
                     )
                 }
-                else -> {
-                    val verified = after != null && (before == null || after.uri != before.uri)
-                    val verb = if (action == "next") "Skipped" else "Went back"
-                    when {
-                        after == null -> ActionResult(
-                            false,
-                            "Spotify accepted the $action command, but no active device reports its state.",
-                            data.copy(verified = false),
-                        )
-                        verified -> ActionResult(
-                            true,
-                            if (after.track.isBlank()) {
-                                "Spotify $verb."
-                            } else {
-                                "$verb to \"${after.track}\"${byArtist(after)}."
-                            },
-                            data.copy(verified = true),
-                        )
-                        else -> ActionResult(
-                            false,
-                            "Spotify accepted the $action command, but still reports \"${after.track}\".",
-                            data.copy(verified = false),
-                        )
-                    }
-                }
             }
-        } catch (e: SpotifyApi.ApiException) {
-            ActionResult(false, e.message ?: "Spotify control failed.")
         }
     }
 
@@ -1468,16 +1423,11 @@ class DeviceActions(context: Context) {
                 "That needs Jude open on screen. Android blocks background app launches.",
             )
         }
-        return try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            ActionResult(true, successMessage, payload)
-        } catch (e: ActivityNotFoundException) {
+        val failure = ActionFailure.startFirst(context, listOf(intent)) {
             ActionResult(false, "Spotify is not installed on this phone.", payload.opened(false))
-        } catch (e: SecurityException) {
-            ActionResult(false, "Android blocked opening Spotify: ${e.message}")
-        } catch (e: Exception) {
-            ActionResult(false, "Could not open Spotify: ${e.message}")
         }
+        if (failure != null) return failure
+        return ActionResult(true, successMessage, payload)
     }
 
     private fun ToolResult.opened(value: Boolean): ToolResult = when (this) {
