@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import android.annotation.SuppressLint
 import android.app.AppOpsManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -64,6 +65,9 @@ class MicProbeService : Service() {
         return START_NOT_STICKY
     }
 
+    // Diagnostic probe only; the AudioRecord construction below already catches SecurityException
+    // when RECORD_AUDIO was revoked between the start request and the constructor.
+    @SuppressLint("MissingPermission")
     private fun record(durationMs: Long) {
         val sampleRate = 16_000
         val opMode = try {

@@ -1,0 +1,116 @@
+name: Technical improvement
+description: Internal code quality, architecture, data, security, or build work. Not a user story.
+title: "[Tech]: "
+labels: ["technical"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For work that changes the inside of the system, not what a user sees: abstractions,
+        coupling, data model, tests, build, or security posture. Every field must be checkable by
+        someone who did not write the code. If a claim cannot be measured or inspected, it does
+        not belong here as evidence.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: The layer this changes.
+      options:
+        - Android app (UI, lifecycle, platform APIs)
+        - Android app (data, storage, sync)
+        - Backend (Ktor, SQLite, OpenCode bridge)
+        - Contracts (shared DTOs, tool catalog, wire protocol)
+        - Build, CI, or developer tooling
+        - Security and privacy
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: p0 blocks correctness, security, or the gates. p1 is structural with a clear payoff. p2 is polish or cleanup on a trigger.
+      options:
+        - p0
+        - p1
+        - p2
+    validations:
+      required: true
+
+  - type: textarea
+    id: signal
+    attributes:
+      label: Signal
+      description: The measurable detection rule. A grep, a count, a threshold, a lint/detekt id, a test that fails. No adjectives.
+      placeholder: |
+        Example: "grep -c 'when (theme)' outside JudeSkin.kt is greater than 0"
+        Example: "LargeClass: ConversationActivity exceeds 600 LOC"
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: What the measurement shows today. Counts, file names, function names, command output. Line numbers drift; function names do not.
+      placeholder: |
+        Example: 14 sites in 3 files: JudeSkin.kt (10), MicOrbView.kt (2), ConversationActivity.kt (2).
+        Example: lint reports 23 ResourceType errors in JudeTheme.kt.
+    validations:
+      required: true
+
+  - type: textarea
+    id: fix
+    attributes:
+      label: Fix
+      description: The named pattern or refactoring and the concrete steps. Name the target shape, not the intention.
+      placeholder: |
+        Example: Replace Conditional with Polymorphism behind the existing JudeSkin facade.
+        Example: Extract Class: VoiceTurnController owns capture, STT, and the speech queue.
+    validations:
+      required: true
+
+  - type: textarea
+    id: goals
+    attributes:
+      label: Verifiable goals
+      description: Checkboxes that can be verified by command output or code inspection. Every goal names how it is checked.
+      placeholder: |
+        - [ ] `grep -r "when (theme)" app/src/main/java` matches only JudeSkin.kt and JudeTheme.kt
+        - [ ] `gradle :app:lintDebug` reports 0 errors
+        - [ ] New test `X` fails before the change and passes after
+    validations:
+      required: true
+
+  - type: textarea
+    id: enforcement
+    attributes:
+      label: Enforcement
+      description: Which gate prevents this from coming back. Update `scripts/pattern-budget.txt`, lint, detekt, or a test. If no gate is possible, say why and what review check replaces it.
+      placeholder: |
+        Run `scripts/check-patterns.sh` in CI; lower the matching budget in `scripts/pattern-budget.txt`.
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and risk
+      description: Files, callers, migration, behavior changes, and what will deliberately not be touched. Say if user-visible behavior changes.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: The signal is independent of taste and can be recomputed by someone else.
+          required: true
+        - label: The evidence was collected on the current main branch, not from memory.
+          required: true
+        - label: The fix names an established pattern or refactoring, not a preference.
+          required: true
+        - label: I removed secrets, tokens, phone numbers, and other private data.
+          required: true

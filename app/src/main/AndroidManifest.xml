@@ -16,6 +16,11 @@
     <!-- Shizuku lets a sideloaded build grant restricted permissions without a PC. -->
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
+    <!-- Calling and SMS exist on phones, but the assistant does not require telephony hardware. -->
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
+
     <!-- Needed on Android 11+ to resolve installed launcher apps for open_app. -->
     <queries>
         <intent>

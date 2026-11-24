@@ -32,4 +32,32 @@
     <attr name="judeBodyFont" format="reference" />
     <attr name="judeBodyStrongFont" format="reference" />
     <attr name="judeUiFont" format="reference" />
+
+    <!-- One named styleable keeps JudePalette's indices from shifting silently. -->
+    <declare-styleable name="JudePalette">
+        <attr name="judeBg" />
+        <attr name="judeBgGlow" />
+        <attr name="judeSurface" />
+        <attr name="judeSurfaceHigh" />
+        <attr name="judeStroke" />
+        <attr name="judeTextPrimary" />
+        <attr name="judeTextSecondary" />
+        <attr name="judeTextMuted" />
+        <attr name="judeAccent" />
+        <attr name="judeAccentAlt" />
+        <attr name="judeAccentSoft" />
+        <attr name="judeLink" />
+        <attr name="judeDanger" />
+        <attr name="judeScrim" />
+        <attr name="judeUserA" />
+        <attr name="judeUserB" />
+        <attr name="judeUserText" />
+        <attr name="judeSendIcon" />
+        <attr name="judeTrackOff" />
+        <attr name="judeRipple" />
+        <attr name="judeOrbCoreA" />
+        <attr name="judeOrbCoreB" />
+        <attr name="judeOrbRim" />
+        <attr name="judeOrbInk" />
+    </declare-styleable>
 </resources>
