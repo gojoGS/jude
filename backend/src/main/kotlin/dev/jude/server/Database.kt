@@ -15,6 +15,13 @@ import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
 
+/** One ordered schema step. Never edit a released entry: bump [Database.SCHEMA_VERSION] and append. */
+internal class Migration(
+    val version: Int,
+    val description: String,
+    val apply: (Connection) -> Unit,
+)
+
 /**
  * SQLite in WAL mode. One connection guarded by a mutex: this service has tiny write volume and
  * correctness beats pool complexity. Every call hops to IO, so JDBC never blocks an event loop.
@@ -25,6 +32,9 @@ class Database private constructor(private val connection: Connection) : AutoClo
 
     private suspend fun <T> read(block: (Connection) -> T): T =
         withContext(Dispatchers.IO) { mutex.withLock { block(connection) } }
+
+    /** Current `PRAGMA user_version`; exposed for startup checks and migration tests. */
+    suspend fun schemaVersion(): Int = read { conn -> userVersion(conn) }
 
     suspend fun conversationCount(): Int = read { conn ->
         conn.createStatement().use { st ->
@@ -225,46 +235,115 @@ class Database private constructor(private val connection: Connection) : AutoClo
     }
 
     companion object {
+        /** Bump together with a new [Migration]; fresh and existing databases converge here. */
+        const val SCHEMA_VERSION = 1
+
         private val log = LoggerFactory.getLogger(Database::class.java)
+
+        /**
+         * Ordered schema history. Migration 1 is the original `CREATE TABLE` block: unversioned
+         * databases (user_version 0) already have those tables, so it must stay idempotent.
+         */
+        internal val migrations: List<Migration> = listOf(
+            Migration(1, "conversations and attachments") { conn ->
+                conn.createStatement().use { st ->
+                    st.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS conversations (
+                            id          TEXT PRIMARY KEY,
+                            session_id  TEXT,
+                            title       TEXT NOT NULL DEFAULT '',
+                            updated_at  INTEGER NOT NULL DEFAULT 0,
+                            messages    TEXT NOT NULL DEFAULT '[]',
+                            created_at  TEXT NOT NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    st.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS attachments (
+                            id          TEXT PRIMARY KEY,
+                            name        TEXT NOT NULL,
+                            mime        TEXT NOT NULL,
+                            size        INTEGER NOT NULL,
+                            created_at  TEXT NOT NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    st.execute(
+                        "CREATE INDEX IF NOT EXISTS conversations_updated_at ON conversations(updated_at DESC)",
+                    )
+                }
+            },
+        )
 
         fun open(file: Path): Database {
             file.parent?.let { Files.createDirectories(it) }
             val connection = DriverManager.getConnection("jdbc:sqlite:$file")
-            connection.createStatement().use { st ->
-                st.execute("PRAGMA journal_mode=WAL")
-                st.execute("PRAGMA synchronous=NORMAL")
-                st.execute("PRAGMA busy_timeout=5000")
-                st.execute("PRAGMA foreign_keys=ON")
-                st.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS conversations (
-                        id          TEXT PRIMARY KEY,
-                        session_id  TEXT,
-                        title       TEXT NOT NULL DEFAULT '',
-                        updated_at  INTEGER NOT NULL DEFAULT 0,
-                        messages    TEXT NOT NULL DEFAULT '[]',
-                        created_at  TEXT NOT NULL
-                    )
-                    """.trimIndent(),
-                )
-                st.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS attachments (
-                        id          TEXT PRIMARY KEY,
-                        name        TEXT NOT NULL,
-                        mime        TEXT NOT NULL,
-                        size        INTEGER NOT NULL,
-                        created_at  TEXT NOT NULL
-                    )
-                    """.trimIndent(),
-                )
-                st.execute(
-                    "CREATE INDEX IF NOT EXISTS conversations_updated_at ON conversations(updated_at DESC)",
-                )
+            try {
+                connection.createStatement().use { st ->
+                    st.execute("PRAGMA journal_mode=WAL")
+                    st.execute("PRAGMA synchronous=NORMAL")
+                    st.execute("PRAGMA busy_timeout=5000")
+                    st.execute("PRAGMA foreign_keys=ON")
+                }
+                migrate(connection)
+            } catch (err: Throwable) {
+                runCatching { connection.close() }
+                throw err
             }
-            log.info("sqlite ready at {}", file)
+            log.info("sqlite ready at {} (schema v{})", file, SCHEMA_VERSION)
             return Database(connection)
         }
+
+        /**
+         * Applies every migration newer than the database in one transaction and records the new
+         * version, so a failure leaves the file at its previous version. Refuses a database
+         * written by a newer binary instead of letting missing tables surface as query errors.
+         */
+        internal fun migrate(
+            connection: Connection,
+            migrations: List<Migration> = Companion.migrations,
+            targetVersion: Int = SCHEMA_VERSION,
+        ) {
+            check(migrations.map { it.version } == (1..targetVersion).toList()) {
+                "migrations must be numbered 1..$targetVersion in order, got ${migrations.map { it.version }}"
+            }
+            val from = userVersion(connection)
+            if (from > targetVersion) {
+                throw IllegalStateException(
+                    "database schema version $from is newer than this server supports ($targetVersion); " +
+                        "upgrade the server or restore a database backup",
+                )
+            }
+            val pending = migrations.filter { it.version > from }
+            if (pending.isEmpty()) return
+
+            val previousAutoCommit = connection.autoCommit
+            connection.autoCommit = false
+            try {
+                pending.forEach { migration ->
+                    log.info("applying schema migration {} ({})", migration.version, migration.description)
+                    migration.apply(connection)
+                }
+                connection.createStatement().use { st -> st.execute("PRAGMA user_version = $targetVersion") }
+                connection.commit()
+                log.info("schema migrated v{} -> v{}", from, targetVersion)
+            } catch (err: Throwable) {
+                runCatching { connection.rollback() }
+                throw IllegalStateException(
+                    "schema migration v$from -> v$targetVersion failed; database left unchanged",
+                    err,
+                )
+            } finally {
+                connection.autoCommit = previousAutoCommit
+            }
+        }
+
+        internal fun userVersion(connection: Connection): Int =
+            connection.createStatement().use { st ->
+                st.executeQuery("PRAGMA user_version").use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+            }
     }
 }
 
