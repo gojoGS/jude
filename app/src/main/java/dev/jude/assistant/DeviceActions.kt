@@ -216,7 +216,7 @@ class DeviceActions(context: Context) {
         val warning = if (!notificationsEnabled()) {
             " Notifications are off, so it will not alert you."
         } else if (!scheduled.exact) {
-            " Android may fire it a little late."
+            " Exact alarms are off for Jude, so it may fire a little late."
         } else {
             ""
         }
@@ -271,7 +271,7 @@ class DeviceActions(context: Context) {
         val warning = if (!notificationsEnabled()) {
             " Notifications are off, so it will not alert you."
         } else if (!scheduled.exact) {
-            " Android may fire it a little late."
+            " Exact alarms are off for Jude, so it may fire a little late."
         } else {
             ""
         }

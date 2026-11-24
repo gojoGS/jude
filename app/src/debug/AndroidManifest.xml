@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Debug builds talk to the development backend over plain HTTP on a LAN or Tailscale address.
+    Network security config is static XML keyed to literal <domain> strings: it has no CIDR or
+    wildcard-IP rule, and includeSubdomains is meaningless for an address. The backend host is
+    a LAN or Tailscale IP (100.64.0.0/10) that varies per install and tailnet, so a domain
+    exception cannot be written ahead of time without pinning one stale address. Cleartext is
+    therefore gated by build type instead.
+
+    Release builds keep android:usesCleartextTraffic="false" from the main manifest.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:usesCleartextTraffic="true"
+        tools:replace="android:usesCleartextTraffic" />
+</manifest>
