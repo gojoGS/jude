@@ -39,45 +39,45 @@ class BackendSettingsActivity : JudeActivity() {
         binding.content.removeAllViews()
         val connection = config.connection
 
-        views.section("CONNECTION")
-        views.infoRow("Source", sourceLabel(connection))
+        views.section(getString(R.string.section_connection))
+        views.infoRow(getString(R.string.settings_backend_source), sourceLabel(connection))
         urlField = views.textField(
-            label = "Backend URL",
+            label = getString(R.string.settings_backend_url_label),
             value = connection.url,
-            hint = "https://laptop.example:8443",
+            hint = getString(R.string.settings_backend_url_hint),
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
         )
         tokenField = views.textField(
-            label = "Token",
+            label = getString(R.string.settings_backend_token_label),
             value = connection.token,
-            hint = "Paste the token from the laptop",
+            hint = getString(R.string.settings_backend_token_hint),
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
         )
         views.buttonRow(
-            "Save",
-            "Stores the URL and token on this phone. Saving two blank fields restores the build default.",
+            getString(R.string.settings_backend_save),
+            getString(R.string.settings_backend_save_subtitle),
         ) { save() }
         views.buttonRow(
-            "Test connection",
-            "Calls /health with the values above. Nothing is saved.",
+            getString(R.string.settings_backend_test),
+            getString(R.string.settings_backend_test_subtitle),
         ) { test() }
 
         if (!connection.isConfigured) {
-            views.paragraph(
-                "A release build ships without an endpoint. Enter the URL and token your " +
-                    "laptop prints; they are stored on this phone only.",
-            )
+            views.paragraph(getString(R.string.settings_backend_release_note))
         }
-        views.paragraph("The token is never logged, shown in a toast, or copied.")
+        views.paragraph(getString(R.string.settings_backend_token_note))
     }
 
-    private fun sourceLabel(connection: BackendConnection): String = when {
-        connection.source == BackendSource.SAVED && connection.isConfigured ->
-            "Saved on this phone"
-        connection.source == BackendSource.SAVED -> "Saved on this phone, but incomplete"
-        connection.isConfigured -> "Build default (local.properties)"
-        else -> "Not configured"
-    }
+    private fun sourceLabel(connection: BackendConnection): String = getString(
+        when {
+            connection.source == BackendSource.SAVED && connection.isConfigured ->
+                R.string.settings_backend_source_saved
+            connection.source == BackendSource.SAVED ->
+                R.string.settings_backend_source_saved_incomplete
+            connection.isConfigured -> R.string.settings_backend_source_default
+            else -> R.string.settings_backend_source_none
+        },
+    )
 
     private fun save() {
         when (val result = config.save(urlField.text.toString(), tokenField.text.toString())) {

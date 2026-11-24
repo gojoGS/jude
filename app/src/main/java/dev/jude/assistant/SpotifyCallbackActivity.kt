@@ -23,7 +23,11 @@ class SpotifyCallbackActivity : JudeActivity() {
         }
         val error = data.getQueryParameter("error").orEmpty()
         if (error.isNotEmpty()) {
-            Toast.makeText(this, "Spotify sign-in was cancelled.", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_spotify_cancelled),
+                Toast.LENGTH_LONG,
+            ).show()
             openSettings()
             return
         }
@@ -36,14 +40,14 @@ class SpotifyCallbackActivity : JudeActivity() {
                 SpotifyAuth.completeAuth(appContext, code, state)
                 null
             } catch (e: SpotifyAuthException) {
-                e.message ?: "Spotify sign-in failed."
+                e.message ?: getString(R.string.spotify_signin_failed)
             } catch (e: Exception) {
-                "Spotify sign-in failed: ${e.javaClass.simpleName}."
+                getString(R.string.spotify_signin_failed_with, e.javaClass.simpleName)
             }
             runOnUiThread {
                 Toast.makeText(
                     this,
-                    failure ?: "Spotify connected.",
+                    failure ?: getString(R.string.spotify_connected_toast),
                     Toast.LENGTH_LONG,
                 ).show()
                 openSettings()
@@ -53,7 +57,7 @@ class SpotifyCallbackActivity : JudeActivity() {
 
     private fun showProgress() {
         val view = TextView(this).apply {
-            text = "Connecting Spotify…"
+            text = getString(R.string.spotify_connecting)
             setTextColor(judePalette.textPrimary)
             textSize = 15f
             gravity = Gravity.CENTER

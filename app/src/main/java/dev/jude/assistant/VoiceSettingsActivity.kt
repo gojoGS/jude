@@ -29,23 +29,23 @@ class VoiceSettingsActivity : JudeActivity() {
     private fun buildContent() {
         binding.content.removeAllViews()
 
-        views.section("INPUT")
+        views.section(getString(R.string.section_input))
         views.switchRow(
-            "Send after a pause",
-            "Send the message when you stop speaking. Off: tap the orb to send.",
+            getString(R.string.settings_voice_auto_send_title),
+            getString(R.string.settings_voice_auto_send_subtitle),
             VoiceSettings.autoSend(this),
         ) { enabled -> VoiceSettings.setAutoSend(this, enabled) }
 
         views.switchRow(
-            "Wait for speech",
-            "Do not connect or send until you start talking. Off starts the Soniox session immediately.",
+            getString(R.string.settings_voice_wait_title),
+            getString(R.string.settings_voice_wait_subtitle),
             VoiceSettings.vadGate(this),
         ) { enabled -> VoiceSettings.setVadGate(this, enabled) }
 
-        views.section("REPLIES")
+        views.section(getString(R.string.section_replies))
         views.switchRow(
-            "Speak replies",
-            "Read answers aloud with Soniox. Turn off for text-only answers.",
+            getString(R.string.settings_voice_speak_replies_title),
+            getString(R.string.settings_voice_speak_replies_subtitle),
             VoiceSettings.spokenReplies(this),
         ) { enabled -> VoiceSettings.setSpokenReplies(this, enabled) }
     }

@@ -125,11 +125,19 @@ internal class AttachmentFlow(
         val target = AttachmentCache.fileFor(activity, attachment)
         val id = attachment.id
         if (target == null || id == null) {
-            Toast.makeText(activity, "No stored copy of this file is available", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                activity,
+                activity.getString(R.string.attachment_no_stored_copy),
+                Toast.LENGTH_SHORT,
+            ).show()
             return
         }
         if (!downloading.add(id)) return
-        Toast.makeText(activity, "Downloading…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            activity,
+            activity.getString(R.string.attachment_downloading),
+            Toast.LENGTH_SHORT,
+        ).show()
         backend().downloadAttachment(id, target) { result ->
             activity.runOnUiThread {
                 downloading.remove(id)

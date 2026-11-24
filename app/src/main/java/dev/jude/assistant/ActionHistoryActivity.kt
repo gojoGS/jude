@@ -29,8 +29,8 @@ class ActionHistoryActivity : JudeActivity() {
 
         binding.root.setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            binding.header.updatePadding(top = bars.top + dp(10))
-            binding.content.updatePadding(bottom = bars.bottom + dp(32))
+            binding.header.updatePadding(top = bars.top + dimen(R.dimen.space_10))
+            binding.content.updatePadding(bottom = bars.bottom + dimen(R.dimen.space_32))
             insets
         }
         binding.root.requestApplyInsets()
@@ -48,32 +48,33 @@ class ActionHistoryActivity : JudeActivity() {
         if (entries.isEmpty()) {
             content.addView(
                 TextView(this).apply {
-                    text = "No actions yet."
+                    text = getString(R.string.action_history_empty_title)
                     setTextColor(judePalette.textPrimary)
                     textSize = 15f
                     typeface = judeType.bodyStrong
-                    setPadding(0, dp(24), 0, dp(6))
+                    setPadding(
+                        0,
+                        dimen(R.dimen.space_24),
+                        0,
+                        dimen(R.dimen.space_6),
+                    )
                 },
             )
-            content.addView(
-                subtitleView(
-                    "Timers, alarms, flashlight, and other phone actions will appear here after Jude runs them.",
-                ),
-            )
+            content.addView(subtitleView(getString(R.string.action_history_empty_subtitle)))
             return
         }
 
-        addSection("RECENT")
+        addSection(getString(R.string.section_recent))
         for (entry in entries) addEntry(content, entry)
 
-        addSection("HISTORY")
+        addSection(getString(R.string.section_history))
         addClearRow(entries.size)
     }
 
     private fun addEntry(content: LinearLayout, entry: ActionLogEntry) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(13), 0, dp(13))
+            setPadding(0, dimen(R.dimen.space_13), 0, dimen(R.dimen.space_13))
         }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -101,21 +102,32 @@ class ActionHistoryActivity : JudeActivity() {
         val detail = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, 0)
+            setPadding(0, dimen(R.dimen.space_4), 0, 0)
         }
         detail.addView(
             android.view.View(this).apply {
                 background = judeSkin.dot(
                     if (entry.ok) judePalette.accentAlt else judePalette.danger,
                 )
-                layoutParams = LinearLayout.LayoutParams(dp(5), dp(5)).apply {
-                    marginEnd = dp(8)
+                layoutParams = LinearLayout.LayoutParams(
+                    dimen(R.dimen.space_5),
+                    dimen(R.dimen.space_5),
+                ).apply {
+                    marginEnd = dimen(R.dimen.space_8)
                 }
             },
         )
         detail.addView(
             TextView(this).apply {
-                text = entry.summary.ifBlank { if (entry.ok) "Completed" else "Failed" }
+                text = entry.summary.ifBlank {
+                    getString(
+                        if (entry.ok) {
+                            R.string.action_detail_completed
+                        } else {
+                            R.string.action_detail_failed
+                        },
+                    )
+                }
                 setTextColor(if (entry.ok) judePalette.textSecondary else judePalette.danger)
                 textSize = 12f
                 maxLines = 2
@@ -131,7 +143,7 @@ class ActionHistoryActivity : JudeActivity() {
                 setBackgroundColor(judePalette.stroke)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(1),
+                    dimen(R.dimen.space_1),
                 )
             },
         )
@@ -140,7 +152,12 @@ class ActionHistoryActivity : JudeActivity() {
     private fun addClearRow(count: Int) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(14), 0, dp(14))
+            setPadding(
+                0,
+                dimen(R.dimen.space_14),
+                0,
+                dimen(R.dimen.space_14),
+            )
             isClickable = true
             isFocusable = true
         }
@@ -150,7 +167,7 @@ class ActionHistoryActivity : JudeActivity() {
         }
         row.addView(
             TextView(this).apply {
-                text = "Clear action history"
+                text = getString(R.string.action_history_clear)
                 setTextColor(judePalette.danger)
                 textSize = 15f
                 typeface = judeType.bodyStrong
@@ -158,7 +175,11 @@ class ActionHistoryActivity : JudeActivity() {
         )
         row.addView(
             subtitleView(
-                "Removes $count ${if (count == 1) "entry" else "entries"} from this phone. It does not undo anything.",
+                resources.getQuantityString(
+                    R.plurals.action_history_clear_summary,
+                    count,
+                    count,
+                ),
             ),
         )
         row.setOnClickListener { confirmClear() }
@@ -167,14 +188,18 @@ class ActionHistoryActivity : JudeActivity() {
 
     private fun confirmClear() {
         AlertDialog.Builder(this)
-            .setTitle("Clear action history?")
-            .setMessage("This only removes the local list. Actions already taken are not undone.")
-            .setPositiveButton("Clear") { _, _ ->
+            .setTitle(R.string.action_history_clear_title)
+            .setMessage(R.string.action_history_clear_message)
+            .setPositiveButton(R.string.action_history_clear_confirm) { _, _ ->
                 EventLog.clearActions(this)
                 render()
-                Toast.makeText(this, "Action history cleared.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    getString(R.string.action_history_cleared),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.confirmation_cancel, null)
             .show()
             .also { judeSkin.applyDialog(it) }
     }
@@ -186,7 +211,12 @@ class ActionHistoryActivity : JudeActivity() {
             textSize = 10f
             letterSpacing = 0.16f
             typeface = judeType.ui
-            setPadding(0, dp(24), 0, dp(6))
+            setPadding(
+                0,
+                dimen(R.dimen.space_24),
+                0,
+                dimen(R.dimen.space_6),
+            )
         }
         binding.content.addView(label)
     }
@@ -195,7 +225,12 @@ class ActionHistoryActivity : JudeActivity() {
         this.text = text
         setTextColor(judePalette.textSecondary)
         textSize = 12f
-        setPadding(0, dp(2), dp(12), 0)
+        setPadding(
+            0,
+            dimen(R.dimen.space_2),
+            dimen(R.dimen.space_12),
+            0,
+        )
         typeface = judeType.body
     }
 }

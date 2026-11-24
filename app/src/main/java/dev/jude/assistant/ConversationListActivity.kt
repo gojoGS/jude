@@ -55,8 +55,8 @@ class ConversationListActivity : JudeActivity() {
             val bars = insets.getInsets(
                 WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
             )
-            binding.header.updatePadding(top = bars.top + dp(10))
-            binding.content.updatePadding(bottom = bars.bottom + dp(32))
+            binding.header.updatePadding(top = bars.top + dimen(R.dimen.space_10))
+            binding.content.updatePadding(bottom = bars.bottom + dimen(R.dimen.space_32))
             insets
         }
         binding.root.requestApplyInsets()
@@ -130,8 +130,8 @@ class ConversationListActivity : JudeActivity() {
         val activeId = ConversationStore.activeId(this)
 
         addRow(
-            title = "New conversation",
-            subtitle = "Start a fresh thread",
+            title = getString(R.string.conversations_new),
+            subtitle = getString(R.string.conversations_new_subtitle),
             accent = true,
             active = false,
             onClick = {
@@ -141,7 +141,7 @@ class ConversationListActivity : JudeActivity() {
         )
 
         addDivider()
-        addSection("RECENT")
+        addSection(getString(R.string.section_recent))
 
         conversations.forEachIndexed { index, conversation ->
             addRow(
@@ -175,7 +175,7 @@ class ConversationListActivity : JudeActivity() {
     ) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(13), 0, dp(13))
+            setPadding(0, dimen(R.dimen.space_13), 0, dimen(R.dimen.space_13))
             isClickable = true
             isFocusable = true
         }
@@ -207,18 +207,21 @@ class ConversationListActivity : JudeActivity() {
             titleRow.addView(
                 View(this).apply {
                     background = judeSkin.dot(judePalette.accentAlt)
-                    layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
-                        marginStart = dp(10)
+                    layoutParams = LinearLayout.LayoutParams(
+                        dimen(R.dimen.space_6),
+                        dimen(R.dimen.space_6),
+                    ).apply {
+                        marginStart = dimen(R.dimen.space_10)
                     }
                 },
             )
             titleRow.addView(
                 TextView(this).apply {
-                    text = "Active"
+                    text = getString(R.string.conversations_active)
                     setTextColor(judePalette.link)
                     textSize = 11f
                     letterSpacing = 0.08f
-                    setPadding(dp(6), 0, 0, 0)
+                    setPadding(dimen(R.dimen.space_6), 0, 0, 0)
                     typeface = judeType.ui
                 },
             )
@@ -229,7 +232,12 @@ class ConversationListActivity : JudeActivity() {
                 text = subtitle
                 setTextColor(judePalette.textSecondary)
                 textSize = 12f
-                setPadding(0, dp(2), dp(12), 0)
+                setPadding(
+                    0,
+                    dimen(R.dimen.space_2),
+                    dimen(R.dimen.space_12),
+                    0,
+                )
                 typeface = judeType.body
             },
         )
@@ -244,7 +252,7 @@ class ConversationListActivity : JudeActivity() {
                 setBackgroundColor(judePalette.stroke)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(1),
+                    dimen(R.dimen.space_1),
                 )
             },
         )
@@ -258,7 +266,7 @@ class ConversationListActivity : JudeActivity() {
                 textSize = 10f
                 letterSpacing = 0.16f
                 typeface = judeType.ui
-                setPadding(0, dp(24), 0, dp(2))
+                setPadding(0, dimen(R.dimen.space_24), 0, dimen(R.dimen.space_2))
             },
         )
     }
@@ -267,12 +275,12 @@ class ConversationListActivity : JudeActivity() {
 
     private fun summary(conversation: Conversation): String {
         val count = conversation.messages.count { it.chip == null }
-        val turns = when (count) {
-            0 -> "No messages"
-            1 -> "1 message"
-            else -> "$count messages"
+        val turns = if (count == 0) {
+            getString(R.string.conversation_no_messages)
+        } else {
+            resources.getQuantityString(R.plurals.conversation_message_count, count, count)
         }
-        return "$turns · ${timestamp(conversation.updatedAt)}"
+        return getString(R.string.conversations_row_summary, turns, timestamp(conversation.updatedAt))
     }
 
     private fun timestamp(at: Long): String {
@@ -285,18 +293,15 @@ class ConversationListActivity : JudeActivity() {
 
     private fun confirmDelete(conversation: Conversation) {
         AlertDialog.Builder(this)
-            .setTitle("Delete conversation?")
-            .setMessage(
-                "\"${conversation.title}\" and its transcript will be removed from this phone. " +
-                    "This cannot be undone.",
-            )
-            .setPositiveButton("Delete") { _, _ ->
+            .setTitle(R.string.conversation_delete_title)
+            .setMessage(getString(R.string.conversation_delete_message, conversation.title))
+            .setPositiveButton(R.string.conversation_delete_confirm) { _, _ ->
                 if (ConversationStore.delete(this, conversation.id)) {
                     ConversationSync.delete(this, conversation.id)
                 }
                 render()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.confirmation_cancel, null)
             .show()
             .also { judeSkin.applyDialog(it) }
     }

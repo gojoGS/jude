@@ -32,6 +32,13 @@ android {
         viewBinding = true
     }
 
+    lint {
+        // UI copy belongs in strings.xml. Both checks are warnings by default, which lets new
+        // literals accumulate; #25 moved the existing ones, so keep the count at zero.
+        error += "HardcodedText"
+        error += "SetTextI18n"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
