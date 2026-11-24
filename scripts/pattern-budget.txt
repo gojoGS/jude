@@ -2,7 +2,7 @@ theme_switch_outside_skin 0
 theme_store_reads 6
 buildconfig_backend_reads 2
 non_test_bangbang 5
-deviceactions_catch 23
+deviceactions_catch 3
 dp_literals 95
 hardcoded_ui_assignments 26
 store_sync_references 0
