@@ -63,13 +63,13 @@ internal class DevTestPanel(
 
     fun open() {
         val options = arrayOf(
-            "Speak test phrase",
-            "Speak long test (playback)",
-            "Loopback test (English)",
-            "Loopback test (magyar)",
+            activity.getString(R.string.dev_tests_speak),
+            activity.getString(R.string.dev_tests_speak_long),
+            activity.getString(R.string.dev_tests_loopback_en),
+            activity.getString(R.string.dev_tests_loopback_hu),
         )
         AlertDialog.Builder(activity)
-            .setTitle("Developer tests")
+            .setTitle(R.string.settings_developer_tests)
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> speakTest("Hello, this is Jude speaking. Can you hear me?", "en")
@@ -82,7 +82,7 @@ internal class DevTestPanel(
                     3 -> runLoopbackTest("Szia Jude, ez egy mikrofon és beszédteszt.", "hu")
                 }
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(R.string.close, null)
             .show()
             .also { skin.applyDialog(it) }
     }

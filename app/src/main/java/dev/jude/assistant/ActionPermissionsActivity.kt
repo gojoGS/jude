@@ -36,7 +36,11 @@ class ActionPermissionsActivity : JudeActivity() {
         if (result == PackageManager.PERMISSION_GRANTED) {
             grantSmsViaShizuku()
         } else {
-            Toast.makeText(this, "Shizuku permission was denied.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_shizuku_denied),
+                Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 
@@ -73,10 +77,10 @@ class ActionPermissionsActivity : JudeActivity() {
     private fun buildContent() {
         binding.content.removeAllViews()
 
-        views.section("CONTROL")
+        views.section(getString(R.string.section_control))
         views.switchRow(
-            "Allow actions",
-            "When off, Jude can still talk but cannot change anything.",
+            getString(R.string.actions_allow_title),
+            getString(R.string.actions_allow_subtitle),
             ActionSettings.actionsEnabled(this),
         ) { enabled ->
             ActionSettings.setActionsEnabled(this, enabled)
@@ -87,8 +91,8 @@ class ActionPermissionsActivity : JudeActivity() {
             }
         }
         views.switchRow(
-            "Keep actions in background",
-            "Keeps the bridge connected when the screen is off. Uses a low-priority notification.",
+            getString(R.string.actions_background_title),
+            getString(R.string.actions_background_subtitle),
             ActionSettings.backgroundEnabled(this),
         ) { enabled ->
             ActionSettings.setBackgroundEnabled(this, enabled)
@@ -99,37 +103,37 @@ class ActionPermissionsActivity : JudeActivity() {
             }
         }
 
-        views.section("ACCESS")
+        views.section(getString(R.string.section_access))
         views.buttonRow(
-            "Notification access",
+            getString(R.string.access_notifications_title),
             accessSummary(
                 granted = CapabilityState.notificationAccess(this),
-                grantedText = "Jude can read notifications, dismiss them, and control media.",
-                missingText = "Tap to enable Jude in system notification access.",
+                grantedText = getString(R.string.access_notifications_granted),
+                missingText = getString(R.string.access_notifications_missing),
             ),
         ) { openSystemSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }
         views.buttonRow(
-            "Do Not Disturb access",
+            getString(R.string.access_dnd_title),
             accessSummary(
                 granted = CapabilityState.dndAccess(this),
-                grantedText = "Jude can read and change the Do Not Disturb mode.",
-                missingText = "Tap to allow Jude to change Do Not Disturb.",
+                grantedText = getString(R.string.access_dnd_granted),
+                missingText = getString(R.string.access_dnd_missing),
             ),
         ) { openSystemSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) }
         views.buttonRow(
-            "Contacts and phone",
+            getString(R.string.access_contacts_title),
             contactsPhoneSummary(),
         ) { requestContactsAndPhone() }
         views.buttonRow(
-            "SMS access",
+            getString(R.string.access_sms_title),
             accessSummary(
                 granted = CapabilityState.smsGranted(this),
-                grantedText = "Jude can read SMS inbox history. It never sends texts.",
-                missingText = "Tap to grant with Shizuku, or copy the adb command.",
+                grantedText = getString(R.string.access_sms_granted),
+                missingText = getString(R.string.access_sms_missing),
             ),
         ) { requestSmsAccess() }
 
-        views.section("TOOLS")
+        views.section(getString(R.string.section_tools))
         for (action in PhoneAction.entries) {
             views.switchRow(
                 action.settingsLabel,
@@ -138,9 +142,9 @@ class ActionPermissionsActivity : JudeActivity() {
             ) { enabled -> ActionSettings.setToolEnabled(this, action.id, enabled) }
         }
 
-        views.section("APPS")
+        views.section(getString(R.string.section_apps))
         views.buttonRow(
-            "Blocked apps",
+            getString(R.string.apps_blocked_title),
             blockedSummary(),
         ) { showBlockedApps() }
     }
@@ -148,16 +152,20 @@ class ActionPermissionsActivity : JudeActivity() {
     private fun blockedSummary(): String {
         val blocked = ActionSettings.blockedPackages(this).size
         return if (blocked == 0) {
-            "No apps blocked. Blocked apps cannot be opened by Jude."
+            getString(R.string.apps_blocked_none)
         } else {
-            "$blocked app${if (blocked == 1) "" else "s"} blocked from opening."
+            resources.getQuantityString(R.plurals.apps_blocked_count, blocked, blocked)
         }
     }
 
     private fun showBlockedApps() {
         val apps = launcherApps()
         if (apps.isEmpty()) {
-            Toast.makeText(this, "No launchable apps found.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_no_launchable_apps),
+                Toast.LENGTH_SHORT,
+            ).show()
             return
         }
         val blocked = ActionSettings.blockedPackages(this)
@@ -165,11 +173,11 @@ class ActionPermissionsActivity : JudeActivity() {
         val checked = apps.map { blocked.contains(it.packageName) }.toBooleanArray()
 
         AlertDialog.Builder(this)
-            .setTitle("Blocked apps")
+            .setTitle(R.string.apps_blocked_title)
             .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
                 checked[which] = isChecked
             }
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton(R.string.save) { _, _ ->
                 ActionSettings.setBlockedPackages(
                     this,
                     apps.filterIndexed { index, _ -> checked[index] }
@@ -178,7 +186,7 @@ class ActionPermissionsActivity : JudeActivity() {
                 )
                 buildContent()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.confirmation_cancel, null)
             .show()
             .also { judeSkin.applyDialog(it) }
     }
@@ -203,26 +211,42 @@ class ActionPermissionsActivity : JudeActivity() {
     }
 
     private fun accessSummary(granted: Boolean, grantedText: String, missingText: String): String =
-        if (granted) "GRANTED · $grantedText" else "MISSING · $missingText"
+        if (granted) {
+            getString(R.string.access_granted, grantedText)
+        } else {
+            getString(R.string.access_missing, missingText)
+        }
 
     private fun contactsPhoneSummary(): String {
         val contacts = CapabilityState.contactsGranted(this)
         val calls = CapabilityState.callGranted(this)
-        val state = when {
-            contacts && calls -> "GRANTED"
-            !contacts && !calls -> "MISSING"
-            else -> "PARTIAL"
-        }
+        val state = getString(
+            when {
+                contacts && calls -> R.string.access_state_granted
+                !contacts && !calls -> R.string.access_state_missing
+                else -> R.string.access_state_partial
+            },
+        )
         val detail = buildList {
-            add(if (contacts) "contacts allowed" else "contacts missing")
-            add(if (calls) "phone calls allowed" else "phone calls missing")
+            add(
+                getString(
+                    if (contacts) R.string.access_contacts_allowed else R.string.access_contacts_missing,
+                ),
+            )
+            add(
+                getString(
+                    if (calls) R.string.access_calls_allowed else R.string.access_calls_missing,
+                ),
+            )
         }.joinToString(" · ")
-        val hint = if (contacts && calls) {
-            "Jude can look up contacts and place calls after you approve."
-        } else {
-            "Tap to allow contacts and phone calls."
-        }
-        return "$state · $detail. $hint"
+        val hint = getString(
+            if (contacts && calls) {
+                R.string.access_contacts_hint_granted
+            } else {
+                R.string.access_contacts_hint_missing
+            },
+        )
+        return getString(R.string.access_contacts_summary, state, detail, hint)
     }
 
     private fun requestContactsAndPhone() {
@@ -235,7 +259,11 @@ class ActionPermissionsActivity : JudeActivity() {
             }
         }
         if (missing.isEmpty()) {
-            Toast.makeText(this, "Contacts and phone access are already granted.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_contacts_already_granted),
+                Toast.LENGTH_SHORT,
+            ).show()
             return
         }
         permissionsLauncher.launch(missing.toTypedArray())
@@ -243,29 +271,46 @@ class ActionPermissionsActivity : JudeActivity() {
 
     private fun requestSmsAccess() {
         if (CapabilityState.smsGranted(this)) {
-            Toast.makeText(this, "SMS access is already granted.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_sms_already_granted),
+                Toast.LENGTH_SHORT,
+            ).show()
             return
         }
         when {
             !ShizukuAccess.installed(this) ->
-                showSmsSetupHelp("Shizuku is not installed. Install it from the Shizuku GitHub releases, start it with wireless debugging, then tap this row again.")
+                showSmsSetupHelp(getString(R.string.sms_shizuku_missing))
             !ShizukuAccess.running() ->
-                showSmsSetupHelp("Shizuku is installed but not running. Start it from its app (wireless debugging), then tap this row again.")
+                showSmsSetupHelp(getString(R.string.sms_shizuku_not_running))
             !ShizukuAccess.authorized() -> ShizukuAccess.requestPermission()
             else -> grantSmsViaShizuku()
         }
     }
 
     private fun grantSmsViaShizuku() {
-        Toast.makeText(this, "Granting SMS access through Shizuku…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            this,
+            getString(R.string.toast_sms_granting),
+            Toast.LENGTH_SHORT,
+        ).show()
         Thread {
             val error = ShizukuAccess.grantReadSms(packageName)
             runOnUiThread {
                 if (CapabilityState.smsGranted(this)) {
-                    Toast.makeText(this, "SMS access granted.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this,
+                        getString(R.string.toast_sms_granted),
+                        Toast.LENGTH_SHORT,
+                    ).show()
                     buildContent()
                 } else {
-                    showSmsSetupHelp("Shizuku could not grant SMS access: ${error ?: "permission not granted"}.")
+                    showSmsSetupHelp(
+                        getString(
+                            R.string.sms_grant_failed,
+                            error ?: getString(R.string.sms_permission_not_granted),
+                        ),
+                    )
                 }
             }
         }.start()
@@ -275,26 +320,28 @@ class ActionPermissionsActivity : JudeActivity() {
     private fun showSmsSetupHelp(reason: String) {
         val adb = ShizukuAccess.adbCommand(packageName)
         AlertDialog.Builder(this)
-            .setTitle("SMS access")
-            .setMessage(
-                "$reason\n\nAndroid only grants SMS inbox access to the default messaging app. " +
-                    "Without it Jude sees only texts captured from notifications.\n\n" +
-                    "Shizuku (no PC) or adb can grant it once:\n$adb",
-            )
-            .setPositiveButton("Copy command") { _, _ ->
+            .setTitle(R.string.access_sms_title)
+            .setMessage(getString(R.string.sms_setup_message, reason, adb))
+            .setPositiveButton(R.string.sms_copy_command) { _, _ ->
                 val clipboard = getSystemService(ClipboardManager::class.java)
-                clipboard?.setPrimaryClip(ClipData.newPlainText("SMS access", adb))
-                Toast.makeText(this, "Command copied.", Toast.LENGTH_SHORT).show()
+                clipboard?.setPrimaryClip(
+                    ClipData.newPlainText(getString(R.string.access_sms_title), adb),
+                )
+                Toast.makeText(
+                    this,
+                    getString(R.string.toast_command_copied),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
             .apply {
                 if (ShizukuAccess.installed(this@ActionPermissionsActivity) && !ShizukuAccess.running()) {
-                    setNeutralButton("Open Shizuku") { _, _ ->
+                    setNeutralButton(R.string.sms_open_shizuku) { _, _ ->
                         packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
                             ?.let { startActivity(it) }
                     }
                 }
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(R.string.close, null)
             .show()
             .also { judeSkin.applyDialog(it) }
     }
@@ -303,7 +350,11 @@ class ActionPermissionsActivity : JudeActivity() {
         try {
             startActivity(Intent(action))
         } catch (e: Exception) {
-            Toast.makeText(this, "This Android build has no screen for that setting.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_no_settings_screen),
+                Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 

@@ -37,81 +37,70 @@ class IntegrationsActivity : JudeActivity() {
     private fun buildContent() {
         binding.content.removeAllViews()
 
-        views.section("SPOTIFY")
-        views.buttonRow("Spotify", spotifySummary()) { showSpotifySetup() }
+        views.section(getString(R.string.section_spotify))
+        views.buttonRow(getString(R.string.spotify), spotifySummary()) { showSpotifySetup() }
         if (SpotifyAuth.configured()) {
             if (SpotifyAuth.isConnected(this)) {
                 views.buttonRow(
-                    "Disconnect Spotify",
-                    "Forget the Spotify tokens stored on this phone.",
+                    getString(R.string.spotify_disconnect_title),
+                    getString(R.string.spotify_disconnect_subtitle),
                 ) { disconnectSpotify() }
             } else {
                 views.buttonRow(
-                    "Connect Spotify",
-                    "Opens Spotify's sign-in page in your browser. Jude never sees your password.",
+                    getString(R.string.spotify_connect_title),
+                    getString(R.string.spotify_connect_subtitle),
                 ) { connectSpotify() }
             }
         } else {
             views.paragraph(spotifySetupText())
         }
 
-        views.section("BACKEND")
+        views.section(getString(R.string.section_backend))
         val connection = BackendConfig(this).connection
-        views.buttonRow("Backend connection", backendSummary(connection)) {
+        views.buttonRow(
+            getString(R.string.backend_settings_title),
+            backendSummary(connection),
+        ) {
             startActivity(Intent(this, BackendSettingsActivity::class.java))
         }
-        views.paragraph("Chat, voice keys, transcript sync, and Workspace reads use this endpoint.")
+        views.paragraph(getString(R.string.integrations_backend_note))
 
-        views.section("GOOGLE WORKSPACE")
+        views.section(getString(R.string.section_workspace))
         views.infoRow(
-            "Workspace reads",
-            "Handled by the Jude backend on your laptop through your workspace MCP.",
+            getString(R.string.integrations_workspace_title),
+            getString(R.string.integrations_workspace_subtitle),
         )
-        views.paragraph("Calendar, Gmail, Contacts, Drive, and Docs are covered.")
+        views.paragraph(getString(R.string.integrations_workspace_covers))
         if (!connection.isConfigured) {
-            views.paragraph("Set the backend connection above to use these tools.")
+            views.paragraph(getString(R.string.integrations_workspace_needs_backend))
         }
-        views.paragraph("Writes (send mail, manage events, create docs) always ask first.")
+        views.paragraph(getString(R.string.integrations_workspace_writes))
     }
 
     // ----------------------------------------------------------------- spotify
 
-    private fun spotifySummary(): String {
-        if (!SpotifyAuth.configured()) {
-            return "NOT CONFIGURED · No spotify.clientId in local.properties. Tap for setup steps."
-        }
-        return if (SpotifyAuth.isConnected(this)) {
-            "CONNECTED · Search, playback, and the current track."
-        } else {
-            "NOT CONNECTED · Tap Connect Spotify to sign in."
-        }
-    }
+    private fun spotifySummary(): String = getString(
+        when {
+            !SpotifyAuth.configured() -> R.string.spotify_summary_unconfigured
+            SpotifyAuth.isConnected(this) -> R.string.spotify_summary_connected
+            else -> R.string.spotify_summary_disconnected
+        },
+    )
 
-    private fun spotifySetupText(): String = buildString {
-        append("To connect Spotify:\n")
-        append("1. Open developer.spotify.com/dashboard and log in.\n")
-        append("2. Create an app; the name and description can be anything.\n")
-        append("3. Add this exact redirect URI: jude://spotify-callback\n")
-        append("4. Copy the app's Client ID.\n")
-        append("5. Add spotify.clientId=<client id> to local.properties and rebuild Jude.\n")
-        append("\nPlayback control needs Spotify Premium. Without a client ID, Spotify search ")
-        append("still opens the installed Spotify app.")
-    }
+    private fun spotifySetupText(): String = getString(R.string.spotify_setup_text)
 
     private fun showSpotifySetup() {
         val message = when {
             !SpotifyAuth.configured() -> spotifySetupText()
             SpotifyAuth.isConnected(this) ->
-                "Spotify is connected. Jude can search, start, pause, and skip playback, and read " +
-                    "the current track. Tap Disconnect to forget the stored tokens."
+                getString(R.string.spotify_setup_connected)
             else ->
-                "The client ID is configured. Tap Connect Spotify and approve access in the " +
-                    "browser. The redirect returns to Jude automatically."
+                getString(R.string.spotify_setup_not_connected)
         }
         AlertDialog.Builder(this)
-            .setTitle("Spotify")
+            .setTitle(R.string.spotify)
             .setMessage(message)
-            .setPositiveButton("Close", null)
+            .setPositiveButton(R.string.close, null)
             .show()
             .also { judeSkin.applyDialog(it) }
     }
@@ -122,23 +111,32 @@ class IntegrationsActivity : JudeActivity() {
         } catch (e: SpotifyAuthException) {
             Toast.makeText(this, e.message, Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
-            Toast.makeText(this, "No browser is available to open Spotify sign-in.", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_spotify_no_browser),
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 
     private fun disconnectSpotify() {
         SpotifyAuth.disconnect(this)
-        Toast.makeText(this, "Spotify disconnected.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            this,
+            getString(R.string.toast_spotify_disconnected),
+            Toast.LENGTH_SHORT,
+        ).show()
         buildContent()
     }
 
     private fun backendSummary(connection: BackendConnection): String = when {
         connection.isConfigured && connection.source == BackendSource.SAVED ->
-            "SAVED · ${connection.url} · Token on this phone"
-        connection.isConfigured -> "DEFAULT · ${connection.url}"
+            getString(R.string.backend_summary_saved, connection.url)
+        connection.isConfigured ->
+            getString(R.string.backend_summary_default, connection.url)
         connection.source == BackendSource.SAVED ->
-            "NOT CONFIGURED · Saved URL or token is blank. Tap to fix."
-        else -> "NOT CONFIGURED · Tap to add the URL and token."
+            getString(R.string.backend_summary_blank)
+        else -> getString(R.string.backend_summary_none)
     }
 }
 

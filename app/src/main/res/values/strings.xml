@@ -209,4 +209,98 @@
     <string name="settings_backend_source_saved_incomplete">Saved on this phone, but incomplete</string>
     <string name="settings_backend_source_default">Build default (local.properties)</string>
     <string name="settings_backend_source_none">Not configured</string>
+
+    <!-- Action permissions -->
+    <string name="section_control">CONTROL</string>
+    <string name="section_access">ACCESS</string>
+    <string name="section_tools">TOOLS</string>
+    <string name="section_apps">APPS</string>
+    <string name="actions_allow_title">Allow actions</string>
+    <string name="actions_allow_subtitle">When off, Jude can still talk but cannot change anything.</string>
+    <string name="actions_background_title">Keep actions in background</string>
+    <string name="actions_background_subtitle">Keeps the bridge connected when the screen is off. Uses a low-priority notification.</string>
+    <string name="access_notifications_title">Notification access</string>
+    <string name="access_notifications_granted">Jude can read notifications, dismiss them, and control media.</string>
+    <string name="access_notifications_missing">Tap to enable Jude in system notification access.</string>
+    <string name="access_dnd_title">Do Not Disturb access</string>
+    <string name="access_dnd_granted">Jude can read and change the Do Not Disturb mode.</string>
+    <string name="access_dnd_missing">Tap to allow Jude to change Do Not Disturb.</string>
+    <string name="access_contacts_title">Contacts and phone</string>
+    <string name="access_sms_title">SMS access</string>
+    <string name="access_sms_granted">Jude can read SMS inbox history. It never sends texts.</string>
+    <string name="access_sms_missing">Tap to grant with Shizuku, or copy the adb command.</string>
+    <string name="access_granted">GRANTED · %1$s</string>
+    <string name="access_missing">MISSING · %1$s</string>
+    <string name="access_state_granted">GRANTED</string>
+    <string name="access_state_missing">MISSING</string>
+    <string name="access_state_partial">PARTIAL</string>
+    <string name="access_contacts_allowed">contacts allowed</string>
+    <string name="access_contacts_missing">contacts missing</string>
+    <string name="access_calls_allowed">phone calls allowed</string>
+    <string name="access_calls_missing">phone calls missing</string>
+    <string name="access_contacts_hint_granted">Jude can look up contacts and place calls after you approve.</string>
+    <string name="access_contacts_hint_missing">Tap to allow contacts and phone calls.</string>
+    <string name="access_contacts_summary">%1$s · %2$s. %3$s</string>
+    <string name="apps_blocked_title">Blocked apps</string>
+    <string name="apps_blocked_none">No apps blocked. Blocked apps cannot be opened by Jude.</string>
+    <plurals name="apps_blocked_count">
+        <item quantity="one">%1$d app blocked from opening.</item>
+        <item quantity="other">%1$d apps blocked from opening.</item>
+    </plurals>
+    <string name="toast_shizuku_denied">Shizuku permission was denied.</string>
+    <string name="toast_no_launchable_apps">No launchable apps found.</string>
+    <string name="toast_contacts_already_granted">Contacts and phone access are already granted.</string>
+    <string name="toast_sms_already_granted">SMS access is already granted.</string>
+    <string name="toast_sms_granting">Granting SMS access through Shizuku…</string>
+    <string name="toast_sms_granted">SMS access granted.</string>
+    <string name="toast_command_copied">Command copied.</string>
+    <string name="toast_no_settings_screen">This Android build has no screen for that setting.</string>
+    <string name="sms_shizuku_missing">Shizuku is not installed. Install it from the Shizuku GitHub releases, start it with wireless debugging, then tap this row again.</string>
+    <string name="sms_shizuku_not_running">Shizuku is installed but not running. Start it from its app (wireless debugging), then tap this row again.</string>
+    <string name="sms_grant_failed">Shizuku could not grant SMS access: %1$s.</string>
+    <string name="sms_permission_not_granted">permission not granted</string>
+    <string name="sms_setup_message">%1$s\n\nAndroid only grants SMS inbox access to the default messaging app. Without it Jude sees only texts captured from notifications.\n\nShizuku (no PC) or adb can grant it once:\n%2$s</string>
+    <string name="sms_copy_command">Copy command</string>
+    <string name="sms_open_shizuku">Open Shizuku</string>
+    <string name="save">Save</string>
+    <string name="close">Close</string>
+
+    <!-- Integrations -->
+    <string name="section_spotify">SPOTIFY</string>
+    <string name="section_backend">BACKEND</string>
+    <string name="section_workspace">GOOGLE WORKSPACE</string>
+    <string name="spotify">Spotify</string>
+    <string name="spotify_disconnect_title">Disconnect Spotify</string>
+    <string name="spotify_disconnect_subtitle">Forget the Spotify tokens stored on this phone.</string>
+    <string name="spotify_connect_title">Connect Spotify</string>
+    <string name="spotify_connect_subtitle">Opens Spotify\'s sign-in page in your browser. Jude never sees your password.</string>
+    <string name="spotify_summary_unconfigured">NOT CONFIGURED · No spotify.clientId in local.properties. Tap for setup steps.</string>
+    <string name="spotify_summary_connected">CONNECTED · Search, playback, and the current track.</string>
+    <string name="spotify_summary_disconnected">NOT CONNECTED · Tap Connect Spotify to sign in.</string>
+    <string name="spotify_setup_text">To connect Spotify:\n1. Open developer.spotify.com/dashboard and log in.\n2. Create an app; the name and description can be anything.\n3. Add this exact redirect URI: jude://spotify-callback\n4. Copy the app\'s Client ID.\n5. Add spotify.clientId=&lt;client id&gt; to local.properties and rebuild Jude.\n\nPlayback control needs Spotify Premium. Without a client ID, Spotify search still opens the installed Spotify app.</string>
+    <string name="spotify_setup_connected">Spotify is connected. Jude can search, start, pause, and skip playback, and read the current track. Tap Disconnect to forget the stored tokens.</string>
+    <string name="spotify_setup_not_connected">The client ID is configured. Tap Connect Spotify and approve access in the browser. The redirect returns to Jude automatically.</string>
+    <string name="toast_spotify_no_browser">No browser is available to open Spotify sign-in.</string>
+    <string name="toast_spotify_disconnected">Spotify disconnected.</string>
+    <string name="toast_spotify_cancelled">Spotify sign-in was cancelled.</string>
+    <string name="spotify_connecting">Connecting Spotify…</string>
+    <string name="spotify_connected_toast">Spotify connected.</string>
+    <string name="spotify_signin_failed">Spotify sign-in failed.</string>
+    <string name="spotify_signin_failed_with">Spotify sign-in failed: %1$s.</string>
+    <string name="integrations_backend_note">Chat, voice keys, transcript sync, and Workspace reads use this endpoint.</string>
+    <string name="integrations_workspace_title">Workspace reads</string>
+    <string name="integrations_workspace_subtitle">Handled by the Jude backend on your laptop through your workspace MCP.</string>
+    <string name="integrations_workspace_covers">Calendar, Gmail, Contacts, Drive, and Docs are covered.</string>
+    <string name="integrations_workspace_needs_backend">Set the backend connection above to use these tools.</string>
+    <string name="integrations_workspace_writes">Writes (send mail, manage events, create docs) always ask first.</string>
+    <string name="backend_summary_saved">SAVED · %1$s · Token on this phone</string>
+    <string name="backend_summary_default">DEFAULT · %1$s</string>
+    <string name="backend_summary_blank">NOT CONFIGURED · Saved URL or token is blank. Tap to fix.</string>
+    <string name="backend_summary_none">NOT CONFIGURED · Tap to add the URL and token.</string>
+
+    <!-- Developer tests -->
+    <string name="dev_tests_speak">Speak test phrase</string>
+    <string name="dev_tests_speak_long">Speak long test (playback)</string>
+    <string name="dev_tests_loopback_en">Loopback test (English)</string>
+    <string name="dev_tests_loopback_hu">Loopback test (magyar)</string>
 </resources>
