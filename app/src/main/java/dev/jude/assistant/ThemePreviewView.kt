@@ -27,8 +27,6 @@ class ThemePreviewView @JvmOverloads constructor(
     private var candidate: JudeTheme = JudeTheme.defaultValue
     private var palette = JudePalette(context)
     private var titleTypeface: Typeface = Typeface.SERIF
-
-    private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val rect = RectF()
@@ -59,7 +57,7 @@ class ThemePreviewView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val corner = dp(13f)
+        val corner = context.dp(13f)
         path.reset()
         path.addRoundRect(RectF(0f, 0f, w, h), corner, corner, Path.Direction.CW)
         canvas.save()
@@ -81,32 +79,32 @@ class ThemePreviewView @JvmOverloads constructor(
         paint.color = withAlpha(palette.textMuted, 22)
         when (candidate) {
             JudeTheme.SUBMARINE, JudeTheme.PENNY_LANE -> {
-                var y = dp(16f)
+                var y = context.dp(16f)
                 while (y < h) {
-                    var x = dp(18f)
+                    var x = context.dp(18f)
                     while (x < w) {
-                        canvas.drawCircle(x, y, dp(0.9f), paint)
-                        x += dp(24f)
+                        canvas.drawCircle(x, y, context.dp(0.9f), paint)
+                        x += context.dp(24f)
                     }
-                    y += dp(24f)
+                    y += context.dp(24f)
                 }
             }
             JudeTheme.SEVEN_INCH -> {
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = dp(1f)
-                var r = dp(22f)
+                paint.strokeWidth = context.dp(1f)
+                var r = context.dp(22f)
                 while (r < w) {
                     canvas.drawCircle(w * 0.85f, 0f, r, paint)
-                    r += dp(20f)
+                    r += context.dp(20f)
                 }
                 paint.style = Paint.Style.FILL
             }
             JudeTheme.PAPER, JudeTheme.LET_IT_BE -> {
-                paint.strokeWidth = dp(1f)
-                var y = dp(22f)
+                paint.strokeWidth = context.dp(1f)
+                var y = context.dp(22f)
                 while (y < h) {
                     canvas.drawLine(0f, y, w, y, paint)
-                    y += dp(24f)
+                    y += context.dp(24f)
                 }
             }
         }
@@ -116,24 +114,24 @@ class ThemePreviewView @JvmOverloads constructor(
         paint.isAntiAlias = true
         paint.color = palette.textPrimary
         paint.typeface = titleTypeface
-        paint.textSize = dp(13f)
-        canvas.drawText("Jude", dp(13f), dp(21f), paint)
+        paint.textSize = context.dp(13f)
+        canvas.drawText("Jude", context.dp(13f), context.dp(21f), paint)
 
         // Assistant and user scraps.
-        rect.set(dp(13f), dp(31f), min(w - dp(70f), dp(132f)), dp(55f))
+        rect.set(context.dp(13f), context.dp(31f), min(w - context.dp(70f), context.dp(132f)), context.dp(55f))
         drawBubble(canvas, rect, assistant = true)
-        val userWidth = min(dp(86f), w * 0.4f)
-        rect.set(w - dp(13f) - userWidth, dp(61f), w - dp(13f), dp(83f))
+        val userWidth = min(context.dp(86f), w * 0.4f)
+        rect.set(w - context.dp(13f) - userWidth, context.dp(61f), w - context.dp(13f), context.dp(83f))
         drawBubble(canvas, rect, assistant = false)
 
-        drawOrb(canvas, w - dp(31f), dp(43f), dp(18f))
+        drawOrb(canvas, w - context.dp(31f), context.dp(43f), context.dp(18f))
 
         canvas.restore()
 
         paint.reset()
         paint.isAntiAlias = true
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = dp(1f)
+        paint.strokeWidth = context.dp(1f)
         paint.color = withAlpha(palette.stroke, 140)
         canvas.drawPath(path, paint)
     }
@@ -143,31 +141,31 @@ class ThemePreviewView @JvmOverloads constructor(
         paint.isAntiAlias = true
         paint.style = Paint.Style.FILL
         paint.color = if (assistant) palette.accentSoft else palette.userA
-        val radius = dp(6f)
+        val radius = context.dp(6f)
         canvas.drawRoundRect(r, radius, radius, paint)
         if (candidate == JudeTheme.LET_IT_BE && assistant) {
             paint.color = palette.accentAlt
-            canvas.drawRect(r.left, r.top, r.left + dp(1f), r.bottom, paint)
+            canvas.drawRect(r.left, r.top, r.left + context.dp(1f), r.bottom, paint)
         }
         if (candidate == JudeTheme.SUBMARINE || candidate == JudeTheme.PENNY_LANE) {
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = if (candidate == JudeTheme.SUBMARINE) dp(1.6f) else dp(1f)
+            paint.strokeWidth = if (candidate == JudeTheme.SUBMARINE) context.dp(1.6f) else context.dp(1f)
             paint.color = palette.stroke
             canvas.drawRoundRect(r, radius, radius, paint)
         }
 
         // Two tiny lines so the preview reads as speech rather than an empty block.
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = dp(1.1f)
+        paint.strokeWidth = context.dp(1.1f)
         paint.strokeCap = Paint.Cap.ROUND
         paint.color = if (assistant) {
             withAlpha(palette.textPrimary, 120)
         } else {
             withAlpha(palette.userText, 150)
         }
-        val inset = dp(6f)
-        canvas.drawLine(r.left + inset, r.top + dp(7f), r.right - dp(18f), r.top + dp(7f), paint)
-        canvas.drawLine(r.left + inset, r.top + dp(13f), r.right - dp(34f), r.top + dp(13f), paint)
+        val inset = context.dp(6f)
+        canvas.drawLine(r.left + inset, r.top + context.dp(7f), r.right - context.dp(18f), r.top + context.dp(7f), paint)
+        canvas.drawLine(r.left + inset, r.top + context.dp(13f), r.right - context.dp(34f), r.top + context.dp(13f), paint)
         paint.strokeCap = Paint.Cap.BUTT
         paint.style = Paint.Style.FILL
     }
@@ -181,12 +179,12 @@ class ThemePreviewView @JvmOverloads constructor(
                 paint.color = Color.rgb(20, 16, 12)
                 canvas.drawCircle(cx, cy, r, paint)
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = dp(0.7f)
+                paint.strokeWidth = context.dp(0.7f)
                 paint.color = withAlpha(palette.accent, 160)
                 var rr = r * 0.35f
                 while (rr < r) {
                     canvas.drawCircle(cx, cy, rr, paint)
-                    rr += dp(3f)
+                    rr += context.dp(3f)
                 }
                 paint.style = Paint.Style.FILL
                 paint.color = palette.accent
@@ -200,7 +198,7 @@ class ThemePreviewView @JvmOverloads constructor(
                 paint.color = palette.orbCoreA
                 canvas.drawCircle(cx, cy, r * 0.7f, paint)
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = dp(1f)
+                paint.strokeWidth = context.dp(1f)
                 paint.color = palette.stroke
                 canvas.drawCircle(cx, cy, r * 0.7f, paint)
             }
@@ -208,7 +206,7 @@ class ThemePreviewView @JvmOverloads constructor(
                 paint.color = palette.orbCoreA
                 canvas.drawCircle(cx, cy, r * 0.82f, paint)
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = dp(1f)
+                paint.strokeWidth = context.dp(1f)
                 paint.color = palette.stroke
                 canvas.drawCircle(cx, cy, r * 0.82f, paint)
                 var i = 0
@@ -234,7 +232,7 @@ class ThemePreviewView @JvmOverloads constructor(
                 canvas.drawCircle(cx, cy, r, paint)
                 paint.shader = null
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = dp(1f)
+                paint.strokeWidth = context.dp(1f)
                 paint.color = withAlpha(palette.orbRim, 190)
                 canvas.drawCircle(cx, cy, r, paint)
             }
@@ -244,6 +242,4 @@ class ThemePreviewView @JvmOverloads constructor(
 
     private fun withAlpha(color: Int, alpha: Int): Int =
         Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
-
-    private fun dp(value: Float): Float = value * density
 }

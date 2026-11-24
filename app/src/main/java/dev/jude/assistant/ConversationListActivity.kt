@@ -299,8 +299,6 @@ class ConversationListActivity : JudeActivity() {
             .also { judeSkin.applyDialog(it) }
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
     companion object {
         private const val SWIPE_FRACTION = 0.22f
         private const val SWIPE_MS = 700L

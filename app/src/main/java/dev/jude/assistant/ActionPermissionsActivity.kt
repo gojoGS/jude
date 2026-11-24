@@ -130,42 +130,12 @@ class ActionPermissionsActivity : JudeActivity() {
         ) { requestSmsAccess() }
 
         views.section("TOOLS")
-        val descriptions = mapOf(
-            "set_timer" to "Countdowns, with a notification when they finish.",
-            "set_alarm" to "One-time or repeating alarms.",
-            "control_torch" to "Turn the flashlight on or off.",
-            "set_volume" to "Media, ring, alarm, and notification volume.",
-            "open_app" to "Launch installed apps (Jude must be visible).",
-            "open_url" to "Open http or https links (Jude must be visible).",
-            "device_status" to "Battery, network, volume, DND, screen state.",
-            "list_reminders" to "Read the timers and alarms Jude scheduled.",
-            "cancel_reminder" to "Cancel a scheduled timer or alarm.",
-            "list_notifications" to "Read active notifications. Needs notification access.",
-            "read_sms" to "Read the SMS inbox (needs SMS access) or texts captured from notifications. Never sends.",
-            "dismiss_notification" to "Dismiss a clearable notification. Needs notification access.",
-            "media_status" to "See what is playing and which controls it offers.",
-            "media_control" to "Play, pause, skip, or stop the current media session.",
-            "set_dnd" to "Change Do Not Disturb. Asks before changing it.",
-            "search_contacts" to "Look up names, phone numbers, and email addresses.",
-            "call_contact" to "Place a call after you approve it.",
-            "compose_sms" to "Open a prefilled message. Never sends it.",
-            "compose_email" to "Open a prefilled email. Never sends it.",
-            "open_maps" to "Open a map search or start navigation (Jude must be visible).",
-            "spotify_status" to "Check the Spotify connection and the current track.",
-            "spotify_search" to "Search Spotify, or open its search screen when not connected.",
-            "spotify_play" to "Start a track, album, or artist. Needs a connected Spotify account.",
-            "spotify_pause" to "Pause whatever Spotify is playing.",
-            "spotify_next" to "Skip to the next Spotify track.",
-            "spotify_previous" to "Go back to the previous Spotify track.",
-            "spotify_open" to "Open the Spotify app or a Spotify search (Jude must be visible).",
-            "request_confirmation" to "Ask before sensitive actions. Never disabled by the agent.",
-        )
-        for ((tool, label) in ActionSettings.TOOLS) {
+        for (action in PhoneAction.entries) {
             views.switchRow(
-                label,
-                descriptions[tool] ?: "",
-                ActionSettings.isToolEnabled(this, tool),
-            ) { enabled -> ActionSettings.setToolEnabled(this, tool, enabled) }
+                action.settingsLabel,
+                action.description,
+                ActionSettings.isToolEnabled(this, action.id),
+            ) { enabled -> ActionSettings.setToolEnabled(this, action.id, enabled) }
         }
 
         views.section("APPS")

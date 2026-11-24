@@ -40,79 +40,39 @@ object ActionEvents {
     }
 }
 
-/** Human wording for action results, confirmations, and settings rows. No raw tool names in UI. */
+/** Human wording for action results and confirmations. No raw tool names in UI. */
 object ActionCopy {
 
-    private val labels = mapOf(
-        "set_timer" to "Timer",
-        "set_alarm" to "Alarm",
-        "control_torch" to "Flashlight",
-        "set_volume" to "Volume",
-        "open_app" to "Open app",
-        "open_url" to "Open link",
-        "device_status" to "Device status",
-        "list_reminders" to "Reminders",
-        "cancel_reminder" to "Cancel reminder",
-        "list_notifications" to "Notifications",
-        "read_sms" to "Texts",
-        "dismiss_notification" to "Dismiss notification",
-        "media_status" to "Now playing",
-        "media_control" to "Media",
-        "set_dnd" to "Do Not Disturb",
-        "search_contacts" to "Contacts",
-        "call_contact" to "Call",
-        "compose_sms" to "Message",
-        "compose_email" to "Email",
-        "open_maps" to "Maps",
-        "spotify_status" to "Spotify status",
-        "spotify_search" to "Spotify search",
-        "spotify_play" to "Spotify",
-        "spotify_pause" to "Spotify",
-        "spotify_next" to "Spotify",
-        "spotify_previous" to "Spotify",
-        "spotify_open" to "Spotify",
-        "request_confirmation" to "Confirmation",
-    )
-
-    private val readOnly = setOf(
-        "device_status",
-        "list_reminders",
-        "list_notifications",
-        "read_sms",
-        "media_status",
-        "search_contacts",
-        "spotify_status",
-    )
-
-    fun label(tool: String): String = labels[tool] ?: "Action"
+    fun label(tool: String): String = PhoneAction.fromId(tool)?.chipLabel ?: "Action"
 
     /** Transcript chip text, or null when a successful pure read adds no value. */
     fun chip(event: ActionEvent): ActionChip? {
         if (!event.ok) {
             return ActionChip("${label(event.tool)} failed · ${clip(event.message)}", ok = false)
         }
-        if (event.tool in readOnly) return null
-        if (event.tool == "request_confirmation") return confirmationChip(event.data)
+        val action = PhoneAction.fromId(event.tool) ?: return null
+        if (action.readOnly) return null
+        if (action == PhoneAction.REQUEST_CONFIRMATION) return confirmationChip(event.data)
         val data = event.data
-        val text = when (event.tool) {
-            "set_timer" -> timeLabel("Timer set", data?.optLong("triggerAt", 0L) ?: 0L)
-            "set_alarm" -> timeLabel("Alarm set", data?.optLong("triggerAt", 0L) ?: 0L)
-            "control_torch" -> if (data?.optBoolean("on", false) == true) "Flashlight on" else "Flashlight off"
-            "set_volume" -> {
+        val text = when (action) {
+            PhoneAction.SET_TIMER -> timeLabel("Timer set", data?.optLong("triggerAt", 0L) ?: 0L)
+            PhoneAction.SET_ALARM -> timeLabel("Alarm set", data?.optLong("triggerAt", 0L) ?: 0L)
+            PhoneAction.CONTROL_TORCH -> if (data?.optBoolean("on", false) == true) "Flashlight on" else "Flashlight off"
+            PhoneAction.SET_VOLUME -> {
                 val stream = data?.optString("stream").orEmpty()
                 val percent = data?.optInt("actualPercent", -1) ?: -1
                 val prefix = stream.replaceFirstChar { it.uppercase(Locale.US) }
                 if (percent >= 0 && prefix.isNotEmpty()) "$prefix volume · $percent%" else "Volume changed"
             }
-            "open_app" -> data?.optString("label").orEmpty().let {
+            PhoneAction.OPEN_APP -> data?.optString("label").orEmpty().let {
                 if (it.isEmpty()) "App opened" else "Opened $it"
             }
-            "open_url" -> "Link opened"
-            "cancel_reminder" -> "Reminder cancelled"
-            "dismiss_notification" -> "Notification dismissed"
-            "media_control" -> {
-                val action = data?.optString("action").orEmpty()
-                when (action) {
+            PhoneAction.OPEN_URL -> "Link opened"
+            PhoneAction.CANCEL_REMINDER -> "Reminder cancelled"
+            PhoneAction.DISMISS_NOTIFICATION -> "Notification dismissed"
+            PhoneAction.MEDIA_CONTROL -> {
+                val verb = data?.optString("action").orEmpty()
+                when (verb) {
                     "play" -> "Media playing"
                     "pause" -> "Media paused"
                     "next" -> "Next track"
@@ -121,37 +81,37 @@ object ActionCopy {
                     else -> "Media changed"
                 }
             }
-            "set_dnd" -> when (data?.optString("actual").orEmpty()) {
+            PhoneAction.SET_DND -> when (data?.optString("actual").orEmpty()) {
                 "off" -> "Do Not Disturb off"
                 "priority" -> "DND · priority only"
                 "alarms" -> "DND · alarms only"
                 "none" -> "DND · total silence"
                 else -> "Do Not Disturb changed"
             }
-            "call_contact" -> data?.optString("name").orEmpty().let {
+            PhoneAction.CALL_CONTACT -> data?.optString("name").orEmpty().let {
                 if (it.isEmpty()) "Call started" else "Calling $it"
             }
-            "compose_sms" -> "Message ready"
-            "compose_email" -> "Email ready"
-            "open_maps" -> if (data?.optBoolean("navigate", false) == true) {
+            PhoneAction.COMPOSE_SMS -> "Message ready"
+            PhoneAction.COMPOSE_EMAIL -> "Email ready"
+            PhoneAction.OPEN_MAPS -> if (data?.optBoolean("navigate", false) == true) {
                 "Navigation started"
             } else {
                 "Maps opened"
             }
-            "spotify_search" -> if (data?.optBoolean("opened", false) == true) {
+            PhoneAction.SPOTIFY_SEARCH -> if (data?.optBoolean("opened", false) == true) {
                 "Spotify search opened"
             } else {
                 val count = data?.optInt("count", 0) ?: 0
                 "Spotify · $count result${if (count == 1) "" else "s"}"
             }
-            "spotify_play" -> {
+            PhoneAction.SPOTIFY_PLAY -> {
                 val track = data?.optString("track").orEmpty()
                 if (track.isEmpty()) "Spotify playing" else "Spotify · $track"
             }
-            "spotify_pause" -> "Spotify paused"
-            "spotify_next" -> "Next track"
-            "spotify_previous" -> "Previous track"
-            "spotify_open" -> "Spotify opened"
+            PhoneAction.SPOTIFY_PAUSE -> "Spotify paused"
+            PhoneAction.SPOTIFY_NEXT -> "Next track"
+            PhoneAction.SPOTIFY_PREVIOUS -> "Previous track"
+            PhoneAction.SPOTIFY_OPEN -> "Spotify opened"
             else -> null
         } ?: return null
         return ActionChip(text, ok = true)
@@ -197,8 +157,9 @@ object ActionCopy {
      */
     fun confirmation(tool: String, args: JSONObject): ConfirmationRequest {
         val kind = "Phone action"
-        return when (tool) {
-            "set_timer" -> {
+        val action = PhoneAction.fromId(tool)
+        return when (action) {
+            PhoneAction.SET_TIMER -> {
                 val seconds = args.optInt("seconds", 0)
                 ConfirmationRequest(
                     title = "Set a timer",
@@ -211,7 +172,7 @@ object ActionCopy {
                     allowLabel = "Start timer",
                 )
             }
-            "set_alarm" -> {
+            PhoneAction.SET_ALARM -> {
                 val hour = args.optInt("hour", -1)
                 val minute = args.optInt("minute", -1)
                 val time = if (hour in 0..23 && minute in 0..59) {
@@ -230,7 +191,7 @@ object ActionCopy {
                     allowLabel = "Set alarm",
                 )
             }
-            "control_torch" -> {
+            PhoneAction.CONTROL_TORCH -> {
                 val on = args.optBoolean("on", false)
                 ConfirmationRequest(
                     title = if (on) "Turn on the flashlight" else "Turn off the flashlight",
@@ -244,7 +205,7 @@ object ActionCopy {
                     allowLabel = if (on) "Turn on" else "Turn off",
                 )
             }
-            "set_volume" -> {
+            PhoneAction.SET_VOLUME -> {
                 val stream = args.optString("stream").trim()
                 val percent = args.optInt("percent", -1)
                 ConfirmationRequest(
@@ -257,21 +218,21 @@ object ActionCopy {
                     allowLabel = "Set volume",
                 )
             }
-            "open_app" -> ConfirmationRequest(
+            PhoneAction.OPEN_APP -> ConfirmationRequest(
                 title = "Open an app",
                 summary = "The app opens on this phone.",
                 kind = kind,
                 fields = fields("App" to args.optString("name")),
                 allowLabel = "Open app",
             )
-            "open_url" -> ConfirmationRequest(
+            PhoneAction.OPEN_URL -> ConfirmationRequest(
                 title = "Open a link",
                 summary = "The link opens in your browser.",
                 kind = kind,
                 fields = fields("Link" to args.optString("url")),
                 allowLabel = "Open link",
             )
-            "cancel_reminder" -> {
+            PhoneAction.CANCEL_REMINDER -> {
                 val id = args.optLong("id", -1L)
                 ConfirmationRequest(
                     title = "Cancel a reminder",
@@ -281,7 +242,7 @@ object ActionCopy {
                     allowLabel = "Remove",
                 )
             }
-            "set_dnd" -> {
+            PhoneAction.SET_DND -> {
                 val mode = args.optString("mode").lowercase(Locale.US)
                 val summary = when (mode) {
                     "off" -> "Do Not Disturb turns off, so notifications can sound again."
@@ -305,7 +266,7 @@ object ActionCopy {
                     allowLabel = if (mode == "off") "Turn off" else "Turn on",
                 )
             }
-            "call_contact" -> {
+            PhoneAction.CALL_CONTACT -> {
                 val name = args.optString("name").trim()
                 val number = args.optString("number").trim()
                 val who = name.ifEmpty { number }

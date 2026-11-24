@@ -39,6 +39,23 @@ data class ChatRequest(
 )
 
 /**
+ * SSE `type` values. The phone mirrors them in `SseEvent`; a unit test pins the two together, so
+ * the app does not carry the serialization runtime just to share six strings.
+ */
+object WireEvents {
+    const val START = "start"
+    const val DELTA = "delta"
+    const val TOOL = "tool"
+    const val DONE = "done"
+    const val FAILED = "error"
+    const val CANCELLED = "cancelled"
+    const val RUNNING = "running"
+    const val FINISHED = "finished"
+
+    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED)
+}
+
+/**
  * One SSE payload. The discriminator matches the wire field the phone already reads, so the
  * event types are the contract rather than string literals spread across both codebases.
  */
@@ -47,11 +64,11 @@ data class ChatRequest(
 @JsonClassDiscriminator("type")
 sealed interface TurnEvent {
     @Serializable
-    @SerialName("start")
+    @SerialName(WireEvents.START)
     data class Start(val sessionID: String) : TurnEvent
 
     @Serializable
-    @SerialName("delta")
+    @SerialName(WireEvents.DELTA)
     data class Delta(val text: String) : TurnEvent
 
     /**
@@ -59,28 +76,28 @@ sealed interface TurnEvent {
      * phone decides which names are safe to show and maps them to friendly labels.
      */
     @Serializable
-    @SerialName("tool")
+    @SerialName(WireEvents.TOOL)
     data class Tool(
         val name: String,
         @EncodeDefault
         val phase: String = RUNNING,
     ) : TurnEvent {
         companion object {
-            const val RUNNING = "running"
-            const val FINISHED = "finished"
+            const val RUNNING = WireEvents.RUNNING
+            const val FINISHED = WireEvents.FINISHED
         }
     }
 
     @Serializable
-    @SerialName("done")
+    @SerialName(WireEvents.DONE)
     data class Done(val text: String) : TurnEvent
 
     @Serializable
-    @SerialName("error")
+    @SerialName(WireEvents.FAILED)
     data class Failed(val message: String, val text: String = "") : TurnEvent
 
     @Serializable
-    @SerialName("cancelled")
+    @SerialName(WireEvents.CANCELLED)
     data class Cancelled(val text: String = "") : TurnEvent
 }
 

@@ -1,0 +1,51 @@
+package dev.jude.assistant
+
+/**
+ * One entry per phone action: the wire id the backend sends, the settings row, the transcript
+ * noun, and whether a successful run stays silent. Dispatch, settings, and chips all read this,
+ * and ToolCatalogTest pins the ids to contracts' PhoneTools catalog.
+ */
+enum class PhoneAction(
+    val id: String,
+    val settingsLabel: String,
+    val chipLabel: String,
+    val description: String,
+    val readOnly: Boolean = false,
+) {
+    SET_TIMER("set_timer", "Timers", "Timer", "Countdowns, with a notification when they finish."),
+    SET_ALARM("set_alarm", "Alarms", "Alarm", "One-time or repeating alarms."),
+    CONTROL_TORCH("control_torch", "Flashlight", "Flashlight", "Turn the flashlight on or off."),
+    SET_VOLUME("set_volume", "Volume", "Volume", "Media, ring, alarm, and notification volume."),
+    OPEN_APP("open_app", "Open apps", "Open app", "Launch installed apps (Jude must be visible)."),
+    OPEN_URL("open_url", "Open links", "Open link", "Open http or https links (Jude must be visible)."),
+    DEVICE_STATUS("device_status", "Read device status", "Device status", "Battery, network, volume, DND, screen state.", readOnly = true),
+    LIST_REMINDERS("list_reminders", "List reminders", "Reminders", "Read the timers and alarms Jude scheduled.", readOnly = true),
+    CANCEL_REMINDER("cancel_reminder", "Cancel reminders", "Cancel reminder", "Cancel a scheduled timer or alarm."),
+    LIST_NOTIFICATIONS("list_notifications", "Read notifications", "Notifications", "Read active notifications. Needs notification access.", readOnly = true),
+    READ_SMS("read_sms", "Read texts", "Texts", "Read the SMS inbox (needs SMS access) or texts captured from notifications. Never sends.", readOnly = true),
+    DISMISS_NOTIFICATION("dismiss_notification", "Dismiss notifications", "Dismiss notification", "Dismiss a clearable notification. Needs notification access."),
+    MEDIA_STATUS("media_status", "Now playing", "Now playing", "See what is playing and which controls it offers.", readOnly = true),
+    MEDIA_CONTROL("media_control", "Media controls", "Media", "Play, pause, skip, or stop the current media session."),
+    SET_DND("set_dnd", "Do Not Disturb", "Do Not Disturb", "Change Do Not Disturb. Asks before changing it."),
+    SEARCH_CONTACTS("search_contacts", "Search contacts", "Contacts", "Look up names, phone numbers, and email addresses.", readOnly = true),
+    CALL_CONTACT("call_contact", "Calls", "Call", "Place a call after you approve it."),
+    COMPOSE_SMS("compose_sms", "Compose messages", "Message", "Open a prefilled message. Never sends it."),
+    COMPOSE_EMAIL("compose_email", "Compose email", "Email", "Open a prefilled email. Never sends it."),
+    OPEN_MAPS("open_maps", "Maps", "Maps", "Open a map search or start navigation (Jude must be visible)."),
+    SPOTIFY_STATUS("spotify_status", "Spotify status", "Spotify status", "Check the Spotify connection and the current track.", readOnly = true),
+    SPOTIFY_SEARCH("spotify_search", "Spotify search", "Spotify search", "Search Spotify, or open its search screen when not connected."),
+    SPOTIFY_PLAY("spotify_play", "Spotify playback", "Spotify", "Start a track, album, or artist. Needs a connected Spotify account."),
+    SPOTIFY_PAUSE("spotify_pause", "Pause Spotify", "Spotify", "Pause whatever Spotify is playing."),
+    SPOTIFY_NEXT("spotify_next", "Skip Spotify track", "Spotify", "Skip to the next Spotify track."),
+    SPOTIFY_PREVIOUS("spotify_previous", "Previous Spotify track", "Spotify", "Go back to the previous Spotify track."),
+    SPOTIFY_OPEN("spotify_open", "Open Spotify", "Spotify", "Open the Spotify app or a Spotify search (Jude must be visible)."),
+    REQUEST_CONFIRMATION("request_confirmation", "Confirmation prompts", "Confirmation", "Ask before sensitive actions. Never disabled by the agent."),
+    ;
+
+    companion object {
+        private val byId = entries.associateBy { it.id }
+
+        /** Null for an id the installed backend knows and this build does not. */
+        fun fromId(id: String): PhoneAction? = byId[id]
+    }
+}

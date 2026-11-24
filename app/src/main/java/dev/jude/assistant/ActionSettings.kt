@@ -14,38 +14,6 @@ object ActionSettings {
     private const val KEY_DISABLED_TOOLS = "disabled_tools"
     private const val KEY_BLOCKED_PACKAGES = "blocked_packages"
 
-    /** Tool id -> human label. Order is the settings order. */
-    val TOOLS: LinkedHashMap<String, String> = linkedMapOf(
-        "set_timer" to "Timers",
-        "set_alarm" to "Alarms",
-        "control_torch" to "Flashlight",
-        "set_volume" to "Volume",
-        "open_app" to "Open apps",
-        "open_url" to "Open links",
-        "device_status" to "Read device status",
-        "list_reminders" to "List reminders",
-        "cancel_reminder" to "Cancel reminders",
-        "list_notifications" to "Read notifications",
-        "read_sms" to "Read texts",
-        "dismiss_notification" to "Dismiss notifications",
-        "media_status" to "Now playing",
-        "media_control" to "Media controls",
-        "set_dnd" to "Do Not Disturb",
-        "search_contacts" to "Search contacts",
-        "call_contact" to "Calls",
-        "compose_sms" to "Compose messages",
-        "compose_email" to "Compose email",
-        "open_maps" to "Maps",
-        "spotify_status" to "Spotify status",
-        "spotify_search" to "Spotify search",
-        "spotify_play" to "Spotify playback",
-        "spotify_pause" to "Pause Spotify",
-        "spotify_next" to "Skip Spotify track",
-        "spotify_previous" to "Previous Spotify track",
-        "spotify_open" to "Open Spotify",
-        "request_confirmation" to "Confirmation prompts",
-    )
-
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

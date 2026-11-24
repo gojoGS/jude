@@ -198,8 +198,6 @@ class ActionHistoryActivity : JudeActivity() {
         setPadding(0, dp(2), dp(12), 0)
         typeface = judeType.body
     }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
 
 

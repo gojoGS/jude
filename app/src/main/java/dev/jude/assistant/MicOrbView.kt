@@ -28,9 +28,6 @@ class MicOrbView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0,
 ) : View(context, attrs, defStyleAttr) {
-
-    enum class Mode { IDLE, CONNECTING, LISTENING, PAUSED, THINKING, SPEAKING }
-
     private val skin = JudeSkin(context)
     private val palette = skin.palette
     private val accentA = palette.orbCoreA
@@ -46,7 +43,7 @@ class MicOrbView @JvmOverloads constructor(
         strokeCap = Paint.Cap.ROUND
     }
 
-    var mode: Mode = Mode.IDLE
+    var state: AssistantState = AssistantState.IDLE
         set(value) {
             field = value
             invalidate()
@@ -92,13 +89,13 @@ class MicOrbView @JvmOverloads constructor(
         val base = min(width, height) * 0.5f
         val coreR = skin.orbRadius(base)
 
-        val glow = when (mode) {
-            Mode.IDLE -> 0.10f + 0.03f * sin(t * 0.8f)
-            Mode.CONNECTING -> 0.16f + 0.07f * sin(t * 2.4f)
-            Mode.LISTENING -> 0.16f + 0.30f * level
-            Mode.PAUSED -> 0.09f
-            Mode.THINKING -> 0.19f + 0.04f * sin(t * 1.2f)
-            Mode.SPEAKING -> 0.16f + 0.09f * sin(t * 3.2f)
+        val glow = when (state) {
+            AssistantState.IDLE, AssistantState.ERROR -> 0.10f + 0.03f * sin(t * 0.8f)
+            AssistantState.CONNECTING -> 0.16f + 0.07f * sin(t * 2.4f)
+            AssistantState.ARMED, AssistantState.LISTENING -> 0.16f + 0.30f * level
+            AssistantState.PAUSED -> 0.09f
+            AssistantState.SENDING, AssistantState.THINKING -> 0.19f + 0.04f * sin(t * 1.2f)
+            AssistantState.SPEAKING -> 0.16f + 0.09f * sin(t * 3.2f)
         }
         val glowRadius = min(width, height) * 0.5f
         glowPaint.shader = RadialGradient(
@@ -109,8 +106,8 @@ class MicOrbView @JvmOverloads constructor(
         )
         canvas.drawCircle(cx, cy, glowRadius, glowPaint)
 
-        if (mode == Mode.LISTENING) {
-            ringPaint.strokeWidth = dp(1.2f)
+        if (state == AssistantState.ARMED || state == AssistantState.LISTENING) {
+            ringPaint.strokeWidth = context.dp(1.2f)
             for (i in 0 until 3) {
                 val p = (t * 0.55f + i / 3f) % 1f
                 ringPaint.color = withAlpha(rim, ((1f - p) * 90 * (0.4f + level)).toInt())
@@ -118,8 +115,8 @@ class MicOrbView @JvmOverloads constructor(
             }
         }
 
-        if (mode == Mode.THINKING) {
-            arcPaint.strokeWidth = dp(2.2f)
+        if (state == AssistantState.SENDING || state == AssistantState.THINKING) {
+            arcPaint.strokeWidth = context.dp(2.2f)
             arcPaint.shader = SweepGradient(
                 cx, cy,
                 intArrayOf(
@@ -131,17 +128,17 @@ class MicOrbView @JvmOverloads constructor(
                 floatArrayOf(0f, 0.55f, 0.8f, 1f),
             )
             val start = (t * 220f) % 360f
-            val inset = coreR + dp(8f)
+            val inset = coreR + context.dp(8f)
             canvas.drawArc(cx - inset, cy - inset, cx + inset, cy + inset, start, 120f, false, arcPaint)
         }
 
-        val scale = 1f + when (mode) {
-            Mode.IDLE -> 0.015f * sin(t * 0.9f)
-            Mode.CONNECTING -> 0.03f * sin(t * 2.4f)
-            Mode.LISTENING -> 0.06f * level
-            Mode.PAUSED -> 0f
-            Mode.THINKING -> 0f
-            Mode.SPEAKING -> 0.02f * sin(t * 3.2f)
+        val scale = 1f + when (state) {
+            AssistantState.IDLE, AssistantState.ERROR -> 0.015f * sin(t * 0.9f)
+            AssistantState.CONNECTING -> 0.03f * sin(t * 2.4f)
+            AssistantState.ARMED, AssistantState.LISTENING -> 0.06f * level
+            AssistantState.PAUSED -> 0f
+            AssistantState.SENDING, AssistantState.THINKING -> 0f
+            AssistantState.SPEAKING -> 0.02f * sin(t * 3.2f)
         } - if (pressed) 0.02f else 0f
 
         skin.drawOrb(canvas, cx, cy, coreR * scale, t)
@@ -186,6 +183,4 @@ class MicOrbView @JvmOverloads constructor(
 
     private fun withAlpha(color: Int, alpha: Int): Int =
         Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
-
-    private fun dp(value: Float): Float = value * resources.displayMetrics.density
 }

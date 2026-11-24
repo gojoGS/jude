@@ -118,21 +118,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private var keyFetching = false
     private var prefetchedKey: String? = null
 
-    private enum class UiState {
-        IDLE,
-
-        /** Mic is hot and the VAD is waiting for speech: no network work has started yet. */
-        ARMED,
-        CONNECTING,
-        LISTENING,
-        PAUSED,
-        SENDING,
-        THINKING,
-        SPEAKING,
-        ERROR,
-    }
-
-    private var state = UiState.IDLE
+    private var state = AssistantState.IDLE
 
     /** Cached `/health` result; null until the first probe returns. */
     private var backendReachable: Boolean? = null
@@ -166,7 +152,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     private val thinkingDots = object : Runnable {
         override fun run() {
-            if (state != UiState.SENDING && state != UiState.THINKING) return
+            if (state != AssistantState.SENDING && state != AssistantState.THINKING) return
             dots = (dots + 1) % 4
             binding.statusText.text = busyStatus + ".".repeat(dots)
             mainHandler.postDelayed(this, 340)
@@ -188,7 +174,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         voice?.stop()
         binding.orb.setLevel(0f)
         updatePartial("")
-        setState(UiState.IDLE)
+        setState(AssistantState.IDLE)
         binding.hint.text = "Nothing heard. Tap to speak."
         EventLog.add("No speech detected, capture stopped")
     }
@@ -291,7 +277,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             override fun handleOnBackPressed() {
                 when {
                     listening -> stopListening()
-                    state == UiState.ARMED || state == UiState.CONNECTING -> cancelVoiceTurn()
+                    state == AssistantState.ARMED || state == AssistantState.CONNECTING -> cancelVoiceTurn()
                     dictating -> stopDictation()
                     awaitingReply || speechActive || speechQueue.isNotEmpty() -> stopEverything()
                     else -> {
@@ -442,7 +428,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             binding.orbRow.visibility = View.VISIBLE
             binding.orbRow.alpha = if (animate) 0f else 1f
             if (animate) binding.orbRow.animate().alpha(1f).setDuration(MODE_FADE_MS).start()
-            if (state == UiState.IDLE) binding.hint.text = idleHint()
+            if (state == AssistantState.IDLE) binding.hint.text = idleHint()
         }
         updateOrbControls()
     }
@@ -450,7 +436,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private fun toggleMode(): Boolean {
         // Only an idle or failed conversation may switch: SPEAKING owns the stop button and the
         // live audio states own the mic.
-        if (state != UiState.IDLE && state != UiState.ERROR) return false
+        if (state != AssistantState.IDLE && state != AssistantState.ERROR) return false
         if (listening || dictating || awaitingReply || speechActive || speechQueue.isNotEmpty()) {
             return false
         }
@@ -562,9 +548,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         if (voice == null) {
             voice = VoiceCapture(this, object : VoiceCapture.Listener {
                 override fun onLevel(level: Float) = runOnUiThread {
-                    if (state == UiState.ARMED ||
-                        state == UiState.CONNECTING ||
-                        state == UiState.LISTENING
+                    if (state == AssistantState.ARMED ||
+                        state == AssistantState.CONNECTING ||
+                        state == AssistantState.LISTENING
                     ) {
                         binding.orb.setLevel(level)
                     }
@@ -590,7 +576,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                         listening -> {
                             // A paused turn stays paused; resume attaches the fresh capture.
                             if (!paused) {
-                                setState(UiState.LISTENING)
+                                setState(AssistantState.LISTENING)
                                 attachVoice()
                             }
                         }
@@ -635,9 +621,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                     if (listening) {
                         listening = false
                         updatePartial("")
-                        setState(UiState.IDLE)
+                        setState(AssistantState.IDLE)
                     } else if (!awaitingReply && !speechActive) {
-                        setState(UiState.IDLE)
+                        setState(AssistantState.IDLE)
                     }
                 }
 
@@ -670,10 +656,10 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         binding.orb.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
         hideKeyboard()
         when (state) {
-            UiState.PAUSED -> resumeListening()
-            UiState.LISTENING -> stopListening()
-            UiState.ARMED, UiState.CONNECTING -> cancelVoiceTurn()
-            UiState.SENDING, UiState.THINKING, UiState.SPEAKING -> {
+            AssistantState.PAUSED -> resumeListening()
+            AssistantState.LISTENING -> stopListening()
+            AssistantState.ARMED, AssistantState.CONNECTING -> cancelVoiceTurn()
+            AssistantState.SENDING, AssistantState.THINKING, AssistantState.SPEAKING -> {
                 stopEverything()
                 startListening()
             }
@@ -693,7 +679,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         binding.orb.setLevel(0f)
         stt?.cancel()
         updatePartial("")
-        setState(UiState.IDLE)
+        setState(AssistantState.IDLE)
         EventLog.add("Voice turn discarded")
     }
 
@@ -705,7 +691,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         mainHandler.removeCallbacks(keyRetry)
         voice?.stop()
         binding.orb.setLevel(0f)
-        setState(UiState.PAUSED)
+        setState(AssistantState.PAUSED)
         EventLog.add("Listening paused")
     }
 
@@ -719,10 +705,10 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 return
             }
             if (stt?.isOpen() == true) {
-                setState(UiState.LISTENING)
+                setState(AssistantState.LISTENING)
                 attachVoice()
             } else {
-                setState(UiState.CONNECTING)
+                setState(AssistantState.CONNECTING)
             }
             EventLog.add("Listening resumed, session kept")
             return
@@ -734,7 +720,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             showError("Microphone unavailable")
             return
         }
-        setState(UiState.ARMED)
+        setState(AssistantState.ARMED)
         if (gate) {
             mainHandler.postDelayed(noSpeechTimeout, NO_SPEECH_TIMEOUT_MS)
         } else {
@@ -745,18 +731,18 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     private fun togglePause() {
         when (state) {
-            UiState.PAUSED -> resumeListening()
-            UiState.LISTENING, UiState.ARMED, UiState.CONNECTING -> pauseListening()
+            AssistantState.PAUSED -> resumeListening()
+            AssistantState.LISTENING, AssistantState.ARMED, AssistantState.CONNECTING -> pauseListening()
             else -> Unit
         }
     }
 
     /** Stops the turn and drops the live transcript into the composer for editing. */
     private fun editTranscriptAsText() {
-        val liveTurn = state == UiState.ARMED ||
-            state == UiState.CONNECTING ||
-            state == UiState.LISTENING ||
-            state == UiState.PAUSED
+        val liveTurn = state == AssistantState.ARMED ||
+            state == AssistantState.CONNECTING ||
+            state == AssistantState.LISTENING ||
+            state == AssistantState.PAUSED
         if (!liveTurn) return
         val transcript = binding.partial.text.toString().trim()
         val existing = binding.input.text.toString()
@@ -940,7 +926,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         mainHandler.removeCallbacks(noSpeechTimeout)
         mainHandler.removeCallbacks(keyRetry)
         // The mic is hot, but nothing is on the wire until the VAD opens the gate.
-        setState(UiState.ARMED)
+        setState(AssistantState.ARMED)
 
         // Capture starts now, before any key fetch or socket: the pre-roll covers both.
         val gate = VoiceSettings.vadGate(this)
@@ -976,13 +962,13 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
      */
     private fun fetchSttKey(attempt: Int, turn: Int) {
         // A paused turn must not be dragged back to Connecting by a late key fetch.
-        if (!paused) setState(UiState.CONNECTING)
+        if (!paused) setState(AssistantState.CONNECTING)
 
         tokens.fetch("stt") { result ->
             runOnUiThread {
                 if (turn != voiceTurn || !listening || !speechStarted) return@runOnUiThread
                 result.onSuccess { key ->
-                    if (!paused) setState(UiState.CONNECTING)
+                    if (!paused) setState(AssistantState.CONNECTING)
                     stt?.start(key, VoiceSettings.autoSend(this@ConversationActivity))
                 }.onFailure { e ->
                     if (attempt == 0) {
@@ -1017,10 +1003,10 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         if (!hadSpeech || stt?.isRunning() != true) {
             stt?.cancel()
             updatePartial("")
-            setState(UiState.IDLE)
+            setState(AssistantState.IDLE)
             return
         }
-        setState(UiState.THINKING)
+        setState(AssistantState.THINKING)
         setBusyStatus("Transcribing")
         stt?.finishInput()
     }
@@ -1220,7 +1206,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         streamingMessageId = null
         awaitingReply = true
         replyComplete = false
-        setState(UiState.SENDING)
+        setState(AssistantState.SENDING)
         backend.uploadAttachment(attachment) { result ->
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -1235,7 +1221,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                     replyComplete = true
                     EventLog.add("Attachment upload failed: ${e.message}")
                     showError("Could not upload attachment: ${e.message}")
-                    setState(UiState.IDLE)
+                    setState(AssistantState.IDLE)
                 }
             }
         }
@@ -1263,12 +1249,12 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         streamingMessageId = null
         awaitingReply = true
         replyComplete = false
-        setState(UiState.SENDING)
+        setState(AssistantState.SENDING)
 
         backend.chat(conversationId(), userText, attachment, language, object : JudeBackend.Listener {
             override fun onStart() = runOnUiThread {
                 if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
-                setState(UiState.THINKING)
+                setState(AssistantState.THINKING)
             }
 
             override fun onTool(name: String, running: Boolean) = runOnUiThread {
@@ -1298,7 +1284,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 if (generation != turnGeneration) return@runOnUiThread
                 cancelSpeech()
                 finishReply(text)
-                if (state != UiState.LISTENING) setState(UiState.IDLE)
+                if (state != AssistantState.LISTENING) setState(AssistantState.IDLE)
             }
 
             override fun onError(message: String) = runOnUiThread {
@@ -1323,8 +1309,8 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         }
         // One write per turn: streaming deltas only touch the UI.
         ConversationStore.upsertAssistant(this, replyConversationId, replyText.toString())
-        if (!speechActive && speechQueue.isEmpty() && state != UiState.LISTENING) {
-            setState(UiState.IDLE)
+        if (!speechActive && speechQueue.isEmpty() && state != AssistantState.LISTENING) {
+            setState(AssistantState.IDLE)
         }
     }
 
@@ -1343,7 +1329,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             loadTranscript(current)
             applyGreeting()
             binding.emptyState.animate().alpha(1f).setDuration(180).start()
-            setState(UiState.IDLE)
+            setState(AssistantState.IDLE)
             return
         }
         // A fresh id gets its own backend session on its first prompt; the old one is kept intact.
@@ -1354,7 +1340,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         loadTranscript(conversation)
         applyGreeting()
         binding.emptyState.animate().alpha(1f).setDuration(180).start()
-        setState(UiState.IDLE)
+        setState(AssistantState.IDLE)
     }
 
     /** Switches to a stored conversation chosen on the list screen. */
@@ -1370,7 +1356,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         replyConversationId = id
         replyText.setLength(0)
         loadTranscript(conversation)
-        setState(UiState.IDLE)
+        setState(AssistantState.IDLE)
     }
 
     /** Direct transcript load: never calls the persisting addMessage path. */
@@ -1454,11 +1440,11 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     private fun startSpeech(item: SpeechItem, key: String) {
         speechActive = true
-        setState(UiState.SPEAKING)
+        setState(AssistantState.SPEAKING)
         prefetchNextKey()
         tts?.speak(item.text, item.language, key, object : SonioxTtsEngine.Listener {
             override fun onSpeakingStarted() = runOnUiThread {
-                if (!listening) setState(UiState.SPEAKING)
+                if (!listening) setState(AssistantState.SPEAKING)
             }
 
             override fun onFinished() = runOnUiThread {
@@ -1495,7 +1481,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             pumpSpeech()
             return
         }
-        if (replyComplete && !listening && state == UiState.SPEAKING) setState(UiState.IDLE)
+        if (replyComplete && !listening && state == AssistantState.SPEAKING) setState(AssistantState.IDLE)
     }
 
     private fun cancelSpeech() {
@@ -1524,7 +1510,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         val bubble = streamingMessageId
         if (bubble != null && replyText.isNotBlank()) updateMessage(bubble, replyText.toString())
         streamingMessageId = null
-        if (setIdle) setState(UiState.IDLE)
+        if (setIdle) setState(AssistantState.IDLE)
     }
 
     // ------------------------------------------------------------- transcript
@@ -1620,38 +1606,35 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                     EventLog.add(if (reachable) "Backend reachable" else "Backend unreachable")
                 }
                 when {
-                    state == UiState.IDLE && changed -> setState(UiState.IDLE)
-                    reachable && offlineBlocked && state == UiState.ERROR -> setState(UiState.IDLE)
+                    state == AssistantState.IDLE && changed -> setState(AssistantState.IDLE)
+                    reachable && offlineBlocked && state == AssistantState.ERROR -> setState(AssistantState.IDLE)
                 }
             }
         }
     }
 
-    private fun setState(newState: UiState) {
+    private fun setState(newState: AssistantState) {
         state = newState
+        binding.orb.state = newState
         mainHandler.removeCallbacks(thinkingDots)
         binding.hint.setTextColor(judePalette.textMuted)
         when (newState) {
-            UiState.IDLE -> {
-                binding.orb.mode = MicOrbView.Mode.IDLE
+            AssistantState.IDLE -> {
                 binding.hint.text = idleHint()
                 offlineBlocked = false
                 setPill(null)
                 updatePartial("")
             }
-            UiState.ARMED -> {
+            AssistantState.ARMED -> {
                 // Capture is already live: rings react to the mic before any key fetch or socket.
-                binding.orb.mode = MicOrbView.Mode.LISTENING
                 binding.hint.text = "Speak · tap to cancel"
                 setPill(null)
             }
-            UiState.CONNECTING -> {
-                binding.orb.mode = MicOrbView.Mode.CONNECTING
+            AssistantState.CONNECTING -> {
                 binding.hint.text = "Tap to cancel"
                 setPill("Connecting")
             }
-            UiState.LISTENING -> {
-                binding.orb.mode = MicOrbView.Mode.LISTENING
+            AssistantState.LISTENING -> {
                 binding.hint.text = if (VoiceSettings.autoSend(this)) {
                     "Pause to send · tap to finish"
                 } else {
@@ -1659,37 +1642,32 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 }
                 setPill(null)
             }
-            UiState.PAUSED -> {
-                binding.orb.mode = MicOrbView.Mode.PAUSED
+            AssistantState.PAUSED -> {
                 binding.hint.text = "Paused · tap orb to resume"
                 setPill(null)
             }
-            UiState.SENDING -> {
-                binding.orb.mode = MicOrbView.Mode.THINKING
+            AssistantState.SENDING -> {
                 binding.hint.text = "Tap to interrupt"
                 setBusyStatus("Sending")
             }
-            UiState.THINKING -> {
-                binding.orb.mode = MicOrbView.Mode.THINKING
+            AssistantState.THINKING -> {
                 binding.hint.text = "Tap to interrupt"
                 setBusyStatus("Thinking")
             }
-            UiState.SPEAKING -> {
-                binding.orb.mode = MicOrbView.Mode.SPEAKING
+            AssistantState.SPEAKING -> {
                 binding.hint.text = "Tap to interrupt"
                 setPill("Speaking")
             }
-            UiState.ERROR -> {
-                binding.orb.mode = MicOrbView.Mode.IDLE
+            AssistantState.ERROR -> {
                 setPill(null)
             }
         }
         binding.orb.contentDescription = when (newState) {
-            UiState.LISTENING -> "Stop listening"
-            UiState.PAUSED -> "Resume listening"
-            UiState.ARMED, UiState.CONNECTING -> "Cancel voice turn"
-            UiState.SENDING, UiState.THINKING -> "Interrupt the assistant"
-            UiState.SPEAKING -> "Talk to the assistant"
+            AssistantState.LISTENING -> "Stop listening"
+            AssistantState.PAUSED -> "Resume listening"
+            AssistantState.ARMED, AssistantState.CONNECTING -> "Cancel voice turn"
+            AssistantState.SENDING, AssistantState.THINKING -> "Interrupt the assistant"
+            AssistantState.SPEAKING -> "Talk to the assistant"
             else -> "Talk"
         }
         updateOrbControls()
@@ -1700,25 +1678,25 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
      * attachment button only when the left slot is free.
      */
     private fun updateOrbControls() {
-        val voiceTurn = state == UiState.ARMED ||
-            state == UiState.CONNECTING ||
-            state == UiState.LISTENING ||
-            state == UiState.PAUSED
+        val voiceTurn = state == AssistantState.ARMED ||
+            state == AssistantState.CONNECTING ||
+            state == AssistantState.LISTENING ||
+            state == AssistantState.PAUSED
         binding.cancelTurn.visibility = if (voiceTurn) View.VISIBLE else View.GONE
         binding.pauseTurn.visibility = if (voiceTurn) View.VISIBLE else View.GONE
         binding.pauseTurn.setImageResource(
-            if (state == UiState.PAUSED) R.drawable.ic_play else R.drawable.ic_pause,
+            if (state == AssistantState.PAUSED) R.drawable.ic_play else R.drawable.ic_pause,
         )
         binding.pauseTurn.contentDescription =
-            if (state == UiState.PAUSED) "Resume listening" else "Pause listening"
-        binding.stopVoice.visibility = if (state == UiState.SPEAKING) View.VISIBLE else View.GONE
-        binding.attachOrb.visibility = if (voiceTurn || state == UiState.SPEAKING || textMode) {
+            if (state == AssistantState.PAUSED) "Resume listening" else "Pause listening"
+        binding.stopVoice.visibility = if (state == AssistantState.SPEAKING) View.VISIBLE else View.GONE
+        binding.attachOrb.visibility = if (voiceTurn || state == AssistantState.SPEAKING || textMode) {
             View.GONE
         } else {
             View.VISIBLE
         }
         binding.useText.visibility = if (voiceTurn) View.VISIBLE else View.GONE
-        binding.orb.alpha = if (state == UiState.PAUSED) 0.55f else 1f
+        binding.orb.alpha = if (state == AssistantState.PAUSED) 0.55f else 1f
     }
 
     /** Changes the animated busy label without touching the orb, hint, or control visibility. */
@@ -1736,7 +1714,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
      * only while the turn is still reasoning, never over a terminal or speaking state.
      */
     private fun showToolStatus(name: String, running: Boolean) {
-        if (state != UiState.THINKING) return
+        if (state != AssistantState.THINKING) return
         setBusyStatus(if (running) ToolStatus.label(name) ?: "Thinking" else "Thinking")
     }
 
@@ -1767,9 +1745,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         awaitingReply = false
         replyComplete = true
         cancelSpeech()
-        state = UiState.ERROR
+        state = AssistantState.ERROR
+        binding.orb.state = AssistantState.ERROR
         mainHandler.removeCallbacks(thinkingDots)
-        binding.orb.mode = MicOrbView.Mode.IDLE
         binding.hint.setTextColor(judePalette.danger)
         binding.hint.text = message
         setPill(null)
@@ -1856,9 +1834,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         ConfirmationGate.attach(this)
         ActionEvents.listener = { event -> onActionEvent(event) }
         // Returning from settings with readback now off: stop the current sentence, settle.
-        if (!spokenRepliesEnabled() && (speechActive || state == UiState.SPEAKING)) {
+        if (!spokenRepliesEnabled() && (speechActive || state == AssistantState.SPEAKING)) {
             cancelSpeech()
-            if (!listening) setState(UiState.IDLE)
+            if (!listening) setState(AssistantState.IDLE)
         }
         if (CapabilityState.notificationAccess(this) && !JudeNotificationListener.connected()) {
             JudeNotificationListener.rebind(this)
@@ -1891,7 +1869,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             } else {
                 stt?.cancel()
                 updatePartial("")
-                setState(UiState.IDLE)
+                setState(AssistantState.IDLE)
             }
         }
         cancelDictation()
@@ -1992,8 +1970,6 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     }
 
     private fun conversationId(): String = activeConversationId
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
         const val EXTRA_DEV_TESTS = "dev_tests"
