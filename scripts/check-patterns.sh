@@ -26,12 +26,17 @@ compute() {
       { grep -rnE '\.text = "|setText\("|Toast\.makeText\([^,]+, *"' $app || true; } | wc -l ;;
     store_sync_references)
       { grep -c "ConversationSync" "$app/dev/jude/assistant/ConversationStore.kt" || true; } ;;
+    tool_json_reads)
+      { grep -nE "optString\(|optInt\(|optLong\(|optBoolean\(|has\(|optJSONObject\(" \
+        "$app/dev/jude/assistant/DeviceActions.kt" \
+        "$app/dev/jude/assistant/ActionEvents.kt" \
+        "$app/dev/jude/assistant/DeviceActionClient.kt" || true; } | wc -l ;;
     *)
       echo "unknown pattern: $1" >&2; exit 2 ;;
   esac
 }
 
-keys="theme_switch_outside_skin theme_store_reads buildconfig_backend_reads non_test_bangbang deviceactions_catch dp_literals hardcoded_ui_assignments store_sync_references"
+keys="theme_switch_outside_skin theme_store_reads buildconfig_backend_reads non_test_bangbang deviceactions_catch dp_literals hardcoded_ui_assignments store_sync_references tool_json_reads"
 
 if [ "${1:-}" = "--update" ]; then
   : > "$budget_file"
