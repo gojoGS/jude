@@ -61,6 +61,29 @@ enum class JudeTheme(
     }
 }
 
+/**
+ * Android-free per-theme intent: the values components ask a [JudeSkin] for. It lives next to the
+ * enum so a new theme is one exhaustive `when` here, never an edit in a screen or a view.
+ */
+internal data class SkinSpec(
+    val greetingSizeSp: Float,
+    val orbCoreScale: Float,
+    val orbBody: OrbBody,
+    val statusTextUsesUserColor: Boolean,
+) {
+    enum class OrbBody { PAPER_SUN, PENNY_SUN, PORTHOLE, CANDLE, RECORD }
+
+    companion object {
+        fun of(theme: JudeTheme): SkinSpec = when (theme) {
+            JudeTheme.PAPER -> SkinSpec(23f, 0.66f, OrbBody.PAPER_SUN, false)
+            JudeTheme.SUBMARINE -> SkinSpec(27f, 0.85f, OrbBody.PORTHOLE, true)
+            JudeTheme.LET_IT_BE -> SkinSpec(23f, 0.62f, OrbBody.CANDLE, false)
+            JudeTheme.PENNY_LANE -> SkinSpec(23f, 0.70f, OrbBody.PENNY_SUN, false)
+            JudeTheme.SEVEN_INCH -> SkinSpec(25f, 0.90f, OrbBody.RECORD, false)
+        }
+    }
+}
+
 /** Persisted theme choice. Read before the activity theme is installed. */
 object ThemeStore {
     private const val PREFS = "jude_appearance"
