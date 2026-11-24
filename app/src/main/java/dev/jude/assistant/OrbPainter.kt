@@ -3,6 +3,7 @@ package dev.jude.assistant
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -66,10 +67,109 @@ internal class OrbPainter(
         style = Paint.Style.STROKE
     }
 
+    /**
+     * Every body gradient is built once in unit-radius coordinates: the centre offsets are
+     * fractions of the orb radius and the radii are multiples of it, which are exactly the
+     * numbers the inline constructors used to compute from (cx, cy, r) on every frame. Colours
+     * and stops never depend on geometry or on the animation, so breathing, pressing, and state
+     * changes only move the gradient through [placeAt]. A theme switch recreates the skin (and
+     * therefore this painter), so the palette read here stays correct for the instance's life.
+     */
+    private val shaderMatrix = Matrix()
+
+    private fun Shader.placeAt(cx: Float, cy: Float, r: Float): Shader {
+        // M = T(cx, cy) * S(r, r): scale the canonical gradient to the orb radius, then move it to
+        // the orb centre. postTranslate concatenates on the left (M' = T * M), so it comes second.
+        shaderMatrix.setScale(r, r)
+        shaderMatrix.postTranslate(cx, cy)
+        setLocalMatrix(shaderMatrix)
+        return this
+    }
+
+    private val paperCoreShader = RadialGradient(
+        -0.28f,
+        -0.34f,
+        1.08f,
+        intArrayOf(accentA, accentB),
+        null,
+        Shader.TileMode.CLAMP,
+    )
+    private val paperHighlightShader = RadialGradient(
+        -0.3f,
+        -0.45f,
+        0.95f,
+        withAlpha(Color.WHITE, 48),
+        withAlpha(Color.WHITE, 0),
+        Shader.TileMode.CLAMP,
+    )
+
+    // The porthole's glass disc is 0.70 of the orb radius (the old per-frame `glass`).
+    private val portholeCoreShader = RadialGradient(
+        -0.2f,
+        -0.25f,
+        1f,
+        intArrayOf(rim, Color.rgb(214, 158, 46)),
+        null,
+        Shader.TileMode.CLAMP,
+    )
+    private val portholeGlassShader = RadialGradient(
+        -0.70f * 0.28f,
+        -0.70f * 0.32f,
+        0.70f * 1.1f,
+        intArrayOf(accentA, accentB),
+        null,
+        Shader.TileMode.CLAMP,
+    )
+    private val portholeHighlightShader = RadialGradient(
+        -0.70f * 0.3f,
+        -0.70f * 0.4f,
+        0.70f,
+        withAlpha(Color.WHITE, 70),
+        withAlpha(Color.WHITE, 0),
+        Shader.TileMode.CLAMP,
+    )
+
+    private val candleCoreShader = RadialGradient(
+        -0.25f,
+        -0.3f,
+        1.1f,
+        intArrayOf(accentA, accentB),
+        null,
+        Shader.TileMode.CLAMP,
+    )
+    private val candleHighlightShader = RadialGradient(
+        -0.2f,
+        -0.3f,
+        1f,
+        withAlpha(Color.WHITE, 120),
+        withAlpha(Color.WHITE, 0),
+        Shader.TileMode.CLAMP,
+    )
+
+    private val recordCoreShader = RadialGradient(
+        -0.25f,
+        -0.3f,
+        1f,
+        intArrayOf(Color.rgb(28, 23, 18), Color.rgb(12, 9, 7)),
+        null,
+        Shader.TileMode.CLAMP,
+    )
+    private val recordHighlightShader = RadialGradient(
+        -0.34f * 0.3f,
+        -0.34f * 0.35f,
+        0.34f,
+        withAlpha(Color.WHITE, 70),
+        withAlpha(Color.WHITE, 0),
+        Shader.TileMode.CLAMP,
+    )
+
+    private val paperDash = DashPathEffect(floatArrayOf(dp(4f), dp(3.5f)), 0f)
+    private val micArc = Path()
+
     fun paperSun(canvas: Canvas, cx: Float, cy: Float, r: Float, t: Float, rays: Boolean) {
         detailPaint.strokeWidth = dp(1.2f)
         detailPaint.color = withAlpha(rim, 150)
-        detailPaint.pathEffect = DashPathEffect(floatArrayOf(dp(4f), dp(3.5f)), 0f)
+        detailPaint.pathEffect = paperDash
         canvas.drawCircle(cx, cy, r + dp(5f), detailPaint)
         detailPaint.pathEffect = null
 
@@ -90,22 +190,11 @@ internal class OrbPainter(
             }
         }
 
-        corePaint.shader = RadialGradient(
-            cx - r * 0.28f,
-            cy - r * 0.34f,
-            r * 1.08f,
-            intArrayOf(accentA, accentB),
-            null,
-            Shader.TileMode.CLAMP,
-        )
+        corePaint.shader = paperCoreShader.placeAt(cx, cy, r)
         canvas.drawCircle(cx, cy, r, corePaint)
         corePaint.shader = null
 
-        highlightPaint.shader = RadialGradient(
-            cx - r * 0.3f, cy - r * 0.45f, r * 0.95f,
-            withAlpha(Color.WHITE, 48), withAlpha(Color.WHITE, 0),
-            Shader.TileMode.CLAMP,
-        )
+        highlightPaint.shader = paperHighlightShader.placeAt(cx, cy, r)
         canvas.drawCircle(cx, cy, r, highlightPaint)
         highlightPaint.shader = null
 
@@ -117,14 +206,7 @@ internal class OrbPainter(
     }
 
     fun porthole(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        corePaint.shader = RadialGradient(
-            cx - r * 0.2f,
-            cy - r * 0.25f,
-            r,
-            intArrayOf(rim, Color.rgb(214, 158, 46)),
-            null,
-            Shader.TileMode.CLAMP,
-        )
+        corePaint.shader = portholeCoreShader.placeAt(cx, cy, r)
         canvas.drawCircle(cx, cy, r, corePaint)
         corePaint.shader = null
 
@@ -143,14 +225,7 @@ internal class OrbPainter(
         detailPaint.style = Paint.Style.STROKE
 
         val glass = r * 0.70f
-        corePaint.shader = RadialGradient(
-            cx - glass * 0.28f,
-            cy - glass * 0.32f,
-            glass * 1.1f,
-            intArrayOf(accentA, accentB),
-            null,
-            Shader.TileMode.CLAMP,
-        )
+        corePaint.shader = portholeGlassShader.placeAt(cx, cy, r)
         canvas.drawCircle(cx, cy, glass, corePaint)
         corePaint.shader = null
 
@@ -158,11 +233,7 @@ internal class OrbPainter(
         detailPaint.color = palette.stroke
         canvas.drawCircle(cx, cy, glass, detailPaint)
 
-        highlightPaint.shader = RadialGradient(
-            cx - glass * 0.3f, cy - glass * 0.4f, glass,
-            withAlpha(Color.WHITE, 70), withAlpha(Color.WHITE, 0),
-            Shader.TileMode.CLAMP,
-        )
+        highlightPaint.shader = portholeHighlightShader.placeAt(cx, cy, r)
         canvas.drawCircle(cx, cy, glass, highlightPaint)
         highlightPaint.shader = null
 
@@ -170,14 +241,7 @@ internal class OrbPainter(
     }
 
     fun candle(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        corePaint.shader = RadialGradient(
-            cx - r * 0.25f,
-            cy - r * 0.3f,
-            r * 1.1f,
-            intArrayOf(accentA, accentB),
-            null,
-            Shader.TileMode.CLAMP,
-        )
+        corePaint.shader = candleCoreShader.placeAt(cx, cy, r)
         canvas.drawCircle(cx, cy, r, corePaint)
         corePaint.shader = null
 
@@ -187,11 +251,7 @@ internal class OrbPainter(
         ringPaint.color = withAlpha(rim, 36)
         canvas.drawCircle(cx, cy, r + dp(13f), ringPaint)
 
-        highlightPaint.shader = RadialGradient(
-            cx - r * 0.2f, cy - r * 0.3f, r,
-            withAlpha(Color.WHITE, 120), withAlpha(Color.WHITE, 0),
-            Shader.TileMode.CLAMP,
-        )
+        highlightPaint.shader = candleHighlightShader.placeAt(cx, cy, r)
         canvas.drawCircle(cx, cy, r, highlightPaint)
         highlightPaint.shader = null
 
@@ -199,14 +259,7 @@ internal class OrbPainter(
     }
 
     fun record(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        corePaint.shader = RadialGradient(
-            cx - r * 0.25f,
-            cy - r * 0.3f,
-            r,
-            intArrayOf(Color.rgb(28, 23, 18), Color.rgb(12, 9, 7)),
-            null,
-            Shader.TileMode.CLAMP,
-        )
+        corePaint.shader = recordCoreShader.placeAt(cx, cy, r)
         canvas.drawCircle(cx, cy, r, corePaint)
         corePaint.shader = null
 
@@ -229,11 +282,7 @@ internal class OrbPainter(
         detailPaint.color = withAlpha(rim, 220)
         canvas.drawCircle(cx, cy, label, detailPaint)
 
-        highlightPaint.shader = RadialGradient(
-            cx - label * 0.3f, cy - label * 0.35f, label,
-            withAlpha(Color.WHITE, 70), withAlpha(Color.WHITE, 0),
-            Shader.TileMode.CLAMP,
-        )
+        highlightPaint.shader = recordHighlightShader.placeAt(cx, cy, r)
         canvas.drawCircle(cx, cy, label, highlightPaint)
         highlightPaint.shader = null
 
@@ -259,7 +308,8 @@ internal class OrbPainter(
 
         micPaint.style = Paint.Style.STROKE
         micPaint.strokeWidth = s * 0.11f
-        val arc = Path()
+        val arc = micArc
+        arc.reset()
         arc.moveTo(cx - s * 0.34f, cy - s * 0.14f)
         arc.cubicTo(
             cx - s * 0.34f, cy + s * 0.40f,
