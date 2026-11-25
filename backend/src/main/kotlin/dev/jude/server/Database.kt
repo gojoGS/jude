@@ -187,7 +187,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
         }
     }
 
-    /** Used only by the one-time import of `server/state.json`; never overwrites newer rows. */
+    /** Used only by the one-time import of `config/state.json`; never overwrites newer rows. */
     suspend fun importConversation(
         id: String,
         sessionId: String?,

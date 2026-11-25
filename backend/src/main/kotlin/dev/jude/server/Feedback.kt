@@ -37,12 +37,12 @@ class FeedbackService(
             return ToolOutcome(false, invalid.message ?: "invalid feedback arguments")
         }
         if (!REPO_PATTERN.matches(repo)) {
-            return ToolOutcome(false, "Feedback repository is not configured. Set feedbackRepo in server/config.json.")
+            return ToolOutcome(false, "Feedback repository is not configured. Set feedbackRepo in config/config.json.")
         }
         val key = token?.takeIf { it.isNotBlank() }
             ?: return ToolOutcome(
                 false,
-                "GitHub feedback is not configured. Set GITHUB_TOKEN or githubToken in server/config.json.",
+                "GitHub feedback is not configured. Set GITHUB_TOKEN or githubToken in config/config.json.",
             )
 
         val deviceContext = collectDeviceContext()
