@@ -69,6 +69,12 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private var nextMessageId = 0L
     private var streamingMessageId: Long? = null
 
+    /**
+     * When regenerating, the assistant turn's position from the end, so the store rewrites that
+     * turn instead of appending a second reply.
+     */
+    private var replaceAssistantOrdinal: Int? = null
+
     /** Local history id, sent to the backend as the conversation id. Initialized from the store. */
     private var activeConversationId: String = ConversationStore.INITIAL_ID
 
@@ -224,6 +230,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
         adapter = ConversationAdapter(judeSkin)
         adapter.onOpenAttachment = { attachment -> openAttachment(attachment) }
+        adapter.onRegenerate = { messageId -> regenerateReply(messageId) }
         binding.messages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.messages.adapter = adapter
         binding.messages.itemAnimator = DefaultItemAnimator().apply {
@@ -275,6 +282,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         binding.attachComposer.setOnClickListener { chooseAttachment() }
         binding.removeAttachment.setOnClickListener { clearAttachment() }
         binding.burger.setOnClickListener { openConversationList() }
+        binding.share.setOnClickListener { shareTranscript() }
         binding.settings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -1076,6 +1084,75 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         respond(text, typedLanguage(), attachment)
     }
 
+    /**
+     * Long-press path for an assistant bubble: resend the user turn that produced it and stream the
+     * replacement into the same bubble. The store rewrites that turn, so no duplicate reply lands
+     * in the transcript and no duplicate user bubble is added.
+     */
+    private fun regenerateReply(assistantId: Long) {
+        if (awaitingReply || listening || dictating) {
+            Toast.makeText(this, "Wait for the current turn to finish", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val target = RegenerateTargets.find(messages, assistantId)
+        if (target == null) {
+            Toast.makeText(this, "No earlier user message to resend", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val storedAttachment = target.attachment
+        val attachment = when {
+            storedAttachment == null -> null
+            storedAttachment.id.isNullOrBlank() -> {
+                Toast.makeText(
+                    this,
+                    "Attachment can't be re-sent; regenerating the text only",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                null
+            }
+            else -> ChatAttachment(
+                name = storedAttachment.name,
+                mime = storedAttachment.mime ?: "application/octet-stream",
+                size = storedAttachment.size,
+                base64 = "",
+                id = storedAttachment.id,
+            )
+        }
+        if (speechActive || speechQueue.isNotEmpty()) cancelSpeech()
+        respondNow(
+            userText = target.userText,
+            language = typedLanguage(),
+            attachment = attachment,
+            reuseMessageId = target.assistantId,
+            replaceOrdinalFromEnd = target.assistantOrdinalFromEnd,
+        )
+    }
+
+    /** Shares the stored transcript as plain text through the system chooser. */
+    private fun shareTranscript() {
+        val conversation = ConversationStore.snapshot(this, activeConversationId)
+        if (conversation == null) {
+            Toast.makeText(this, "This conversation is not available to share", Toast.LENGTH_SHORT)
+                .show()
+            return
+        }
+        val title = ConversationListModel.resolveTitle(
+            conversation.title,
+            ConversationMetaStore.titleOverride(this, conversation.id),
+        )
+        val text = ConversationExport.build(title, conversation.updatedAt, conversation.messages)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        try {
+            startActivity(Intent.createChooser(send, "Share conversation"))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No app can share this conversation", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun hideKeyboard() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(binding.input.windowToken, 0)
@@ -1264,13 +1341,16 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         userText: String,
         language: String,
         attachment: ChatAttachment? = null,
+        reuseMessageId: Long? = null,
+        replaceOrdinalFromEnd: Int? = null,
     ) {
         val generation = ++turnGeneration
         replyConversationId = activeConversationId
         replyLanguage = language
         replyText.setLength(0)
         replyBuffer.setLength(0)
-        streamingMessageId = null
+        streamingMessageId = reuseMessageId
+        replaceAssistantOrdinal = replaceOrdinalFromEnd
         awaitingReply = true
         replyComplete = false
         setState(UiState.SENDING)
@@ -1331,8 +1411,20 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         } else if (streamingMessageId != null) {
             updateMessage(streamingMessageId!!, replyText.toString())
         }
-        // One write per turn: streaming deltas only touch the UI.
-        ConversationStore.upsertAssistant(this, replyConversationId, replyText.toString())
+        // One write per turn: streaming deltas only touch the UI. Regenerate rewrites the turn
+        // that was long-pressed instead of appending a second assistant reply.
+        val replaceOrdinal = replaceAssistantOrdinal
+        if (replaceOrdinal != null) {
+            ConversationStore.replaceAssistant(
+                this,
+                replyConversationId,
+                replaceOrdinal,
+                replyText.toString(),
+            )
+        } else {
+            ConversationStore.upsertAssistant(this, replyConversationId, replyText.toString())
+        }
+        replaceAssistantOrdinal = null
         if (!speechActive && speechQueue.isEmpty() && state != UiState.LISTENING) {
             setState(UiState.IDLE)
         }
@@ -1343,6 +1435,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         cancelDictation()
         stopEverything()
         clearAttachment()
+        replaceAssistantOrdinal = null
         val current = ConversationStore.active(this)
         // Swiping left on an untouched thread keeps it: no stack of empty conversations and no
         // wasted backend session. The transcript is still reset so any stale bubble disappears.
@@ -1379,6 +1472,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         activeConversationId = id
         replyConversationId = id
         replyText.setLength(0)
+        replaceAssistantOrdinal = null
         loadTranscript(conversation)
         setState(UiState.IDLE)
     }
@@ -1784,6 +1878,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         awaitingReply = false
         replyComplete = true
         cancelSpeech()
+        replaceAssistantOrdinal = null
         state = UiState.ERROR
         mainHandler.removeCallbacks(thinkingDots)
         binding.orb.mode = MicOrbView.Mode.IDLE
