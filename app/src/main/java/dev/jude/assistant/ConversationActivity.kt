@@ -388,10 +388,16 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         return true
     }
 
-    /** One-shot extra from the assistant session: it must not survive a rotation. */
+    /** One-shot voice entry from the assistant session, tile, widget or shortcut. */
     private fun consumeVoiceEntry(source: Intent?): Boolean {
-        if (source?.getBooleanExtra(EXTRA_VOICE_ENTRY, false) != true) return false
-        source.removeExtra(EXTRA_VOICE_ENTRY)
+        val requested = VoiceEntry.isVoiceEntry(
+            action = source?.action,
+            voiceEntryExtra = source?.getBooleanExtra(EXTRA_VOICE_ENTRY, false) == true,
+        )
+        if (!requested) return false
+        source?.removeExtra(EXTRA_VOICE_ENTRY)
+        // Clear the action too, so a rotation or a later plain launch cannot re-enter voice mode.
+        source?.setAction(null)
         return true
     }
 
