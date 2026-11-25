@@ -434,6 +434,7 @@ class JudeSkin(val context: Context) {
         R.id.dictate,
         R.id.attachComposer,
         R.id.removeAttachment,
+        R.id.searchClear,
     )
 
     private fun applyIcons(view: View) {
