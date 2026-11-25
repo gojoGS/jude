@@ -196,6 +196,23 @@ class ChatRouteTest {
     }
 
     @Test
+    fun `notes and lists are not injected into the prompt`() = withApp { builder, ctx, gateway, _ ->
+        ctx.database.saveNote("wifi", "the code is on the router")
+        ctx.database.addListItem("shopping list", "milk")
+
+        val response = builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"hi","language":"hu"}""")
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+
+        val sent = gateway.promptTexts.single()
+        assertEquals(replyLanguageDirective("hu") + " hi", sent)
+        assertTrue(!sent.contains("shopping list"), sent)
+        assertTrue(!sent.contains("wifi"), sent)
+    }
+
+    @Test
     fun `missing language leaves the prompt untouched`() = withApp { builder, _, gateway, _ ->
         val response = builder.client.post("/chat") {
             authorize(this)
