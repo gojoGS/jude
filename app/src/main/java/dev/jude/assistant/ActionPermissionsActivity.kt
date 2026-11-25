@@ -21,6 +21,9 @@ class ActionPermissionsActivity : JudeActivity() {
     private lateinit var binding: ActivityActionPermissionsBinding
     private lateinit var views: SettingsViews
 
+    /** After one runtime request a permanent denial needs the system settings path instead. */
+    private var locationAsked = false
+
     private data class AppLabel(val label: String, val packageName: String)
 
     private val permissionsLauncher = registerForActivityResult(
@@ -129,6 +132,10 @@ class ActionPermissionsActivity : JudeActivity() {
             contactsPhoneSummary(),
         ) { requestContactsAndPhone() }
         views.buttonRow(
+            "Location",
+            locationSummary(),
+        ) { openLocationAccess() }
+        views.buttonRow(
             "SMS access",
             accessSummary(
                 granted = CapabilityState.smsGranted(this),
@@ -146,6 +153,7 @@ class ActionPermissionsActivity : JudeActivity() {
             "open_app" to "Launch installed apps (Jude must be visible).",
             "open_url" to "Open http or https links (Jude must be visible).",
             "device_status" to "Battery, network, volume, DND, screen state.",
+            "location" to "Coordinates and street address. Needs location permission.",
             "list_reminders" to "Read the timers and alarms Jude scheduled.",
             "cancel_reminder" to "Cancel a scheduled timer or alarm.",
             "list_notifications" to "Read active notifications. Needs notification access.",
@@ -277,6 +285,42 @@ class ActionPermissionsActivity : JudeActivity() {
             return
         }
         permissionsLauncher.launch(missing.toTypedArray())
+    }
+
+    private fun locationSummary(): String {
+        val granted = CapabilityState.locationGranted(this)
+        val precise = CapabilityState.fineLocationGranted(this)
+        return accessSummary(
+            granted = granted,
+            grantedText = if (precise) {
+                "Jude can report your coordinates and street address when you ask."
+            } else {
+                "Jude has approximate location only. Tap to allow precise location, or open app settings."
+            },
+            missingText = "Tap to allow location. If no prompt appears, grant it in app settings.",
+        )
+    }
+
+    private fun openLocationAccess() {
+        val precise = CapabilityState.fineLocationGranted(this)
+        if (precise && CapabilityState.coarseLocationGranted(this)) {
+            openSystemSettings(CapabilityState.locationAccessIntent(this))
+            return
+        }
+        val canAsk = shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) ||
+            shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (!locationAsked || canAsk) {
+            locationAsked = true
+            permissionsLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                ),
+            )
+        } else {
+            // Android no longer shows a dialog after a permanent denial; settings still can grant it.
+            openSystemSettings(CapabilityState.locationAccessIntent(this))
+        }
     }
 
     private fun requestSmsAccess() {
