@@ -70,6 +70,11 @@ class SettingsActivity : JudeActivity() {
             } + voiceSummary,
         ) { open(VoiceSettingsActivity::class.java) }
 
+        views.section("PROACTIVE")
+        views.buttonRow("Briefings", briefingsSummary()) {
+            open(BriefingsActivity::class.java)
+        }
+
         views.section("INTEGRATIONS")
         views.buttonRow(
             "Integrations",
@@ -133,6 +138,19 @@ class SettingsActivity : JudeActivity() {
                 "Digital assistant",
                 "This device does not let apps request the assistant role.",
             )
+        }
+    }
+
+    private fun briefingsSummary(): String {
+        val store = BriefingStore(this)
+        val briefings = store.all()
+        val enabled = briefings.count { it.enabled }
+        return when {
+            briefings.isEmpty() -> "Off · add a briefing to get a notification at a set time"
+            !store.enabled() -> "Paused · $enabled scheduled"
+            enabled == 0 -> "On · every briefing is switched off"
+            enabled == 1 -> "On · 1 briefing scheduled"
+            else -> "On · $enabled briefings scheduled"
         }
     }
 
