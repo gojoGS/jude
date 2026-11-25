@@ -13,7 +13,11 @@ import kotlin.test.assertTrue
  * calling a tool the phone rejects.
  */
 class CatalogTest {
-    private val catalogs = listOf("phone" to PhoneTools.all, "feedback" to FeedbackTools.all)
+    private val catalogs = listOf(
+        "phone" to PhoneTools.all,
+        "feedback" to FeedbackTools.all,
+        "memory" to MemoryTools.all,
+    )
 
     @Test
     fun `names are unique within each catalog`() {
@@ -61,5 +65,23 @@ class CatalogTest {
     fun `catalog sizes match the phone action surface`() {
         assertEquals(28, PhoneTools.all.size)
         assertEquals(listOf("file_issue"), FeedbackTools.all.map { it.name })
+        assertEquals(
+            listOf("memory_remember", "memory_forget", "memory_list"),
+            MemoryTools.all.map { it.name },
+        )
+    }
+
+    @Test
+    fun `memory tools warn against storing secrets`() {
+        for (tool in MemoryTools.all) {
+            assertTrue(
+                tool.description.contains("secrets", ignoreCase = true),
+                "memory/${tool.name} must warn against secrets",
+            )
+            assertTrue(
+                tool.description.contains("password", ignoreCase = true),
+                "memory/${tool.name} must name passwords explicitly",
+            )
+        }
     }
 }
