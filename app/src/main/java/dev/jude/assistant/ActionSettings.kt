@@ -22,6 +22,8 @@ object ActionSettings {
         "set_volume" to "Volume",
         "open_app" to "Open apps",
         "open_url" to "Open links",
+        "take_photo" to "Take photos",
+        "screenshot" to "Take screenshots",
         "device_status" to "Read device status",
         "list_reminders" to "List reminders",
         "cancel_reminder" to "Cancel reminders",

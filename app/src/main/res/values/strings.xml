@@ -8,4 +8,5 @@
     <string name="shortcut_talk_long">Start a voice turn with Jude</string>
     <string name="widget_description">Tap the mic to talk to Jude.</string>
     <string name="widget_mic_description">Talk to Jude</string>
+    <string name="share_target_label">Share to Jude</string>
 </resources>

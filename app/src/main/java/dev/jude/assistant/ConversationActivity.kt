@@ -3,6 +3,7 @@ package dev.jude.assistant
 import android.Manifest
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -19,6 +20,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
+import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -298,6 +300,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
         binding.orb.contentDescription = "Talk"
 
+        // A capture or a share that launched this screen stages a draft; never send it.
+        consumeStagedContent(intent)
+
         if (!backend.isConfigured) {
             showError("Backend not configured. Set backend.url and backend.token, then rebuild.")
         }
@@ -349,6 +354,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         setIntent(intent)
         if (consumeDevTests(intent)) binding.root.post { showDeveloperTests() }
         if (consumeVoiceEntry(intent)) beginVoiceEntry()
+        consumeStagedContent(intent)
     }
 
     /**
@@ -445,7 +451,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     // ------------------------------------------------------------ bottom mode
 
     /** Orb mode shows the orb and hint; text mode shows the composer and the keyboard. */
-    private fun applyMode(text: Boolean, animate: Boolean) {
+    private fun applyMode(text: Boolean, animate: Boolean, focusInput: Boolean = true) {
         textMode = text
         binding.orbRow.animate().cancel()
         binding.composer.animate().cancel()
@@ -454,11 +460,13 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             binding.composer.visibility = View.VISIBLE
             binding.composer.alpha = if (animate) 0f else 1f
             if (animate) binding.composer.animate().alpha(1f).setDuration(MODE_FADE_MS).start()
-            binding.input.post {
-                if (!textMode) return@post
-                binding.input.requestFocus()
-                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
-                    .showSoftInput(binding.input, InputMethodManager.SHOW_IMPLICIT)
+            if (focusInput) {
+                binding.input.post {
+                    if (!textMode) return@post
+                    binding.input.requestFocus()
+                    (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+                        .showSoftInput(binding.input, InputMethodManager.SHOW_IMPLICIT)
+                }
             }
         } else {
             hideKeyboard()
@@ -800,6 +808,62 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     // ---------------------------------------------------------- attachments
 
+    /**
+     * Consumes a one-shot staged draft from the camera, a screenshot, or a share. The text joins
+     * the composer; only the first image becomes the pending attachment because one chat turn
+     * carries one attachment. The user still has to tap Send.
+     */
+    private fun consumeStagedContent(source: Intent?) {
+        if (source == null) return
+        val staged = CaptureStaging.consume(source)
+        if (staged.isEmpty) return
+
+        cancelDictation()
+        applyMode(text = true, animate = false, focusInput = false)
+        if (staged.text.isNotEmpty()) {
+            val merged = CaptureStaging.combineText(binding.input.text.toString(), staged.text)
+            binding.input.setText(merged)
+            binding.input.setSelection(merged.length)
+        }
+        updateSendState()
+        hideKeyboard()
+
+        val first = staged.imagePaths.firstOrNull()
+        if (first != null) {
+            loadStagedAttachment(File(first), extraImages = staged.imagePaths.size - 1)
+        }
+        EventLog.add(
+            "Staged ${if (first == null) "text" else "image"} in the composer",
+        )
+    }
+
+    /** Reads a file Jude created itself through the same path as a picked document. */
+    private fun loadStagedAttachment(file: File, extraImages: Int) {
+        Thread {
+            val result = runCatching {
+                if (!file.isFile) throw IllegalArgumentException("The captured file is no longer available")
+                readAttachment(Uri.fromFile(file))
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.onSuccess { attachment ->
+                    pendingAttachment = attachment
+                    updateAttachmentUi()
+                    updateSendState()
+                    if (extraImages > 0) {
+                        Toast.makeText(
+                            this,
+                            "Jude sends one attachment per message; the first image is attached.",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }.onFailure { e ->
+                    showError(e.message ?: "Could not read the captured file")
+                }
+            }
+        }.start()
+    }
+
     private fun chooseAttachment() {
         try {
             pickAttachment.launch(arrayOf("image/*", "application/pdf", "text/*", "application/json"))
@@ -810,7 +874,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     /**
      * Reads the chosen document on a worker thread. The bytes are Base64 encoded once and kept in
-     * memory only, so the phone never persists a copy and the backend can build a `data:` URL.
+     * memory only. Captures add a transient cache copy, but this path never re-reads it.
      */
     private fun loadAttachment(uri: Uri) {
         Thread {
@@ -829,17 +893,23 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     }
 
     private fun readAttachment(uri: Uri): ChatAttachment {
-        var name = "attachment"
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (index >= 0) {
-                        cursor.getString(index)?.takeIf { it.isNotBlank() }?.let { name = it }
+        var name = uri.lastPathSegment?.substringAfterLast('/').orEmpty().ifBlank { "attachment" }
+        runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (index >= 0) {
+                            cursor.getString(index)?.takeIf { it.isNotBlank() }?.let { name = it }
+                        }
                     }
                 }
-            }
-        val mime = contentResolver.getType(uri) ?: "application/octet-stream"
+        }
+        // A file:// URI (camera output, screenshot, shared copy) has no content resolver MIME
+        // type, so the extension is the only hint the backend needs to build a data: URL.
+        val mime = runCatching { contentResolver.getType(uri) }.getOrNull()
+            ?: mimeFromName(name)
+            ?: "application/octet-stream"
         val input = contentResolver.openInputStream(uri)
             ?: throw IllegalArgumentException("Could not open attachment")
         val bytes = input.use { stream ->
@@ -850,8 +920,8 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 val read = stream.read(buffer)
                 if (read < 0) break
                 total += read
-                if (total > MAX_ATTACHMENT_BYTES) {
-                    throw IllegalArgumentException("Attachment is too large (max 8 MB)")
+                if (AttachmentLimits.tooLarge(total.toLong())) {
+                    throw IllegalArgumentException(AttachmentLimits.tooLargeMessage())
                 }
                 out.write(buffer, 0, read)
             }
@@ -864,6 +934,12 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             size = bytes.size.toLong(),
             base64 = Base64.encodeToString(bytes, Base64.NO_WRAP),
         )
+    }
+
+    private fun mimeFromName(name: String): String? {
+        val suffix = name.substringAfterLast('.', "").lowercase(Locale.US)
+        if (suffix.isEmpty()) return null
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(suffix)
     }
 
     /**
@@ -2135,7 +2211,19 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         private const val VERTICAL_SWIPE_MS = 800L
         private const val HORIZONTAL_SWIPE_MS = 700L
         private const val HORIZONTAL_SWIPE_FRACTION = 0.22f
-        private const val MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
+
+        /**
+         * Intent used by the camera, screenshot, and share entry points. It carries a draft only:
+         * no message is sent and the existing send button stays in charge.
+         */
+        fun stagedIntent(context: Context, text: String?, imagePaths: List<String>): Intent =
+            Intent(context, ConversationActivity::class.java)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
+                .also { CaptureStaging.applyTo(it, CaptureStaging.read(text, imagePaths)) }
     }
 }
 

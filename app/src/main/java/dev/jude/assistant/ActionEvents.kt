@@ -50,6 +50,8 @@ object ActionCopy {
         "set_volume" to "Volume",
         "open_app" to "Open app",
         "open_url" to "Open link",
+        "take_photo" to "Photo",
+        "screenshot" to "Screenshot",
         "device_status" to "Device status",
         "list_reminders" to "Reminders",
         "cancel_reminder" to "Cancel reminder",
@@ -108,6 +110,8 @@ object ActionCopy {
                 if (it.isEmpty()) "App opened" else "Opened $it"
             }
             "open_url" -> "Link opened"
+            "take_photo" -> "Camera opening"
+            "screenshot" -> "Screen capture requested"
             "cancel_reminder" -> "Reminder cancelled"
             "dismiss_notification" -> "Notification dismissed"
             "media_control" -> {

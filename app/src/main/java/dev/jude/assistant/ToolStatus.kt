@@ -18,6 +18,8 @@ internal object ToolStatus {
             name == "phone_compose_email" -> "Drafting an email"
             name == "phone_open_maps" -> "Opening maps"
             name.startsWith("phone_open_") -> "Opening on your phone"
+            name == "phone_take_photo" -> "Opening the camera"
+            name == "phone_screenshot" -> "Requesting screen capture"
             name == "phone_media_status" -> "Checking media"
             name.startsWith("phone_media_") -> "Controlling media"
             name == "phone_set_timer" -> "Setting a timer"

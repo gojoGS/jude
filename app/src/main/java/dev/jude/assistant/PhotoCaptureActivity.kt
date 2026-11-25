@@ -1,0 +1,80 @@
+package dev.jude.assistant
+
+import android.content.ActivityNotFoundException
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
+import java.io.File
+
+/**
+ * Invisible launcher for the system camera. The agent's `phone_take_photo` tool starts this
+ * activity and returns at once; the person takes the photo, and the result is staged in
+ * [ConversationActivity] as an unsent attachment. Nothing here blocks on the human.
+ */
+class PhotoCaptureActivity : AppCompatActivity() {
+
+    private var photoPath: String? = null
+
+    private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val file = photoPath?.let { File(it) }
+        if (!saved || file == null || !file.isFile) {
+            file?.delete()
+            Toast.makeText(this, "Photo cancelled. Nothing was attached.", Toast.LENGTH_SHORT).show()
+            finish()
+            return@registerForActivityResult
+        }
+        if (!AttachmentLimits.withinCap(file.length())) {
+            file.delete()
+            Toast.makeText(this, AttachmentLimits.tooLargeMessage(), Toast.LENGTH_LONG).show()
+            finish()
+            return@registerForActivityResult
+        }
+        startActivity(ConversationActivity.stagedIntent(this, text = null, imagePaths = listOf(file.path)))
+        finish()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // A rotation would otherwise relaunch the camera and lose the pending result.
+        photoPath = savedInstanceState?.getString(KEY_PATH)
+        if (savedInstanceState != null) {
+            if (photoPath == null) finish()
+            return
+        }
+
+        val file = CaptureFiles.newCameraFile(this)
+        val uri = try {
+            FileProvider.getUriForFile(this, "$packageName.files", file)
+        } catch (e: IllegalArgumentException) {
+            file.delete()
+            Toast.makeText(this, "Camera output is not configured: ${e.message}", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+        photoPath = file.path
+        try {
+            camera.launch(uri)
+        } catch (e: ActivityNotFoundException) {
+            file.delete()
+            photoPath = null
+            Toast.makeText(this, "No camera app is available.", Toast.LENGTH_LONG).show()
+            finish()
+        } catch (e: Exception) {
+            file.delete()
+            photoPath = null
+            Toast.makeText(this, "Could not open the camera: ${e.message}", Toast.LENGTH_LONG).show()
+            finish()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_PATH, photoPath)
+    }
+
+    companion object {
+        private const val KEY_PATH = "photo_path"
+    }
+}
