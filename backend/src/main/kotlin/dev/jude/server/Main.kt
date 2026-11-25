@@ -2,8 +2,11 @@ package dev.jude.server
 
 import dev.jude.contracts.ToolOutcome
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStatelessStreamableHttp
+import io.ktor.server.engine.EngineConnectorBuilder
+import io.ktor.server.engine.EngineSSLConnectorBuilder
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import io.ktor.server.netty.NettyApplicationEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +29,12 @@ fun main(args: Array<String>) {
 
     Files.createDirectories(config.attachmentsDir)
     val database = Database.open(config.databaseFile)
+    val devices = Devices(database)
+    val pairing = PairingCodes(config.pairingFile)
+    val tls = if (config.tls) Tls.prepare(config, log) else null
+    if (config.tls && tls == null) {
+        log.warn("config.tls is true but no certificate is available; serving plain HTTP")
+    }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val readiness = Readiness()
     val device = DeviceChannel()
@@ -38,6 +47,8 @@ fun main(args: Array<String>) {
     val app = AppContext(
         config = config,
         database = database,
+        devices = devices,
+        pairing = pairing,
         readiness = readiness,
         device = device,
         bridge = bridge,
@@ -47,14 +58,44 @@ fun main(args: Array<String>) {
         soniox = soniox,
         limits = Limits(),
         scope = scope,
+        tlsFingerprint = tls?.fingerprint,
     )
 
     kotlinx.coroutines.runBlocking {
         LegacyStateImport(config, database, attachments).run()
         attachments.prune()
+        if (!devices.hasPairedDevice()) {
+            pairing.issue()
+            log.info("no paired device yet; use the code above with Settings -> Connection")
+        } else {
+            // A code from the previous process is no longer valid; do not leave it on disk.
+            pairing.discard()
+        }
     }
 
-    val server = embeddedServer(Netty, port = config.port, host = config.bind) { module(app) }
+    val serverConnectors: NettyApplicationEngine.Configuration.() -> Unit = {
+        connectors = if (tls != null) {
+            mutableListOf(
+                EngineSSLConnectorBuilder(
+                    tls.keyStore,
+                    "jude",
+                    { tls.password.toCharArray() },
+                    { tls.password.toCharArray() },
+                ).apply {
+                    host = config.bind
+                    port = config.port
+                },
+            )
+        } else {
+            mutableListOf(
+                EngineConnectorBuilder().apply {
+                    host = config.bind
+                    port = config.port
+                },
+            )
+        }
+    }
+    val server = embeddedServer(Netty, configure = serverConnectors) { module(app) }
 
     // Phone tools are served on loopback only: OpenCode runs next to this process, the phone never
     // reaches these ports. Memory tools share the same server/port, so only the router changes.
@@ -103,12 +144,14 @@ fun main(args: Array<String>) {
     )
 
     log.info(
-        "jude backend {} on http://{}:{} (config={}, workspace={})",
+        "jude backend {} on {}://{}:{} (config={}, workspace={})",
         AppContext.Version,
+        if (tls != null) "https" else "http",
         config.bind,
         config.port,
         config.configFile,
         config.workspace,
     )
+    if (tls != null) log.info("TLS certificate SHA-256 fingerprint: {}", tls.fingerprint)
     server.start(wait = true)
 }

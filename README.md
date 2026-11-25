@@ -28,14 +28,18 @@ audio, UI, and device actions.
      "mcpPort": 8788,
      "feedbackMcpPort": 8789,
      "feedbackRepo": "gojoGS/jude",
-     "githubToken": ""
+     "githubToken": "",
+     "serverName": "Jude",
+     "tls": false
    }
    ```
 
-   `token` is required and is the phone's shared secret. `workspace` defaults to
-   `config/workspace`, which contains the `jude` agent and both loopback MCP endpoints. If you
-   change `mcpPort` or `feedbackMcpPort`, update `config/workspace/opencode.json` too.
-   `attachmentsDir` and `databaseFile` default under `config/`.
+   `token` is required and is the **bootstrap/admin** token: it can create, list, rotate, and revoke
+   device tokens, but phones normally use their own per-device token. `serverName` is shown in the
+   app's Connection screen. `tls` opts into HTTPS with a self-signed certificate generated on first
+   run; see below. `workspace` defaults to `config/workspace`, which contains the `jude` agent and
+   both loopback MCP endpoints. If you change `mcpPort` or `feedbackMcpPort`, update
+   `config/workspace/opencode.json` too. `attachmentsDir` and `databaseFile` default under `config/`.
 
 2. Configure the agent model in `config/workspace/opencode.json` if you do not use
    `opencode-go/deepseek-v4.1-flash`.
@@ -65,19 +69,56 @@ audio, UI, and device actions.
 
 Allow inbound TCP 8787 in the host firewall.
 
+## Pairing a phone
+
+No shared secret is typed into the app. On startup, if no device is paired, the backend prints an
+8-character code and writes it to `config/pairing.txt` (owner-only where the OS allows). The code
+expires after 10 minutes and works once. In the app open **Settings → Connection**, enter the laptop
+host and port plus the code; the backend returns a per-device token that the phone stores encrypted
+with an Android Keystore AES-GCM key.
+
+Admin commands (all with the bootstrap `token` from `config/config.json`):
+
+| Route | Auth | Purpose |
+| --- | --- | --- |
+| `POST /pair/code` | bootstrap | Print and persist a fresh pairing code |
+| `POST /pair` | none, code-gated | `{ code, deviceName }` → `{ deviceId, token, serverName, tlsFingerprint? }` |
+| `POST /devices` | bootstrap | `{ name }` → `{ deviceId, token }` |
+| `GET /devices` | bootstrap | Device ids, names, created/seen times, revocation (never tokens) |
+| `POST /devices/{id}/rotate` | bootstrap or that device | New token; the old one stops immediately |
+| `DELETE /devices/{id}` | bootstrap | Revoke; the device's token now gets 401 |
+
+The bootstrap token keeps working for every authenticated route, so an existing install that only
+sets `backend.url` and `backend.token` keeps working after the app migrates them into the pairing
+store on first run.
+
+## TLS (optional)
+
+Set `"tls": true` in `config/config.json`. On first run the backend uses the JDK's `keytool` to
+generate a PKCS12 self-signed certificate under `config/tls/`, prints its SHA-256 fingerprint, and
+serves HTTPS on the configured port. If generation fails the server logs the reason and serves plain
+HTTP instead; startup is never blocked by TLS.
+
+Pair over `https://host:port` (or just `host:port` — the app tries HTTP, then HTTPS). The app pins
+the fingerprint returned by `POST /pair` and rejects a changed certificate. **Settings → Connection
+→ Test connection** reports the mismatch and offers an explicit **Trust new certificate** action.
+`GET /tls/fingerprint` is unauthenticated and returns only the public digest, for that action.
+
 ## App setup
 
 1. Create `local.properties` in the repo root:
 
    ```properties
    sdk.dir=C\:\\Users\\<user>\\AppData\\Local\\Android\\Sdk
-   backend.url=http://<backend-host>:8787
-   backend.token=<same token as config/config.json>
    soniox.apiKey=...
    spotify.clientId=...
    ```
 
    `spotify.clientId` is optional. `soniox.apiKey` is read by the backend, not the app.
+
+   `backend.url` and `backend.token` are optional compile-time defaults for debug builds. They are
+   migrated into the encrypted pairing store on first run, so current debug installs do not need to
+   re-pair. Release builds ship neither and use **Settings → Connection**.
 
 2. Optional: Spotify. Create an app at <https://developer.spotify.com/dashboard>, add the exact
    redirect URI `jude://spotify-callback`, put its client ID in `local.properties`, rebuild, then

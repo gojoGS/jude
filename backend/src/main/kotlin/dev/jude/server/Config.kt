@@ -28,6 +28,9 @@ private data class ConfigFile(
     val localProperties: String? = null,
     val requestTimeoutMs: Long? = null,
     val turnIdleTimeoutMs: Long? = null,
+    val serverName: String? = null,
+    val tls: Boolean? = null,
+    val pairingFile: String? = null,
 )
 
 /** Validated, path-resolved configuration. Nothing downstream re-reads or re-checks these values. */
@@ -49,6 +52,9 @@ data class ServerConfig(
     val localProperties: Path?,
     val requestTimeoutMs: Long,
     val turnIdleTimeoutMs: Long,
+    val serverName: String = "Jude",
+    val tls: Boolean = false,
+    val pairingFile: Path = Paths.get("config/pairing.txt"),
 ) {
     companion object {
         private val defaultCandidates = listOf(
@@ -106,6 +112,9 @@ data class ServerConfig(
                         .takeIf { Files.isRegularFile(it) },
                 requestTimeoutMs = raw.requestTimeoutMs ?: 45_000,
                 turnIdleTimeoutMs = raw.turnIdleTimeoutMs ?: 180_000,
+                serverName = raw.serverName?.trim()?.takeIf { it.isNotEmpty() } ?: "Jude",
+                tls = raw.tls == true,
+                pairingFile = resolve(raw.pairingFile, base.resolve("pairing.txt")),
             )
         }
     }

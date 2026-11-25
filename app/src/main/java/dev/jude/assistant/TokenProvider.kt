@@ -3,13 +3,11 @@ package dev.jude.assistant
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 /**
  * A key request that reached the backend but was rejected (HTTP error or a malformed body).
@@ -26,34 +24,42 @@ class KeyRequestException(message: String) : IOException(message)
  * `local.properties` is used.
  */
 class TokenProvider(
-    private val backendUrl: String,
-    private val backendToken: String,
+    private val connection: BackendConnection?,
 ) {
+
+    private val backendUrl = connection?.baseUrl.orEmpty()
+    private val backendToken = connection?.token.orEmpty()
 
     /**
      * Key fetches are on the speech path, so they fail fast: the backend is on the LAN/Tailscale
      * and a mint takes a few hundred milliseconds. A slow Soniox mint still gets the read timeout.
      */
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(2500, TimeUnit.MILLISECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .callTimeout(10, TimeUnit.SECONDS)
-        .build()
+    private val client = BackendHttp.client(
+        connection,
+        connectTimeoutMs = 2_500,
+        readTimeoutMs = 8_000,
+        callTimeoutMs = 10_000,
+    )
 
-    val usesBackend: Boolean get() = backendUrl.isNotBlank() && backendToken.isNotBlank()
+    val usesBackend: Boolean get() = connection != null
 
     fun fetch(usage: String, callback: (Result<String>) -> Unit) {
         if (!usesBackend) {
-            callback(Result.failure(KeyRequestException("backend not configured in this build")))
+            callback(
+                Result.failure(
+                    KeyRequestException("Not paired. Open Settings → Connection and pair with your laptop."),
+                ),
+            )
             return
         }
+        val url = BackendHttp.endpoint(connection!!, "/soniox/key")
         val body = JSONObject()
             .put("usageType", usage)
             .put("clientRef", "android")
             .toString()
             .toRequestBody(JSON)
         val request = Request.Builder()
-            .url("${backendUrl.trimEnd('/')}/soniox/key")
+            .url(url)
             .header("Authorization", "Bearer $backendToken")
             .post(body)
             .build()
