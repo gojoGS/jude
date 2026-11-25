@@ -19,6 +19,8 @@ data class StoredMessage(
     /** Attachment metadata at send time; the bytes are not persisted on the phone. */
     val attachment: AttachmentMeta? = null,
     val chip: StoredChip? = null,
+    /** Usage OpenCode reported for this reply, when it was known. */
+    val usage: TurnUsage? = null,
 )
 
 /** A conversation's metadata and its text transcript. */
@@ -27,6 +29,11 @@ data class Conversation(
     val title: String,
     val updatedAt: Long,
     val messages: List<StoredMessage>,
+    /** Accumulated usage reported by the backend; zero when no priced turn has run. */
+    val costUsd: Double = 0.0,
+    val inputTokens: Long = 0,
+    val outputTokens: Long = 0,
+    val cachedInputTokens: Long = 0,
 )
 
 /**
@@ -177,7 +184,12 @@ object ConversationStore {
      * reply, so repeated calls replace the pending assistant message instead of appending.
      * Action chips are already stored as they happen, so they are kept after the reply text.
      */
-    fun upsertAssistant(context: Context, conversationId: String, text: String) {
+    fun upsertAssistant(
+        context: Context,
+        conversationId: String,
+        text: String,
+        usage: TurnUsage? = null,
+    ) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
         synchronized(lock) {
@@ -188,10 +200,11 @@ object ConversationStore {
             val trailingChips = conversation.messages.takeLastWhile { it.chip != null }
             val before = conversation.messages.dropLast(trailingChips.size)
             val last = before.lastOrNull()
+            val reply = StoredMessage(false, trimmed, usage = usage)
             val messages = if (last != null && !last.fromUser && last.chip == null) {
-                before.dropLast(1) + StoredMessage(false, trimmed) + trailingChips
+                before.dropLast(1) + reply + trailingChips
             } else {
-                before + StoredMessage(false, trimmed) + trailingChips
+                before + reply + trailingChips
             }
             val updated = conversation.copy(
                 updatedAt = System.currentTimeMillis(),
@@ -215,6 +228,7 @@ object ConversationStore {
         conversationId: String,
         ordinalFromEnd: Int,
         text: String,
+        usage: TurnUsage? = null,
     ) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || ordinalFromEnd <= 0) return
@@ -236,7 +250,7 @@ object ConversationStore {
                 }
             }
             if (target < 0) return
-            messages[target] = messages[target].copy(text = trimmed)
+            messages[target] = messages[target].copy(text = trimmed, usage = usage)
             val updated = conversation.copy(
                 updatedAt = System.currentTimeMillis(),
                 messages = messages,
@@ -307,6 +321,31 @@ object ConversationStore {
                 state.conversations.toMutableList().also { it[index] = updated },
                 state.activeId,
                 conversationId,
+            )
+        }
+    }
+
+    /**
+     * Adds one turn's reported usage to the conversation total. No timestamp change and no push:
+     * the backend keeps the authoritative total and the snapshot does not carry this field.
+     */
+    fun addUsage(context: Context, conversationId: String, usage: TurnUsage) {
+        if (usage.isEmpty()) return
+        synchronized(lock) {
+            val state = read(context)
+            val index = state.conversations.indexOfFirst { it.id == conversationId }
+            if (index < 0) return
+            val conversation = state.conversations[index]
+            val updated = conversation.copy(
+                costUsd = conversation.costUsd + usage.costUsd,
+                inputTokens = conversation.inputTokens + usage.inputTokens,
+                outputTokens = conversation.outputTokens + usage.outputTokens,
+                cachedInputTokens = conversation.cachedInputTokens + usage.cachedInputTokens,
+            )
+            write(
+                context,
+                state.conversations.toMutableList().also { it[index] = updated },
+                state.activeId,
             )
         }
     }
@@ -402,6 +441,9 @@ object ConversationStore {
                                     .apply { putDetail(chip.detail) },
                             )
                         }
+                        message.usage?.takeUnless { it.isEmpty() }?.let { usage ->
+                            put("usage", usage.toJson())
+                        }
                     },
             )
         }
@@ -410,7 +452,21 @@ object ConversationStore {
             .put("title", conversation.title)
             .put("updatedAt", conversation.updatedAt)
             .put("messages", messages)
+            .apply {
+                if (conversation.costUsd > 0.0) put("costUsd", conversation.costUsd)
+                if (conversation.inputTokens > 0) put("inputTokens", conversation.inputTokens)
+                if (conversation.outputTokens > 0) put("outputTokens", conversation.outputTokens)
+                if (conversation.cachedInputTokens > 0) {
+                    put("cachedInputTokens", conversation.cachedInputTokens)
+                }
+            }
     }
+
+    private fun TurnUsage.toJson(): JSONObject = JSONObject()
+        .put("costUsd", costUsd)
+        .put("inputTokens", inputTokens)
+        .put("outputTokens", outputTokens)
+        .put("cachedInputTokens", cachedInputTokens)
 
     private fun JSONObject.putDetail(detail: ActionDetail?) {
         if (detail == null) return
@@ -472,7 +528,24 @@ object ConversationStore {
             var changed = false
             for (conversation in incoming) {
                 val local = byId[conversation.id]
-                if (local != null && conversation.updatedAt <= local.updatedAt) continue
+                if (local != null && conversation.updatedAt <= local.updatedAt) {
+                    // The transcript is not newer, but the backend may know usage this phone
+                    // missed. Both sides only accumulate, so keeping the larger total is safe.
+                    val usage = local.copy(
+                        costUsd = maxOf(local.costUsd, conversation.costUsd),
+                        inputTokens = maxOf(local.inputTokens, conversation.inputTokens),
+                        outputTokens = maxOf(local.outputTokens, conversation.outputTokens),
+                        cachedInputTokens = maxOf(
+                            local.cachedInputTokens,
+                            conversation.cachedInputTokens,
+                        ),
+                    )
+                    if (usage != local) {
+                        byId[conversation.id] = usage
+                        changed = true
+                    }
+                    continue
+                }
                 byId[conversation.id] = conversation.copy(
                     messages = conversation.messages.takeLast(MAX_MESSAGES),
                 )
@@ -521,6 +594,10 @@ object ConversationStore {
             title = item.optString("title").ifBlank { INITIAL_TITLE },
             updatedAt = item.optLong("updatedAt", 0L),
             messages = parseMessages(item.optJSONArray("messages")).takeLast(MAX_MESSAGES),
+            costUsd = item.optDouble("costUsd", 0.0).takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+            inputTokens = item.optLong("inputTokens", 0L).coerceAtLeast(0L),
+            outputTokens = item.optLong("outputTokens", 0L).coerceAtLeast(0L),
+            cachedInputTokens = item.optLong("cachedInputTokens", 0L).coerceAtLeast(0L),
         )
     }
 
@@ -544,13 +621,25 @@ object ConversationStore {
                             )
                         }
                     val chip = parseChip(item.optJSONObject("chip"))
+                    val usage = parseUsage(item.optJSONObject("usage"))
                     if (chip == null && text.isEmpty() && attachment == null) continue
-                    add(StoredMessage(item.optBoolean("fromUser", false), text, attachment, chip))
+                    add(StoredMessage(item.optBoolean("fromUser", false), text, attachment, chip, usage))
                 }
             }
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    private fun parseUsage(item: JSONObject?): TurnUsage? {
+        if (item == null) return null
+        val usage = TurnUsage(
+            costUsd = item.optDouble("costUsd", 0.0).takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+            inputTokens = item.optLong("inputTokens", 0L).coerceAtLeast(0L),
+            outputTokens = item.optLong("outputTokens", 0L).coerceAtLeast(0L),
+            cachedInputTokens = item.optLong("cachedInputTokens", 0L).coerceAtLeast(0L),
+        )
+        return usage.takeUnless { it.isEmpty() }
     }
 
     private fun parseChip(item: JSONObject?): StoredChip? {

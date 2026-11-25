@@ -371,7 +371,13 @@ class ConversationListActivity : JudeActivity() {
             1 -> "1 message"
             else -> "$count messages"
         }
-        return "$turns · ${timestamp(conversation.updatedAt)}"
+        val base = "$turns · ${timestamp(conversation.updatedAt)}"
+        val usage = UsageFormat.conversationTotal(
+            costUsd = conversation.costUsd,
+            inputTokens = conversation.inputTokens + conversation.cachedInputTokens,
+            outputTokens = conversation.outputTokens,
+        )
+        return if (usage == null) base else "$base · $usage"
     }
 
     private fun timestamp(at: Long): String {

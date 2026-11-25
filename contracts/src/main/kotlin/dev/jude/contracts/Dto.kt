@@ -82,6 +82,30 @@ sealed interface TurnEvent {
     @Serializable
     @SerialName("cancelled")
     data class Cancelled(val text: String = "") : TurnEvent
+
+    /**
+     * What the turn used, read from OpenCode's assistant message after execution. A zero cost means
+     * the provider reported no charge; it is not an estimate. Older clients ignore this event.
+     */
+    @Serializable
+    @SerialName("usage")
+    data class Usage(
+        val costUsd: Double = 0.0,
+        val inputTokens: Long = 0,
+        val outputTokens: Long = 0,
+        val cachedInputTokens: Long = 0,
+    ) : TurnEvent
+}
+
+/** One assistant message's reported usage, kept with the transcript when a snapshot round-trips. */
+@Serializable
+data class UsageStats(
+    val costUsd: Double = 0.0,
+    val inputTokens: Long = 0,
+    val outputTokens: Long = 0,
+    val cachedInputTokens: Long = 0,
+) {
+    fun isEmpty(): Boolean = costUsd <= 0.0 && inputTokens <= 0 && outputTokens <= 0 && cachedInputTokens <= 0
 }
 
 // ------------------------------------------------------------------ device channel
@@ -134,6 +158,8 @@ data class ChatMessage(
     val attachmentSize: Long? = null,
     val attachmentId: String? = null,
     val chip: Chip? = null,
+    /** Usage of the assistant reply, when known; null for user turns and old transcripts. */
+    val usage: UsageStats? = null,
 )
 
 @Serializable
@@ -153,10 +179,50 @@ data class Conversation(
     val title: String? = null,
     val updatedAt: Long = 0,
     val messages: List<ChatMessage> = emptyList(),
+    /** Accumulated for this conversation by the backend; zero when the provider reports no cost. */
+    val costUsd: Double = 0.0,
+    val inputTokens: Long = 0,
+    val outputTokens: Long = 0,
+    val cachedInputTokens: Long = 0,
 )
 
 @Serializable
 data class ConversationsResponse(val conversations: List<Conversation>)
+
+// ------------------------------------------------------------------ assistant settings
+
+/** A model as OpenCode identifies it. [variant] is optional and normally left unset. */
+@Serializable
+data class ModelSelection(
+    val providerID: String,
+    val id: String,
+    val variant: String? = null,
+)
+
+/** One pickable chat model, kept small because the phone renders the list. */
+@Serializable
+data class ModelOption(
+    val providerID: String,
+    val id: String,
+    val name: String,
+)
+
+@Serializable
+data class AssistantSettings(
+    /** The saved override; null means the agent's configured model is used. */
+    val model: ModelSelection? = null,
+    /** What the next turn will use, whether saved here or pinned by the agent config. */
+    val effectiveModel: ModelSelection? = null,
+    /** The agent's current step limit; null when OpenCode applies its own default. */
+    val steps: Int? = null,
+    val models: List<ModelOption> = emptyList(),
+)
+
+@Serializable
+data class ModelUpdate(val model: ModelSelection? = null)
+
+@Serializable
+data class StepsUpdate(val steps: Int)
 
 @Serializable
 data class SnapshotAck(val ok: Boolean, val applied: Boolean, val id: String, val updatedAt: Long)

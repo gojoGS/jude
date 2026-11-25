@@ -116,6 +116,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private val replyText = StringBuilder()
     private val replyBuffer = StringBuilder()
 
+    /** Usage of the turn being streamed; attached to the reply and never spoken. */
+    private var pendingTurnUsage: TurnUsage? = null
+
     /** `explicit` marks developer voice tests, which speak regardless of the readback setting. */
     private class SpeechItem(val text: String, val language: String, val explicit: Boolean)
 
@@ -1310,6 +1313,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         replyLanguage = language
         replyText.setLength(0)
         replyBuffer.setLength(0)
+        pendingTurnUsage = null
         streamingMessageId = null
         awaitingReply = true
         replyComplete = false
@@ -1355,6 +1359,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         replyLanguage = language
         replyText.setLength(0)
         replyBuffer.setLength(0)
+        pendingTurnUsage = null
         streamingMessageId = reuseMessageId
         replaceAssistantOrdinal = replaceOrdinalFromEnd
         awaitingReply = true
@@ -1385,6 +1390,13 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 flushSentences(force = false)
             }
 
+            override fun onUsage(usage: TurnUsage) = runOnUiThread {
+                if (generation != turnGeneration) return@runOnUiThread
+                pendingTurnUsage = usage
+                ConversationStore.addUsage(this@ConversationActivity, replyConversationId, usage)
+                streamingMessageId?.let { updateMessage(it, replyText.toString(), usage) }
+            }
+
             override fun onDone(text: String) = runOnUiThread {
                 if (generation != turnGeneration) return@runOnUiThread
                 finishReply(text)
@@ -1412,10 +1424,11 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         flushSentences(force = true)
         awaitingReply = false
         replyComplete = true
+        val usage = pendingTurnUsage
         if (streamingMessageId == null && replyText.isNotBlank()) {
-            addMessage(fromUser = false, text = replyText.toString())
+            addMessage(fromUser = false, text = replyText.toString(), usage = usage)
         } else if (streamingMessageId != null) {
-            updateMessage(streamingMessageId!!, replyText.toString())
+            updateMessage(streamingMessageId!!, replyText.toString(), usage)
         }
         // One write per turn: streaming deltas only touch the UI. Regenerate rewrites the turn
         // that was long-pressed instead of appending a second assistant reply.
@@ -1426,10 +1439,17 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 replyConversationId,
                 replaceOrdinal,
                 replyText.toString(),
+                usage,
             )
         } else {
-            ConversationStore.upsertAssistant(this, replyConversationId, replyText.toString())
+            ConversationStore.upsertAssistant(
+                this,
+                replyConversationId,
+                replyText.toString(),
+                usage,
+            )
         }
+        pendingTurnUsage = null
         replaceAssistantOrdinal = null
         if (!speechActive && speechQueue.isEmpty() && state != UiState.LISTENING) {
             setState(UiState.IDLE)
@@ -1495,6 +1515,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                     text = stored.text,
                     chip = stored.chip?.let { ActionChip(it.text, it.ok, it.detail) },
                     attachment = stored.attachment,
+                    usage = stored.usage,
                 ),
             )
         }
@@ -1651,8 +1672,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         text: String,
         chip: ActionChip? = null,
         attachment: AttachmentMeta? = null,
+        usage: TurnUsage? = null,
     ): Long {
-        val message = Message(nextMessageId++, fromUser, text, chip, attachment)
+        val message = Message(nextMessageId++, fromUser, text, chip, attachment, usage)
         messages.add(message)
         submitMessages()
         return message.id
@@ -1667,10 +1689,10 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         ConversationStore.appendChip(this, target, chip.text, chip.ok, chip.detail)
     }
 
-    private fun updateMessage(id: Long, text: String) {
+    private fun updateMessage(id: Long, text: String, usage: TurnUsage? = null) {
         val index = messages.indexOfFirst { it.id == id }
         if (index < 0) return
-        messages[index] = messages[index].copy(text = text)
+        messages[index] = messages[index].copy(text = text, usage = usage)
         submitMessages()
     }
 

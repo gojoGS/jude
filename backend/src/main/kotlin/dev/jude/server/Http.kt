@@ -8,9 +8,11 @@ import dev.jude.contracts.DeviceResult
 import dev.jude.contracts.ErrorBody
 import dev.jude.contracts.Health
 import dev.jude.contracts.JudeJson
+import dev.jude.contracts.ModelUpdate
 import dev.jude.contracts.OkBody
 import dev.jude.contracts.SnapshotAck
 import dev.jude.contracts.SonioxKeyRequest
+import dev.jude.contracts.StepsUpdate
 import dev.jude.contracts.TurnEvent
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -69,6 +71,7 @@ class AppContext(
     val attachments: Attachments,
     val soniox: SonioxKeys,
     val limits: Limits,
+    val settings: AssistantSettingsService,
     val scope: CoroutineScope,
 ) {
     suspend fun health(): Health = readiness.snapshot(
@@ -248,7 +251,14 @@ fun Application.module(app: AppContext) {
                         write("data: ${JudeJson.encodeToString(TurnEvent.serializer(), event)}\n\n")
                         flush()
                     }
-                    val turn = Turn(conversationId, sessionID, sink)
+                    val turnStartedAt = System.currentTimeMillis()
+                    val turn = Turn(
+                        conversationId = conversationId,
+                        sessionID = sessionID,
+                        usageReader = { app.bridge.usage(sessionID, turnStartedAt) },
+                        usageSink = { usage -> app.database.addUsage(conversationId, usage) },
+                        sink = sink,
+                    )
                     if (!app.turns.register(turn)) {
                         runCatching { sink(TurnEvent.Failed("turn already running")) }
                         return@respondTextWriter
@@ -257,6 +267,15 @@ fun Application.module(app: AppContext) {
                     val promptText = composePrompt(replyLanguageDirective(body.language), memoryBlock, message)
                     try {
                         turn.send(TurnEvent.Start(sessionID))
+                        val model = app.settings.model()
+                        if (model != null && !app.bridge.switchModel(sessionID, model)) {
+                            turn.finish(
+                                TurnEvent.Failed(
+                                    "model ${model.providerID}/${model.id} could not be applied",
+                                ),
+                            )
+                            return@respondTextWriter
+                        }
                         val prompt = app.bridge.prompt(sessionID, promptText, files)
                         if (!prompt.ok) {
                             turn.finish(
@@ -328,6 +347,40 @@ fun Application.module(app: AppContext) {
                 }
                 app.sessions.reset(id)
                 call.respond(HttpStatusCode.OK, OkBody(ok = true))
+            }
+
+            get("/assistant/settings") {
+                try {
+                    call.respond(HttpStatusCode.OK, app.settings.current())
+                } catch (unavailable: OpenCodeUnavailable) {
+                    call.respond(HttpStatusCode.ServiceUnavailable, ErrorBody(unavailable.message ?: "OpenCode unavailable"))
+                }
+            }
+
+            put("/assistant/model") {
+                val body = call.receive<ModelUpdate>()
+                try {
+                    call.respond(HttpStatusCode.OK, app.settings.setModel(body.model))
+                } catch (bad: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(bad.message ?: "invalid model"))
+                } catch (unavailable: OpenCodeUnavailable) {
+                    call.respond(HttpStatusCode.ServiceUnavailable, ErrorBody(unavailable.message ?: "OpenCode unavailable"))
+                } catch (io: java.io.IOException) {
+                    call.respond(HttpStatusCode.InternalServerError, ErrorBody("cannot write settings: ${io.message}"))
+                }
+            }
+
+            put("/assistant/steps") {
+                val body = call.receive<StepsUpdate>()
+                try {
+                    call.respond(HttpStatusCode.OK, app.settings.setSteps(body.steps))
+                } catch (bad: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(bad.message ?: "invalid step limit"))
+                } catch (broken: IllegalStateException) {
+                    call.respond(HttpStatusCode.InternalServerError, ErrorBody(broken.message ?: "cannot write config"))
+                } catch (io: java.io.IOException) {
+                    call.respond(HttpStatusCode.InternalServerError, ErrorBody("cannot write config: ${io.message}"))
+                }
             }
 
             post("/attachments") {

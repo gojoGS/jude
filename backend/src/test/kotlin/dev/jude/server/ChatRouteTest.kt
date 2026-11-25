@@ -1,6 +1,9 @@
 package dev.jude.server
 
 import dev.jude.contracts.JudeJson
+import dev.jude.contracts.ModelOption
+import dev.jude.contracts.ModelSelection
+import dev.jude.contracts.UsageStats
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -32,11 +35,31 @@ class ChatRouteTest {
         var prompts = 0
         var interrupts = 0
         var sessions = 0
+        var switchCalls = 0
+        var usageResult: UsageStats? = null
+        var modelList: List<ModelOption>? = listOf(
+            ModelOption("opencode-go", "deepseek-v4.1-flash", "DeepSeek V4.1 Flash"),
+        )
+        var agentDetails: AgentDetails? = AgentDetails(
+            model = ModelSelection("opencode-go", "deepseek-v4.1-flash"),
+            steps = 6,
+        )
         val promptTexts = mutableListOf<String>()
 
         override suspend fun waitForTools(timeoutMs: Long) = true
 
         override suspend fun createSession(): String = "sess-${++sessions}"
+
+        override suspend fun models(): List<ModelOption>? = modelList
+
+        override suspend fun agent(name: String): AgentDetails? = agentDetails
+
+        override suspend fun switchModel(sessionId: String, model: ModelSelection): Boolean {
+            switchCalls++
+            return true
+        }
+
+        override suspend fun usage(sessionId: String, sinceMs: Long): UsageStats? = usageResult
 
         override suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse {
             prompts++
@@ -94,6 +117,10 @@ class ChatRouteTest {
         val gateway = FakeGateway(turns)
         val attachments = Attachments(dir.resolve("attachments"), database)
         val config = testConfig(dir)
+        Files.writeString(
+            dir.resolve("opencode.json"),
+            """{"agents":{"jude":{"description":"test","steps":6}}}""",
+        )
         val app = AppContext(
             config = config,
             database = database,
@@ -105,6 +132,7 @@ class ChatRouteTest {
             attachments = attachments,
             soniox = SonioxKeys(config),
             limits = Limits(),
+            settings = AssistantSettingsService(config, gateway, dir.resolve("settings.json")),
             scope = this,
         )
         try {
@@ -291,6 +319,110 @@ class ChatRouteTest {
         val health = JudeJson.decodeFromString<JsonObject>(response.bodyAsText())
         assertEquals("true", health["ok"]!!.jsonPrimitive.content)
         assertEquals("true", health["tools"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `usage is emitted before done and accumulated on the conversation`() = withApp {
+        builder, _, gateway, _ ->
+        gateway.usageResult = UsageStats(
+            costUsd = 0.0031,
+            inputTokens = 12_000,
+            outputTokens = 340,
+            cachedInputTokens = 1_000,
+        )
+
+        val first = builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"hi"}""")
+        }.bodyAsText()
+        assertTrue(first.contains("\"type\":\"usage\""), first)
+        assertTrue(first.indexOf("\"type\":\"usage\"") < first.indexOf("\"type\":\"done\""), first)
+        assertTrue(first.contains("\"costUsd\":0.0031"), first)
+        assertTrue(first.contains("\"inputTokens\":12000"), first)
+
+        val conversation = builder.client.getConversations()["conversations"]!!.jsonArray[0].jsonObject
+        assertEquals(0.0031, conversation["costUsd"]!!.jsonPrimitive.content.toDouble(), 1e-9)
+        assertEquals(12_000, conversation["inputTokens"]!!.jsonPrimitive.content.toLong())
+        assertEquals(340, conversation["outputTokens"]!!.jsonPrimitive.content.toLong())
+        assertEquals(1_000, conversation["cachedInputTokens"]!!.jsonPrimitive.content.toLong())
+
+        builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"again"}""")
+        }
+
+        val accumulated = builder.client.getConversations()["conversations"]!!.jsonArray[0].jsonObject
+        assertEquals(0.0062, accumulated["costUsd"]!!.jsonPrimitive.content.toDouble(), 1e-9)
+        assertEquals(24_000, accumulated["inputTokens"]!!.jsonPrimitive.content.toLong())
+    }
+
+    @Test
+    fun `a successful turn without usage keeps the old wire shape`() = withApp { builder, _, _, _ ->
+        val body = builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"hi"}""")
+        }.bodyAsText()
+
+        assertTrue(!body.contains("\"type\":\"usage\""), body)
+        assertTrue(body.contains("\"type\":\"done\""), body)
+    }
+
+    @Test
+    fun `saved model is applied before the prompt`() = withApp { builder, _, gateway, _ ->
+        val saved = builder.client.put("/assistant/model") {
+            authorize(this)
+            setBody("""{"model":{"providerID":"opencode-go","id":"deepseek-v4.1-flash"}}""")
+        }
+        assertEquals(HttpStatusCode.OK, saved.status)
+
+        builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"hi"}""")
+        }
+
+        assertEquals(1, gateway.switchCalls)
+    }
+
+    @Test
+    fun `an unknown model is rejected with a clear error`() = withApp { builder, _, _, _ ->
+        val response = builder.client.put("/assistant/model") {
+            authorize(this)
+            setBody("""{"model":{"providerID":"opencode-go","id":"not-a-model"}}""")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertTrue(response.bodyAsText().contains("unknown model"), response.bodyAsText())
+    }
+
+    @Test
+    fun `settings expose the agent default until a model is saved`() = withApp { builder, _, _, _ ->
+        val before = builder.client.get("/assistant/settings") {
+            header(HttpHeaders.Authorization, "Bearer test-token")
+        }
+        assertEquals(HttpStatusCode.OK, before.status)
+        val beforeJson = JudeJson.decodeFromString<JsonObject>(before.bodyAsText())
+        assertEquals(
+            "opencode-go",
+            beforeJson["effectiveModel"]!!.jsonObject["providerID"]!!.jsonPrimitive.content,
+        )
+        assertEquals(6, beforeJson["steps"]!!.jsonPrimitive.content.toInt())
+        assertEquals(1, beforeJson["models"]!!.jsonArray.size)
+    }
+
+    @Test
+    fun `step limit is validated and written to the workspace config`() = withApp { builder, _, _, _ ->
+        val rejected = builder.client.put("/assistant/steps") {
+            authorize(this)
+            setBody("""{"steps":51}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, rejected.status)
+
+        val accepted = builder.client.put("/assistant/steps") {
+            authorize(this)
+            setBody("""{"steps":9}""")
+        }
+        assertEquals(HttpStatusCode.OK, accepted.status)
+        assertTrue(accepted.bodyAsText().contains("\"steps\":9"), accepted.bodyAsText())
     }
 
     @Test
