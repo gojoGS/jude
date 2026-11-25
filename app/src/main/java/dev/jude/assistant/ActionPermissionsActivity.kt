@@ -115,7 +115,15 @@ class ActionPermissionsActivity : JudeActivity() {
                 grantedText = "Jude can read and change the Do Not Disturb mode.",
                 missingText = "Tap to allow Jude to change Do Not Disturb.",
             ),
-        ) { openSystemSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) }
+        ) { openSystemSettings(CapabilityState.dndAccessIntent(this)) }
+        views.buttonRow(
+            "Full-screen alarms",
+            accessSummary(
+                granted = CapabilityState.fullScreenIntentAccess(this),
+                grantedText = "Fired alarms can open over the lock screen.",
+                missingText = "Tap to allow full-screen alarms. Without it they stay a notification.",
+            ),
+        ) { openSystemSettings(CapabilityState.fullScreenIntentAccessIntent(this)) }
         views.buttonRow(
             "Contacts and phone",
             contactsPhoneSummary(),
@@ -330,8 +338,12 @@ class ActionPermissionsActivity : JudeActivity() {
     }
 
     private fun openSystemSettings(action: String) {
+        openSystemSettings(Intent(action))
+    }
+
+    private fun openSystemSettings(intent: Intent) {
         try {
-            startActivity(Intent(action))
+            startActivity(intent)
         } catch (e: Exception) {
             Toast.makeText(this, "This Android build has no screen for that setting.", Toast.LENGTH_SHORT).show()
         }
