@@ -87,6 +87,23 @@ object PhoneTools {
             inputSchema = Schemas.obj(properties = emptyMap()),
         ),
         ToolDefinition(
+            name = "location",
+            description =
+                "Report where the phone is: latitude and longitude, accuracy, fix age, provider, and a " +
+                    "street address when reverse geocoding works. Use it only when the user asks where they " +
+                    "are or asks for something location-dependent. Needs location permission. If the result " +
+                    "says the location or the street address is unavailable, say so and do not guess.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "high_accuracy" to Schemas.bool(
+                        description =
+                            "Prefer a GPS fix over the network provider. Only for a request that needs " +
+                                "precise location (default false).",
+                    ),
+                ),
+            ),
+        ),
+        ToolDefinition(
             name = "list_reminders",
             description = "List the timers and alarms Jude has scheduled, with ids and trigger times.",
             inputSchema = Schemas.obj(properties = emptyMap()),
