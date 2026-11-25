@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="talk_to_jude"
+        android:shortcutLongLabel="@string/shortcut_talk_long"
+        android:shortcutShortLabel="@string/shortcut_talk_short">
+        <intent
+            android:action="dev.jude.assistant.action.TALK"
+            android:targetClass="dev.jude.assistant.ConversationActivity"
+            android:targetPackage="dev.jude.assistant" />
+    </shortcut>
+</shortcuts>
