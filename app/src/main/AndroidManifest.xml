@@ -142,6 +142,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".BriefingsActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
         <!-- OAuth redirect for Spotify Authorization Code + PKCE. -->
         <activity
             android:name=".SpotifyCallbackActivity"
@@ -196,6 +201,22 @@
         <receiver
             android:name=".ReminderReceiver"
             android:exported="false" />
+
+        <!-- Fires user-scheduled briefings; one alarm per briefing, re-armed after firing. -->
+        <receiver
+            android:name=".BriefingReceiver"
+            android:exported="false" />
+
+        <!-- Runs one briefing: a chat turn plus an optional opt-in readback. Exact alarms may
+             start it from the background; the type states that it is the user's own request. -->
+        <service
+            android:name=".BriefingService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-scheduled briefing: one chat turn to the user's own assistant backend" />
+        </service>
 
         <!-- Home-screen widget: name plus a mic button into the voice entry. -->
         <receiver
