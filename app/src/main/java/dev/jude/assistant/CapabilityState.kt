@@ -31,6 +31,9 @@ object CapabilityState {
     /** SMS inbox access. Restricted permission: normally granted by adb or the SMS role. */
     fun smsGranted(context: Context): Boolean = granted(context, Manifest.permission.READ_SMS)
 
+    /** The phone's own calendar provider. Read only; Jude never asks for WRITE_CALENDAR. */
+    fun calendarGranted(context: Context): Boolean = granted(context, Manifest.permission.READ_CALENDAR)
+
     /** Android 14+ special access: alarms may open over the lock screen instead of only notifying. */
     fun fullScreenIntentAccess(context: Context): Boolean =
         context.applicationContext.getSystemService(NotificationManager::class.java)
@@ -50,6 +53,14 @@ object CapabilityState {
     /** Opens this app's full-screen intent grant, where Android 14+ lists the access switch. */
     fun fullScreenIntentAccessIntent(context: Context): android.content.Intent =
         android.content.Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
+            .setData(android.net.Uri.parse("package:${context.packageName}"))
+
+    /**
+     * This app's entry in system Settings. A runtime permission the user denied for good can only
+     * be re-allowed there, so the calendar row links to it when the dialog no longer appears.
+     */
+    fun appSettingsIntent(context: Context): android.content.Intent =
+        android.content.Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             .setData(android.net.Uri.parse("package:${context.packageName}"))
 
     fun dndManager(context: Context): NotificationManager? =

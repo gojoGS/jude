@@ -93,7 +93,7 @@ Allow inbound TCP 8787 in the host firewall.
    ```
 
 4. Enable notification and DND access in **Settings → Action permissions** if you use those
-   actions. Contact and phone permissions are requested there as well. SMS inbox access needs the
-   restricted `READ_SMS` grant: the same screen can apply it through Shizuku (wireless debugging) or
-   copy the `adb shell pm grant …` command. Without it Jude only reads texts captured from
-   notifications.
+   actions. Contact, phone, and calendar permissions are requested there as well. SMS inbox access
+   needs the restricted `READ_SMS` grant: the same screen can apply it through Shizuku (wireless
+   debugging) or copy the `adb shell pm grant …` command. Without it Jude only reads texts captured
+   from notifications.
