@@ -4,6 +4,7 @@ import dev.jude.contracts.AttachmentInfo
 import dev.jude.contracts.ChatMessage
 import dev.jude.contracts.Conversation
 import dev.jude.contracts.JudeJson
+import dev.jude.contracts.MemoryTools
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -187,6 +188,107 @@ class Database private constructor(private val connection: Connection) : AutoClo
         }
     }
 
+    /** All memories in stable key order, so prompt composition is deterministic. */
+    suspend fun memories(): List<MemoryEntry> = read { conn ->
+        conn.prepareStatement(
+            "SELECT key, value, created_at, updated_at FROM memories ORDER BY key COLLATE NOCASE, key",
+        ).use { st ->
+            st.executeQuery().use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        add(
+                            MemoryEntry(
+                                key = rs.getString("key"),
+                                value = rs.getString("value"),
+                                createdAt = rs.getString("created_at"),
+                                updatedAt = rs.getString("updated_at"),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun memory(key: String): MemoryEntry? = read { conn ->
+        conn.prepareStatement(
+            "SELECT key, value, created_at, updated_at FROM memories WHERE key = ?",
+        ).use { st ->
+            st.setString(1, key)
+            st.executeQuery().use { rs ->
+                if (rs.next()) {
+                    MemoryEntry(
+                        key = rs.getString("key"),
+                        value = rs.getString("value"),
+                        createdAt = rs.getString("created_at"),
+                        updatedAt = rs.getString("updated_at"),
+                    )
+                } else {
+                    null
+                }
+            }
+        }
+    }
+
+    /**
+     * Inserts or replaces one memory by key. A key that already exists always updates; a new key is
+     * refused once the table is full, so the prompt cannot grow without bound.
+     */
+    suspend fun rememberMemory(key: String, value: String): MemoryEntry = read { conn ->
+        val cleanKey = key.trim()
+        val cleanValue = value.trim()
+        require(cleanKey.isNotEmpty()) { "memory key must not be blank" }
+        require(cleanValue.isNotEmpty()) { "memory value must not be blank" }
+        require(cleanKey.length <= MemoryTools.MAX_KEY_LENGTH) {
+            "memory key must be at most ${MemoryTools.MAX_KEY_LENGTH} characters"
+        }
+        require(cleanValue.length <= MemoryTools.MAX_VALUE_LENGTH) {
+            "memory value must be at most ${MemoryTools.MAX_VALUE_LENGTH} characters"
+        }
+
+        val createdAt = conn.prepareStatement("SELECT created_at FROM memories WHERE key = ?").use { st ->
+            st.setString(1, cleanKey)
+            st.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
+        }
+        if (createdAt == null) {
+            val count = conn.createStatement().use { st ->
+                st.executeQuery("SELECT COUNT(*) FROM memories").use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+            }
+            require(count < MemoryTools.MAX_ENTRIES) {
+                "memory is full (${MemoryTools.MAX_ENTRIES} entries); forget one before adding another"
+            }
+        }
+
+        val now = java.time.Instant.now().toString()
+        conn.prepareStatement(
+            """
+            INSERT INTO memories (key, value, created_at, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+            """.trimIndent(),
+        ).use { st ->
+            st.setString(1, cleanKey)
+            st.setString(2, cleanValue)
+            st.setString(3, createdAt ?: now)
+            st.setString(4, now)
+            st.executeUpdate()
+        }
+        MemoryEntry(cleanKey, cleanValue, createdAt ?: now, now)
+    }
+
+    /** Deletes one memory; false means the key was not stored. */
+    suspend fun forgetMemory(key: String): Boolean = read { conn ->
+        val cleanKey = key.trim()
+        require(cleanKey.isNotEmpty()) { "memory key must not be blank" }
+        require(cleanKey.length <= MemoryTools.MAX_KEY_LENGTH) {
+            "memory key must be at most ${MemoryTools.MAX_KEY_LENGTH} characters"
+        }
+        conn.prepareStatement("DELETE FROM memories WHERE key = ?").use { st ->
+            st.setString(1, cleanKey)
+            st.executeUpdate() > 0
+        }
+    }
+
     /** Used only by the one-time import of `config/state.json`; never overwrites newer rows. */
     suspend fun importConversation(
         id: String,
@@ -255,6 +357,16 @@ class Database private constructor(private val connection: Connection) : AutoClo
                         mime        TEXT NOT NULL,
                         size        INTEGER NOT NULL,
                         created_at  TEXT NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                st.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS memories (
+                        key         TEXT PRIMARY KEY,
+                        value       TEXT NOT NULL,
+                        created_at  TEXT NOT NULL,
+                        updated_at  TEXT NOT NULL
                     )
                     """.trimIndent(),
                 )

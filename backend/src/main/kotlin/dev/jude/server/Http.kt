@@ -241,6 +241,8 @@ fun Application.module(app: AppContext) {
                     )
                 }
 
+                val memoryBlock = memoryPromptBlock(app.database.memories())
+
                 call.respondTextWriter(ContentType.Text.EventStream) {
                     val sink: suspend (TurnEvent) -> Unit = { event ->
                         write("data: ${JudeJson.encodeToString(TurnEvent.serializer(), event)}\n\n")
@@ -252,7 +254,7 @@ fun Application.module(app: AppContext) {
                         return@respondTextWriter
                     }
                     val message = text.ifEmpty { "Please look at the attached file." }
-                    val promptText = replyLanguageDirective(body.language)?.let { "$it $message" } ?: message
+                    val promptText = composePrompt(replyLanguageDirective(body.language), memoryBlock, message)
                     try {
                         turn.send(TurnEvent.Start(sessionID))
                         val prompt = app.bridge.prompt(sessionID, promptText, files)

@@ -162,6 +162,40 @@ class ChatRouteTest {
     }
 
     @Test
+    fun `memory block sits between the language directive and the user text`() = withApp { builder, ctx, gateway, _ ->
+        ctx.database.rememberMemory("timezone", "Europe/Budapest")
+        ctx.database.rememberMemory("coffee", "black, no sugar")
+
+        val response = builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"what time is it","language":"en"}""")
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+
+        val sent = gateway.promptTexts.single()
+        assertTrue(sent.startsWith("[Language: reply in English."), sent)
+        assertTrue(sent.endsWith("what time is it"), sent)
+        assertTrue(sent.contains("Long-term memory"), sent)
+        assertTrue(sent.contains("coffee: black, no sugar"), sent)
+        assertTrue(sent.contains("timezone: Europe/Budapest"), sent)
+        assertTrue(sent.indexOf("Long-term memory") < sent.indexOf("what time is it"), sent)
+        assertTrue(sent.indexOf("coffee:") < sent.indexOf("timezone:"), sent)
+    }
+
+    @Test
+    fun `no memories adds no block to the prompt`() = withApp { builder, _, gateway, _ ->
+        val response = builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"hi","language":"hu"}""")
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+
+        val sent = gateway.promptTexts.single()
+        assertTrue(!sent.contains("Long-term memory"), sent)
+        assertEquals(replyLanguageDirective("hu") + " hi", sent)
+    }
+
+    @Test
     fun `missing language leaves the prompt untouched`() = withApp { builder, _, gateway, _ ->
         val response = builder.client.post("/chat") {
             authorize(this)
