@@ -119,6 +119,38 @@ object ConversationStore {
         }
     }
 
+    /**
+     * Creates a conversation with a caller-owned id when it does not exist yet, without making it
+     * active. Briefings use this so every brief lands in its own stable history.
+     */
+    fun ensureConversation(context: Context, id: String, title: String): Conversation? {
+        if (id.isBlank()) return null
+        synchronized(lock) {
+            val state = read(context)
+            state.conversations.firstOrNull { it.id == id }?.let { return it }
+            val conversation = Conversation(
+                id = id,
+                title = title.trim().ifBlank { INITIAL_TITLE },
+                updatedAt = System.currentTimeMillis(),
+                messages = emptyList(),
+            )
+            var conversations = state.conversations + conversation
+            val excess = conversations.size - MAX_CONVERSATIONS
+            if (excess > 0) {
+                val drop = conversations
+                    .filter { it.id != conversation.id && it.id != state.activeId }
+                    .sortedBy { it.updatedAt }
+                    .take(excess)
+                    .map { it.id }
+                    .toSet()
+                conversations = conversations.filterNot { it.id in drop }
+            }
+            // No changed id: an empty conversation is not worth a push to the backend yet.
+            write(context, conversations, state.activeId)
+            return conversation
+        }
+    }
+
     /** Removes a conversation. The active one is never deleted. */
     fun delete(context: Context, id: String) {
         synchronized(lock) {

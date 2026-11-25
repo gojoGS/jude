@@ -16,6 +16,7 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             -> {
                 ReminderScheduler(context).rescheduleAll()
+                BriefingScheduler(context).rescheduleAll()
                 if (ActionSettings.backgroundEnabled(context) &&
                     ActionSettings.actionsEnabled(context) &&
                     BuildConfig.BACKEND_URL.isNotBlank() &&

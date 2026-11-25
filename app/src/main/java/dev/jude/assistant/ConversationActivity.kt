@@ -255,6 +255,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         )
         binding.inputFrame.background = judeSkin.input()
 
+        // A briefing notification names its own conversation; select it before the transcript load.
+        consumeConversationTarget(intent)?.let { ConversationStore.select(this, it) }
+
         // Restore the last active transcript before anything can write to the store again.
         binding.emptyState.alpha = 1f
         val conversation = ConversationStore.active(this)
@@ -348,7 +351,15 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         super.onNewIntent(intent)
         setIntent(intent)
         if (consumeDevTests(intent)) binding.root.post { showDeveloperTests() }
+        consumeConversationTarget(intent)?.let(::openConversationTarget)
         if (consumeVoiceEntry(intent)) beginVoiceEntry()
+    }
+
+    /** Switches to the conversation a briefing notification points at, if it is not open already. */
+    private fun openConversationTarget(id: String) {
+        if (id == activeConversationId) return
+        ConversationStore.select(this, id)
+        selectConversation(id)
     }
 
     /**
@@ -394,6 +405,14 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         if (source?.getBooleanExtra(EXTRA_DEV_TESTS, false) != true) return false
         source.removeExtra(EXTRA_DEV_TESTS)
         return true
+    }
+
+    /** One-shot conversation target from a briefing notification; consumed so rotation is plain. */
+    private fun consumeConversationTarget(source: Intent?): String? {
+        val id = source?.getStringExtra(EXTRA_CONVERSATION_ID)?.takeIf { it.isNotBlank() }
+            ?: return null
+        source.removeExtra(EXTRA_CONVERSATION_ID)
+        return id
     }
 
     /** One-shot voice entry from the assistant session, tile, widget or shortcut. */
@@ -2123,6 +2142,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     companion object {
         const val EXTRA_DEV_TESTS = "dev_tests"
         const val EXTRA_VOICE_ENTRY = "voice_entry"
+
+        /** Opens one existing conversation, used by a briefing notification's Talk action. */
+        const val EXTRA_CONVERSATION_ID = "conversation_id"
         private const val KEY_DEV_TESTS_SHOWN = "dev_tests_shown"
         private const val REQUEST_MIC = 11
         private const val NO_SPEECH_TIMEOUT_MS = 15_000L
