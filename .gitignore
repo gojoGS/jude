@@ -7,11 +7,11 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
-server/config.json
-server/state.json
-server/state.db
-server/state.db-*
-server/attachments/
+config/config.json
+config/state.json
+config/state.db
+config/state.db-*
+config/attachments/
 backend/state.db
 backend/state.db-*
 backend/attachments/

@@ -7,8 +7,8 @@ import java.nio.file.Path
 import java.nio.file.Paths
 
 /**
- * Raw shape of `server/config.json`. Every field is optional so the Node config stays readable by
- * this process during the migration; defaults below fill the gaps.
+ * Raw shape of `config/config.json`. Every field is optional so an older config written for the
+ * retired Node backend still loads here; the defaults below fill the gaps.
  */
 @Serializable
 private data class ConfigFile(
@@ -52,8 +52,8 @@ data class ServerConfig(
 ) {
     companion object {
         private val defaultCandidates = listOf(
-            "server/config.json",
-            "../server/config.json",
+            "config/config.json",
+            "../config/config.json",
             "config.json",
         )
 
@@ -66,7 +66,7 @@ data class ServerConfig(
 
             val file = Paths.get(requested).toAbsolutePath().normalize()
             require(Files.isRegularFile(file)) {
-                "missing config file: $file (copy server/config.example.json and fill it in)"
+                "missing config file: $file (copy config/config.example.json and fill it in)"
             }
             val raw = JudeJson.decodeFromString<ConfigFile>(Files.readString(file))
             val base = file.parent ?: Paths.get(".").toAbsolutePath()

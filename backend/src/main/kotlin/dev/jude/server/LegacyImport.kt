@@ -9,7 +9,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
 /**
- * One-time import of the Node backend's `server/state.json`. Runs only on an empty conversation table,
+ * One-time import of the retired Node backend's `config/state.json`. Runs only on an empty conversation table,
  * never deletes the source, and copies attachment bytes into the new store instead of moving them, so
  * both backends can run side by side afterwards.
  */

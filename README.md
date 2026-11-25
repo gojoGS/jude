@@ -16,7 +16,7 @@ audio, UI, and device actions.
 1. Create the config:
 
    ```powershell
-   Copy-Item server/config.example.json server/config.json
+   Copy-Item config/config.example.json config/config.json
    ```
 
    ```json
@@ -33,11 +33,11 @@ audio, UI, and device actions.
    ```
 
    `token` is required and is the phone's shared secret. `workspace` defaults to
-   `server/workspace`, which contains the `jude` agent and both loopback MCP endpoints. If you
-   change `mcpPort` or `feedbackMcpPort`, update `server/workspace/opencode.json` too.
-   `attachmentsDir` and `databaseFile` default under `server/`.
+   `config/workspace`, which contains the `jude` agent and both loopback MCP endpoints. If you
+   change `mcpPort` or `feedbackMcpPort`, update `config/workspace/opencode.json` too.
+   `attachmentsDir` and `databaseFile` default under `config/`.
 
-2. Configure the agent model in `server/workspace/opencode.json` if you do not use
+2. Configure the agent model in `config/workspace/opencode.json` if you do not use
    `opencode-go/deepseek-v4.1-flash`.
 
 3. Provide the Soniox long-lived key, either as `SONIOX_API_KEY` or in the repo-root
@@ -52,7 +52,7 @@ audio, UI, and device actions.
 
 5. Optional: Google Workspace. Add the `google-workspace` MCP server (`uvx workspace-mcp`) to your
    global OpenCode config. Writes stay denied except the allowlist in
-   `server/workspace/opencode.json`.
+   `config/workspace/opencode.json`.
 
 6. Start the backend:
 
@@ -72,7 +72,7 @@ Allow inbound TCP 8787 in the host firewall.
    ```properties
    sdk.dir=C\:\\Users\\<user>\\AppData\\Local\\Android\\Sdk
    backend.url=http://<backend-host>:8787
-   backend.token=<same token as server/config.json>
+   backend.token=<same token as config/config.json>
    soniox.apiKey=...
    spotify.clientId=...
    ```

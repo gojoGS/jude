@@ -19,5 +19,5 @@ rootProject.name = "jude"
 include(":app")
 include(":contracts")
 include(":server")
-// The Node backend still lives in server/; the JVM backend uses backend/ until parity.
+// The JVM backend lives in backend/ but keeps the module name :server.
 project(":server").projectDir = file("backend")
