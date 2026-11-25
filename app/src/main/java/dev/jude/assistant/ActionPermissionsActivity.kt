@@ -24,13 +24,19 @@ class ActionPermissionsActivity : JudeActivity() {
     /** After one runtime request a permanent denial needs the system settings path instead. */
     private var locationAsked = false
 
+    /** True while the runtime dialog was launched for the calendar row, so a denial can explain. */
+    private var calendarRequest = false
+
     private data class AppLabel(val label: String, val packageName: String)
 
     private val permissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
         // The rows read the real grant state, so a rebuild is enough.
+        val deniedCalendar = calendarRequest
+        calendarRequest = false
         buildContent()
+        if (deniedCalendar && !CapabilityState.calendarGranted(this)) showCalendarSettingsHelp()
     }
 
     /** Result of the Shizuku authorization dialog: only then can the grant command run. */
@@ -136,6 +142,14 @@ class ActionPermissionsActivity : JudeActivity() {
             locationSummary(),
         ) { openLocationAccess() }
         views.buttonRow(
+            "Calendar",
+            accessSummary(
+                granted = CapabilityState.calendarGranted(this),
+                grantedText = "Jude can read events from this phone's calendars. It never changes them.",
+                missingText = "Tap to allow calendar access, or allow Calendar in app settings.",
+            ),
+        ) { requestCalendarAccess() }
+        views.buttonRow(
             "SMS access",
             accessSummary(
                 granted = CapabilityState.smsGranted(this),
@@ -158,6 +172,7 @@ class ActionPermissionsActivity : JudeActivity() {
             "cancel_reminder" to "Cancel a scheduled timer or alarm.",
             "list_notifications" to "Read active notifications. Needs notification access.",
             "read_sms" to "Read the SMS inbox (needs SMS access) or texts captured from notifications. Never sends.",
+            "calendar_events" to "Read on-device calendar events in a time window. Needs calendar permission.",
             "dismiss_notification" to "Dismiss a clearable notification. Needs notification access.",
             "media_status" to "See what is playing and which controls it offers.",
             "media_control" to "Play, pause, skip, or stop the current media session.",
@@ -304,7 +319,7 @@ class ActionPermissionsActivity : JudeActivity() {
     private fun openLocationAccess() {
         val precise = CapabilityState.fineLocationGranted(this)
         if (precise && CapabilityState.coarseLocationGranted(this)) {
-            openSystemSettings(CapabilityState.locationAccessIntent(this))
+            openSystemSettings(CapabilityState.appSettingsIntent(this))
             return
         }
         val canAsk = shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) ||
@@ -319,8 +334,33 @@ class ActionPermissionsActivity : JudeActivity() {
             )
         } else {
             // Android no longer shows a dialog after a permanent denial; settings still can grant it.
-            openSystemSettings(CapabilityState.locationAccessIntent(this))
+            openSystemSettings(CapabilityState.appSettingsIntent(this))
         }
+    }
+
+    private fun requestCalendarAccess() {
+        if (CapabilityState.calendarGranted(this)) {
+            Toast.makeText(this, "Calendar access is already granted.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        calendarRequest = true
+        permissionsLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR))
+    }
+
+    /** After a denial Android may not show the dialog again; settings is the only path back. */
+    private fun showCalendarSettingsHelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Calendar access")
+            .setMessage(
+                "Android did not grant calendar access. Allow Calendar for Jude in app settings, " +
+                    "then come back to this screen.",
+            )
+            .setPositiveButton("App settings") { _, _ ->
+                openSystemSettings(CapabilityState.appSettingsIntent(this))
+            }
+            .setNegativeButton("Close", null)
+            .show()
+            .also { judeSkin.applyDialog(it) }
     }
 
     private fun requestSmsAccess() {
