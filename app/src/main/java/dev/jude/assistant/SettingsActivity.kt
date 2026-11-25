@@ -41,6 +41,10 @@ class SettingsActivity : JudeActivity() {
         binding.content.removeAllViews()
 
         views.section("ASSISTANT")
+        views.buttonRow(
+            "Model & limits",
+            "Choose the model and how many tool steps a turn may use",
+        ) { open(AssistantSettingsActivity::class.java) }
         assistantRow()
         connectionRow()
 

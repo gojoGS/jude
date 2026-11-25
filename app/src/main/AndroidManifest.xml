@@ -86,6 +86,11 @@
             android:launchMode="singleTask" />
 
         <activity
+            android:name=".AssistantSettingsActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
+        <activity
             android:name=".ThemeActivity"
             android:exported="false"
             android:launchMode="singleTask" />

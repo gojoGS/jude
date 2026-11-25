@@ -6,6 +6,7 @@ import dev.jude.contracts.Conversation
 import dev.jude.contracts.JudeJson
 import dev.jude.contracts.MemoryTools
 import dev.jude.contracts.NotesTools
+import dev.jude.contracts.UsageStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -64,9 +65,40 @@ class Database private constructor(private val connection: Connection) : AutoClo
      */
     suspend fun clearSession(conversationId: String) = read { conn ->
         conn.prepareStatement(
-            "UPDATE conversations SET session_id = NULL WHERE id = ?",
+            """
+            UPDATE conversations
+            SET session_id = NULL,
+                cost_usd = 0,
+                input_tokens = 0,
+                output_tokens = 0,
+                cached_input_tokens = 0
+            WHERE id = ?
+            """.trimIndent(),
         ).use { st ->
             st.setString(1, conversationId)
+            st.executeUpdate()
+        }
+        Unit
+    }
+
+    /** Adds one finished turn's reported usage to the conversation total. */
+    suspend fun addUsage(conversationId: String, usage: UsageStats) = read { conn ->
+        if (usage.isEmpty()) return@read
+        conn.prepareStatement(
+            """
+            UPDATE conversations
+            SET cost_usd = cost_usd + ?,
+                input_tokens = input_tokens + ?,
+                output_tokens = output_tokens + ?,
+                cached_input_tokens = cached_input_tokens + ?
+            WHERE id = ?
+            """.trimIndent(),
+        ).use { st ->
+            st.setDouble(1, usage.costUsd)
+            st.setLong(2, usage.inputTokens)
+            st.setLong(3, usage.outputTokens)
+            st.setLong(4, usage.cachedInputTokens)
+            st.setString(5, conversationId)
             st.executeUpdate()
         }
         Unit
@@ -82,7 +114,8 @@ class Database private constructor(private val connection: Connection) : AutoClo
     suspend fun listConversations(): List<Conversation> = read { conn ->
         conn.prepareStatement(
             """
-            SELECT id, session_id, title, updated_at, messages
+            SELECT id, session_id, title, updated_at, messages,
+                   cost_usd, input_tokens, output_tokens, cached_input_tokens
             FROM conversations
             ORDER BY updated_at DESC
             """.trimIndent(),
@@ -97,6 +130,10 @@ class Database private constructor(private val connection: Connection) : AutoClo
                                 title = rs.getString("title"),
                                 updatedAt = rs.getLong("updated_at"),
                                 messages = decodeMessages(rs.getString("messages")),
+                                costUsd = rs.getDouble("cost_usd"),
+                                inputTokens = rs.getLong("input_tokens"),
+                                outputTokens = rs.getLong("output_tokens"),
+                                cachedInputTokens = rs.getLong("cached_input_tokens"),
                             ),
                         )
                     }
@@ -658,10 +695,19 @@ class Database private constructor(private val connection: Connection) : AutoClo
                         title       TEXT NOT NULL DEFAULT '',
                         updated_at  INTEGER NOT NULL DEFAULT 0,
                         messages    TEXT NOT NULL DEFAULT '[]',
-                        created_at  TEXT NOT NULL
+                        created_at  TEXT NOT NULL,
+                        cost_usd    REAL NOT NULL DEFAULT 0,
+                        input_tokens INTEGER NOT NULL DEFAULT 0,
+                        output_tokens INTEGER NOT NULL DEFAULT 0,
+                        cached_input_tokens INTEGER NOT NULL DEFAULT 0
                     )
                     """.trimIndent(),
                 )
+                // Databases created by earlier builds gain the usage columns in place.
+                ensureColumn(connection, "conversations", "cost_usd", "REAL NOT NULL DEFAULT 0")
+                ensureColumn(connection, "conversations", "input_tokens", "INTEGER NOT NULL DEFAULT 0")
+                ensureColumn(connection, "conversations", "output_tokens", "INTEGER NOT NULL DEFAULT 0")
+                ensureColumn(connection, "conversations", "cached_input_tokens", "INTEGER NOT NULL DEFAULT 0")
                 st.execute(
                     """
                     CREATE TABLE IF NOT EXISTS attachments (
@@ -733,6 +779,27 @@ class Database private constructor(private val connection: Connection) : AutoClo
             }
             log.info("sqlite ready at {}", file)
             return Database(connection)
+        }
+
+        /** Column names come from constants in this file, never from request data. */
+        private fun ensureColumn(connection: Connection, table: String, column: String, definition: String) {
+            val exists = connection.createStatement().use { st ->
+                st.executeQuery("PRAGMA table_info($table)").use { rs ->
+                    var found = false
+                    while (rs.next()) {
+                        if (rs.getString("name") == column) {
+                            found = true
+                            break
+                        }
+                    }
+                    found
+                }
+            }
+            if (!exists) {
+                connection.createStatement().use { st ->
+                    st.execute("ALTER TABLE $table ADD COLUMN $column $definition")
+                }
+            }
         }
     }
 }

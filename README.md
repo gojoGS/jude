@@ -41,8 +41,10 @@ audio, UI, and device actions.
    both loopback MCP endpoints. If you change `mcpPort` or `feedbackMcpPort`, update
    `config/workspace/opencode.json` too. `attachmentsDir` and `databaseFile` default under `config/`.
 
-2. Configure the agent model in `config/workspace/opencode.json` if you do not use
-   `opencode-go/deepseek-v4.1-flash`.
+2. The agent model and tool-step limit default to `config/workspace/opencode.json`. They can also
+   be changed from **Settings → Model & limits** in the app: the model override is stored in
+   `config/settings.json` and applies to the next turn, and the step limit is written back to the
+   workspace config for new sessions.
 
 3. Provide the Soniox long-lived key, either as `SONIOX_API_KEY` or in the repo-root
    `local.properties`:

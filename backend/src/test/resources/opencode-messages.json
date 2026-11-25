@@ -1,0 +1,39 @@
+{
+  "data": [
+    {
+      "id": "msg_idle",
+      "time": { "created": 4000 },
+      "type": "idle",
+      "outcome": "succeeded"
+    },
+    {
+      "id": "msg_a2",
+      "time": { "created": 3000, "firstToken": 3100, "completed": 3200 },
+      "type": "assistant",
+      "content": [{ "type": "text", "text": "HI" }],
+      "cost": 0,
+      "tokens": { "input": 97, "output": 3, "reasoning": 0, "cache": { "read": 2176, "write": 0 } }
+    },
+    {
+      "id": "msg_a1",
+      "time": { "created": 2000, "completed": 2100 },
+      "type": "assistant",
+      "content": [{ "type": "text", "text": "OK" }],
+      "cost": 0.0031,
+      "tokens": { "input": 2259, "output": 3, "reasoning": 1, "cache": { "read": 0, "write": 0 } }
+    },
+    {
+      "id": "msg_user",
+      "time": { "created": 1900 },
+      "type": "user",
+      "text": "Reply with exactly OK."
+    },
+    {
+      "id": "msg_no_usage",
+      "time": { "created": 1000 },
+      "type": "assistant",
+      "content": [{ "type": "text", "text": "old build" }]
+    }
+  ],
+  "cursor": { "previous": null, "next": null }
+}

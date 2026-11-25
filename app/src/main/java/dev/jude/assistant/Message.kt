@@ -17,4 +17,6 @@ data class Message(
     val chip: ActionChip? = null,
     /** Attachment sent with this turn; only its metadata survives sending. */
     val attachment: AttachmentMeta? = null,
+    /** Reported usage of this reply, shown in the meta line; null for user turns. */
+    val usage: TurnUsage? = null,
 )
