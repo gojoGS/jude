@@ -51,6 +51,11 @@ class SettingsActivity : JudeActivity() {
         ) { open(ThemeActivity::class.java) }
 
         views.section("VOICE & INPUT")
+        val voiceSummary = if (VoiceSettings.spokenReplies(this)) {
+            " · ${VoiceSettings.defaultVoice(this)} ${VoiceProfile.speedLabel(VoiceSettings.speed(this))}"
+        } else {
+            ""
+        }
         views.buttonRow(
             "Voice & input",
             when {
@@ -62,7 +67,7 @@ class SettingsActivity : JudeActivity() {
                     "Text only · auto-send"
                 else ->
                     "Text only · tap to send"
-            },
+            } + voiceSummary,
         ) { open(VoiceSettingsActivity::class.java) }
 
         views.section("INTEGRATIONS")
