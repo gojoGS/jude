@@ -4,4 +4,8 @@
     <string name="mic_channel">Jude mic probe</string>
     <string name="copy_message">Copy message</string>
     <string name="message_copied">Message copied</string>
+    <string name="shortcut_talk_short">Talk to Jude</string>
+    <string name="shortcut_talk_long">Start a voice turn with Jude</string>
+    <string name="widget_description">Tap the mic to talk to Jude.</string>
+    <string name="widget_mic_description">Talk to Jude</string>
 </resources>
