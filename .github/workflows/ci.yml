@@ -35,3 +35,20 @@ jobs:
 
       - name: Tests and lint
         run: gradle :contracts:test :server:test :app:testDebugUnitTest :app:lintDebug --console=plain
+
+      # The analyzer caches per-file facts in the per-user cache directory. Restore the newest set
+      # and save this run's: an unchanged source file keeps its facts even when the branch moves.
+      - name: Restore analyzer cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/kotlin-patterns
+          key: patterns-${{ runner.os }}-${{ hashFiles('app/src/main/**', 'patterns/**', 'gradle/**', '**/*.gradle.kts') }}
+          restore-keys: |
+            patterns-${{ runner.os }}-
+
+      # Report only while the text gates still own the budget; the task exits 0 on findings because
+      # app/build.gradle.kts sets allowFindings. A host error still fails the job.
+      # --refresh-dependencies: the analyzer is a SNAPSHOT, and a restored Gradle cache must not pin
+      # an older build of the plugin that the build script now depends on.
+      - name: AST patterns
+        run: gradle :app:patternsCheck --console=plain --refresh-dependencies
