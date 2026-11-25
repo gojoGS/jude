@@ -79,6 +79,27 @@ object PhoneTools {
             ),
         ),
         ToolDefinition(
+            name = "take_photo",
+            description =
+                "Open the phone camera so the user can take a photo. It returns immediately: the " +
+                    "tool cannot wait while a person takes a picture. After the shutter is confirmed, Jude " +
+                    "stages the photo as an attachment in the conversation composer; the user still has to " +
+                    "tap Send. Never claim the photo is sent or that you can see it until the user sends it. " +
+                    "Needs Jude open on screen. Nothing is sent automatically.",
+            inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
+            name = "screenshot",
+            description =
+                "Capture one screenshot of the phone screen. Android shows its screen-capture consent " +
+                    "dialog; the tool returns immediately with that request pending because it cannot wait " +
+                    "for a person. If the user allows it, Jude captures a single frame and stages it as an " +
+                    "attachment in the conversation composer; the user still has to tap Send. If the user " +
+                    "denies or cancels, nothing is attached. Needs Jude open on screen. Nothing is sent " +
+                    "automatically.",
+            inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
             name = "device_status",
             description =
                 "Read the phone state: local time, battery, charging, network, volumes, ringer mode, " +
@@ -493,5 +514,7 @@ object PhoneTools {
     val instructions: String =
         "These tools act on the user's Android phone. Every call returns a status: only claim " +
             "success when ok is true. Timers, alarms, app launches and URLs are accepted by the system " +
-            "rather than verified; volume and device_status are read back."
+            "rather than verified; volume and device_status are read back. take_photo and screenshot " +
+            "return before the person finishes the camera or consent step, so do not claim an image " +
+            "was attached or sent until the user confirms it."
 }
