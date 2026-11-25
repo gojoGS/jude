@@ -108,6 +108,11 @@ gradle :app:patternsCheck
 ```
 
 The plugin and analyzer artifacts are a `0.3.0-SNAPSHOT` set that must be in Maven Local; build them
-from the `kotlin-patterns` repository with `gradle publishToMavenLocal` first. `patternsCheck` is
-not attached to `check` or CI on purpose: it reports every `tool_json_reads` site in the app, not
-just the device-action files the text budget covers.
+from the `kotlin-patterns` repository with `gradle publishToMavenLocal` first.
+
+`app/build.gradle.kts` sets `allowFindings = true`, so the task reports and succeeds; a host error
+still fails it. CI runs the task after the tests to exercise the analyzer, and the text ratchet stays
+authoritative until every reported site is resolved.
+
+The analyzer caches per-file facts in the per-user cache directory, and CI restores it with
+`actions/cache`: a run only resolves files whose content, classpath or analyzer version changed.
