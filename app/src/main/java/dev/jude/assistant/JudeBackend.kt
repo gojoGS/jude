@@ -3,14 +3,12 @@ package dev.jude.assistant
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 /** A file queued with the next chat turn, already Base64 encoded for the backend. */
 data class ChatAttachment(
@@ -29,7 +27,7 @@ data class ChatAttachment(
  * event (`done`, `cancelled`, `error`). Reading happens on an OkHttp thread; callers must post to
  * the UI thread themselves.
  */
-class JudeBackend(private val baseUrl: String, private val token: String) {
+class JudeBackend(private val connection: BackendConnection?) {
 
     interface Listener {
         fun onStart()
@@ -46,25 +44,32 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
         fun onError(message: String)
     }
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
+    private val client = BackendHttp.client(
+        connection,
+        connectTimeoutMs = 15_000,
+        readTimeoutMs = 0,
         // Attachment turns can be ~11 MB of Base64 JSON.
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .pingInterval(20, TimeUnit.SECONDS)
-        .build()
+        writeTimeoutMs = 60_000,
+        pingIntervalMs = 20_000,
+    )
 
     @Volatile
     private var chatCall: Call? = null
 
-    val isConfigured: Boolean get() = baseUrl.isNotBlank() && token.isNotBlank()
+    val isConfigured: Boolean get() = connection != null
 
     /** Short timeouts: this runs every few seconds while the conversation screen is visible. */
-    private val probeClient = OkHttpClient.Builder()
-        .connectTimeout(1500, TimeUnit.MILLISECONDS)
-        .readTimeout(2000, TimeUnit.MILLISECONDS)
-        .callTimeout(4, TimeUnit.SECONDS)
-        .build()
+    private val probeClient = BackendHttp.client(
+        connection,
+        connectTimeoutMs = 1_500,
+        readTimeoutMs = 2_000,
+        callTimeoutMs = 4_000,
+    )
+
+    private fun authorized(path: String): Request.Builder {
+        val active = connection ?: error("not paired")
+        return BackendHttp.request(active, path)
+    }
 
     /**
      * Cheap `/health` probe (unauthenticated liveness). The result only drives UI hints: a failed
@@ -76,9 +81,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
             callback(false)
             return
         }
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/health")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/health")
             .get()
             .build()
         probeClient.newCall(request).enqueue(object : Callback {
@@ -95,16 +98,14 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
     /** Uploads the bytes once; the returned id is content-addressed and safe to cache. */
     fun uploadAttachment(attachment: ChatAttachment, onResult: (Result<String>) -> Unit) {
         if (!isConfigured) {
-            onResult(Result.failure(IllegalStateException("Backend not configured in this build")))
+            onResult(Result.failure(IllegalStateException("Not paired. Open Settings → Connection.")))
             return
         }
         val payload = JSONObject()
             .put("name", attachment.name)
             .put("mime", attachment.mime)
             .put("data", attachment.base64)
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/attachments")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/attachments")
             .post(payload.toString().toRequestBody(JSON))
             .build()
         client.newCall(request).enqueue(object : Callback {
@@ -141,16 +142,14 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
      */
     fun downloadAttachment(id: String, target: File, onResult: (Result<Unit>) -> Unit) {
         if (!isConfigured) {
-            onResult(Result.failure(IllegalStateException("Backend not configured in this build")))
+            onResult(Result.failure(IllegalStateException("Not paired. Open Settings → Connection.")))
             return
         }
         if (id.isBlank()) {
             onResult(Result.failure(IllegalArgumentException("Missing attachment id")))
             return
         }
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/attachments/$id")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/attachments/$id")
             .get()
             .build()
         client.newCall(request).enqueue(object : Callback {
@@ -213,7 +212,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
         listener: Listener,
     ) {
         if (!isConfigured) {
-            listener.onError("Backend not configured in this build")
+            listener.onError("Not paired. Open Settings → Connection and pair with your laptop.")
             return
         }
         val payload = JSONObject()
@@ -232,9 +231,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
             }
         }
         val body = payload.toString().toRequestBody(JSON)
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/chat")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/chat")
             .post(body)
             .build()
 
@@ -321,9 +318,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
         chatCall = null
         if (!isConfigured) return
         val payload = JSONObject().put("conversationId", conversationId).toString().toRequestBody(JSON)
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/chat/cancel")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/chat/cancel")
             .post(payload)
             .build()
         client.newCall(request).enqueue(object : Callback {
@@ -346,9 +341,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
             callback(emptyMap())
             return
         }
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/conversations")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/conversations")
             .get()
             .build()
         client.newCall(request).enqueue(object : Callback {
@@ -386,9 +379,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) {
     fun resetConversation(conversationId: String) {
         if (!isConfigured) return
         val payload = JSONObject().put("conversationId", conversationId).toString().toRequestBody(JSON)
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/conversation/reset")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/conversation/reset")
             .post(payload)
             .build()
         client.newCall(request).enqueue(object : Callback {

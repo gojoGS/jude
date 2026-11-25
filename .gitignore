@@ -12,6 +12,8 @@ config/state.json
 config/state.db
 config/state.db-*
 config/attachments/
+config/pairing.txt
+config/tls/
 backend/state.db
 backend/state.db-*
 backend/attachments/

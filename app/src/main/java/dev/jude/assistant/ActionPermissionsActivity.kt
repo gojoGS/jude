@@ -435,7 +435,6 @@ class ActionPermissionsActivity : JudeActivity() {
         }
     }
 
-    private fun backendConfigured(): Boolean =
-        BuildConfig.BACKEND_URL.isNotBlank() && BuildConfig.BACKEND_TOKEN.isNotBlank()
+    private fun backendConfigured(): Boolean = BackendPairing.isPaired(this)
 }
 

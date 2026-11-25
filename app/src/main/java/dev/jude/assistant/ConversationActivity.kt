@@ -55,6 +55,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     private var tts: SonioxTtsEngine? = null
     private lateinit var tokens: TokenProvider
     private lateinit var backend: JudeBackend
+    private var connectionGeneration = -1
 
     /** File selected with the plus button; sent with the next typed or spoken turn. */
     private var pendingAttachment: ChatAttachment? = null
@@ -307,7 +308,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         consumeStagedContent(intent)
 
         if (!backend.isConfigured) {
-            showError("Backend not configured. Set backend.url and backend.token, then rebuild.")
+            showError("Not paired. Open Settings → Connection and pair with your laptop.")
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -601,14 +602,14 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     // -------------------------------------------------------------- engines
 
     private fun ensureEngines() {
-        if (!::tokens.isInitialized) {
-            tokens = TokenProvider(
-                backendUrl = BuildConfig.BACKEND_URL,
-                backendToken = BuildConfig.BACKEND_TOKEN,
-            )
-        }
-        if (!::backend.isInitialized) {
-            backend = JudeBackend(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_TOKEN)
+        // Read the store first: a first-run build-config migration bumps the generation itself.
+        val connection = BackendPairing.connection(this)
+        val generation = BackendPairing.generation
+        if (generation != connectionGeneration) {
+            connectionGeneration = generation
+            tokens = TokenProvider(connection)
+            backend = JudeBackend(connection)
+            prefetchedKey = null
         }
         if (voice == null) {
             voice = VoiceCapture(this, object : VoiceCapture.Listener {
@@ -2086,9 +2087,25 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         // A selection made on the conversation list applies as soon as we are back.
         val storeActive = ConversationStore.activeId(this)
         if (storeActive != activeConversationId) selectConversation(storeActive)
+        refreshConnection()
         // Reachability drives the idle hint: probe now and keep it fresh while visible.
         mainHandler.removeCallbacks(backendProbe)
         mainHandler.post(backendProbe)
+    }
+
+    /** Pairing or rotation happened in Settings: drop the old token without an app restart. */
+    private fun refreshConnection() {
+        val previous = connectionGeneration
+        val paired = BackendPairing.isPaired(this)
+        ensureEngines()
+        if (connectionGeneration == previous) return
+        if (ActionSettings.actionsEnabled(this)) {
+            DeviceBridgeService.stop(this)
+            if (paired) DeviceBridgeService.start(this)
+        }
+        if (!paired) {
+            showError("Not paired. Open Settings → Connection and pair with your laptop.")
+        }
     }
 
     override fun onPause() {

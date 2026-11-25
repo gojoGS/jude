@@ -176,6 +176,46 @@ data class SonioxKeyResponse(
     val usageType: String,
 )
 
+// ------------------------------------------------------------------ devices and pairing
+
+/** One paired phone. Tokens and hashes never appear in a listing. */
+@Serializable
+data class DeviceInfo(
+    val id: String,
+    val name: String,
+    val createdAt: String,
+    val lastSeenAt: String? = null,
+    val revokedAt: String? = null,
+)
+
+@Serializable
+data class DevicesResponse(val devices: List<DeviceInfo>)
+
+@Serializable
+data class CreateDeviceRequest(val name: String = "")
+
+/** The only response that ever carries a device token. */
+@Serializable
+data class DeviceTokenResponse(val deviceId: String, val token: String)
+
+@Serializable
+data class PairRequest(val code: String = "", val deviceName: String = "")
+
+@Serializable
+data class PairResponse(
+    val deviceId: String,
+    val token: String,
+    val serverName: String,
+    val tlsFingerprint: String? = null,
+)
+
+@Serializable
+data class PairCodeResponse(val code: String, val expiresAt: Long, val file: String)
+
+/** Public certificate digest; needed once when the user explicitly trusts a new certificate. */
+@Serializable
+data class TlsFingerprintResponse(val fingerprint: String? = null)
+
 // ------------------------------------------------------------------ service metadata
 
 @Serializable

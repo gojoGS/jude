@@ -33,7 +33,7 @@ class ConversationListActivity : JudeActivity() {
     private lateinit var binding: ActivityConversationListBinding
 
     private val backend by lazy {
-        JudeBackend(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_TOKEN)
+        JudeBackend(BackendPairing.connection(this))
     }
 
     private var touchDownX = 0f
@@ -104,7 +104,7 @@ class ConversationListActivity : JudeActivity() {
 
     /** Newest OpenCode title wins, unless the user renamed the conversation on this phone. */
     private fun refreshTitles() {
-        if (BuildConfig.BACKEND_URL.isBlank() || BuildConfig.BACKEND_TOKEN.isBlank()) return
+        if (!BackendPairing.isPaired(this)) return
         backend.sessionTitles { titles ->
             runOnUiThread {
                 if (isFinishing || isDestroyed || titles.isEmpty()) return@runOnUiThread

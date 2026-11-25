@@ -1,5 +1,7 @@
 package dev.jude.server
 
+import java.util.concurrent.ConcurrentHashMap
+
 /**
  * Sliding-window limiter. The backend has exactly one user, so a single bucket per expensive route is
  * enough: it stops a retry storm from burning Soniox keys or model turns.
@@ -25,8 +27,18 @@ class RateLimiter(private val limit: Int, private val windowMs: Long = 60_000) {
     }
 }
 
-/** Limits for the two routes that cost money or hold a scarce resource. */
+/** Limits for expensive routes plus the unauthenticated pairing attempt. */
 class Limits(
     val soniox: RateLimiter = RateLimiter(limit = 30),
     val chat: RateLimiter = RateLimiter(limit = 30),
-)
+) {
+    private val pairAttempts = ConcurrentHashMap<String, RateLimiter>()
+
+    /** A few failed codes per remote address per minute; successful pairing does not meter. */
+    fun pairAttempts(remoteAddress: String): RateLimiter {
+        if (pairAttempts.size > 1_024) pairAttempts.clear()
+        return pairAttempts.computeIfAbsent(remoteAddress.ifBlank { "unknown" }) {
+            RateLimiter(limit = 5, windowMs = 60_000)
+        }
+    }
+}
