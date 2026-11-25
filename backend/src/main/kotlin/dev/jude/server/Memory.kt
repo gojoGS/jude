@@ -1,6 +1,7 @@
 package dev.jude.server
 
 import dev.jude.contracts.MemoryTools
+import dev.jude.contracts.NotesTools
 import dev.jude.contracts.ToolOutcome
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -89,17 +90,22 @@ class MemoryService(private val database: Database) {
 }
 
 /**
- * The phone and memory catalogs share one MCP server and port. Memory names go to the store; every
- * other name keeps using the phone relay unchanged.
+ * The phone, memory, and notes catalogs share one MCP server and port. A name from the memory or
+ * notes catalog goes to its own store; every other name keeps using the phone relay unchanged.
  */
 class AssistantToolRouter(
     private val phone: suspend (String, JsonObject) -> ToolOutcome,
     private val memory: suspend (String, JsonObject) -> ToolOutcome,
+    private val notes: suspend (String, JsonObject) -> ToolOutcome,
 ) {
     private val memoryNames = MemoryTools.all.mapTo(hashSetOf()) { it.name }
+    private val notesNames = NotesTools.all.mapTo(hashSetOf()) { it.name }
 
-    suspend fun call(name: String, args: JsonObject): ToolOutcome =
-        if (name in memoryNames) memory(name, args) else phone(name, args)
+    suspend fun call(name: String, args: JsonObject): ToolOutcome = when {
+        name in notesNames -> notes(name, args)
+        name in memoryNames -> memory(name, args)
+        else -> phone(name, args)
+    }
 }
 
 /**

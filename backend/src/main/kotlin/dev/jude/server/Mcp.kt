@@ -64,10 +64,12 @@ private fun JsonObject.toToolSchema(): ToolSchema {
 
 /** Everything the `jude` agent can reach on the existing phone MCP port. */
 internal val phoneServerTools: List<ToolDefinition> =
-    dev.jude.contracts.PhoneTools.all + dev.jude.contracts.MemoryTools.all
+    dev.jude.contracts.PhoneTools.all + dev.jude.contracts.MemoryTools.all + dev.jude.contracts.NotesTools.all
 
 internal val phoneServerInstructions: String =
-    dev.jude.contracts.PhoneTools.instructions + " " + dev.jude.contracts.MemoryTools.instructions
+    dev.jude.contracts.PhoneTools.instructions + " " +
+        dev.jude.contracts.MemoryTools.instructions + " " +
+        dev.jude.contracts.NotesTools.instructions
 
 fun phoneToolServer(call: suspend (String, JsonObject) -> ToolOutcome) = McpToolServer(
     serverName = "jude-phone",
