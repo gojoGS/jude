@@ -1466,22 +1466,29 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         speechActive = true
         setState(UiState.SPEAKING)
         prefetchNextKey()
-        tts?.speak(item.text, item.language, key, object : SonioxTtsEngine.Listener {
-            override fun onSpeakingStarted() = runOnUiThread {
-                if (!listening) setState(UiState.SPEAKING)
-            }
+        tts?.speak(
+            item.text,
+            item.language,
+            VoiceSettings.voiceFor(this, item.language),
+            VoiceSettings.speed(this),
+            key,
+            object : SonioxTtsEngine.Listener {
+                override fun onSpeakingStarted() = runOnUiThread {
+                    if (!listening) setState(UiState.SPEAKING)
+                }
 
-            override fun onFinished() = runOnUiThread {
-                speechActive = false
-                onSpeechIdle()
-            }
+                override fun onFinished() = runOnUiThread {
+                    speechActive = false
+                    onSpeechIdle()
+                }
 
-            override fun onError(message: String) = runOnUiThread {
-                speechActive = false
-                EventLog.add("TTS error: $message")
-                onSpeechIdle()
-            }
-        })
+                override fun onError(message: String) = runOnUiThread {
+                    speechActive = false
+                    EventLog.add("TTS error: $message")
+                    onSpeechIdle()
+                }
+            },
+        )
     }
 
     private fun prefetchNextKey() {
@@ -1840,13 +1847,20 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         tokens.fetch("tts") { result ->
             runOnUiThread {
                 result.onSuccess { key ->
-                    tts?.speak(text, language, key, object : SonioxTtsEngine.Listener {
-                        override fun onSpeakingStarted() = Unit
-                        override fun onFinished() = Unit
-                        override fun onError(message: String) {
-                            EventLog.add("Loopback TTS error: $message")
-                        }
-                    })
+                    tts?.speak(
+                        text,
+                        language,
+                        VoiceSettings.voiceFor(this, language),
+                        VoiceSettings.speed(this),
+                        key,
+                        object : SonioxTtsEngine.Listener {
+                            override fun onSpeakingStarted() = Unit
+                            override fun onFinished() = Unit
+                            override fun onError(message: String) {
+                                EventLog.add("Loopback TTS error: $message")
+                            }
+                        },
+                    )
                 }.onFailure { e -> showError("Voice key: ${e.message}") }
             }
         }
