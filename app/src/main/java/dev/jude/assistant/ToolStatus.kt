@@ -15,6 +15,7 @@ internal object ToolStatus {
             name == "phone_call_contact" -> "Making a call"
             name == "phone_compose_sms" -> "Drafting a text"
             name == "phone_read_sms" -> "Checking your texts"
+            name == "phone_calendar_events" -> "Checking your calendar"
             name == "phone_compose_email" -> "Drafting an email"
             name == "phone_open_maps" -> "Opening maps"
             name.startsWith("phone_open_") -> "Opening on your phone"
