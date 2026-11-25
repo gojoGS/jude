@@ -5,6 +5,7 @@ import dev.jude.contracts.ChatMessage
 import dev.jude.contracts.Conversation
 import dev.jude.contracts.JudeJson
 import dev.jude.contracts.MemoryTools
+import dev.jude.contracts.NotesTools
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -289,6 +290,251 @@ class Database private constructor(private val connection: Connection) : AutoClo
         }
     }
 
+    /**
+     * Notes matching [query] in title or body, ignoring case, newest update first. A null or blank
+     * query returns every note. Filtering happens here rather than in SQL so non-ASCII text matches
+     * the same way Kotlin does everywhere else.
+     */
+    suspend fun notes(query: String?, limit: Int): List<NoteEntry> = read { conn ->
+        require(limit >= 1) { "limit must be at least 1" }
+        val needle = query?.trim().orEmpty()
+        conn.createStatement().use { st ->
+            st.executeQuery(
+                "SELECT id, title, body, created_at, updated_at FROM notes ORDER BY updated_at DESC, id DESC",
+            ).use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        val note = NoteEntry(
+                            title = rs.getString("title"),
+                            body = rs.getString("body"),
+                            createdAt = rs.getString("created_at"),
+                            updatedAt = rs.getString("updated_at"),
+                        )
+                        if (needle.isEmpty() || note.title.contains(needle, ignoreCase = true) ||
+                            note.body.contains(needle, ignoreCase = true)
+                        ) {
+                            add(note)
+                        }
+                        if (size == limit) break
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Inserts or replaces one note by exact title. Updating keeps the original creation time; a new
+     * title is refused once the store is full.
+     */
+    suspend fun saveNote(title: String, body: String): NoteEntry = read { conn ->
+        val cleanTitle = title.trim()
+        val cleanBody = body.trim()
+        require(cleanTitle.isNotEmpty()) { "note title must not be blank" }
+        require(cleanBody.isNotEmpty()) { "note body must not be blank" }
+        require(cleanTitle.length <= NotesTools.MAX_TITLE_LENGTH) {
+            "note title must be at most ${NotesTools.MAX_TITLE_LENGTH} characters"
+        }
+        require(cleanBody.length <= NotesTools.MAX_BODY_LENGTH) {
+            "note body must be at most ${NotesTools.MAX_BODY_LENGTH} characters"
+        }
+
+        val createdAt = conn.prepareStatement("SELECT created_at FROM notes WHERE title = ?").use { st ->
+            st.setString(1, cleanTitle)
+            st.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
+        }
+        if (createdAt == null) {
+            val count = conn.createStatement().use { st ->
+                st.executeQuery("SELECT COUNT(*) FROM notes").use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+            }
+            require(count < NotesTools.MAX_NOTES) {
+                "notes are full (${NotesTools.MAX_NOTES} notes); delete one before adding another"
+            }
+        }
+
+        val now = java.time.Instant.now().toString()
+        conn.prepareStatement(
+            """
+            INSERT INTO notes (title, body, created_at, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(title) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at
+            """.trimIndent(),
+        ).use { st ->
+            st.setString(1, cleanTitle)
+            st.setString(2, cleanBody)
+            st.setString(3, createdAt ?: now)
+            st.setString(4, now)
+            st.executeUpdate()
+        }
+        NoteEntry(cleanTitle, cleanBody, createdAt ?: now, now)
+    }
+
+    /** Deletes one note by exact title; false means the title was not stored. */
+    suspend fun deleteNote(title: String): Boolean = read { conn ->
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotEmpty()) { "note title must not be blank" }
+        require(cleanTitle.length <= NotesTools.MAX_TITLE_LENGTH) {
+            "note title must be at most ${NotesTools.MAX_TITLE_LENGTH} characters"
+        }
+        conn.prepareStatement("DELETE FROM notes WHERE title = ?").use { st ->
+            st.setString(1, cleanTitle)
+            st.executeUpdate() > 0
+        }
+    }
+
+    /** Every item on one list in insertion order; list names compare ignoring case. */
+    suspend fun listItems(listName: String): List<ListItem> = read { conn ->
+        queryListItems(conn, cleanListName(listName))
+    }
+
+    private fun queryListItems(conn: Connection, listName: String): List<ListItem> =
+        conn.prepareStatement(
+            """
+            SELECT id, list_name, text, done, created_at, updated_at
+            FROM list_items
+            WHERE list_name = ? COLLATE NOCASE
+            ORDER BY id
+            """.trimIndent(),
+        ).use { st ->
+            st.setString(1, listName)
+            st.executeQuery().use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        add(
+                            ListItem(
+                                id = rs.getLong("id"),
+                                listName = rs.getString("list_name"),
+                                text = rs.getString("text"),
+                                done = rs.getInt("done") != 0,
+                                createdAt = rs.getString("created_at"),
+                                updatedAt = rs.getString("updated_at"),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+    /** Every list with its undone and total item counts, ordered by name. */
+    suspend fun listSummaries(): List<ListSummary> = read { conn ->
+        conn.createStatement().use { st ->
+            st.executeQuery(
+                """
+                SELECT list_name,
+                       SUM(CASE WHEN done = 0 THEN 1 ELSE 0 END) AS remaining,
+                       COUNT(*) AS total
+                FROM list_items
+                GROUP BY list_name COLLATE NOCASE
+                ORDER BY list_name COLLATE NOCASE
+                """.trimIndent(),
+            ).use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        add(
+                            ListSummary(
+                                name = rs.getString("list_name"),
+                                remaining = rs.getInt("remaining"),
+                                total = rs.getInt("total"),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Appends one item to a list. An existing item with the same text ignoring case is returned with
+     * `added = false`; list names compare ignoring case and the stored spelling wins.
+     */
+    suspend fun addListItem(listName: String, text: String): ListAddResult = read { conn ->
+        val cleanName = cleanListName(listName)
+        val cleanText = cleanItemText(text)
+
+        val storedName = conn.prepareStatement(
+            "SELECT list_name FROM list_items WHERE list_name = ? COLLATE NOCASE LIMIT 1",
+        ).use { st ->
+            st.setString(1, cleanName)
+            st.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else cleanName }
+        }
+
+        // Kotlin's ignoreCase covers non-ASCII text that SQLite's NOCASE would treat as different.
+        val items = queryListItems(conn, storedName)
+        items.firstOrNull { it.text.equals(cleanText, ignoreCase = true) }?.let { existing ->
+            return@read ListAddResult(existing, added = false)
+        }
+        require(items.size < NotesTools.MAX_ITEMS_PER_LIST) {
+            "list \"$storedName\" is full (${NotesTools.MAX_ITEMS_PER_LIST} items); remove or clear items first"
+        }
+
+        val now = java.time.Instant.now().toString()
+        conn.prepareStatement(
+            "INSERT INTO list_items (list_name, text, done, created_at, updated_at) VALUES (?, ?, 0, ?, ?)",
+        ).use { st ->
+            st.setString(1, storedName)
+            st.setString(2, cleanText)
+            st.setString(3, now)
+            st.setString(4, now)
+            st.executeUpdate()
+        }
+        val id = conn.createStatement().use { st ->
+            st.executeQuery("SELECT last_insert_rowid()").use { rs -> if (rs.next()) rs.getLong(1) else 0L }
+        }
+        ListAddResult(
+            ListItem(id, storedName, cleanText, done = false, createdAt = now, updatedAt = now),
+            added = true,
+        )
+    }
+
+    /** Marks one stored item done or undone by id; false means the row disappeared. */
+    suspend fun setListItemDone(id: Long, done: Boolean): Boolean = read { conn ->
+        conn.prepareStatement("UPDATE list_items SET done = ?, updated_at = ? WHERE id = ?").use { st ->
+            st.setInt(1, if (done) 1 else 0)
+            st.setString(2, java.time.Instant.now().toString())
+            st.setLong(3, id)
+            st.executeUpdate() > 0
+        }
+    }
+
+    /** Removes one stored item by id; false means the row disappeared. */
+    suspend fun deleteListItem(id: Long): Boolean = read { conn ->
+        conn.prepareStatement("DELETE FROM list_items WHERE id = ?").use { st ->
+            st.setLong(1, id)
+            st.executeUpdate() > 0
+        }
+    }
+
+    /** Removes every item on a list, or only the done ones, and returns how many were removed. */
+    suspend fun clearListItems(listName: String, onlyDone: Boolean): Int = read { conn ->
+        val cleanName = cleanListName(listName)
+        val sql = if (onlyDone) {
+            "DELETE FROM list_items WHERE list_name = ? COLLATE NOCASE AND done = 1"
+        } else {
+            "DELETE FROM list_items WHERE list_name = ? COLLATE NOCASE"
+        }
+        conn.prepareStatement(sql).use { st ->
+            st.setString(1, cleanName)
+            st.executeUpdate()
+        }
+    }
+
+    private fun cleanListName(listName: String): String {
+        val cleanName = listName.trim()
+        require(cleanName.isNotEmpty()) { "list name must not be blank" }
+        require(cleanName.length <= NotesTools.MAX_LIST_NAME_LENGTH) {
+            "list name must be at most ${NotesTools.MAX_LIST_NAME_LENGTH} characters"
+        }
+        return cleanName
+    }
+
+    private fun cleanItemText(text: String): String {
+        val cleanText = text.trim()
+        require(cleanText.isNotEmpty()) { "item must not be blank" }
+        require(cleanText.length <= NotesTools.MAX_ITEM_LENGTH) {
+            "item must be at most ${NotesTools.MAX_ITEM_LENGTH} characters"
+        }
+        return cleanText
+    }
+
     /** Used only by the one-time import of `config/state.json`; never overwrites newer rows. */
     suspend fun importConversation(
         id: String,
@@ -371,7 +617,39 @@ class Database private constructor(private val connection: Connection) : AutoClo
                     """.trimIndent(),
                 )
                 st.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS notes (
+                        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                        title       TEXT NOT NULL UNIQUE,
+                        body        TEXT NOT NULL,
+                        created_at  TEXT NOT NULL,
+                        updated_at  TEXT NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                st.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS list_items (
+                        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                        list_name   TEXT NOT NULL,
+                        text        TEXT NOT NULL,
+                        done        INTEGER NOT NULL DEFAULT 0,
+                        created_at  TEXT NOT NULL,
+                        updated_at  TEXT NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                st.execute(
                     "CREATE INDEX IF NOT EXISTS conversations_updated_at ON conversations(updated_at DESC)",
+                )
+                st.execute(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS list_items_unique
+                    ON list_items(list_name COLLATE NOCASE, text COLLATE NOCASE)
+                    """.trimIndent(),
+                )
+                st.execute(
+                    "CREATE INDEX IF NOT EXISTS list_items_list ON list_items(list_name COLLATE NOCASE)",
                 )
             }
             log.info("sqlite ready at {}", file)

@@ -57,12 +57,14 @@ fun main(args: Array<String>) {
     val server = embeddedServer(Netty, port = config.port, host = config.bind) { module(app) }
 
     // Phone tools are served on loopback only: OpenCode runs next to this process, the phone never
-    // reaches these ports. Memory tools share the same server/port, so only the router changes.
+    // reaches these ports. Memory and notes tools share the same server/port, so only the router changes.
     val mcpStoppers = mutableListOf<() -> Unit>()
     val memories = MemoryService(database)
+    val notes = NotesService(database)
     val tools = AssistantToolRouter(
         phone = { name, args -> device.call(name, args) },
         memory = { name, args -> memories.call(name, args) },
+        notes = { name, args -> notes.call(name, args) },
     )
     val phoneMcp = phoneToolServer { name, args -> tools.call(name, args) }.server
     val phoneEngine = embeddedServer(Netty, port = config.mcpPort, host = "127.0.0.1") {
