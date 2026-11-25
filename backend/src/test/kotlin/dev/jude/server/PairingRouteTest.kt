@@ -2,8 +2,11 @@ package dev.jude.server
 
 import dev.jude.contracts.DeviceTokenResponse
 import dev.jude.contracts.JudeJson
+import dev.jude.contracts.ModelOption
+import dev.jude.contracts.ModelSelection
 import dev.jude.contracts.PairCodeResponse
 import dev.jude.contracts.PairResponse
+import dev.jude.contracts.UsageStats
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -38,6 +41,10 @@ class PairingRouteTest {
             OcResponse(true, 200, JsonObject(emptyMap()), "")
         override suspend fun interrupt(sessionId: String) = OcResponse(true, 200, JsonObject(emptyMap()), "")
         override suspend fun sessionTitle(sessionId: String): String? = null
+        override suspend fun models(): List<ModelOption>? = emptyList()
+        override suspend fun agent(name: String): AgentDetails? = null
+        override suspend fun switchModel(sessionId: String, model: ModelSelection): Boolean = true
+        override suspend fun usage(sessionId: String, sinceMs: Long): UsageStats? = null
     }
 
     private fun testConfig(dir: Path, token: String = BOOTSTRAP) = ServerConfig(
@@ -83,6 +90,7 @@ class PairingRouteTest {
             attachments = Attachments(dir.resolve("attachments"), database),
             soniox = SonioxKeys(config),
             limits = Limits(),
+            settings = AssistantSettingsService(config, NoopGateway(), dir.resolve("settings.json")),
             scope = this,
         )
         try {

@@ -139,6 +139,61 @@ class OpencodeApiTest {
     }
 
     @Test
+    fun `model list is scoped to the workspace directory`() = runTest {
+        var uri = ""
+        val api = serve { exchange ->
+            uri = exchange.requestURI.toString()
+            exchange.respond(200, """{"data":[{"id":"m","providerID":"opencode-go","type":"chat"}]}""")
+        }
+
+        val response = api.models("C:\\work dir")
+
+        assertTrue(response.ok)
+        assertTrue(uri.contains("/api/model?"), uri)
+        assertTrue(uri.contains("location%5Bdirectory%5D=C%3A%5Cwork%20dir"), uri)
+    }
+
+    @Test
+    fun `agent list is scoped to the workspace directory`() = runTest {
+        var uri = ""
+        val api = serve { exchange ->
+            uri = exchange.requestURI.toString()
+            exchange.respond(200, """{"data":[{"id":"jude","steps":6}]}""")
+        }
+
+        assertTrue(api.agents("C:\\work").ok)
+        assertTrue(uri.contains("/api/agent?"), uri)
+    }
+
+    @Test
+    fun `switch model sends the model ref`() = runTest {
+        var received = ""
+        val api = serve { exchange ->
+            received = exchange.body()
+            exchange.respond(204, "")
+        }
+
+        val response = api.switchModel("sess-1", "opencode-go", "deepseek-v4.1-flash", variant = null)
+
+        assertTrue(response.ok)
+        assertTrue(received.contains("\"providerID\":\"opencode-go\""), received)
+        assertTrue(received.contains("\"id\":\"deepseek-v4.1-flash\""), received)
+        assertTrue(!received.contains("variant"), received)
+    }
+
+    @Test
+    fun `messages are read from the session message endpoint`() = runTest {
+        var path = ""
+        val api = serve { exchange ->
+            path = exchange.requestURI.toString()
+            exchange.respond(200, """{"data":[]}""")
+        }
+
+        assertTrue(api.messages("sess-7").ok)
+        assertEquals("/api/session/sess-7/message", path)
+    }
+
+    @Test
     fun `stream frames are dispatched in order`() = runTest {
         val api = serve { exchange ->
             val frames = """

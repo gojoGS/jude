@@ -37,6 +37,9 @@ class JudeBackend(private val connection: BackendConnection?) {
         /** [name] is OpenCode's raw tool name; the UI owns the friendly mapping. */
         fun onTool(name: String, running: Boolean) {}
 
+        /** Reported cost/tokens for the reply; never spoken. */
+        fun onUsage(usage: TurnUsage) {}
+
         fun onDone(text: String)
 
         fun onCancelled(text: String)
@@ -70,6 +73,14 @@ class JudeBackend(private val connection: BackendConnection?) {
         val active = connection ?: error("not paired")
         return BackendHttp.request(active, path)
     }
+
+    /** The chat client has no read timeout for SSE; the settings screen must not hang forever. */
+    private val settingsClient = BackendHttp.client(
+        connection,
+        connectTimeoutMs = 5_000,
+        readTimeoutMs = 15_000,
+        callTimeoutMs = 20_000,
+    )
 
     /**
      * Cheap `/health` probe (unauthenticated liveness). The result only drives UI hints: a failed
@@ -284,6 +295,16 @@ class JudeBackend(private val connection: BackendConnection?) {
                             listener.onTool(name, json.optString("phase") != "finished")
                         }
                     }
+                    "usage" -> listener.onUsage(
+                        TurnUsage(
+                            costUsd = json.optDouble("costUsd", 0.0)
+                                .takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+                            inputTokens = json.optLong("inputTokens", 0L).coerceAtLeast(0L),
+                            outputTokens = json.optLong("outputTokens", 0L).coerceAtLeast(0L),
+                            cachedInputTokens = json.optLong("cachedInputTokens", 0L)
+                                .coerceAtLeast(0L),
+                        ),
+                    )
                     "done" -> {
                         sawTerminal = true
                         listener.onDone(json.optString("text").ifEmpty { full.toString() })
@@ -371,6 +392,69 @@ class JudeBackend(private val connection: BackendConnection?) {
                         }
                     }
                     callback(map)
+                }
+            }
+        })
+    }
+
+    // ------------------------------------------------------- assistant settings
+
+    fun assistantSettings(callback: (Result<AssistantSettings>) -> Unit) {
+        settingsRequest("GET", "/assistant/settings", null, callback)
+    }
+
+    /** Null clears the override and lets the agent's configured model apply again. */
+    fun setAssistantModel(
+        model: ModelSelection?,
+        callback: (Result<AssistantSettings>) -> Unit,
+    ) {
+        val body = JSONObject().put("model", AssistantSettingsJson.selectionJson(model))
+        settingsRequest("PUT", "/assistant/model", body, callback)
+    }
+
+    fun setAssistantSteps(steps: Int, callback: (Result<AssistantSettings>) -> Unit) {
+        val body = JSONObject().put("steps", steps)
+        settingsRequest("PUT", "/assistant/steps", body, callback)
+    }
+
+    private fun settingsRequest(
+        method: String,
+        path: String,
+        body: JSONObject?,
+        callback: (Result<AssistantSettings>) -> Unit,
+    ) {
+        if (!isConfigured) {
+            callback(Result.failure(IllegalStateException("Not paired. Open Settings → Connection.")))
+            return
+        }
+        val builder = authorized(path)
+        if (body == null) {
+            builder.get()
+        } else {
+            builder.method(method, body.toString().toRequestBody(JSON))
+        }
+        settingsClient.newCall(builder.build()).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (call.isCanceled()) return
+                callback(Result.failure(IOException(e.message ?: "settings request failed", e)))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use { r ->
+                    val raw = runCatching { r.body?.string().orEmpty() }.getOrDefault("")
+                    if (!r.isSuccessful) {
+                        val message = runCatching { JSONObject(raw).optString("error") }
+                            .getOrNull()
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "backend HTTP ${r.code}"
+                        callback(Result.failure(IOException(message)))
+                        return
+                    }
+                    val parsed = runCatching { AssistantSettingsJson.parse(raw) }
+                    parsed.fold(
+                        onSuccess = { callback(Result.success(it)) },
+                        onFailure = { callback(Result.failure(it)) },
+                    )
                 }
             }
         })

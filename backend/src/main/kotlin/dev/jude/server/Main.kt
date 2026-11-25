@@ -44,6 +44,7 @@ fun main(args: Array<String>) {
     val sessions = Sessions(database, bridge)
     val turns = TurnRegistry()
     bridge.onEvent = turns::onEvent
+    val settings = AssistantSettingsService(config, bridge)
     val app = AppContext(
         config = config,
         database = database,
@@ -57,6 +58,7 @@ fun main(args: Array<String>) {
         attachments = attachments,
         soniox = soniox,
         limits = Limits(),
+        settings = settings,
         scope = scope,
         tlsFingerprint = tls?.fingerprint,
     )
