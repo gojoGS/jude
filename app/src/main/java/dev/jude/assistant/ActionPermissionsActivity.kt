@@ -166,6 +166,8 @@ class ActionPermissionsActivity : JudeActivity() {
             "set_volume" to "Media, ring, alarm, and notification volume.",
             "open_app" to "Launch installed apps (Jude must be visible).",
             "open_url" to "Open http or https links (Jude must be visible).",
+            "take_photo" to "Open the camera and stage the photo as an unsent attachment.",
+            "screenshot" to "Capture one screen frame after Android asks for consent.",
             "device_status" to "Battery, network, volume, DND, screen state.",
             "location" to "Coordinates and street address. Needs location permission.",
             "list_reminders" to "Read the timers and alarms Jude scheduled.",

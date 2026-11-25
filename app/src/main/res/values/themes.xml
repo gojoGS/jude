@@ -4,6 +4,19 @@
     <!-- Splash / preview theme. Every activity swaps this for the selected Jude theme. -->
     <style name="AppTheme" parent="Theme.Jude.SevenInch" />
 
+    <!--
+      Nearly invisible host for the camera, screen-capture consent, and share entry points.
+      AppCompat activities cannot use the platform translucent theme directly, and these screens
+      must not paint over whatever is behind them.
+    -->
+    <style name="Theme.Jude.Capture" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
     <style name="Theme.Jude.SevenInch" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:windowBackground">@color/seven_bg</item>
         <item name="android:colorBackground">@color/seven_bg</item>

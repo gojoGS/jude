@@ -72,6 +72,8 @@ class DeviceActions(context: Context) {
             "set_volume" -> setVolume(args)
             "open_app" -> openApp(args)
             "open_url" -> openUrl(args)
+            "take_photo" -> takePhoto()
+            "screenshot" -> screenshot()
             "device_status" -> deviceStatus()
             "location" -> location(args)
             "list_reminders" -> listReminders()
@@ -521,6 +523,28 @@ class DeviceActions(context: Context) {
             JSONObject().put("url", raw)
         })
     }
+
+    /**
+     * Returns before the person takes the photo: the MCP call must never hold a worker while a
+     * camera is open. [PhotoCaptureActivity] stages the result in the conversation composer.
+     */
+    private fun takePhoto(): ActionResult = launch(
+        Intent(context, PhotoCaptureActivity::class.java),
+        "Opening the camera. The photo is not attached yet: take it and confirm, and Jude stages " +
+            "it in the conversation composer. Nothing is sent automatically.",
+        { JSONObject().put("awaiting_capture", "photo") },
+    )
+
+    /**
+     * Returns as soon as the consent dialog is requested. The service captures one frame only
+     * after the person allows it, then stages it in the conversation composer.
+     */
+    private fun screenshot(): ActionResult = launch(
+        Intent(context, ScreenCaptureActivity::class.java),
+        "Requesting screen capture permission. If the user allows it, Jude captures one frame and " +
+            "stages it in the conversation composer. Nothing is sent automatically.",
+        { JSONObject().put("awaiting_consent", "screen") },
+    )
 
     private fun launch(
         intent: Intent,
