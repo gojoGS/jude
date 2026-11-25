@@ -2,6 +2,8 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    // Resolved from Maven Local; see settings.gradle.kts. Runs :patterns:patternsCheck.
+    id("io.github.gojogs.patterns") version "0.3.0-SNAPSHOT"
 }
 
 // All secrets live in local.properties, which is git-ignored and never committed.
@@ -15,9 +17,11 @@ val backendToken: String = localProps.getProperty("backend.token", "")
 // back to opening the installed app's search screen.
 val spotifyClientId: String = localProps.getProperty("spotify.clientId", "").trim()
 
+val compileSdkLevel = 36
+
 android {
     namespace = "dev.jude.assistant"
-    compileSdk = 36
+    compileSdk = compileSdkLevel
 
     defaultConfig {
         applicationId = "dev.jude.assistant"
@@ -66,7 +70,39 @@ android {
     }
 }
 
+// AST pattern gates, defined in patterns/. Deliberately not attached to `check`: the semantic
+// gates report more than the text budgets allow, and narrowing them is a separate decision.
+// Resolved lazily so a build that never runs the gates (server, contracts) works without an SDK.
+val androidJar = provider {
+    val sdk = localProps.getProperty("sdk.dir")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("ANDROID_HOME")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: error("patterns: set sdk.dir in local.properties or ANDROID_HOME to locate android.jar")
+    File("$sdk/platforms/android-$compileSdkLevel/android.jar").takeIf { it.isFile }
+        ?: error("patterns: android.jar for compileSdk $compileSdkLevel not found under $sdk")
+}
+
+patterns {
+    sourceRoots.from(
+        layout.projectDirectory.dir("src/main/java"),
+        layout.buildDirectory.dir("generated/source/buildConfig/debug"),
+    )
+    // `debugCompileClasspath` does not exist until AGP has configured its variants, so match it
+    // by name and let resolution happen when the task runs.
+    classpath.from(configurations.matching { it.name == "debugCompileClasspath" })
+    classpath.from(androidJar)
+    configFile = rootProject.layout.projectDirectory.file("patterns/gates.yaml")
+    // Pilot: the findings are not yet a gate. CI runs the task to exercise the analyzer and its
+    // cache; flip this off when the text gates retire.
+    allowFindings = true
+}
+
+// The BuildConfig reads resolve against the generated source, so it must exist first.
+tasks.named("patternsCheck") {
+    dependsOn("generateDebugBuildConfig")
+}
+
 dependencies {
+    patterns(project(":patterns"))
     // OkHttp 5.5.x requires compileSdk 37; pin the stable 4.x line until we move compileSdk.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
