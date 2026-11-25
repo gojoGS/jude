@@ -132,6 +132,7 @@ object ConversationStore {
                 remaining.firstOrNull()?.id ?: INITIAL_ID
             }
             write(context, remaining, activeId)
+            ConversationMetaStore.clear(context, id)
             ConversationSync.delete(context, id)
         }
     }
@@ -195,6 +196,50 @@ object ConversationStore {
             val updated = conversation.copy(
                 updatedAt = System.currentTimeMillis(),
                 messages = messages.takeLast(MAX_MESSAGES),
+            )
+            write(
+                context,
+                state.conversations.toMutableList().also { it[index] = updated },
+                state.activeId,
+                conversationId,
+            )
+        }
+    }
+
+    /**
+     * Replaces the text of the nth assistant turn counting from the end. Used by regenerate so the
+     * existing bubble is rewritten in place instead of a second reply being appended.
+     */
+    fun replaceAssistant(
+        context: Context,
+        conversationId: String,
+        ordinalFromEnd: Int,
+        text: String,
+    ) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || ordinalFromEnd <= 0) return
+        synchronized(lock) {
+            val state = read(context)
+            val index = state.conversations.indexOfFirst { it.id == conversationId }
+            if (index < 0) return
+            val conversation = state.conversations[index]
+            val messages = conversation.messages.toMutableList()
+            var remaining = ordinalFromEnd
+            var target = -1
+            for (position in messages.indices.reversed()) {
+                val message = messages[position]
+                if (message.fromUser || message.chip != null) continue
+                remaining--
+                if (remaining == 0) {
+                    target = position
+                    break
+                }
+            }
+            if (target < 0) return
+            messages[target] = messages[target].copy(text = trimmed)
+            val updated = conversation.copy(
+                updatedAt = System.currentTimeMillis(),
+                messages = messages,
             )
             write(
                 context,
