@@ -1,0 +1,11 @@
+# Every gate is active for :app:patternsCheck. The A/B run against the text gates in
+# scripts/check-patterns.sh flips one on at a time.
+rules:
+  theme_store_reads:
+    active: true
+  buildconfig_backend_reads:
+    active: true
+  tool_json_reads:
+    active: true
+  listener_blocking_waits:
+    active: true
