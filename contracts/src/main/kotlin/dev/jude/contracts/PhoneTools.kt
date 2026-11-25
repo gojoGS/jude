@@ -145,6 +145,46 @@ object PhoneTools {
             ),
         ),
         ToolDefinition(
+            name = "calendar_events",
+            description =
+                "Read events from the phone's own calendar provider: local calendars and any account " +
+                    "the system Calendar app syncs, so it works without the laptop. Recurring events are " +
+                    "expanded. Returns start and end as local ISO-8601 with offset (all-day events use " +
+                    "date-only values, with the end date exclusive) plus epoch millis, title, location, " +
+                    "calendar name, and organizer/attendee status. Declined events are hidden unless " +
+                    "include_declined is true. Read-only: it never creates or changes events, and Google " +
+                    "Calendar writes stay on the confirmed Google path.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "start" to Schemas.str(
+                        description =
+                            "Window start as RFC3339, e.g. 2026-02-01T09:00:00+01:00, or epoch millis. " +
+                                "Defaults to now.",
+                        maxLength = 64,
+                    ),
+                    "end" to Schemas.str(
+                        description =
+                            "Window end as RFC3339 or epoch millis. Defaults to 24 hours after start and " +
+                                "can be at most 31 days after it.",
+                        maxLength = 64,
+                    ),
+                    "query" to Schemas.str(
+                        minLength = 1,
+                        maxLength = 100,
+                        description = "Keyword to find in the event title or description, ignoring case.",
+                    ),
+                    "limit" to Schemas.int(
+                        minimum = 1,
+                        maximum = 50,
+                        description = "Maximum events to return (default 20).",
+                    ),
+                    "include_declined" to Schemas.bool(
+                        description = "Include events the user declined. Off by default.",
+                    ),
+                ),
+            ),
+        ),
+        ToolDefinition(
             name = "dismiss_notification",
             description =
                 "Dismiss one active, clearable notification by the key from list_notifications. Ongoing " +

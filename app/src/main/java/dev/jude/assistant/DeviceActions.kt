@@ -23,6 +23,7 @@ import android.service.notification.StatusBarNotification
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -67,6 +68,7 @@ class DeviceActions(context: Context) {
             "cancel_reminder" -> cancelReminder(args)
             "list_notifications" -> listNotifications(args)
             "read_sms" -> readSms(args)
+            "calendar_events" -> calendarEvents(args)
             "dismiss_notification" -> dismissNotification(args)
             "media_status" -> mediaStatus()
             "media_control" -> mediaControl(args)
@@ -1169,6 +1171,119 @@ class DeviceActions(context: Context) {
             JSONObject().put("candidates", array),
         )
     }
+
+    // ---------------------------------------------------------------- calendar
+
+    /**
+     * Reads the phone's own calendar provider through [CalendarReader]. The bridge already runs
+     * actions on its worker thread, so this blocking provider query never touches the main thread.
+     * Read-only: no event is created or changed here.
+     */
+    private fun calendarEvents(args: JSONObject): ActionResult {
+        val zone = ZoneId.systemDefault()
+        val limitArg = if (args.has("limit")) args.optInt("limit", 0) else null
+        val request = when (
+            val parsed = CalendarEvents.window(
+                startArg = args.optString("start"),
+                endArg = args.optString("end"),
+                limitArg = limitArg,
+                now = System.currentTimeMillis(),
+                zone = zone,
+            )
+        ) {
+            is CalendarEvents.WindowResult.Invalid -> return ActionResult(false, parsed.message)
+            is CalendarEvents.WindowResult.Ok -> parsed.window
+        }
+        val query = args.optString("query").trim()
+        if (query.length > CalendarEvents.MAX_QUERY_CHARS) {
+            return ActionResult(
+                false,
+                "Calendar search can be at most ${CalendarEvents.MAX_QUERY_CHARS} characters.",
+            )
+        }
+        if (!CapabilityState.calendarGranted(context)) {
+            return ActionResult(false, calendarAccessHint())
+        }
+        val calendars = try {
+            CalendarReader.calendarCount(context)
+        } catch (e: SecurityException) {
+            return ActionResult(false, calendarAccessHint())
+        } catch (e: Exception) {
+            return ActionResult(false, "Could not read the phone calendar: ${e.message}")
+        }
+        val rows = try {
+            CalendarReader.events(context, request.start, request.end)
+        } catch (e: SecurityException) {
+            return ActionResult(false, calendarAccessHint())
+        } catch (e: Exception) {
+            return ActionResult(false, "Could not read the phone calendar: ${e.message}")
+        }
+
+        val windowText = "${CalendarEvents.windowLabel(request.start, zone)} to " +
+            CalendarEvents.windowLabel(request.end, zone)
+        val data = JSONObject()
+            .put("events", JSONArray())
+            .put("count", 0)
+            .put("matched", 0)
+            .put("calendars", calendars)
+            .put("timezone", zone.id)
+            .put("windowStart", CalendarEvents.isoText(request.start, zone))
+            .put("windowEnd", CalendarEvents.isoText(request.end, zone))
+            .put("windowStartAt", request.start)
+            .put("windowEndAt", request.end)
+            .put("truncated", false)
+
+        if (calendars == 0) {
+            return ActionResult(
+                true,
+                "No calendars are set up on this phone, so there is nothing to read. " +
+                    "Add an account in the Calendar app.",
+                data,
+            )
+        }
+
+        val selected = CalendarEvents.select(
+            rows = rows,
+            query = query,
+            includeDeclined = args.optBoolean("include_declined", false),
+            limit = request.limit,
+        )
+        val events = JSONArray()
+        for (event in selected.events) events.put(calendarEventJson(event, zone))
+        val truncated = selected.truncated || rows.size >= CalendarEvents.MAX_ROWS
+        data.put("events", events)
+            .put("count", selected.events.size)
+            .put("matched", selected.matched)
+            .put("truncated", truncated)
+
+        val summary = when {
+            selected.events.isEmpty() && query.isNotEmpty() ->
+                "No events on the phone calendar match \"${ActionCopy.clip(query, 60)}\" between $windowText."
+            selected.events.isEmpty() && request.defaulted ->
+                "Nothing on the phone calendar in the next 24 hours."
+            selected.events.isEmpty() -> "No events on the phone calendar between $windowText."
+            truncated ->
+                "Showing ${selected.events.size} of ${selected.matched} events between $windowText."
+            else ->
+                "You have ${selected.matched} event${if (selected.matched == 1) "" else "s"} between $windowText."
+        }
+        return ActionResult(true, summary, data)
+    }
+
+    private fun calendarEventJson(event: CalendarEvent, zone: ZoneId): JSONObject = JSONObject()
+        .put("title", event.title)
+        .put("start", CalendarEvents.startText(event, zone))
+        .put("end", CalendarEvents.endText(event, zone))
+        .put("startAt", event.begin)
+        .put("endAt", event.end)
+        .put("allDay", event.allDay)
+        .put("location", event.location)
+        .put("calendar", event.calendar)
+        .put("organizer", event.organizer)
+        .put("selfStatus", CalendarEvents.statusLabel(event.selfStatus))
+
+    private fun calendarAccessHint(): String =
+        "Calendar access is missing. Grant Calendar in Action permissions, then try again."
 
     // ----------------------------------------------------------------- spotify
 
