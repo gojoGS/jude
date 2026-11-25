@@ -1,5 +1,8 @@
 package dev.jude.server
 
+import dev.jude.contracts.ModelOption
+import dev.jude.contracts.ModelSelection
+import dev.jude.contracts.UsageStats
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,6 +31,18 @@ interface OcGateway {
     suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse
     suspend fun interrupt(sessionId: String): OcResponse
     suspend fun sessionTitle(sessionId: String): String?
+
+    /** Enabled chat models; null when OpenCode is not reachable or not ready. */
+    suspend fun models(): List<ModelOption>?
+
+    /** The configured agent's pinned model and step limit; null when it cannot be read. */
+    suspend fun agent(name: String): AgentDetails?
+
+    /** Applies a model to a live session so the next prompt uses it. */
+    suspend fun switchModel(sessionId: String, model: ModelSelection): Boolean
+
+    /** Sums cost and tokens of the assistant messages created at or after [sinceMs]. */
+    suspend fun usage(sessionId: String, sinceMs: Long): UsageStats?
 }
 
 /**
@@ -199,6 +214,30 @@ class OpencodeBridge(
     override suspend fun interrupt(sessionId: String): OcResponse = api.interrupt(sessionId)
 
     override suspend fun sessionTitle(sessionId: String): String? = api.title(sessionId)
+
+    override suspend fun models(): List<ModelOption>? {
+        val res = api.models(config.workspace.toString())
+        return if (res.ok) modelOptions(res.json) else null
+    }
+
+    override suspend fun agent(name: String): AgentDetails? {
+        val res = api.agents(config.workspace.toString())
+        return if (res.ok) agentDetails(res.json, name) else null
+    }
+
+    override suspend fun switchModel(sessionId: String, model: ModelSelection): Boolean =
+        api.switchModel(sessionId, model.providerID, model.id, model.variant).ok
+
+    override suspend fun usage(sessionId: String, sinceMs: Long): UsageStats? {
+        val first = api.messages(sessionId)
+        if (!first.ok) return null
+        assistantUsage(first.json, sinceMs)?.let { return it }
+        // The message row can land a beat after the execution event on a busy host.
+        delay(150)
+        val second = api.messages(sessionId)
+        if (!second.ok) return null
+        return assistantUsage(second.json, sinceMs)
+    }
 
     /**
      * One long-lived subscription for the whole process. Reconnects on failure; a turn started while

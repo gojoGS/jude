@@ -64,6 +64,14 @@ private fun sanitizeMessage(raw: ChatMessage): ChatMessage? {
         attachmentSize = raw.attachmentSize?.takeIf { it > 0 },
         attachmentId = raw.attachmentId?.takeIf { ATTACHMENT_ID.matches(it) },
         chip = chip,
+        usage = raw.usage?.let { usage ->
+            dev.jude.contracts.UsageStats(
+                costUsd = usage.costUsd.coerceAtLeast(0.0),
+                inputTokens = usage.inputTokens.coerceAtLeast(0),
+                outputTokens = usage.outputTokens.coerceAtLeast(0),
+                cachedInputTokens = usage.cachedInputTokens.coerceAtLeast(0),
+            ).takeUnless { it.isEmpty() }
+        },
     )
 }
 

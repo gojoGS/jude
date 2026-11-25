@@ -8,6 +8,7 @@ captures/
 .externalNativeBuild/
 .cxx/
 config/config.json
+config/settings.json
 config/state.json
 config/state.db
 config/state.db-*
