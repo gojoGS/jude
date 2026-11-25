@@ -97,6 +97,8 @@ class ChatRouteTest {
         val app = AppContext(
             config = config,
             database = database,
+            devices = Devices(database),
+            pairing = PairingCodes(dir.resolve("pairing.txt")),
             readiness = readiness,
             device = DeviceChannel(),
             bridge = gateway,

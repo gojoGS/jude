@@ -40,13 +40,15 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
+            // Compile-time defaults only: on first run the app migrates them into the encrypted
+            // pairing store (Settings -> Connection manages the live pairing).
             buildConfigField("String", "BACKEND_URL", "\"$backendUrl\"")
             buildConfigField("String", "BACKEND_TOKEN", "\"$backendToken\"")
             buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
         }
         release {
             isMinifyEnabled = false
-            // Release builds must obtain keys from the backend, never a bundled key.
+            // Release builds ship no backend secret; pairing happens on the device.
             buildConfigField("String", "BACKEND_URL", "\"\"")
             buildConfigField("String", "BACKEND_TOKEN", "\"\"")
             buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")

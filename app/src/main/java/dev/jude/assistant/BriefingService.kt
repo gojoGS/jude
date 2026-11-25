@@ -120,7 +120,8 @@ class BriefingService : Service() {
             return
         }
 
-        if (BuildConfig.BACKEND_URL.isBlank() || BuildConfig.BACKEND_TOKEN.isBlank()) {
+        val connection = BackendPairing.connection(this)
+        if (connection == null) {
             fail(target, store, "Pairing is missing")
             return
         }
@@ -135,7 +136,7 @@ class BriefingService : Service() {
         ConversationStore.appendUser(this, conversationId, target.prompt)
         EventLog.add("Briefing ${target.name} started")
 
-        val client = JudeBackend(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_TOKEN)
+        val client = JudeBackend(connection)
         backend = client
         handler.postDelayed(timeout, TIMEOUT_MS)
         client.chat(
@@ -237,7 +238,7 @@ class BriefingService : Service() {
     private fun speak(text: String) {
         if (!foregroundSafe) return
         val language = speechLanguage()
-        val provider = TokenProvider(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_TOKEN)
+        val provider = TokenProvider(BackendPairing.connection(this))
         provider.fetch("tts") { result ->
             handler.post {
                 result.onSuccess { key ->

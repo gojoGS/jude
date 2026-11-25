@@ -17,7 +17,7 @@ class VoiceSettingsActivity : JudeActivity() {
     private lateinit var views: SettingsViews
     private val palette by lazy { JudePalette(this) }
     private val previewTokens by lazy {
-        TokenProvider(BuildConfig.BACKEND_URL, BuildConfig.BACKEND_TOKEN)
+        TokenProvider(BackendPairing.connection(this))
     }
     private var previewEngine: SonioxTtsEngine? = null
 
