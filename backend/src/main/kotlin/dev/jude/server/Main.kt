@@ -57,15 +57,20 @@ fun main(args: Array<String>) {
     val server = embeddedServer(Netty, port = config.port, host = config.bind) { module(app) }
 
     // Phone tools are served on loopback only: OpenCode runs next to this process, the phone never
-    // reaches these ports.
+    // reaches these ports. Memory tools share the same server/port, so only the router changes.
     val mcpStoppers = mutableListOf<() -> Unit>()
-    val phoneMcp = phoneToolServer { name, args -> device.call(name, args) }.server
+    val memories = MemoryService(database)
+    val tools = AssistantToolRouter(
+        phone = { name, args -> device.call(name, args) },
+        memory = { name, args -> memories.call(name, args) },
+    )
+    val phoneMcp = phoneToolServer { name, args -> tools.call(name, args) }.server
     val phoneEngine = embeddedServer(Netty, port = config.mcpPort, host = "127.0.0.1") {
         mcpStatelessStreamableHttp { phoneMcp }
     }
     phoneEngine.start(wait = false)
     mcpStoppers += { phoneEngine.stop(1_000, 5_000) }
-    log.info("phone MCP on http://127.0.0.1:{}/mcp ({} tools)", config.mcpPort, dev.jude.contracts.PhoneTools.all.size)
+    log.info("phone MCP on http://127.0.0.1:{}/mcp ({} tools)", config.mcpPort, phoneServerTools.size)
 
     val feedback = FeedbackService(config.feedbackRepo, config.githubToken, device)
     val feedbackMcp = feedbackToolServer { name, args ->
