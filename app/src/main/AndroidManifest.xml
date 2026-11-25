@@ -43,6 +43,9 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
@@ -134,6 +137,31 @@
         <receiver
             android:name=".ReminderReceiver"
             android:exported="false" />
+
+        <!-- Home-screen widget: name plus a mic button into the voice entry. -->
+        <receiver
+            android:name=".JudeWidgetProvider"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/jude_widget_info" />
+        </receiver>
+
+        <!-- Quick Settings tile: a tap enters the same voice turn as the assistant gesture. -->
+        <service
+            android:name=".JudeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_voice_entry"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- Shizuku bridge: grants restricted permissions such as READ_SMS on a sideload. -->
         <provider
