@@ -314,6 +314,73 @@ class Database private constructor(private val connection: Connection) : AutoClo
         }
     }
 
+    // ------------------------------------------------------------------ devices
+
+    suspend fun insertDevice(id: String, name: String, tokenHash: String, createdAt: String) = read { conn ->
+        conn.prepareStatement(
+            "INSERT INTO devices (id, name, token_hash, created_at) VALUES (?, ?, ?, ?)",
+        ).use { st ->
+            st.setString(1, id)
+            st.setString(2, name)
+            st.setString(3, tokenHash)
+            st.setString(4, createdAt)
+            st.executeUpdate()
+        }
+    }
+
+    suspend fun deviceRows(): List<DeviceRow> = read { conn ->
+        conn.prepareStatement(
+            "SELECT id, name, token_hash, created_at, last_seen_at, revoked_at FROM devices ORDER BY created_at",
+        ).use { st ->
+            st.executeQuery().use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        add(
+                            DeviceRow(
+                                id = rs.getString("id"),
+                                name = rs.getString("name"),
+                                tokenHash = rs.getString("token_hash"),
+                                createdAt = rs.getString("created_at"),
+                                lastSeenAt = rs.getString("last_seen_at"),
+                                revokedAt = rs.getString("revoked_at"),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** One UPDATE, so the previous token stops working at the same moment the new one starts. */
+    suspend fun rotateDevice(id: String, tokenHash: String): Boolean = read { conn ->
+        conn.prepareStatement(
+            "UPDATE devices SET token_hash = ? WHERE id = ? AND revoked_at IS NULL",
+        ).use { st ->
+            st.setString(1, tokenHash)
+            st.setString(2, id)
+            st.executeUpdate() > 0
+        }
+    }
+
+    suspend fun revokeDevice(id: String, revokedAt: String): Boolean = read { conn ->
+        conn.prepareStatement(
+            "UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
+        ).use { st ->
+            st.setString(1, revokedAt)
+            st.setString(2, id)
+            st.executeUpdate() > 0
+        }
+    }
+
+    suspend fun touchDevice(id: String, lastSeenAt: String) = read { conn ->
+        conn.prepareStatement("UPDATE devices SET last_seen_at = ? WHERE id = ?").use { st ->
+            st.setString(1, lastSeenAt)
+            st.setString(2, id)
+            st.executeUpdate()
+        }
+        Unit
+    }
+
     private fun decodeMessages(json: String?): List<ChatMessage> {        if (json.isNullOrBlank()) return emptyList()
         return runCatching { JudeJson.decodeFromString<List<ChatMessage>>(json) }
             .getOrElse {
@@ -367,6 +434,18 @@ class Database private constructor(private val connection: Connection) : AutoClo
                         value       TEXT NOT NULL,
                         created_at  TEXT NOT NULL,
                         updated_at  TEXT NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                st.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS devices (
+                        id             TEXT PRIMARY KEY,
+                        name           TEXT NOT NULL,
+                        token_hash     TEXT NOT NULL,
+                        created_at     TEXT NOT NULL,
+                        last_seen_at   TEXT,
+                        revoked_at     TEXT
                     )
                     """.trimIndent(),
                 )

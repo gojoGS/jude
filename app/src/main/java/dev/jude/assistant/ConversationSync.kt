@@ -10,7 +10,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Backend transcript sync. The phone stays usable offline: writes are debounced per conversation
@@ -23,15 +22,24 @@ object ConversationSync {
 
     private const val PUSH_DEBOUNCE_MS = 600L
 
-    private val baseUrl = BuildConfig.BACKEND_URL.trimEnd('/')
-    private val token = BuildConfig.BACKEND_TOKEN
-    private val enabled = baseUrl.isNotBlank() && token.isNotBlank()
+    private var cachedClient: OkHttpClient? = null
+    private var cachedClientKey: String? = null
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private fun http(connection: BackendConnection): OkHttpClient {
+        val key = connection.baseUrl + "|" + connection.tlsFingerprint
+        synchronized(this) {
+            cachedClient?.let { if (cachedClientKey == key) return it }
+            return BackendHttp.client(
+                connection,
+                connectTimeoutMs = 15_000,
+                readTimeoutMs = 30_000,
+                writeTimeoutMs = 30_000,
+            ).also {
+                cachedClient = it
+                cachedClientKey = key
+            }
+        }
+    }
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -58,7 +66,7 @@ object ConversationSync {
 
     /** Schedules a debounced snapshot push. The store calls this after every local mutation. */
     fun push(context: Context, conversation: Conversation) {
-        if (!enabled || suppressPushes) return
+        if (suppressPushes) return
         val appContext = context.applicationContext
         val id = conversation.id
         pendingPushes.remove(id)?.let { mainHandler.removeCallbacks(it) }
@@ -66,7 +74,10 @@ object ConversationSync {
             pendingPushes.remove(id)
             // Read at send time so a burst of writes is coalesced into the newest transcript.
             val latest = ConversationStore.snapshot(appContext, id) ?: return@Runnable
-            io.execute { putConversation(latest) }
+            io.execute {
+                val connection = BackendPairing.connection(appContext) ?: return@execute
+                putConversation(connection, latest)
+            }
         }
         pendingPushes[id] = task
         mainHandler.postDelayed(task, PUSH_DEBOUNCE_MS)
@@ -74,9 +85,12 @@ object ConversationSync {
 
     /** Removes the transcript (and its OpenCode session) on the backend. Idempotent there. */
     fun delete(context: Context, conversationId: String) {
-        if (!enabled) return
+        val appContext = context.applicationContext
         pendingPushes.remove(conversationId)?.let { mainHandler.removeCallbacks(it) }
-        io.execute { deleteConversation(conversationId) }
+        io.execute {
+            val connection = BackendPairing.connection(appContext) ?: return@execute
+            deleteConversation(connection, conversationId)
+        }
     }
 
     /**
@@ -84,34 +98,31 @@ object ConversationSync {
      * [onComplete] runs on the UI thread with true when the local store changed.
      */
     fun pullAll(context: Context, onComplete: (Boolean) -> Unit) {
-        if (!enabled) {
-            mainHandler.post { onComplete(false) }
-            return
-        }
         val appContext = context.applicationContext
         io.execute {
-            val changed = pull(appContext)
+            val connection = BackendPairing.connection(appContext)
+            val changed = connection != null && pull(appContext, connection)
             mainHandler.post { onComplete(changed) }
         }
     }
 
     // ------------------------------------------------------------------ http
 
-    private fun conversationsUrl() =
-        baseUrl.toHttpUrlOrNull()?.newBuilder()?.addPathSegment("conversations")?.build()
+    private fun conversationsUrl(connection: BackendConnection) =
+        connection.baseUrl.toHttpUrlOrNull()?.newBuilder()?.addPathSegment("conversations")?.build()
 
-    private fun conversationUrl(id: String) =
-        conversationsUrl()?.newBuilder()?.addPathSegment(id)?.build()
+    private fun conversationUrl(connection: BackendConnection, id: String) =
+        conversationsUrl(connection)?.newBuilder()?.addPathSegment(id)?.build()
 
-    private fun authorized(request: Request.Builder): Request.Builder =
-        request.header("Authorization", "Bearer $token")
+    private fun authorized(connection: BackendConnection, request: Request.Builder): Request.Builder =
+        request.header("Authorization", "Bearer ${connection.token}")
 
-    private fun putConversation(conversation: Conversation) {
-        val url = conversationUrl(conversation.id) ?: return
+    private fun putConversation(connection: BackendConnection, conversation: Conversation) {
+        val url = conversationUrl(connection, conversation.id) ?: return
         val body = ConversationStore.toJson(conversation).toString().toRequestBody(JSON)
-        val request = authorized(Request.Builder().url(url)).put(body).build()
+        val request = authorized(connection, Request.Builder().url(url)).put(body).build()
         try {
-            client.newCall(request).execute().use { response ->
+            http(connection).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     val text = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
                     EventLog.add("Conversation push failed: HTTP ${response.code} ${text.take(120)}")
@@ -122,11 +133,11 @@ object ConversationSync {
         }
     }
 
-    private fun deleteConversation(conversationId: String) {
-        val url = conversationUrl(conversationId) ?: return
-        val request = authorized(Request.Builder().url(url)).delete().build()
+    private fun deleteConversation(connection: BackendConnection, conversationId: String) {
+        val url = conversationUrl(connection, conversationId) ?: return
+        val request = authorized(connection, Request.Builder().url(url)).delete().build()
         try {
-            client.newCall(request).execute().use { response ->
+            http(connection).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     EventLog.add("Conversation delete failed: HTTP ${response.code}")
                 }
@@ -136,11 +147,11 @@ object ConversationSync {
         }
     }
 
-    private fun pull(context: Context): Boolean {
-        val url = conversationsUrl() ?: return false
-        val request = authorized(Request.Builder().url(url)).get().build()
+    private fun pull(context: Context, connection: BackendConnection): Boolean {
+        val url = conversationsUrl(connection) ?: return false
+        val request = authorized(connection, Request.Builder().url(url)).get().build()
         return try {
-            client.newCall(request).execute().use { response ->
+            http(connection).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     EventLog.add("Conversation pull failed: HTTP ${response.code}")
                     return false

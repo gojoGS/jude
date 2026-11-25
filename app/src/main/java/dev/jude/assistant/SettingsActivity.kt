@@ -42,6 +42,7 @@ class SettingsActivity : JudeActivity() {
 
         views.section("ASSISTANT")
         assistantRow()
+        connectionRow()
 
         views.section("APPEARANCE")
         val theme = ThemeStore.current(this)
@@ -108,6 +109,16 @@ class SettingsActivity : JudeActivity() {
 
     private fun open(activity: Class<*>) {
         startActivity(Intent(this, activity))
+    }
+
+    private fun connectionRow() {
+        val pairing = BackendPairing.current(this)
+        val summary = if (pairing == null) {
+            "Not paired. Tap to enter your laptop's host and a pairing code."
+        } else {
+            "${pairing.serverName} · ${pairing.baseUrl}"
+        }
+        views.buttonRow("Connection", summary) { open(ConnectionActivity::class.java) }
     }
 
     /**

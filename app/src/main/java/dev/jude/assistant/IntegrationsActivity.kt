@@ -62,9 +62,9 @@ class IntegrationsActivity : JudeActivity() {
         views.paragraph("Calendar, Gmail, Contacts, Drive, and Docs are covered.")
         views.paragraph(
             if (backendConfigured()) {
-                "Backend configured in this build."
+                "Backend paired. Google Workspace tools are available through the laptop."
             } else {
-                "Backend not configured in this build."
+                "Backend not paired. Open Settings → Connection to pair this phone."
             },
         )
         views.paragraph("Writes (send mail, manage events, create docs) always ask first.")
@@ -128,7 +128,6 @@ class IntegrationsActivity : JudeActivity() {
         buildContent()
     }
 
-    private fun backendConfigured(): Boolean =
-        BuildConfig.BACKEND_URL.isNotBlank() && BuildConfig.BACKEND_TOKEN.isNotBlank()
+    private fun backendConfigured(): Boolean = BackendPairing.isPaired(this)
 }
 

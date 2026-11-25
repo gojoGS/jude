@@ -18,8 +18,7 @@ class BootReceiver : BroadcastReceiver() {
                 ReminderScheduler(context).rescheduleAll()
                 if (ActionSettings.backgroundEnabled(context) &&
                     ActionSettings.actionsEnabled(context) &&
-                    BuildConfig.BACKEND_URL.isNotBlank() &&
-                    BuildConfig.BACKEND_TOKEN.isNotBlank()
+                    BackendPairing.isPaired(context)
                 ) {
                     DeviceBridgeService.start(context)
                 }
