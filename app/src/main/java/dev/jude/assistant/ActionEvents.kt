@@ -51,6 +51,7 @@ object ActionCopy {
         "open_app" to "Open app",
         "open_url" to "Open link",
         "device_status" to "Device status",
+        "location" to "Location",
         "list_reminders" to "Reminders",
         "cancel_reminder" to "Cancel reminder",
         "list_notifications" to "Notifications",
@@ -76,6 +77,7 @@ object ActionCopy {
 
     private val readOnly = setOf(
         "device_status",
+        "location",
         "list_reminders",
         "list_notifications",
         "read_sms",

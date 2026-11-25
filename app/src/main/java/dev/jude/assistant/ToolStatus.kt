@@ -25,6 +25,7 @@ internal object ToolStatus {
             name == "phone_set_volume" -> "Adjusting the volume"
             name == "phone_control_torch" -> "Controlling the torch"
             name == "phone_set_dnd" -> "Updating Do Not Disturb"
+            name == "phone_location" -> "Finding your location"
             name.startsWith("phone_list_notifications") ||
                 name.startsWith("phone_dismiss_notification") -> "Checking your notifications"
             name.startsWith("phone_list_reminders") ||

@@ -23,6 +23,7 @@ object ActionSettings {
         "open_app" to "Open apps",
         "open_url" to "Open links",
         "device_status" to "Read device status",
+        "location" to "Location",
         "list_reminders" to "List reminders",
         "cancel_reminder" to "Cancel reminders",
         "list_notifications" to "Read notifications",
