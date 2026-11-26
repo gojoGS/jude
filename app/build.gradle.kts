@@ -2,6 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // All secrets live in local.properties, which is git-ignored and never committed.
@@ -59,6 +60,7 @@ android {
 dependencies {
     // OkHttp 5.5.x requires compileSdk 37; pin the stable 4.x line until we move compileSdk.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")

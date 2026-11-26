@@ -45,6 +45,8 @@ fun main(args: Array<String>) {
     val turns = TurnRegistry()
     bridge.onEvent = turns::onEvent
     val settings = AssistantSettingsService(config, bridge)
+    val memories = MemoryService(database)
+    val notes = NotesService(database)
     val app = AppContext(
         config = config,
         database = database,
@@ -60,6 +62,8 @@ fun main(args: Array<String>) {
         limits = Limits(),
         settings = settings,
         scope = scope,
+        memory = memories,
+        notes = notes,
         tlsFingerprint = tls?.fingerprint,
     )
 
@@ -102,8 +106,6 @@ fun main(args: Array<String>) {
     // Phone tools are served on loopback only: OpenCode runs next to this process, the phone never
     // reaches these ports. Memory and notes tools share the same server/port, so only the router changes.
     val mcpStoppers = mutableListOf<() -> Unit>()
-    val memories = MemoryService(database)
-    val notes = NotesService(database)
     val tools = AssistantToolRouter(
         phone = { name, args -> device.call(name, args) },
         memory = { name, args -> memories.call(name, args) },
