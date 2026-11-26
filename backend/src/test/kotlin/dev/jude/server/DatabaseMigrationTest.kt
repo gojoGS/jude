@@ -21,9 +21,13 @@ class DatabaseMigrationTest {
             assertEquals(Database.SCHEMA_VERSION, database.schemaVersion())
             assertEquals(0, database.conversationCount())
             assertTrue(database.attachments().isEmpty())
+            assertTrue(database.memorySuggestions().isEmpty())
         }
 
         assertEquals(Database.SCHEMA_VERSION, rawUserVersion(path))
+        DriverManager.getConnection("jdbc:sqlite:$path").use { conn ->
+            assertTrue(tableExists(conn, "memory_suggestions"))
+        }
     }
 
     @Test
@@ -50,6 +54,40 @@ class DatabaseMigrationTest {
         }
 
         assertEquals(Database.SCHEMA_VERSION, rawUserVersion(path))
+    }
+
+    @Test
+    fun `a version four database gains the suggestion table and keeps working`() = runTest {
+        val path = Files.createTempDirectory("jude-migrate-suggestions").resolve("state.db")
+        DriverManager.getConnection("jdbc:sqlite:$path").use { conn ->
+            conn.createStatement().use { st ->
+                st.execute(
+                    """
+                    CREATE TABLE memories (
+                        key         TEXT PRIMARY KEY,
+                        value       TEXT NOT NULL,
+                        created_at  TEXT NOT NULL,
+                        updated_at  TEXT NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                st.execute(
+                    """
+                    INSERT INTO memories (key, value, created_at, updated_at)
+                    VALUES ('home city', 'Vienna', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')
+                    """.trimIndent(),
+                )
+                st.execute("PRAGMA user_version = 4")
+            }
+        }
+
+        Database.open(path).use { database ->
+            assertEquals(Database.SCHEMA_VERSION, database.schemaVersion())
+            assertEquals("Vienna", database.memory("home city")?.value)
+            val suggestion = database.suggestMemory("coffee order", "flat white")
+            assertEquals("coffee order", suggestion?.key)
+            assertEquals(1, database.memorySuggestions().size)
+        }
     }
 
     @Test

@@ -68,7 +68,7 @@ class CatalogTest {
         assertEquals(32, PhoneTools.all.size)
         assertEquals(listOf("file_issue"), FeedbackTools.all.map { it.name })
         assertEquals(
-            listOf("memory_remember", "memory_forget", "memory_list"),
+            listOf("memory_remember", "memory_forget", "memory_list", "memory_suggest"),
             MemoryTools.all.map { it.name },
         )
         assertEquals(

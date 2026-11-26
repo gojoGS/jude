@@ -62,10 +62,40 @@ object MemoryTools {
                     "API keys, tokens, or other secrets.",
             inputSchema = Schemas.obj(properties = emptyMap()),
         ),
+        ToolDefinition(
+            name = "memory_suggest",
+            description =
+                "Suggest one durable user fact or preference for the user to accept in the Knowledge " +
+                    "tab instead of storing it yourself. Use it when the user shares a lasting fact or " +
+                    "preference about themselves without asking you to remember it. The same key " +
+                    "replaces the earlier suggestion, and a key that is already stored is refused. " +
+                    "Suggest only durable facts and preferences, never passwords, one-time codes, card " +
+                    "numbers, API keys, tokens, or other secrets, one-off details, or something the user " +
+                    "already has stored.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "key" to Schemas.str(
+                        minLength = 1,
+                        maxLength = MAX_KEY_LENGTH,
+                        description = "Short stable label, e.g. \"sister's birthday\".",
+                    ),
+                    "value" to Schemas.str(
+                        minLength = 1,
+                        maxLength = MAX_VALUE_LENGTH,
+                        description = "The fact or preference in one short sentence.",
+                    ),
+                ),
+                required = listOf("key", "value"),
+            ),
+        ),
     )
 
     val instructions: String =
         "These tools keep durable user facts and preferences across conversations. Only remember what " +
             "the user explicitly asks you to remember, and never store passwords, one-time codes, card " +
-            "numbers, API keys, tokens, or other secrets."
+            "numbers, API keys, tokens, or other secrets. Use memory_suggest for a durable fact or " +
+            "preference about the user that they did not ask you to remember: suggest only durable " +
+            "facts and preferences, never secrets, credentials, one-off details, or something the user " +
+            "already has stored; suggestions are shown in Knowledge for the user to accept, and are " +
+            "not memory until they do."
 }
