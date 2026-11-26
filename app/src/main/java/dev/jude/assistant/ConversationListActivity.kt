@@ -38,7 +38,10 @@ class ConversationListActivity : JudeActivity() {
     private val backend by lazy { JudeBackend(BackendConfig(this).connection) }
 
     private var knowledgeApi: KnowledgeApi? = null
-    private var knowledgeGeneration = BackendConfig(this).generation
+
+    // Set in onCreate: a field initializer runs before the activity has a usable context, and
+    // BackendConfig reads SharedPreferences through it.
+    private var knowledgeGeneration = -1
     private var knowledgeSnapshot: KnowledgeSnapshot? = null
     private var knowledgeError: String? = null
     private var knowledgeLoading = false
@@ -58,6 +61,7 @@ class ConversationListActivity : JudeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        knowledgeGeneration = BackendConfig(this).generation
         // The list lives to the left of the conversation: slide in from that side, leave the same way.
         overrideActivityTransition(
             OVERRIDE_TRANSITION_OPEN,
