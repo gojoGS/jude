@@ -179,7 +179,10 @@ class SettingsActivity : JudeActivity() {
         var missing = 0
         if (!CapabilityState.notificationAccess(this)) missing++
         if (!CapabilityState.dndAccess(this)) missing++
+        if (!CapabilityState.fullScreenIntentAccess(this)) missing++
         if (!CapabilityState.contactsGranted(this) || !CapabilityState.callGranted(this)) missing++
+        if (!CapabilityState.locationGranted(this)) missing++
+        if (!CapabilityState.calendarGranted(this)) missing++
         val access = when (missing) {
             0 -> "All access granted"
             1 -> "1 access item missing"

@@ -3,6 +3,10 @@ package dev.jude.assistant
 import android.Manifest
 import android.app.AlarmManager
 import android.app.TimePickerDialog
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -17,6 +21,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.google.android.material.switchmaterial.SwitchMaterial
 import dev.jude.assistant.databinding.ActivityBriefingsBinding
 import java.text.SimpleDateFormat
@@ -36,6 +41,13 @@ class BriefingsActivity : JudeActivity() {
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val dateFormat = SimpleDateFormat("MMM d", Locale.getDefault())
 
+    /** A run can finish while this screen is open; its last-run line must not wait for a resume. */
+    private val runReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            buildContent()
+        }
+    }
+
     /** Asked once, when the user creates the first briefing: a brief must be able to notify. */
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { buildContent() }
@@ -53,6 +65,21 @@ class BriefingsActivity : JudeActivity() {
             binding.back,
             binding.content,
         )
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ContextCompat.registerReceiver(
+            this,
+            runReceiver,
+            IntentFilter(BRIEFING_RUN_ACTION),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    override fun onStop() {
+        runCatching { unregisterReceiver(runReceiver) }
+        super.onStop()
     }
 
     override fun onResume() {
