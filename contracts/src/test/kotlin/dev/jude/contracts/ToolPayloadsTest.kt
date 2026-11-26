@@ -17,6 +17,23 @@ class ToolPayloadsTest {
     private val argsSamples: List<Pair<String, ToolArgs>> = listOf(
         "set_timer" to SetTimerArgs(seconds = 90, label = "pasta"),
         "set_alarm" to SetAlarmArgs(hour = 7, minute = 30, label = "Work", days = listOf(2, 3, 4, 5, 6)),
+        "reminder_add" to ReminderAddArgs(
+            text = "Call the landlord",
+            note = "Ask about the boiler",
+            kind = "task",
+            dueAt = "2026-11-26T17:00:00+01:00",
+            days = listOf(5),
+        ),
+        "reminder_list" to ReminderListArgs(filter = "today", limit = 5),
+        "reminder_update" to ReminderUpdateArgs(
+            id = 9L,
+            text = "New text",
+            note = "New note",
+            inMinutes = 30,
+            days = listOf(2),
+            done = true,
+        ),
+        "reminder_done" to ReminderDoneArgs(id = 9L, done = true),
         "control_torch" to ControlTorchArgs(on = true),
         "set_volume" to SetVolumeArgs(stream = "media", percent = 40),
         "open_app" to OpenAppArgs(name = "Spotify"),
@@ -72,6 +89,30 @@ class ToolPayloadsTest {
             exact = false,
             notifications = true,
         ),
+        "reminder_add" to ReminderChangeResult(
+            id = 9L,
+            text = "Call the landlord",
+            note = "Ask about the boiler",
+            dueAt = 1_700_000_000_000L,
+            at = "today 17:00",
+            kind = "task",
+            done = false,
+        ),
+        "reminder_list" to ReminderListResult(
+            listOf(
+                ReminderTaskItem(
+                    id = 9L,
+                    text = "Call the landlord",
+                    note = "",
+                    dueAt = 1_700_000_000_000L,
+                    at = "today 17:00",
+                    kind = "task",
+                    done = true,
+                ),
+            ),
+        ),
+        "reminder_update" to ReminderChangeResult(id = 9L, text = "New text", kind = "task"),
+        "reminder_done" to ReminderChangeResult(id = 9L, text = "New text", kind = "task", done = true),
         "list_reminders" to RemindersResult(
             listOf(
                 ReminderItem(

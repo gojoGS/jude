@@ -75,6 +75,22 @@ object ActionCopy {
                 timeLabel("Timer set", (payload as? TimerResultData)?.triggerAt ?: 0L)
             PhoneAction.SET_ALARM ->
                 timeLabel("Alarm set", (payload as? AlarmResultData)?.triggerAt ?: 0L)
+            PhoneAction.REMINDER_ADD -> {
+                val change = payload as? ReminderChangeResultData
+                "Reminder added" + if (!change?.at.isNullOrBlank()) " · ${change.at}" else ""
+            }
+            PhoneAction.REMINDER_UPDATE -> {
+                val change = payload as? ReminderChangeResultData
+                "Reminder updated" + if (!change?.at.isNullOrBlank()) " · ${change.at}" else ""
+            }
+            PhoneAction.REMINDER_DONE -> {
+                val change = payload as? ReminderChangeResultData
+                when {
+                    change == null -> "Reminder updated"
+                    change.done -> "Reminder done"
+                    else -> "Reminder reopened"
+                }
+            }
             PhoneAction.CONTROL_TORCH ->
                 if ((payload as? TorchResultData)?.on == true) "Flashlight on" else "Flashlight off"
             PhoneAction.SET_VOLUME -> {

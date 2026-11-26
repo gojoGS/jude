@@ -40,6 +40,115 @@ object PhoneTools {
             ),
         ),
         ToolDefinition(
+            name = "reminder_add",
+            description =
+                "Create a reminder or task owned by Jude, with the user's wording, a note for context, and " +
+                    "a due time. It notifies even when the app is in the background. Use it for anything the " +
+                    "user wants to remember or finish; use set_timer for a countdown and set_alarm for a " +
+                    "clock alarm. Optional days repeat the reminder (1=Sunday … 7=Saturday). Returns the id.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "text" to Schemas.str(
+                        description = "What to remember, in the user's words.",
+                        minLength = 1,
+                        maxLength = 200,
+                    ),
+                    "note" to Schemas.str(
+                        description = "Optional context, e.g. the phone number or why it matters.",
+                        maxLength = 1000,
+                    ),
+                    "kind" to Schemas.str(
+                        enum = listOf("task", "alarm", "timer"),
+                        description = "Reminder kind (default task).",
+                    ),
+                    "dueAt" to Schemas.str(
+                        description =
+                            "When it is due as RFC3339 with an offset, e.g. 2026-11-26T17:00:00+01:00. " +
+                                "Use this for a date the user named; use inMinutes for a relative time.",
+                        maxLength = 64,
+                    ),
+                    "inMinutes" to Schemas.int(
+                        description = "Due this many minutes from now, when dueAt is absent.",
+                        minimum = 1,
+                        maximum = 525600,
+                    ),
+                    "days" to Schemas.intArray(
+                        description = "Repeat days; omit for a one-shot reminder.",
+                        minimum = 1,
+                        maximum = 7,
+                    ),
+                ),
+                required = listOf("text"),
+            ),
+        ),
+        ToolDefinition(
+            name = "reminder_list",
+            description =
+                "List reminders and tasks (not running timers), in due order, with text, due time, kind, " +
+                    "and done. filter today, upcoming, overdue, done, or all. Use it before answering " +
+                    "\"what's on my plate today?\" instead of guessing.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "filter" to Schemas.str(
+                        enum = listOf("today", "upcoming", "overdue", "done", "all"),
+                        description = "Which group to return (default all).",
+                    ),
+                    "limit" to Schemas.int(
+                        minimum = 1,
+                        maximum = 100,
+                        description = "Maximum reminders to return (default 20).",
+                    ),
+                ),
+            ),
+        ),
+        ToolDefinition(
+            name = "reminder_update",
+            description =
+                "Edit one reminder by id instead of creating a duplicate: change its text, note, due time, " +
+                    "repeat days, or done state. A new due time as RFC3339 with an offset, or inMinutes from " +
+                    "now. Omitted fields keep their current value.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "id" to Schemas.int(description = "Reminder id."),
+                    "text" to Schemas.str(
+                        description = "New text, in the user's words.",
+                        minLength = 1,
+                        maxLength = 200,
+                    ),
+                    "note" to Schemas.str(description = "New note.", maxLength = 1000),
+                    "dueAt" to Schemas.str(
+                        description = "New due time as RFC3339 with an offset.",
+                        maxLength = 64,
+                    ),
+                    "inMinutes" to Schemas.int(
+                        description = "New due time this many minutes from now.",
+                        minimum = 1,
+                        maximum = 525600,
+                    ),
+                    "days" to Schemas.intArray(
+                        description = "New repeat days; an empty array stops repeating.",
+                        minimum = 1,
+                        maximum = 7,
+                    ),
+                    "done" to Schemas.bool(description = "Mark it done or reopen it."),
+                ),
+                required = listOf("id"),
+            ),
+        ),
+        ToolDefinition(
+            name = "reminder_done",
+            description =
+                "Mark a reminder or task done, or reopen it. A done reminder stops notifying and stays " +
+                    "visible under Done until it is deleted.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "id" to Schemas.int(description = "Reminder id."),
+                    "done" to Schemas.bool(description = "True to complete it, false to reopen it."),
+                ),
+                required = listOf("id", "done"),
+            ),
+        ),
+        ToolDefinition(
             name = "control_torch",
             description = "Turn the phone flashlight on or off.",
             inputSchema = Schemas.obj(
