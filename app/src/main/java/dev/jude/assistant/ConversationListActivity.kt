@@ -116,11 +116,14 @@ class ConversationListActivity : JudeActivity() {
 
     override fun onResume() {
         super.onResume()
+        // A "New conversation" the user never used is not history: an untouched thread is dropped
+        // when the list opens, even the one they are in.
+        ConversationStore.pruneEmpty(this, keepId = null)
         if (tab == Tab.KNOWLEDGE) {
             loadKnowledge()
             return
         }
-        // Local cache first, then the authoritative backend list. A pull that changed anything
+        // Draw the local cache, then the authoritative backend list. A pull that changed anything
         // is rendered again; either way OpenCode titles are adopted after the merge.
         render()
         ConversationSync.pullAll(this) { _ ->
@@ -484,7 +487,7 @@ class ConversationListActivity : JudeActivity() {
             active = false,
             pinned = false,
             onClick = {
-                ConversationSync.push(this, ConversationStore.create(this))
+                startNewConversation()
                 finish()
             },
         )
@@ -510,12 +513,25 @@ class ConversationListActivity : JudeActivity() {
                 pinned = entry.pinned,
                 onClick = {
                     ConversationStore.select(this, entry.conversation.id)
+                    ConversationStore.pruneEmpty(this, entry.conversation.id)
                     finish()
                 },
                 onLongClick = { showActions(entry, active = entry.conversation.id == activeId) },
             )
             if (index < visible.lastIndex) addDivider()
         }
+    }
+
+    /**
+     * The list's "New conversation" opens a fresh thread unless the active one is still untouched
+     * (the only time the list can show one): then the user is already in the new conversation and
+     * a second stub would be pure noise. A draft counts as touched, so a new thread still opens.
+     */
+    private fun startNewConversation() {
+        val current = ConversationStore.active(this)
+        val hasDraft = ConversationDrafts.hasDraft(this, current.id)
+        if (ConversationStore.isUntouchedEmpty(current, hasDraft)) return
+        ConversationStore.create(this)
     }
 
     // ------------------------------------------------------------------ rows
@@ -685,7 +701,7 @@ class ConversationListActivity : JudeActivity() {
     private fun summary(conversation: Conversation): String {
         val count = conversation.messages.count { it.chip == null }
         val turns = if (count == 0) {
-            getString(R.string.conversation_no_messages)
+            emptyTurnsLabel(conversation.id)
         } else {
             resources.getQuantityString(R.plurals.conversation_message_count, count, count)
         }
@@ -700,6 +716,13 @@ class ConversationListActivity : JudeActivity() {
             outputTokens = conversation.outputTokens,
         )
         return if (usage == null) base else "$base · $usage"
+    }
+
+    /** A message-less thread shows its saved composer draft instead of a bare "No messages". */
+    private fun emptyTurnsLabel(conversationId: String): String {
+        val draft = ConversationDrafts.draft(this, conversationId)
+            ?: return getString(R.string.conversation_no_messages)
+        return getString(R.string.conversation_draft_preview, ConversationDrafts.preview(draft))
     }
 
     private fun timestamp(at: Long): String {

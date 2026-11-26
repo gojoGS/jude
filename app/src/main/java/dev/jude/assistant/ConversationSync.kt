@@ -77,6 +77,9 @@ object ConversationSync {
      */
     fun push(context: Context, conversation: Conversation) {
         if (suppressPushes) return
+        // A conversation with no messages carries nothing the backend needs, and pushing one
+        // leaves a stub there after the phone drops it again.
+        if (conversation.messages.isEmpty()) return
         if (configuredConnection(context) == null) return
         val appContext = context.applicationContext
         val id = conversation.id

@@ -152,9 +152,64 @@ object ConversationStore {
         }
         editor.apply()
         ConversationMetaStore.clear(context, id)
+        // The draft only means something inside a conversation that still exists.
+        ConversationDrafts.clear(context, id)
         ConversationSync.delete(context, id)
         true
     }
+
+    /**
+     * Drops conversations the user opened and never touched: no messages, the placeholder title,
+     * and no composer draft. A local rename or pin is intent too, so it keeps the thread as well.
+     *
+     * [keepId] is a conversation to protect whatever its state: the row the user just chose.
+     * Opening the list passes null, so an untouched conversation the user is in is dropped too,
+     * the way leaving a new thread drops it; the active id then falls back to the newest
+     * conversation left. The store is never emptied, so a lone untouched thread survives.
+     * Local removes are followed by a backend delete per id, the way [delete] does it.
+     *
+     * Returns true when at least one conversation was removed.
+     */
+    fun pruneEmpty(context: Context, keepId: String?): Boolean = synchronized(lock) {
+        val prefs = storage(context)
+        val conversations = readConversations(prefs)
+        if (conversations.isEmpty()) return false
+        val meta = ConversationMetaStore.meta(context)
+        val removed = conversations.filter { conversation ->
+            conversation.id != keepId &&
+                conversation.id !in meta.pinned &&
+                meta.titles[conversation.id] == null &&
+                isUntouchedEmpty(conversation, ConversationDrafts.hasDraft(context, conversation.id))
+        }.map { it.id }
+        if (removed.isEmpty()) return false
+        val remaining = conversations.filterNot { it.id in removed }
+        // active() creates a conversation when the store is empty, so never remove the last one.
+        if (remaining.isEmpty()) return false
+        val editor = prefs.edit()
+        for (id in removed) editor.remove(ConversationCodec.conversationKey(id))
+        val active = activeIdOf(prefs, remaining)
+        if (active == null) {
+            editor.remove(ConversationCodec.KEY_ACTIVE)
+        } else {
+            editor.putString(ConversationCodec.KEY_ACTIVE, active)
+        }
+        editor.apply()
+        for (id in removed) {
+            ConversationMetaStore.clear(context, id)
+            ConversationDrafts.clear(context, id)
+            ConversationSync.delete(context, id)
+        }
+        true
+    }
+
+    /**
+     * A thread opened and left before its first turn: no messages, the placeholder title, and no
+     * composer draft. Pure so the pruning rule is unit tested without a context.
+     */
+    internal fun isUntouchedEmpty(conversation: Conversation, hasDraft: Boolean): Boolean =
+        conversation.messages.isEmpty() &&
+            conversation.title == INITIAL_TITLE &&
+            !hasDraft
 
     /** Appends a user turn and titles the conversation from its first user message. */
     fun appendUser(
@@ -359,6 +414,9 @@ object ConversationStore {
     fun mergeRemote(context: Context, remote: List<Conversation>): Boolean {
         val incoming = remote
             .filter { it.id.isNotBlank() && it.updatedAt > 0L }
+            // A message-less placeholder with the initial title is an abandoned stub, not
+            // history: a pull must not bring back one this phone has dropped.
+            .filterNot { it.messages.isEmpty() && it.title == INITIAL_TITLE }
             .groupBy { it.id }
             .mapNotNull { (_, copies) -> copies.maxByOrNull { it.updatedAt } }
         if (incoming.isEmpty()) return false
