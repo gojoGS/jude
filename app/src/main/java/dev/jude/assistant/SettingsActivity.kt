@@ -95,6 +95,16 @@ class SettingsActivity : JudeActivity() {
             open(ActionHistoryActivity::class.java)
         }
 
+        views.section(getString(R.string.section_reliability))
+        views.buttonRow(
+            getString(R.string.settings_background_reliability_title),
+            reliabilitySummary(),
+        ) { open(BackgroundReliabilityActivity::class.java) }
+        views.buttonRow(
+            getString(R.string.settings_diagnostics_title),
+            getString(R.string.settings_diagnostics_summary),
+        ) { open(DiagnosticsActivity::class.java) }
+
         views.section(getString(R.string.section_developer))
         views.buttonRow(
             getString(R.string.settings_developer_tests),
@@ -207,6 +217,30 @@ class SettingsActivity : JudeActivity() {
         } else {
             resources.getQuantityString(R.plurals.settings_history_summary, count, count)
         }
+    }
+
+    private fun reliabilitySummary(): String {
+        val ready = reliabilityReadyCount(
+            listOf(
+                reliabilityState(
+                    ReliabilityItem.BATTERY,
+                    CapabilityState.batteryOptimizationIgnored(this),
+                ),
+                reliabilityState(ReliabilityItem.AUTOSTART, granted = false),
+                reliabilityState(
+                    ReliabilityItem.NOTIFICATIONS,
+                    CapabilityState.notificationsEnabled(this),
+                ),
+                reliabilityState(
+                    ReliabilityItem.EXACT_ALARMS,
+                    CapabilityState.exactAlarmsAllowed(this),
+                ),
+            ),
+        )
+        return getString(
+            R.string.settings_background_reliability_summary,
+            getString(R.string.settings_background_reliability_ready, ready),
+        )
     }
 }
 
