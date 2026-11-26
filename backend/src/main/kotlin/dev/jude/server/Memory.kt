@@ -152,8 +152,14 @@ internal fun memoryPromptBlock(entries: List<MemoryEntry>): String? {
     return if (included == 0) null else block.toString()
 }
 
-/** Directive, then memory, then the user's words: the language pin stays first and the ask stays last. */
-internal fun composePrompt(languageDirective: String?, memoryBlock: String?, message: String): String =
-    listOfNotNull(languageDirective, memoryBlock, message)
+/** Directive, standing instructions, memory, turn context, then the user's words: the ask stays last. */
+internal fun composePrompt(
+    languageDirective: String?,
+    instructionsBlock: String?,
+    memoryBlock: String?,
+    contextBlock: String?,
+    message: String,
+): String =
+    listOfNotNull(languageDirective, instructionsBlock, memoryBlock, contextBlock, message)
         .filter { it.isNotEmpty() }
         .joinToString(" ")

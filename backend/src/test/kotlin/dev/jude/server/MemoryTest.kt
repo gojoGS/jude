@@ -146,10 +146,11 @@ class MemoryTest {
     }
 
     @Test
-    fun `compose prompt keeps language first, memory next, and the user text last`() {
-        assertEquals("L M hi", composePrompt("L", "M", "hi"))
-        assertEquals("L hi", composePrompt("L", null, "hi"))
-        assertEquals("M hi", composePrompt(null, "M", "hi"))
-        assertEquals("hi", composePrompt(null, null, "hi"))
+    fun `compose prompt orders language, instructions, memory, context, then the user text`() {
+        assertEquals("L S M C hi", composePrompt("L", "S", "M", "C", "hi"))
+        assertEquals("L M C hi", composePrompt("L", null, "M", "C", "hi"))
+        assertEquals("L S hi", composePrompt("L", "S", null, null, "hi"))
+        assertEquals("M C hi", composePrompt(null, null, "M", "C", "hi"))
+        assertEquals("hi", composePrompt(null, null, null, null, "hi"))
     }
 }

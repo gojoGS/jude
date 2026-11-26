@@ -11,6 +11,7 @@ import dev.jude.contracts.DeviceTokenResponse
 import dev.jude.contracts.DevicesResponse
 import dev.jude.contracts.ErrorBody
 import dev.jude.contracts.Health
+import dev.jude.contracts.InstructionsUpdate
 import dev.jude.contracts.JudeJson
 import dev.jude.contracts.ListDto
 import dev.jude.contracts.ListItemCreate
@@ -380,6 +381,8 @@ fun Application.module(app: AppContext) {
                 }
 
                 val memoryBlock = memoryPromptBlock(app.database.memories())
+                val instructionsBlock = instructionsPromptBlock(app.settings.instructions())
+                val contextBlock = turnContextBlock(body.context)
 
                 call.respondTextWriter(ContentType.Text.EventStream) {
                     val sink: suspend (TurnEvent) -> Unit = { event ->
@@ -400,7 +403,13 @@ fun Application.module(app: AppContext) {
                         return@respondTextWriter
                     }
                     val message = text.ifEmpty { "Please look at the attached file." }
-                    val promptText = composePrompt(replyLanguageDirective(body.language), memoryBlock, message)
+                    val promptText = composePrompt(
+                        replyLanguageDirective(body.language),
+                        instructionsBlock,
+                        memoryBlock,
+                        contextBlock,
+                        message,
+                    )
                     try {
                         turn.send(TurnEvent.Start(turn.sessionID))
                         if (handle.recreated) turn.send(TurnEvent.Notice(SESSION_RESET_NOTICE))
@@ -667,6 +676,19 @@ fun Application.module(app: AppContext) {
                     call.respond(HttpStatusCode.InternalServerError, ErrorBody(broken.message ?: "cannot write config"))
                 } catch (io: java.io.IOException) {
                     call.respond(HttpStatusCode.InternalServerError, ErrorBody("cannot write config: ${io.message}"))
+                }
+            }
+
+            put("/assistant/instructions") {
+                val body = call.receive<InstructionsUpdate>()
+                try {
+                    call.respond(HttpStatusCode.OK, app.settings.setInstructions(body.instructions))
+                } catch (bad: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(bad.message ?: "invalid instructions"))
+                } catch (unavailable: OpenCodeUnavailable) {
+                    call.respond(HttpStatusCode.ServiceUnavailable, ErrorBody(unavailable.message ?: "OpenCode unavailable"))
+                } catch (io: java.io.IOException) {
+                    call.respond(HttpStatusCode.InternalServerError, ErrorBody("cannot write settings: ${io.message}"))
                 }
             }
 
