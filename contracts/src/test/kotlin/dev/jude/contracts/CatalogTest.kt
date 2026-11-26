@@ -68,7 +68,7 @@ class CatalogTest {
 
     @Test
     fun `catalog sizes match the phone action surface`() {
-        assertEquals(32, PhoneTools.all.size)
+        assertEquals(36, PhoneTools.all.size)
         assertEquals(listOf("file_issue"), FeedbackTools.all.map { it.name })
         assertEquals(
             listOf("memory_remember", "memory_forget", "memory_list"),
@@ -205,6 +205,24 @@ class CatalogTest {
     @Test
     fun `phone and backend title caps stay distinct on purpose`() {
         assertTrue(SnapshotLimits.PHONE_TITLE_CHARS < SnapshotLimits.BACKEND_TITLE_CHARS)
+    }
+
+    @Test
+    fun `reminder and task tools are pinned in the phone catalog`() {
+        val tools = PhoneTools.all.associateBy { it.name }
+        val names = setOf("reminder_add", "reminder_list", "reminder_update", "reminder_done")
+        assertTrue(tools.keys.containsAll(names))
+        assertTrue((tools.getValue("reminder_add").inputSchema["properties"] as JsonObject)
+            .containsKey("dueAt"))
+        assertTrue((tools.getValue("reminder_add").inputSchema["properties"] as JsonObject)
+            .containsKey("inMinutes"))
+        assertTrue((tools.getValue("reminder_list").inputSchema["properties"] as JsonObject)
+            .containsKey("filter"))
+        assertEquals(
+            listOf("id", "done"),
+            (tools.getValue("reminder_done").inputSchema["required"] as JsonArray)
+                .map { (it as JsonPrimitive).content },
+        )
     }
 
     private fun JsonObject.limit(property: String, key: String): Int =

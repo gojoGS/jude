@@ -50,6 +50,36 @@ class ToolPayloadsTest {
             ToolPayloads.args("set_alarm", json("""{"hour":7,"minute":30,"label":"Work","days":[2,3]}""")),
         )
         assertEquals(
+            ReminderAddArgsData(
+                text = "Call the landlord",
+                note = "Ask about the boiler",
+                kind = "task",
+                dueAt = "2026-11-26T17:00:00+01:00",
+                days = listOf(5),
+            ),
+            ToolPayloads.args(
+                "reminder_add",
+                json(
+                    """{"text":"Call the landlord","note":"Ask about the boiler","kind":"task","dueAt":"2026-11-26T17:00:00+01:00","days":[5]}""",
+                ),
+            ),
+        )
+        assertEquals(
+            ReminderListArgsData(filter = "today", limit = 5),
+            ToolPayloads.args("reminder_list", json("""{"filter":"today","limit":5}""")),
+        )
+        assertEquals(
+            ReminderUpdateArgsData(id = 9L, text = "New text", done = true),
+            ToolPayloads.args(
+                "reminder_update",
+                json("""{"id":9,"text":"New text","done":true}"""),
+            ),
+        )
+        assertEquals(
+            ReminderDoneArgsData(id = 9L, done = false),
+            ToolPayloads.args("reminder_done", json("""{"id":9,"done":false}""")),
+        )
+        assertEquals(
             TorchArgsData(on = true),
             ToolPayloads.args("control_torch", json("""{"on":true}""")),
         )
@@ -150,6 +180,10 @@ class ToolPayloadsTest {
     fun `args falls back to defaults when fields are missing`() {
         assertEquals(TimerArgsData(), ToolPayloads.args("set_timer", json("{}")))
         assertEquals(AlarmArgsData(), ToolPayloads.args("set_alarm", json("{}")))
+        assertEquals(ReminderAddArgsData(), ToolPayloads.args("reminder_add", json("{}")))
+        assertEquals(ReminderListArgsData(), ToolPayloads.args("reminder_list", json("{}")))
+        assertEquals(ReminderUpdateArgsData(), ToolPayloads.args("reminder_update", json("{}")))
+        assertEquals(ReminderDoneArgsData(), ToolPayloads.args("reminder_done", json("{}")))
         assertEquals(TorchArgsData(on = false), ToolPayloads.args("control_torch", json("{}")))
         assertEquals(VolumeArgsData(), ToolPayloads.args("set_volume", json("{}")))
         assertEquals(OpenAppArgsData(), ToolPayloads.args("open_app", json("{}")))
@@ -211,6 +245,17 @@ class ToolPayloadsTest {
         val samples = listOf(
             "set_timer" to TimerArgsData(90, "pasta"),
             "set_alarm" to AlarmArgsData(7, 30, "Work", listOf(2, 3)),
+            "reminder_add" to ReminderAddArgsData(
+                "Call the landlord",
+                "Ask about the boiler",
+                "task",
+                "2026-11-26T17:00:00+01:00",
+                null,
+                listOf(5),
+            ),
+            "reminder_list" to ReminderListArgsData("today", 5),
+            "reminder_update" to ReminderUpdateArgsData(9L, "New text", "New note", null, 30, listOf(2), true),
+            "reminder_done" to ReminderDoneArgsData(9L, true),
             "control_torch" to TorchArgsData(true),
             "set_volume" to VolumeArgsData("media", 40),
             "open_app" to OpenAppArgsData("Spotify"),
@@ -276,6 +321,44 @@ class ToolPayloadsTest {
             ToolPayloads.result(
                 "list_reminders",
                 json("""{"reminders":[{"id":4,"kind":"timer","triggerAt":1700000000000,"at":"12:30","label":"pasta","days":[]}]}"""),
+            ),
+        )
+        assertEquals(
+            ReminderChangeResultData(
+                id = 9L,
+                text = "Call the landlord",
+                note = "Ask about the boiler",
+                dueAt = 1_700_000_000_000L,
+                at = "today 17:00",
+                kind = "task",
+                done = false,
+            ),
+            ToolPayloads.result(
+                "reminder_add",
+                json(
+                    """{"id":9,"text":"Call the landlord","note":"Ask about the boiler","dueAt":1700000000000,"at":"today 17:00","kind":"task","done":false}""",
+                ),
+            ),
+        )
+        assertEquals(
+            ReminderListResultData(
+                listOf(
+                    ReminderTaskData(
+                        id = 9L,
+                        text = "Call the landlord",
+                        note = "",
+                        dueAt = 1_700_000_000_000L,
+                        at = "today 17:00",
+                        kind = "task",
+                        done = true,
+                    ),
+                ),
+            ),
+            ToolPayloads.result(
+                "reminder_list",
+                json(
+                    """{"reminders":[{"id":9,"text":"Call the landlord","note":"","dueAt":1700000000000,"at":"today 17:00","kind":"task","done":true}]}""",
+                ),
             ),
         )
         assertEquals(TorchResultData(true), ToolPayloads.result("control_torch", json("""{"on":true}""")))
@@ -556,6 +639,16 @@ class ToolPayloadsTest {
                 """{"id":4,"kind":"timer","triggerAt":1700000000000,"exact":true,"notifications":true}""",
             AlarmResultData(8L, triggerAt = 1_700_000_000_000L, hour = 7, minute = 30, days = listOf(2, 3)) to
                 """{"id":8,"kind":"alarm","triggerAt":1700000000000,"hour":7,"minute":30,"days":[2,3],"exact":false,"notifications":false}""",
+            ReminderChangeResultData(
+                id = 9L,
+                text = "Call the landlord",
+                note = "",
+                dueAt = 1_700_000_000_000L,
+                at = "today 17:00",
+                kind = "task",
+                done = false,
+            ) to
+                """{"id":9,"text":"Call the landlord","note":"","dueAt":1700000000000,"at":"today 17:00","kind":"task","done":false}""",
             TorchResultData(true) to """{"on":true}""",
             VolumeResultData("media", 40, 40, true) to
                 """{"stream":"media","requestedPercent":40,"actualPercent":40,"verified":true}""",
@@ -624,6 +717,15 @@ class ToolPayloadsTest {
                 """{"reminders":[{"id":4,"kind":"timer","triggerAt":1700000000000,"at":"12:30","label":"pasta","days":[]}]}""",
             ),
             ToolPayloads.encodeResult(reminders),
+        )
+        val reminderTasks = ReminderListResultData(
+            listOf(ReminderTaskData(9L, "Call the landlord", "Ask", 1_700_000_000_000L, "today 17:00", "task", false)),
+        )
+        assertJsonSimilar(
+            json(
+                """{"reminders":[{"id":9,"text":"Call the landlord","note":"Ask","dueAt":1700000000000,"at":"today 17:00","kind":"task","done":false}]}""",
+            ),
+            ToolPayloads.encodeResult(reminderTasks),
         )
         val contacts = ContactsResultData(
             listOf(ContactItemData("Anna", listOf("+36301234567"), listOf("a@example.org"))),

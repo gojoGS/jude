@@ -14,6 +14,31 @@ enum class PhoneAction(
 ) {
     SET_TIMER("set_timer", "Timers", "Timer", "Countdowns, with a notification when they finish."),
     SET_ALARM("set_alarm", "Alarms", "Alarm", "One-time or repeating alarms."),
+    REMINDER_ADD(
+        "reminder_add",
+        "Add reminders and tasks",
+        "Reminder",
+        "Create a reminder or task with a note, a due time, and an optional repeat.",
+    ),
+    REMINDER_LIST(
+        "reminder_list",
+        "List reminders and tasks",
+        "Reminders",
+        "Read reminders and tasks by today, upcoming, overdue, or done.",
+        readOnly = true,
+    ),
+    REMINDER_UPDATE(
+        "reminder_update",
+        "Edit reminders and tasks",
+        "Edit reminder",
+        "Change a reminder's text, note, due time, repeat, or done state.",
+    ),
+    REMINDER_DONE(
+        "reminder_done",
+        "Complete reminders and tasks",
+        "Reminder done",
+        "Mark a reminder or task done, or reopen it.",
+    ),
     CONTROL_TORCH("control_torch", "Flashlight", "Flashlight", "Turn the flashlight on or off."),
     SET_VOLUME("set_volume", "Volume", "Volume", "Media, ring, alarm, and notification volume."),
     OPEN_APP("open_app", "Open apps", "Open app", "Launch installed apps (Jude must be visible)."),
