@@ -40,6 +40,9 @@ class JudeBackend(private val connection: BackendConnection?) {
         /** Reported cost/tokens for the reply; never spoken. */
         fun onUsage(usage: TurnUsage) {}
 
+        /** Informational transcript line, such as a reset session; never spoken. */
+        fun onNotice(text: String) {}
+
         fun onDone(text: String)
 
         fun onCancelled(text: String)
@@ -294,6 +297,10 @@ class JudeBackend(private val connection: BackendConnection?) {
                         if (name.isNotEmpty()) {
                             listener.onTool(name, json.optString("phase") != "finished")
                         }
+                    }
+                    "notice" -> {
+                        val notice = json.optString("text")
+                        if (notice.isNotEmpty()) listener.onNotice(notice)
                     }
                     "usage" -> listener.onUsage(
                         TurnUsage(

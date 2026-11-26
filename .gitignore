@@ -15,6 +15,7 @@ config/state.db-*
 config/attachments/
 config/pairing.txt
 config/tls/
+config/workspace/
 backend/state.db
 backend/state.db-*
 backend/attachments/

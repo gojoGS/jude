@@ -37,14 +37,21 @@ audio, UI, and device actions.
    `token` is required and is the **bootstrap/admin** token: it can create, list, rotate, and revoke
    device tokens, but phones normally use their own per-device token. `serverName` is shown in the
    app's Connection screen. `tls` opts into HTTPS with a self-signed certificate generated on first
-   run; see below. `workspace` defaults to `config/workspace`, which contains the `jude` agent and
-   both loopback MCP endpoints. If you change `mcpPort` or `feedbackMcpPort`, update
-   `config/workspace/opencode.json` too. `attachmentsDir` and `databaseFile` default under `config/`.
+   run; see below.
 
-2. The agent model and tool-step limit default to `config/workspace/opencode.json`. They can also
-   be changed from **Settings → Model & limits** in the app: the model override is stored in
-   `config/settings.json` and applies to the next turn, and the step limit is written back to the
-   workspace config for new sessions.
+   Runtime state lives outside the checkout in `JUDE_HOME`, defaulting to `%LOCALAPPDATA%\Jude` on
+   Windows and `$XDG_STATE_HOME/jude` (or `~/.local/state/jude`) elsewhere. The database,
+   attachments, pairing code, settings, TLS material, and the generated `workspace/` all live
+   there. Relative `workspace`, `attachmentsDir`, `databaseFile`, and `pairingFile` values in
+   `config.json` resolve against the home; absolute values win. A `config.json` inside the home is
+   used when present.
+
+2. The backend generates `workspace/opencode.json` from
+   `backend/src/main/resources/agent/opencode.json` at startup, so the `jude` agent and both
+   loopback MCP endpoints always match the running process; do not edit the generated file by hand.
+   The agent model and tool-step limit come from the template and `home/settings.json`. They can
+   also be changed from **Settings → Model & limits** in the app: the model override applies to the
+   next turn, and the step limit is rendered into the workspace config for new sessions.
 
 3. Provide the Soniox long-lived key, either as `SONIOX_API_KEY` or in the repo-root
    `local.properties`:
@@ -57,8 +64,8 @@ audio, UI, and device actions.
    `feedbackRepo`, then set `GITHUB_TOKEN` or `githubToken`. Leave it empty to disable the tool.
 
 5. Optional: Google Workspace. Add the `google-workspace` MCP server (`uvx workspace-mcp`) to your
-   global OpenCode config. Writes stay denied except the allowlist in
-   `config/workspace/opencode.json`.
+   global OpenCode config. Writes stay denied except the allowlist in the generated workspace
+   `opencode.json`.
 
 6. Start the backend:
 
@@ -97,7 +104,7 @@ store on first run.
 ## TLS (optional)
 
 Set `"tls": true` in `config/config.json`. On first run the backend uses the JDK's `keytool` to
-generate a PKCS12 self-signed certificate under `config/tls/`, prints its SHA-256 fingerprint, and
+generate a PKCS12 self-signed certificate under `<home>/tls/`, prints its SHA-256 fingerprint, and
 serves HTTPS on the configured port. If generation fails the server logs the reason and serves plain
 HTTP instead; startup is never blocked by TLS.
 

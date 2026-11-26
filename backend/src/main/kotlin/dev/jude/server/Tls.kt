@@ -30,7 +30,7 @@ object Tls {
     private const val STORE_FILE = "jude.p12"
 
     fun prepare(config: ServerConfig, log: Logger): TlsMaterial? {
-        val dir = (config.configFile.parent ?: Paths.get(".")).resolve("tls")
+        val dir = config.home.resolve("tls")
         val store = dir.resolve(STORE_FILE)
         val passwordFile = dir.resolve(PASSWORD_FILE)
         return try {
