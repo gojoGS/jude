@@ -334,12 +334,12 @@ class Database private constructor(private val connection: Connection) : AutoClo
         }
     }
 
-    /** Every pending suggestion, newest first. Nothing here is a memory until it is accepted. */
+    /** Every pending suggestion, newest first. Dismissed keys stay only as tombstones. */
     suspend fun memorySuggestions(): List<MemorySuggestion> = read { conn ->
         conn.createStatement().use { st ->
             st.executeQuery(
                 "SELECT id, key, value, conversation_id, created_at FROM memory_suggestions " +
-                    "ORDER BY created_at DESC, id DESC",
+                    "WHERE dismissed_at IS NULL ORDER BY created_at DESC, id DESC",
             ).use { rs ->
                 buildList {
                     while (rs.next()) add(rs.toSuggestion())
@@ -349,17 +349,19 @@ class Database private constructor(private val connection: Connection) : AutoClo
     }
 
     /**
-     * Inserts or replaces one suggestion for [key]. Returns null when an accepted memory already has
-     * the key: the user has it stored, so there is nothing left to review. Never writes memories.
+     * Inserts or replaces one suggestion for [key]. A key the user already has in memories, or one
+     * they dismissed, is reported instead of queued; the tombstone is never cleared here. Never
+     * writes memories.
      */
     suspend fun suggestMemory(
         key: String,
         value: String,
         conversationId: String? = null,
-    ): MemorySuggestion? = read { conn ->
+    ): MemorySuggestResult = read { conn ->
         val cleanKey = cleanMemoryKey(key)
         val cleanValue = cleanMemoryValue(value)
-        if (memoryExists(conn, cleanKey)) return@read null
+        if (memoryExists(conn, cleanKey)) return@read MemorySuggestResult.AlreadyRemembered
+        if (suggestionDismissed(conn, cleanKey)) return@read MemorySuggestResult.Dismissed
 
         val now = java.time.Instant.now().toString()
         conn.prepareStatement(
@@ -381,7 +383,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
             st.setString(1, cleanKey)
             st.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else 0L }
         }
-        MemorySuggestion(id, cleanKey, cleanValue, conversationId, now)
+        MemorySuggestResult.Queued(MemorySuggestion(id, cleanKey, cleanValue, conversationId, now))
     }
 
     /**
@@ -414,16 +416,28 @@ class Database private constructor(private val connection: Connection) : AutoClo
         }
     }
 
-    /** Dismisses one suggestion; false means the row was already gone. */
+    /**
+     * Dismisses one suggestion by keeping it as a tombstone, so the same key is never suggested
+     * again; false means no suggestion has this id. Accepting a dismissed suggestion still works.
+     */
     suspend fun dismissMemorySuggestion(id: Long): Boolean = read { conn ->
-        conn.prepareStatement("DELETE FROM memory_suggestions WHERE id = ?").use { st ->
-            st.setLong(1, id)
+        conn.prepareStatement("UPDATE memory_suggestions SET dismissed_at = ? WHERE id = ?").use { st ->
+            st.setString(1, java.time.Instant.now().toString())
+            st.setLong(2, id)
             st.executeUpdate() > 0
         }
     }
 
     private fun memoryExists(conn: Connection, key: String): Boolean =
         conn.prepareStatement("SELECT 1 FROM memories WHERE key = ?").use { st ->
+            st.setString(1, key)
+            st.executeQuery().use { rs -> rs.next() }
+        }
+
+    private fun suggestionDismissed(conn: Connection, key: String): Boolean =
+        conn.prepareStatement(
+            "SELECT 1 FROM memory_suggestions WHERE key = ? AND dismissed_at IS NOT NULL",
+        ).use { st ->
             st.setString(1, key)
             st.executeQuery().use { rs -> rs.next() }
         }
@@ -921,7 +935,8 @@ class Database private constructor(private val connection: Connection) : AutoClo
                             key              TEXT NOT NULL UNIQUE,
                             value            TEXT NOT NULL,
                             conversation_id  TEXT,
-                            created_at       TEXT NOT NULL
+                            created_at       TEXT NOT NULL,
+                            dismissed_at     TEXT
                         )
                         """.trimIndent(),
                     )
