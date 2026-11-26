@@ -182,15 +182,21 @@ class OpencodeBridge(
             }
             val servers = runCatching { api.servers() }.getOrDefault(emptyMap())
             if (servers["phone"] == "connected") {
-                val configured = OPTIONAL_MCP.filter { servers.containsKey(it) }
-                val allUp = configured.all { servers[it] == "connected" }
-                val noneConfiguredYet = configured.isEmpty() &&
-                    System.currentTimeMillis() - started >= OPTIONAL_GRACE_MS
-                if (allUp || noneConfiguredYet) {
-                    readiness.tools.set(true)
-                    log.info("MCP tools ready: {}", (listOf("phone") + configured).joinToString(", "))
-                    return true
+                // Only the phone catalog is required: chat cannot act without it. Optional MCP
+                // servers (a Google Workspace package speaking a newer protocol, a broken
+                // feedback server) must never block every turn, so their state is logged, not waited
+                // on.
+                val degraded = OPTIONAL_MCP.filter { servers[it] != "connected" }
+                readiness.tools.set(true)
+                if (degraded.isEmpty()) {
+                    log.info("MCP tools ready: phone, {}", OPTIONAL_MCP.joinToString(", "))
+                } else {
+                    log.warn(
+                        "MCP tools ready: phone; optional not connected: {}",
+                        degraded.joinToString(", ") { "$it=${servers[it] ?: "absent"}" },
+                    )
                 }
+                return true
             }
             delay(500)
         }
@@ -267,7 +273,6 @@ class OpencodeBridge(
     }
 
     companion object {
-        private const val OPTIONAL_GRACE_MS = 5_000L
         private val OPTIONAL_MCP = listOf("google-workspace", "feedback")
         private val PASSWORD_LINE = Regex("server password (\\S+)")
     }

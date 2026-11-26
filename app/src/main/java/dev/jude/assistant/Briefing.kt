@@ -1,9 +1,13 @@
 package dev.jude.assistant
 
 import android.content.Context
+import android.content.Intent
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.random.Random
+
+/** Same-process ping so an open Briefings screen redraws after a run finishes. */
+const val BRIEFING_RUN_ACTION = "dev.jude.assistant.action.BRIEFING_RUN"
 
 /**
  * A scheduled briefing: a prompt Jude runs on its own and delivers as a quiet notification.
@@ -42,7 +46,8 @@ data class BriefingRun(
  */
 class BriefingStore(context: Context) {
 
-    private val prefs = context.applicationContext
+    private val appContext = context.applicationContext
+    private val prefs = appContext
         .getSharedPreferences("jude_briefings", Context.MODE_PRIVATE)
 
     @Synchronized
@@ -111,6 +116,11 @@ class BriefingStore(context: Context) {
     @Synchronized
     fun setRun(id: Long, run: BriefingRun) {
         writeRuns(readRuns().toMutableMap().apply { put(id.toString(), run) })
+        // The settings screen may be open while an alarm fires; let it redraw its last-run lines
+        // without waiting for a pause/resume cycle.
+        appContext.sendBroadcast(
+            Intent(BRIEFING_RUN_ACTION).setPackage(appContext.packageName),
+        )
     }
 
     private fun save(briefings: List<Briefing>) {
