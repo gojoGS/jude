@@ -26,6 +26,36 @@ data class AttachmentInfo(
 
 // ------------------------------------------------------------------ chat turns
 
+/** One calendar instance included with a turn; [title] is already plain text. */
+@Serializable
+data class NextEvent(
+    val title: String,
+    val startMillis: Long,
+    val endMillis: Long,
+    /** All-day events carry UTC-midnight bounds; the backend renders them without a clock time. */
+    val allDay: Boolean = false,
+)
+
+/**
+ * What the phone knows at the instant it sends a turn. The backend renders it against
+ * [epochMillis] and [timeZoneId], never against the server clock, so relative times resolve in the
+ * user's zone. Every field except the instant is optional: a missing permission or an unknown value
+ * is omitted rather than sent as a placeholder.
+ */
+@Serializable
+data class TurnContext(
+    val epochMillis: Long,
+    val timeZoneId: String? = null,
+    val locale: String? = null,
+    val batteryPercent: Int? = null,
+    val charging: Boolean? = null,
+    val screenOn: Boolean? = null,
+    val network: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val nextEvent: NextEvent? = null,
+)
+
 @Serializable
 data class ChatRequest(
     val conversationId: String = "default",
@@ -36,6 +66,8 @@ data class ChatRequest(
     val attachment: AttachmentPayload? = null,
     /** Client-generated id so a retried request is not submitted twice. */
     val requestId: String? = null,
+    /** Phone-supplied clock, device state, and next event; null from an older phone. */
+    val context: TurnContext? = null,
 )
 
 /**
@@ -240,6 +272,8 @@ data class AssistantSettings(
     val effectiveModel: ModelSelection? = null,
     /** The agent's current step limit; null when OpenCode applies its own default. */
     val steps: Int? = null,
+    /** User-authored preferences injected into every turn; empty adds nothing. */
+    val instructions: String = "",
     val models: List<ModelOption> = emptyList(),
 )
 
@@ -248,6 +282,9 @@ data class ModelUpdate(val model: ModelSelection? = null)
 
 @Serializable
 data class StepsUpdate(val steps: Int)
+
+@Serializable
+data class InstructionsUpdate(val instructions: String = "")
 
 @Serializable
 data class SnapshotAck(val ok: Boolean, val applied: Boolean, val id: String, val updatedAt: Long)
