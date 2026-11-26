@@ -12,7 +12,19 @@ import dev.jude.contracts.DevicesResponse
 import dev.jude.contracts.ErrorBody
 import dev.jude.contracts.Health
 import dev.jude.contracts.JudeJson
+import dev.jude.contracts.ListDto
+import dev.jude.contracts.ListItemCreate
+import dev.jude.contracts.ListItemDone
+import dev.jude.contracts.ListItemDto
+import dev.jude.contracts.ListsResponse
+import dev.jude.contracts.MemoriesResponse
+import dev.jude.contracts.MemoryDto
+import dev.jude.contracts.MemoryUpdate
 import dev.jude.contracts.ModelUpdate
+import dev.jude.contracts.NoteDto
+import dev.jude.contracts.NoteUpsert
+import dev.jude.contracts.NotesResponse
+import dev.jude.contracts.NotesTools
 import dev.jude.contracts.OkBody
 import dev.jude.contracts.PairCodeResponse
 import dev.jude.contracts.PairRequest
@@ -100,6 +112,9 @@ class AppContext(
     val limits: Limits,
     val settings: AssistantSettingsService,
     val scope: CoroutineScope,
+    /** Memory and notes are shared with the MCP tool server so both surfaces use one store. */
+    val memory: MemoryService = MemoryService(database),
+    val notes: NotesService = NotesService(database),
     /** SHA-256 of the leaf certificate when TLS is enabled; null on plain HTTP. */
     val tlsFingerprint: String? = null,
 ) {
@@ -465,6 +480,128 @@ fun Application.module(app: AppContext) {
                 call.respond(HttpStatusCode.OK, OkBody(ok = true))
             }
 
+            // ------------------------------------------------------------ knowledge
+            // The in-app Knowledge tab reads and edits the same stores as the MCP tools.
+
+            get("/memories") {
+                call.respond(
+                    HttpStatusCode.OK,
+                    MemoriesResponse(app.memory.all().map { it.toDto() }),
+                )
+            }
+
+            put("/memories/{key}") {
+                val key = call.parameters["key"].orEmpty()
+                val body = call.receive<MemoryUpdate>()
+                try {
+                    val entry = app.memory.update(key, body.value)
+                        ?: return@put call.respond(
+                            HttpStatusCode.NotFound,
+                            ErrorBody("no memory with key \"$key\""),
+                        )
+                    call.respond(HttpStatusCode.OK, entry.toDto())
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid memory"))
+                }
+            }
+
+            delete("/memories/{key}") {
+                val key = call.parameters["key"].orEmpty()
+                try {
+                    if (!app.memory.forget(key)) {
+                        return@delete call.respond(
+                            HttpStatusCode.NotFound,
+                            ErrorBody("no memory with key \"$key\""),
+                        )
+                    }
+                    call.respond(HttpStatusCode.OK, OkBody(ok = true))
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid memory key"))
+                }
+            }
+
+            get("/notes") {
+                val query = call.request.queryParameters["q"]?.trim()?.takeIf { it.isNotEmpty() }
+                val notes = app.notes.notes(query, NotesTools.MAX_NOTES)
+                call.respond(HttpStatusCode.OK, NotesResponse(notes.map { it.toDto() }))
+            }
+
+            post("/notes") {
+                val body = call.receive<NoteUpsert>()
+                try {
+                    call.respond(HttpStatusCode.OK, app.notes.noteSave(body.title, body.body).toDto())
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid note"))
+                }
+            }
+
+            delete("/notes") {
+                val title = call.request.queryParameters["title"].orEmpty().trim()
+                if (title.isEmpty()) {
+                    return@delete call.respond(HttpStatusCode.BadRequest, ErrorBody("note title required"))
+                }
+                try {
+                    if (!app.notes.noteDelete(title)) {
+                        return@delete call.respond(
+                            HttpStatusCode.NotFound,
+                            ErrorBody("no note titled \"$title\""),
+                        )
+                    }
+                    call.respond(HttpStatusCode.OK, OkBody(ok = true))
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid note title"))
+                }
+            }
+
+            get("/lists") {
+                val lists = app.notes.listSummaries().map { summary ->
+                    ListDto(
+                        name = summary.name,
+                        items = app.notes.listItems(summary.name).map { it.toDto() },
+                    )
+                }
+                call.respond(HttpStatusCode.OK, ListsResponse(lists))
+            }
+
+            post("/lists/{name}/items") {
+                val name = call.parameters["name"].orEmpty()
+                val body = call.receive<ListItemCreate>()
+                try {
+                    call.respond(HttpStatusCode.OK, app.notes.listAdd(name, body.text).item.toDto())
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid list item"))
+                }
+            }
+
+            post("/lists/{name}/items/{id}/done") {
+                val name = call.parameters["name"].orEmpty()
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, ErrorBody("invalid item id"))
+                val body = call.receive<ListItemDone>()
+                try {
+                    if (app.notes.listItems(name).none { it.id == id } || !app.notes.listSetDone(id, body.done)) {
+                        return@post call.respond(HttpStatusCode.NotFound, ErrorBody("item not found"))
+                    }
+                    call.respond(HttpStatusCode.OK, OkBody(ok = true))
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid list name"))
+                }
+            }
+
+            delete("/lists/{name}/items/{id}") {
+                val name = call.parameters["name"].orEmpty()
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: return@delete call.respond(HttpStatusCode.BadRequest, ErrorBody("invalid item id"))
+                try {
+                    if (app.notes.listItems(name).none { it.id == id } || !app.notes.listDelete(id)) {
+                        return@delete call.respond(HttpStatusCode.NotFound, ErrorBody("item not found"))
+                    }
+                    call.respond(HttpStatusCode.OK, OkBody(ok = true))
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid list name"))
+                }
+            }
+
             get("/assistant/settings") {
                 try {
                     call.respond(HttpStatusCode.OK, app.settings.current())
@@ -548,3 +685,9 @@ fun Application.module(app: AppContext) {
         }
     }
 }
+
+private fun MemoryEntry.toDto() = MemoryDto(key = key, value = value, updatedAt = updatedAt)
+
+private fun NoteEntry.toDto() = NoteDto(title = title, body = body, updatedAt = updatedAt)
+
+private fun ListItem.toDto() = ListItemDto(id = id, text = text, done = done)

@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.TypedValue
@@ -11,6 +12,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -31,10 +33,22 @@ import kotlin.math.abs
 class ConversationListActivity : JudeActivity() {
 
     private lateinit var binding: ActivityConversationListBinding
+    private lateinit var knowledgeView: KnowledgeView
 
     private val backend by lazy {
         JudeBackend(BackendPairing.connection(this))
     }
+
+    private var knowledgeApi: KnowledgeApi? = null
+    private var knowledgeGeneration = BackendPairing.generation
+    private var knowledgeSnapshot: KnowledgeSnapshot? = null
+    private var knowledgeError: String? = null
+    private var knowledgeLoading = false
+
+    private var tab = Tab.CHATS
+
+    private val reminderStore by lazy { ReminderStore(this) }
+    private val reminderScheduler by lazy { ReminderScheduler(this) }
 
     private var touchDownX = 0f
     private var touchDownY = 0f
@@ -67,6 +81,7 @@ class ConversationListActivity : JudeActivity() {
             )
             binding.header.updatePadding(top = bars.top + dp(10))
             binding.content.updatePadding(bottom = bars.bottom + dp(32))
+            binding.knowledgeContent.updatePadding(bottom = bars.bottom + dp(32))
             insets
         }
         binding.root.requestApplyInsets()
@@ -88,10 +103,21 @@ class ConversationListActivity : JudeActivity() {
                 render()
             }
         })
+
+        knowledgeView = KnowledgeView(this, binding.knowledgeContent).apply {
+            listener = knowledgeListener
+        }
+        binding.chatsTabRow.setOnClickListener { selectTab(Tab.CHATS) }
+        binding.knowledgeTabRow.setOnClickListener { selectTab(Tab.KNOWLEDGE) }
+        selectTab(Tab.CHATS)
     }
 
     override fun onResume() {
         super.onResume()
+        if (tab == Tab.KNOWLEDGE) {
+            loadKnowledge()
+            return
+        }
         // Local cache first, then the authoritative backend list. A pull that changed anything
         // is rendered again; either way OpenCode titles are adopted after the merge.
         render()
@@ -100,6 +126,281 @@ class ConversationListActivity : JudeActivity() {
             render()
             refreshTitles()
         }
+    }
+
+    // ------------------------------------------------------------- knowledge
+
+    private fun selectTab(next: Tab) {
+        tab = next
+        val chats = next == Tab.CHATS
+        binding.title.text = if (chats) "Conversations" else "Knowledge"
+        binding.chatsPane.visibility = if (chats) View.VISIBLE else View.GONE
+        binding.knowledgeScroll.visibility = if (chats) View.GONE else View.VISIBLE
+        binding.chatsTabRow.isSelected = chats
+        binding.knowledgeTabRow.isSelected = !chats
+        binding.chatsTab.setTextColor(if (chats) judePalette.textPrimary else judePalette.textMuted)
+        binding.knowledgeTab.setTextColor(if (chats) judePalette.textMuted else judePalette.textPrimary)
+        binding.chatsTab.typeface = if (chats) judeType.bodyStrong else judeType.body
+        binding.knowledgeTab.typeface = if (chats) judeType.body else judeType.bodyStrong
+        binding.chatsDot.visibility = if (chats) View.VISIBLE else View.GONE
+        binding.knowledgeDot.visibility = if (chats) View.GONE else View.VISIBLE
+        binding.search.clearFocus()
+        if (!chats) {
+            getSystemService(InputMethodManager::class.java)
+                ?.hideSoftInputFromWindow(binding.search.windowToken, 0)
+            loadKnowledge()
+        }
+    }
+
+    /** Rebuilds the API when the pairing changes so a fresh token is never missed. */
+    private fun currentKnowledgeApi(): KnowledgeApi {
+        val generation = BackendPairing.generation
+        if (knowledgeApi == null || generation != knowledgeGeneration) {
+            knowledgeGeneration = generation
+            knowledgeApi = KnowledgeApi(BackendPairing.connection(this))
+            knowledgeSnapshot = null
+        }
+        return knowledgeApi!!
+    }
+
+    private fun loadKnowledge() {
+        if (knowledgeLoading) return
+        if (!BackendPairing.isPaired(this)) {
+            knowledgeLoading = false
+            knowledgeSnapshot = null
+            knowledgeError = "Not paired. Open Settings → Connection to pair with your laptop."
+            renderKnowledge()
+            return
+        }
+        knowledgeLoading = true
+        knowledgeError = null
+        renderKnowledge()
+        currentKnowledgeApi().load { result ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                knowledgeLoading = false
+                result.fold(
+                    onSuccess = {
+                        knowledgeSnapshot = it
+                        knowledgeError = null
+                    },
+                    onFailure = {
+                        knowledgeError = "Can't reach the laptop. Check the connection, then retry."
+                        EventLog.add("Knowledge load failure: ${it.message}")
+                    },
+                )
+                renderKnowledge()
+            }
+        }
+    }
+
+    private fun renderKnowledge() {
+        knowledgeView.render(
+            snapshot = knowledgeSnapshot,
+            reminders = reminderStore.all(),
+            loading = knowledgeLoading,
+            error = knowledgeError,
+        )
+    }
+
+    private val knowledgeListener = object : KnowledgeView.Listener {
+        override fun onEditMemory(memory: KnowledgeMemory) = showMemoryDialog(memory)
+
+        override fun onDeleteMemory(memory: KnowledgeMemory) = confirmDestructive(
+            "Delete memory?",
+            "\"${memory.key}\" will no longer be remembered.",
+        ) {
+            knowledgeRequest { it.deleteMemory(memory.key) { result -> finishMutation(result) } }
+        }
+
+        override fun onEditNote(note: KnowledgeNote) = showNoteDialog(note)
+
+        override fun onDeleteNote(note: KnowledgeNote) = confirmDestructive(
+            "Delete note?",
+            "\"${note.title}\" will be removed. This cannot be undone.",
+        ) {
+            knowledgeRequest { it.deleteNote(note.title) { result -> finishMutation(result) } }
+        }
+
+        override fun onAddNote() = showNoteDialog(null)
+
+        override fun onAddListItem(list: KnowledgeList) = showAddItemDialog(list)
+
+        override fun onToggleItem(list: KnowledgeList, item: KnowledgeItem, done: Boolean) {
+            knowledgeRequest { it.setItemDone(list.name, item.id, done) { result -> finishMutation(result) } }
+        }
+
+        override fun onDeleteItem(list: KnowledgeList, item: KnowledgeItem) {
+            knowledgeRequest { it.deleteItem(list.name, item.id) { result -> finishMutation(result) } }
+        }
+
+        override fun onCancelReminder(reminder: Reminder) {
+            reminderScheduler.cancel(reminder.id)
+            reminderStore.remove(reminder.id)
+            renderKnowledge()
+        }
+
+        override fun onRetry() = loadKnowledge()
+    }
+
+    private fun knowledgeRequest(block: (KnowledgeApi) -> Unit) {
+        val api = currentKnowledgeApi()
+        if (!api.isConfigured) {
+            Toast.makeText(
+                this,
+                "Not paired. Open Settings → Connection.",
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        block(api)
+    }
+
+    private fun finishMutation(result: Result<Unit>) {
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            result.fold(
+                onSuccess = { loadKnowledge() },
+                onFailure = {
+                    Toast.makeText(
+                        this,
+                        "Couldn't save the change: ${it.message}",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+            )
+        }
+    }
+
+    private fun showMemoryDialog(memory: KnowledgeMemory) {
+        val input = inputField(memory.value, "Value", multiline = true)
+        dialogWithInput("Edit memory", memory.key, input) { value ->
+            knowledgeRequest {
+                it.updateMemory(memory.key, value) { result -> finishMutation(result) }
+            }
+        }
+    }
+
+    private fun showNoteDialog(note: KnowledgeNote?) {
+        val title = inputField(note?.title.orEmpty(), "Title")
+        val body = inputField(note?.body.orEmpty(), "Note", multiline = true)
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(title)
+            addView(
+                body,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(8) },
+            )
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (note == null) "New note" else "Edit note")
+            .setView(fields, dp(20), dp(8), dp(20), 0)
+            .setPositiveButton("Save", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val newTitle = title.text.toString().trim()
+                val newBody = body.text.toString().trim()
+                if (newTitle.isEmpty() || newBody.isEmpty()) {
+                    Toast.makeText(this, "A note needs a title and a body.", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                knowledgeRequest { api ->
+                    if (note == null || note.title == newTitle) {
+                        api.saveNote(newTitle, newBody) { result -> finishMutation(result) }
+                    } else {
+                        // Notes are keyed by title: save the renamed copy, then drop the old title.
+                        api.saveNote(newTitle, newBody) { saved ->
+                            if (saved.isFailure) {
+                                finishMutation(saved)
+                            } else {
+                                api.deleteNote(note.title) { removed -> finishMutation(removed) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        dialog.setOnDismissListener {
+            title.clearFocus()
+            body.clearFocus()
+        }
+        dialog.show()
+        judeSkin.applyDialog(dialog)
+        title.requestFocus()
+    }
+
+    private fun showAddItemDialog(list: KnowledgeList) {
+        val input = inputField("", "Item")
+        dialogWithInput("Add to ${list.name}", null, input) { text ->
+            knowledgeRequest {
+                it.addListItem(list.name, text) { result -> finishMutation(result) }
+            }
+        }
+    }
+
+    private fun dialogWithInput(
+        title: String,
+        message: String?,
+        input: EditText,
+        onSave: (String) -> Unit,
+    ) {
+        val builder = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(input, dp(20), dp(8), dp(20), 0)
+            .setPositiveButton("Save", null)
+            .setNegativeButton("Cancel", null)
+        if (message != null) builder.setMessage(message)
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text.toString().trim()
+                if (value.isEmpty()) {
+                    Toast.makeText(this, "This can't be empty.", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                onSave(value)
+            }
+        }
+        dialog.setOnDismissListener { input.clearFocus() }
+        dialog.show()
+        judeSkin.applyDialog(dialog)
+        input.requestFocus()
+    }
+
+    private fun inputField(initial: String, hintText: String, multiline: Boolean = false): EditText =
+        EditText(this).apply {
+            setText(initial)
+            setSelection(initial.length)
+            hint = hintText
+            setTextColor(judePalette.textPrimary)
+            setHintTextColor(judePalette.textMuted)
+            typeface = judeType.body
+            background = judeSkin.input()
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            if (multiline) {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                minLines = 3
+                gravity = Gravity.TOP
+            } else {
+                setSingleLine()
+            }
+        }
+
+    private fun confirmDestructive(title: String, message: String, onConfirm: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("Delete") { _, _ -> onConfirm() }
+            .setNegativeButton("Cancel", null)
+            .show()
+            .also { judeSkin.applyDialog(it) }
     }
 
     /** Newest OpenCode title wins, unless the user renamed the conversation on this phone. */
@@ -493,3 +794,5 @@ class ConversationListActivity : JudeActivity() {
         private const val SWIPE_MS = 700L
     }
 }
+
+private enum class Tab { CHATS, KNOWLEDGE }

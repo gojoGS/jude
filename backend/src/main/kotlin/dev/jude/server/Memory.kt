@@ -40,8 +40,24 @@ class MemoryService(private val database: Database) {
         else -> ToolOutcome(false, "unknown memory tool: $name")
     }
 
+    /** Every stored memory in stable key order; shared by the tool and the Knowledge routes. */
+    suspend fun all(): List<MemoryEntry> = database.memories()
+
+    /** Inserts or replaces one memory; validation stays in [Database]. */
+    suspend fun remember(key: String, value: String): MemoryEntry = database.rememberMemory(key, value)
+
+    /** Updates an existing key only, leaving "remember a new fact" to the tool. */
+    suspend fun update(key: String, value: String): MemoryEntry? {
+        val existing = key.trim()
+        if (existing.isEmpty() || database.memory(existing) == null) return null
+        return database.rememberMemory(existing, value)
+    }
+
+    /** Deletes one memory; false means the key was not stored. */
+    suspend fun forget(key: String): Boolean = database.forgetMemory(key)
+
     private suspend fun remember(args: JsonObject): ToolOutcome = try {
-        val entry = database.rememberMemory(text(args, "key"), text(args, "value"))
+        val entry = remember(text(args, "key"), text(args, "value"))
         ToolOutcome(
             ok = true,
             message = "Remembered \"${entry.key}\".",
@@ -56,7 +72,7 @@ class MemoryService(private val database: Database) {
 
     private suspend fun forget(args: JsonObject): ToolOutcome = try {
         val key = text(args, "key").trim()
-        if (database.forgetMemory(key)) {
+        if (forget(key)) {
             ToolOutcome(true, "Forgot \"$key\".")
         } else {
             ToolOutcome(false, "No memory with key \"$key\". Use memory_list to see what is stored.")
@@ -66,7 +82,7 @@ class MemoryService(private val database: Database) {
     }
 
     private suspend fun list(): ToolOutcome {
-        val entries = database.memories()
+        val entries = all()
         return ToolOutcome(
             ok = true,
             message = if (entries.isEmpty()) "No memories stored." else "${entries.size} memories stored.",
