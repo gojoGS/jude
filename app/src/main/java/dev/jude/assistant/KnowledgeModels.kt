@@ -19,6 +19,15 @@ data class KnowledgeNote(
     val updatedAt: String = "",
 )
 
+/** One fact the model proposed, waiting for the user to accept, edit, or dismiss it. */
+@Serializable
+data class KnowledgeSuggestion(
+    val id: Long,
+    val key: String,
+    val value: String,
+    val createdAt: String = "",
+)
+
 /** One row on a named list; [done] is the crossed-off mark, not a timer. */
 @Serializable
 data class KnowledgeItem(
@@ -38,6 +47,7 @@ data class KnowledgeSnapshot(
     val memories: List<KnowledgeMemory> = emptyList(),
     val notes: List<KnowledgeNote> = emptyList(),
     val lists: List<KnowledgeList> = emptyList(),
+    val suggestions: List<KnowledgeSuggestion> = emptyList(),
 ) {
     val listItemCount: Int get() = lists.sumOf { it.items.size }
     val listRemaining: Int get() = lists.sumOf { list -> list.items.count { !it.done } }
@@ -45,6 +55,9 @@ data class KnowledgeSnapshot(
 
 @Serializable
 private data class MemoriesPayload(val memories: List<KnowledgeMemory> = emptyList())
+
+@Serializable
+private data class SuggestionsPayload(val suggestions: List<KnowledgeSuggestion> = emptyList())
 
 @Serializable
 private data class NotesPayload(val notes: List<KnowledgeNote> = emptyList())
@@ -63,16 +76,25 @@ internal object KnowledgeJson {
     fun memories(raw: String): List<KnowledgeMemory> =
         json.decodeFromString<MemoriesPayload>(raw).memories
 
+    fun suggestions(raw: String): List<KnowledgeSuggestion> =
+        json.decodeFromString<SuggestionsPayload>(raw).suggestions
+
     fun notes(raw: String): List<KnowledgeNote> =
         json.decodeFromString<NotesPayload>(raw).notes
 
     fun lists(raw: String): List<KnowledgeList> =
         json.decodeFromString<ListsPayload>(raw).lists
 
-    fun snapshot(memoriesRaw: String, notesRaw: String, listsRaw: String): KnowledgeSnapshot =
+    fun snapshot(
+        memoriesRaw: String,
+        notesRaw: String,
+        listsRaw: String,
+        suggestionsRaw: String = """{"suggestions":[]}""",
+    ): KnowledgeSnapshot =
         KnowledgeSnapshot(
             memories = memories(memoriesRaw),
             notes = notes(notesRaw),
             lists = lists(listsRaw),
+            suggestions = suggestions(suggestionsRaw),
         )
 }
