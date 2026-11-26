@@ -30,7 +30,7 @@ import kotlin.math.max
 
 /**
  * Turns a [JudeTheme] into Android drawables and applies the small set of shapes that color
- * attributes cannot express: hard shadows, dashed scraps, hairline speech rules, and the
+ * attributes cannot express: hard shadows, inked strokes, hairline speech rules, and the
  * hand-built orb.
  */
 class JudeSkin(val context: Context) {
@@ -115,7 +115,6 @@ class JudeSkin(val context: Context) {
             radii = radii(16f, 10f, 15f, 8f),
             strokeColor = palette.stroke,
             strokeWidth = px(1.5f),
-            dashed = true,
         )
         JudeTheme.SEVEN_INCH -> JudeSurfaceDrawable(
             fill = palette.surface,
@@ -187,9 +186,9 @@ class JudeSkin(val context: Context) {
         JudeTheme.PENNY_LANE -> JudeSurfaceDrawable(
             fill = if (selected) palette.accentSoft else palette.surface,
             radii = radii(15f, 9f, 14f, 10f),
-            strokeColor = palette.stroke,
-            strokeWidth = px(1.5f),
-            dashed = !selected,
+            // The chooser's selected card is the only outlined one; the rest stay borderless.
+            strokeColor = if (selected) palette.stroke else Color.TRANSPARENT,
+            strokeWidth = if (selected) px(1.5f) else 0f,
         )
         JudeTheme.SEVEN_INCH -> JudeSurfaceDrawable(
             fill = if (selected) palette.accentSoft else palette.surface,
@@ -290,7 +289,6 @@ class JudeSkin(val context: Context) {
             radii = radii(13f, 10f, 14f, 11f),
             strokeColor = palette.stroke,
             strokeWidth = px(1.5f),
-            dashed = true,
         )
         JudeTheme.SEVEN_INCH -> JudeSurfaceDrawable(
             fill = palette.surface,
@@ -324,7 +322,6 @@ class JudeSkin(val context: Context) {
             radii = radii(20f, 16f, 0f, 0f),
             strokeColor = palette.stroke,
             strokeWidth = px(1.5f),
-            dashed = true,
         )
         JudeTheme.SEVEN_INCH -> JudeSurfaceDrawable(
             fill = palette.surface,
@@ -364,7 +361,6 @@ class JudeSkin(val context: Context) {
             radii = radii(18f, 13f, 20f, 14f),
             strokeColor = palette.stroke,
             strokeWidth = px(1.5f),
-            dashed = true,
         )
         JudeTheme.SEVEN_INCH -> JudeSurfaceDrawable(
             fill = palette.surface,
@@ -405,7 +401,6 @@ class JudeSkin(val context: Context) {
         radii = radii(16f, 16f, 16f, 16f),
         strokeColor = palette.stroke,
         strokeWidth = px(if (theme == JudeTheme.SUBMARINE) 1.5f else 1f),
-        dashed = theme == JudeTheme.PENNY_LANE,
     )
 
     fun pill(): Drawable = JudeSurfaceDrawable(
@@ -430,7 +425,6 @@ class JudeSkin(val context: Context) {
         radii = radii(18f, 18f, 18f, 18f),
         strokeColor = palette.stroke,
         strokeWidth = px(if (theme == JudeTheme.SUBMARINE) 2f else 1f),
-        dashed = theme == JudeTheme.PENNY_LANE,
         shadowColor = if (theme == JudeTheme.SUBMARINE) inkShadow(120) else Color.TRANSPARENT,
         shadowDx = if (theme == JudeTheme.SUBMARINE) px(2f) else 0f,
         shadowDy = if (theme == JudeTheme.SUBMARINE) px(2f) else 0f,
@@ -589,7 +583,7 @@ class JudeSkin(val context: Context) {
 
 /**
  * A rounded rectangle with the small physical differences that make the five themes distinct:
- * fills, hairline or inked strokes, dashed paper edges, left rules, and hard offset shadows.
+ * fills, hairline or inked strokes, left rules, and hard offset shadows.
  */
 class JudeSurfaceDrawable(
     private val fill: Int,
@@ -597,7 +591,6 @@ class JudeSurfaceDrawable(
     private val radii: FloatArray,
     private val strokeColor: Int = Color.TRANSPARENT,
     private val strokeWidth: Float = 0f,
-    private val dashed: Boolean = false,
     private val shadowColor: Int = Color.TRANSPARENT,
     private val shadowDx: Float = 0f,
     private val shadowDy: Float = 0f,
@@ -686,44 +679,9 @@ class JudeSurfaceDrawable(
             paint.reset()
             paint.isAntiAlias = true
             paint.color = strokeColor
-            if (dashed) {
-                paint.style = Paint.Style.FILL
-                drawDashes(canvas)
-            } else {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = strokeWidth
-                canvas.drawPath(path, paint)
-            }
-        }
-    }
-
-    /**
-     * PathMeasure segments and DashPathEffect both leave spikes or blobs where a dash crosses the
-     * conic corners of addRoundRect. Stamping each dash as a small rotated pill follows the corner
-     * exactly and keeps every dash the same weight.
-     */
-    private fun drawDashes(canvas: Canvas) {
-        val dash = strokeWidth * 2.4f
-        val gap = strokeWidth * 2.2f
-        val measure = android.graphics.PathMeasure(path, false)
-        val length = measure.length
-        val point = FloatArray(2)
-        val tangent = FloatArray(2)
-        val half = strokeWidth / 2f
-        var start = 0f
-        while (start + dash <= length) {
-            if (measure.getPosTan(start + dash / 2f, point, tangent)) {
-                canvas.save()
-                canvas.translate(point[0], point[1])
-                canvas.rotate(
-                    Math.toDegrees(
-                        kotlin.math.atan2(tangent[1], tangent[0]).toDouble(),
-                    ).toFloat(),
-                )
-                canvas.drawRoundRect(-dash / 2f, -half, dash / 2f, half, half, half, paint)
-                canvas.restore()
-            }
-            start += dash + gap
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = strokeWidth
+            canvas.drawPath(path, paint)
         }
     }
 
