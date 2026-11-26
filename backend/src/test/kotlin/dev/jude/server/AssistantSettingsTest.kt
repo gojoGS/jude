@@ -12,6 +12,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -26,6 +27,7 @@ class AssistantSettingsTest {
 
         override suspend fun waitForTools(timeoutMs: Long) = true
         override suspend fun createSession(): String? = "s1"
+        override suspend fun sessionAlive(sessionId: String): Boolean = true
         override suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>) =
             OcResponse(true, 200, JsonObject(emptyMap()), "")
         override suspend fun interrupt(sessionId: String) = OcResponse(true, 200, JsonObject(emptyMap()), "")
@@ -41,6 +43,7 @@ class AssistantSettingsTest {
         port = 0,
         token = "test-token",
         configFile = dir.resolve("config.json"),
+        home = dir,
         workspace = dir,
         opencodePort = 4097,
         opencodeCommand = "opencode",
@@ -58,37 +61,29 @@ class AssistantSettingsTest {
 
     private fun prepare(): Pair<Path, AssistantSettingsService> {
         val dir = Files.createTempDirectory("jude-settings")
-        Files.writeString(
-            dir.resolve("opencode.json"),
-            """
-            {
-              "default_agent": "jude",
-              "futureField": {"keep": true},
-              "agents": {
-                "jude": {"model": "opencode-go/deepseek-v4.1-flash", "steps": 6},
-                "other": {"steps": 3}
-              }
-            }
-            """.trimIndent(),
-        )
         return dir to AssistantSettingsService(config(dir), FakeGateway(), dir.resolve("settings.json"))
     }
 
+    private fun readJson(path: Path): JsonObject =
+        dev.jude.contracts.JudeJson.decodeFromString(Files.readString(path))
+
+    private fun generatedSteps(dir: Path): String =
+        readJson(dir.resolve("opencode.json"))["agents"]!!.jsonObject["jude"]!!
+            .jsonObject["steps"]!!.jsonPrimitive.content
+
     @Test
-    fun `step write keeps unknown fields, other agents, and formatting-safe json`() = runTest {
+    fun `step write lands in settings and regenerates the workspace config`() = runTest {
         val (dir, service) = prepare()
 
         val result = service.setSteps(9)
 
         assertEquals(9, result.steps)
-        val root = dev.jude.contracts.JudeJson.decodeFromString<JsonObject>(
-            Files.readString(dir.resolve("opencode.json")),
+        assertEquals("9", readJson(dir.resolve("settings.json"))["steps"]!!.jsonPrimitive.content)
+        assertEquals("9", generatedSteps(dir))
+        assertEquals(
+            "jude",
+            readJson(dir.resolve("opencode.json"))["default_agent"]!!.jsonPrimitive.content,
         )
-        assertEquals("jude", root["default_agent"]!!.jsonPrimitive.content)
-        assertEquals("true", root["futureField"]!!.jsonObject["keep"]!!.jsonPrimitive.content)
-        val agents = root["agents"]!!.jsonObject
-        assertEquals("9", agents["jude"]!!.jsonObject["steps"]!!.jsonPrimitive.content)
-        assertEquals("3", agents["other"]!!.jsonObject["steps"]!!.jsonPrimitive.content)
         assertTrue(
             Files.list(dir).use { files ->
                 files.noneMatch { it.fileName.toString().endsWith(".tmp") }
@@ -97,30 +92,32 @@ class AssistantSettingsTest {
     }
 
     @Test
-    fun `out of range steps never touch the config`() = runTest {
+    fun `out of range steps never touch settings or the workspace`() = runTest {
         val (dir, service) = prepare()
-        val before = Files.readString(dir.resolve("opencode.json"))
+        service.setSteps(7)
+        val settingsBefore = Files.readString(dir.resolve("settings.json"))
+        val workspaceBefore = Files.readString(dir.resolve("opencode.json"))
 
         assertFailsWith<IllegalArgumentException> { service.setSteps(0) }
         assertFailsWith<IllegalArgumentException> { service.setSteps(51) }
 
-        assertEquals(before, Files.readString(dir.resolve("opencode.json")))
+        assertEquals(settingsBefore, Files.readString(dir.resolve("settings.json")))
+        assertEquals(workspaceBefore, Files.readString(dir.resolve("opencode.json")))
     }
 
     @Test
-    fun `a malformed agent shape is refused instead of overwritten`() = runTest {
+    fun `malformed settings are ignored instead of blocking startup`() = runTest {
         val dir = Files.createTempDirectory("jude-settings-broken")
-        val broken = """{"agents":{"jude":"not-an-object"}}"""
-        Files.writeString(dir.resolve("opencode.json"), broken)
+        Files.writeString(dir.resolve("settings.json"), "{not json")
         val service = AssistantSettingsService(
             config(dir),
             FakeGateway(),
             dir.resolve("settings.json"),
         )
 
-        assertFailsWith<IllegalStateException> { service.setSteps(9) }
-
-        assertEquals(broken, Files.readString(dir.resolve("opencode.json")))
+        assertNull(service.model())
+        assertEquals(9, service.setSteps(9).steps)
+        assertNotNull(readJson(dir.resolve("settings.json"))["steps"])
     }
 
     @Test

@@ -28,6 +28,13 @@ class OcResponse(
 interface OcGateway {
     suspend fun waitForTools(timeoutMs: Long = 45_000): Boolean
     suspend fun createSession(): String?
+
+    /**
+     * Whether a stored session can still be prompted. Only an explicit 404 counts as gone; a
+     * connection error or 5xx must never discard a good session.
+     */
+    suspend fun sessionAlive(sessionId: String): Boolean
+
     suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse
     suspend fun interrupt(sessionId: String): OcResponse
     suspend fun sessionTitle(sessionId: String): String?
@@ -213,6 +220,8 @@ class OpencodeBridge(
         }
         return id
     }
+
+    override suspend fun sessionAlive(sessionId: String): Boolean = api.session(sessionId).status != 404
 
     override suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse =
         api.prompt(sessionId, text, files)
