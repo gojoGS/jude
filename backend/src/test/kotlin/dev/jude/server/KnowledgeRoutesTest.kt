@@ -7,6 +7,7 @@ import dev.jude.contracts.ListItemDto
 import dev.jude.contracts.ListsResponse
 import dev.jude.contracts.MemoriesResponse
 import dev.jude.contracts.MemoryDto
+import dev.jude.contracts.MemorySuggestionsResponse
 import dev.jude.contracts.ModelOption
 import dev.jude.contracts.ModelSelection
 import dev.jude.contracts.NoteDto
@@ -148,7 +149,7 @@ class KnowledgeRoutesTest {
 
     @Test
     fun `knowledge routes require a paired token`() = withApp { builder, _ ->
-        for (path in listOf("/memories", "/notes", "/lists")) {
+        for (path in listOf("/memories", "/memories/suggestions", "/notes", "/lists")) {
             assertEquals(HttpStatusCode.Unauthorized, builder.client.get(path).status)
         }
         assertEquals(
@@ -163,8 +164,64 @@ class KnowledgeRoutesTest {
         // A paired device token is enough; these routes are not bootstrap-only.
         val device = builder.client.device("Pixel")
         assertEquals(HttpStatusCode.OK, builder.client.getJson("/memories", device.token).status)
+        assertEquals(HttpStatusCode.OK, builder.client.getJson("/memories/suggestions", device.token).status)
         assertEquals(HttpStatusCode.OK, builder.client.getJson("/notes", device.token).status)
         assertEquals(HttpStatusCode.OK, builder.client.getJson("/lists", device.token).status)
+    }
+
+    @Test
+    fun `memory suggestions list accept edit and dismiss`() = withApp { builder, app ->
+        val device = builder.client.device("Pixel")
+        val birthday = app.database.suggestMemory("sister's birthday", "May 3")!!
+        val coffee = app.database.suggestMemory("coffee order", "flat white")!!
+
+        val listed = builder.client.getJson("/memories/suggestions", device.token)
+        assertEquals(HttpStatusCode.OK, listed.status)
+        val suggestions = JudeJson.decodeFromString<MemorySuggestionsResponse>(listed.bodyAsText()).suggestions
+        assertEquals(setOf("sister's birthday", "coffee order"), suggestions.map { it.key }.toSet())
+        assertEquals("May 3", suggestions.single { it.key == "sister's birthday" }.value)
+        assertTrue(suggestions.single { it.key == "sister's birthday" }.createdAt.isNotBlank())
+
+        // Nothing is stored until the user accepts it.
+        assertTrue(app.memory.all().isEmpty())
+
+        val accepted = builder.client.postJson(
+            "/memories/suggestions/${birthday.id}/accept",
+            device.token,
+            "{}",
+        )
+        assertEquals(HttpStatusCode.OK, accepted.status)
+        assertEquals("May 3", JudeJson.decodeFromString<MemoryDto>(accepted.bodyAsText()).value)
+        assertEquals("May 3", app.memory.all().single().value)
+
+        val edited = builder.client.postJson(
+            "/memories/suggestions/${coffee.id}/accept",
+            device.token,
+            """{"value":"cortado"}""",
+        )
+        assertEquals(HttpStatusCode.OK, edited.status)
+        assertEquals("cortado", app.memory.all().single { it.key == "coffee order" }.value)
+        assertTrue(app.memory.suggestions().isEmpty())
+
+        assertEquals(
+            HttpStatusCode.NotFound,
+            builder.client.postJson("/memories/suggestions/${birthday.id}/accept", device.token, "{}").status,
+        )
+        assertEquals(
+            HttpStatusCode.BadRequest,
+            builder.client.postJson("/memories/suggestions/not-a-number/accept", device.token, "{}").status,
+        )
+
+        val dismissed = app.database.suggestMemory("landlord", "call on Thursday")!!
+        assertEquals(
+            HttpStatusCode.OK,
+            builder.client.delete("/memories/suggestions/${dismissed.id}") { bearer(device.token) }.status,
+        )
+        assertTrue(app.memory.suggestions().isEmpty())
+        assertEquals(
+            HttpStatusCode.NotFound,
+            builder.client.delete("/memories/suggestions/${dismissed.id}") { bearer(device.token) }.status,
+        )
     }
 
     @Test

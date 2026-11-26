@@ -19,6 +19,9 @@ import dev.jude.contracts.ListItemDto
 import dev.jude.contracts.ListsResponse
 import dev.jude.contracts.MemoriesResponse
 import dev.jude.contracts.MemoryDto
+import dev.jude.contracts.MemorySuggestionAccept
+import dev.jude.contracts.MemorySuggestionDto
+import dev.jude.contracts.MemorySuggestionsResponse
 import dev.jude.contracts.MemoryUpdate
 import dev.jude.contracts.ModelUpdate
 import dev.jude.contracts.NoteDto
@@ -554,6 +557,38 @@ fun Application.module(app: AppContext) {
                 }
             }
 
+            get("/memories/suggestions") {
+                call.respond(
+                    HttpStatusCode.OK,
+                    MemorySuggestionsResponse(app.memory.suggestions().map { it.toDto() }),
+                )
+            }
+
+            post("/memories/suggestions/{id}/accept") {
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, ErrorBody("invalid suggestion id"))
+                val body = call.receive<MemorySuggestionAccept>()
+                try {
+                    val entry = app.memory.accept(id, body.value?.trim()?.takeIf { it.isNotEmpty() })
+                        ?: return@post call.respond(
+                            HttpStatusCode.NotFound,
+                            ErrorBody("no suggestion with id $id"),
+                        )
+                    call.respond(HttpStatusCode.OK, entry.toDto())
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid memory"))
+                }
+            }
+
+            delete("/memories/suggestions/{id}") {
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: return@delete call.respond(HttpStatusCode.BadRequest, ErrorBody("invalid suggestion id"))
+                if (!app.memory.dismiss(id)) {
+                    return@delete call.respond(HttpStatusCode.NotFound, ErrorBody("no suggestion with id $id"))
+                }
+                call.respond(HttpStatusCode.OK, OkBody(ok = true))
+            }
+
             get("/notes") {
                 val query = call.request.queryParameters["q"]?.trim()?.takeIf { it.isNotEmpty() }
                 val notes = app.notes.notes(query, NotesTools.MAX_NOTES)
@@ -721,6 +756,9 @@ fun Application.module(app: AppContext) {
 }
 
 private fun MemoryEntry.toDto() = MemoryDto(key = key, value = value, updatedAt = updatedAt)
+
+private fun MemorySuggestion.toDto() =
+    MemorySuggestionDto(id = id, key = key, value = value, createdAt = createdAt)
 
 private fun NoteEntry.toDto() = NoteDto(title = title, body = body, updatedAt = updatedAt)
 
