@@ -77,6 +77,9 @@ class OpencodeApi(
         },
     )
 
+    /** One session's current state; 404 means the stored session no longer exists. */
+    suspend fun session(id: String): OcResponse = request("GET", "/api/session/$id")
+
     suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse {
         val body = buildJsonObject {
             put("text", text)

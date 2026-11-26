@@ -6,6 +6,7 @@ import dev.jude.contracts.ModelSelection
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.nio.file.AtomicMoveNotSupportedException
@@ -21,15 +22,15 @@ class OpenCodeUnavailable(message: String) : Exception(message)
 /**
  * The two assistant knobs the phone may change at runtime.
  *
- * The model override lives in `config/settings.json` and is applied to each session before its
- * next prompt, so a change takes effect on the next turn without restarting the backend. The step
- * limit is an agent property that only exists in `config/workspace/opencode.json`; OpenCode watches
- * that file and applies the new value to new sessions.
+ * Both live in the runtime home's `settings.json`. The model override is applied to each session
+ * before its next prompt, so a change takes effect on the next turn without restarting the
+ * backend. The step limit is rendered into the generated workspace `opencode.json`, which OpenCode
+ * watches, so new sessions pick it up the same way.
  */
 class AssistantSettingsService(
     private val config: ServerConfig,
     private val bridge: OcGateway,
-    private val settingsFile: Path = config.configFile.parent.resolve("settings.json"),
+    private val settingsFile: Path = config.settingsFile,
     private val log: Logger = LoggerFactory.getLogger(AssistantSettingsService::class.java),
 ) {
     companion object {
@@ -43,7 +44,6 @@ class AssistantSettingsService(
     }
 
     private val file: Path = settingsFile.toAbsolutePath().normalize()
-    private val workspaceConfig: Path = config.workspace.resolve("opencode.json")
 
     @Volatile
     private var selectedModel: ModelSelection? = readModel(file)
@@ -58,7 +58,8 @@ class AssistantSettingsService(
         return AssistantSettings(
             model = selectedModel,
             effectiveModel = selectedModel ?: agent?.model,
-            steps = agent?.steps,
+            // The saved value wins even if OpenCode has not reloaded the generated config yet.
+            steps = readSteps() ?: agent?.steps,
             models = models,
         )
     }
@@ -113,34 +114,23 @@ class AssistantSettingsService(
     }
 
     private fun writeAgentSteps(steps: Int) {
-        if (!Files.isRegularFile(workspaceConfig)) {
-            throw IllegalStateException("workspace config not found: $workspaceConfig")
-        }
-        val root = readJsonObject(workspaceConfig)
-            ?: throw IllegalStateException("workspace config is not valid JSON: $workspaceConfig")
-        val rawAgents = root["agents"]
-        if (rawAgents != null && rawAgents !is JsonObject) {
-            throw IllegalStateException("workspace config has a non-object agents field")
-        }
-        val agents = rawAgents as? JsonObject ?: JsonObject(emptyMap())
-        val rawAgent = agents[config.agent]
-        if (rawAgent != null && rawAgent !is JsonObject) {
-            throw IllegalStateException("agent ${config.agent} is not an object in the workspace config")
-        }
-        val agent = rawAgent as? JsonObject ?: JsonObject(emptyMap())
-        val updatedAgent = JsonObject(agent + ("steps" to JsonPrimitive(steps)))
-        val updatedAgents = JsonObject(agents + (config.agent to updatedAgent))
-        val updatedRoot = JsonObject(root + ("agents" to updatedAgents))
-        atomicWrite(
-            workspaceConfig,
-            pretty.encodeToString(JsonObject.serializer(), updatedRoot) + "\n",
-        )
+        val root = readJsonObject(file) ?: JsonObject(emptyMap())
+        val updated = JsonObject(root + ("steps" to JsonPrimitive(steps)))
+        atomicWrite(file, pretty.encodeToString(JsonObject.serializer(), updated) + "\n")
+        Workspace.write(config, log)
     }
 
     /** Missing or malformed settings are simply "no override"; they must never block startup. */
     private fun readModel(path: Path): ModelSelection? {
         val root = readJsonObject(path) ?: return null
         return modelSelection(root["model"] as? JsonObject)
+    }
+
+    private fun readSteps(): Int? {
+        val root = readJsonObject(file) ?: return null
+        return (root["steps"] as? JsonPrimitive)
+            ?.intOrNull
+            ?.takeIf { it in MIN_STEPS..MAX_STEPS }
     }
 
     private fun readJsonObject(path: Path): JsonObject? {

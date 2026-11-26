@@ -37,6 +37,8 @@ class ChatRouteTest {
         var sessions = 0
         var switchCalls = 0
         var usageResult: UsageStats? = null
+        val deadSessions = mutableSetOf<String>()
+        val prompt404Once = mutableSetOf<String>()
         var modelList: List<ModelOption>? = listOf(
             ModelOption("opencode-go", "deepseek-v4.1-flash", "DeepSeek V4.1 Flash"),
         )
@@ -49,6 +51,8 @@ class ChatRouteTest {
         override suspend fun waitForTools(timeoutMs: Long) = true
 
         override suspend fun createSession(): String = "sess-${++sessions}"
+
+        override suspend fun sessionAlive(sessionId: String): Boolean = sessionId !in deadSessions
 
         override suspend fun models(): List<ModelOption>? = modelList
 
@@ -64,6 +68,9 @@ class ChatRouteTest {
         override suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse {
             prompts++
             promptTexts += text
+            if (prompt404Once.remove(sessionId)) {
+                return OcResponse(false, 404, JsonObject(emptyMap()), "session not found")
+            }
             turns.onEvent("session.text.delta", delta(sessionId, "Hello "))
             turns.onEvent("session.text.delta", delta(sessionId, "world"))
             turns.onEvent("session.execution.succeeded", buildJsonObject { put("sessionID", sessionId) })
@@ -88,6 +95,7 @@ class ChatRouteTest {
         port = 0,
         token = "test-token",
         configFile = dir.resolve("config.json"),
+        home = dir,
         workspace = dir,
         opencodePort = 4097,
         opencodeCommand = "opencode",
@@ -330,6 +338,42 @@ class ChatRouteTest {
             setBody("""{"conversationId":"c1","text":"again"}""")
         }
         assertEquals("sess-1", ctx.database.sessionId("c1"))
+    }
+
+    @Test
+    fun `a dead stored session is replaced and the turn still succeeds`() = withApp { builder, ctx, gateway, _ ->
+        ctx.database.setSession("c1", "gone")
+        gateway.deadSessions += "gone"
+
+        val response = builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"hi"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = response.bodyAsText()
+        assertTrue(body.contains("\"type\":\"notice\""), body)
+        assertTrue(body.contains("Session reset"), body)
+        assertTrue(body.contains("\"type\":\"done\""), body)
+        assertEquals("sess-1", ctx.database.sessionId("c1"))
+        assertEquals(1, gateway.prompts)
+    }
+
+    @Test
+    fun `a prompt 404 recreates the session once and retries`() = withApp { builder, ctx, gateway, _ ->
+        gateway.prompt404Once += "sess-1"
+
+        val response = builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"hi"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = response.bodyAsText()
+        assertTrue(body.contains("\"type\":\"notice\""), body)
+        assertTrue(body.contains("\"type\":\"done\""), body)
+        assertEquals("sess-2", ctx.database.sessionId("c1"))
+        assertEquals(2, gateway.prompts)
     }
 
     @Test

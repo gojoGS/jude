@@ -27,6 +27,15 @@ fun main(args: Array<String>) {
         kotlin.system.exitProcess(1)
     }
 
+    Files.createDirectories(config.home)
+    RuntimeHome.adopt(config, log)
+    // A backend without a usable workspace can only serve 404s, so it must not start at all.
+    try {
+        Workspace.prepare(config, log)
+    } catch (err: Exception) {
+        log.error("workspace unavailable: {}", err.message)
+        kotlin.system.exitProcess(1)
+    }
     Files.createDirectories(config.attachmentsDir)
     val database = Database.open(config.databaseFile)
     val devices = Devices(database)
