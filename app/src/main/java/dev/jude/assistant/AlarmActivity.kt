@@ -9,15 +9,15 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Lock-screen alarm surface for a reminder that just fired. The notification carries the same
- * Dismiss and Snooze actions, so the activity only forwards the choice to [ReminderReceiver] and
- * finishes; the receiver owns rescheduling and notification bookkeeping.
+ * Lock-screen surface for a reminder that just fired. The notification carries the same Done and
+ * Snooze actions, so the activity only forwards the choice to [ReminderReceiver] and finishes; the
+ * receiver owns rescheduling and notification bookkeeping.
  */
 class AlarmActivity : JudeActivity() {
 
     private lateinit var binding: ActivityAlarmBinding
     private var reminderId = -1L
-    private var kind = "alarm"
+    private var kind = ReminderLogic.KIND_ALARM
     private var label = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,8 +30,8 @@ class AlarmActivity : JudeActivity() {
         binding = ActivityAlarmBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        binding.dismiss.setOnClickListener {
-            send(ReminderActions.ACTION_DISMISS)
+        binding.done.setOnClickListener {
+            send(ReminderActions.ACTION_DONE)
             finish()
         }
         binding.snooze.setOnClickListener {
@@ -51,16 +51,26 @@ class AlarmActivity : JudeActivity() {
     private fun render(intent: Intent) {
         reminderId = intent.getLongExtra(ReminderReceiver.EXTRA_ID, -1L)
         kind = intent.getStringExtra(ReminderReceiver.EXTRA_KIND)
-            ?.takeIf { it == "timer" || it == "alarm" }
-            ?: "alarm"
+            ?.takeIf {
+                it == ReminderLogic.KIND_TIMER ||
+                    it == ReminderLogic.KIND_ALARM ||
+                    it == ReminderLogic.KIND_TASK
+            }
+            ?: ReminderLogic.KIND_ALARM
         label = intent.getStringExtra(ReminderReceiver.EXTRA_LABEL).orEmpty()
+        val note = intent.getStringExtra(ReminderReceiver.EXTRA_NOTE).orEmpty()
         val triggerAt = intent.getLongExtra(ReminderReceiver.EXTRA_TRIGGER_AT, System.currentTimeMillis())
 
-        binding.kind.text = if (kind == "timer") "TIMER FINISHED" else "ALARM"
+        binding.kind.text = when (kind) {
+            ReminderLogic.KIND_TIMER -> "TIMER FINISHED"
+            ReminderLogic.KIND_TASK -> "REMINDER"
+            else -> "ALARM"
+        }
         binding.time.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(triggerAt))
         binding.label.text = when {
+            label.isNotBlank() && note.isNotBlank() -> "$label\n$note"
             label.isNotBlank() -> label
-            kind == "timer" -> "Your timer is done."
+            kind == ReminderLogic.KIND_TIMER -> "Your timer is done."
             else -> "It is time."
         }
     }
