@@ -1,10 +1,12 @@
 package dev.jude.assistant
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -48,6 +50,42 @@ object CapabilityState {
     fun fullScreenIntentAccess(context: Context): Boolean =
         context.applicationContext.getSystemService(NotificationManager::class.java)
             ?.canUseFullScreenIntent() ?: false
+
+    /** Whether the app may post notifications at all. Android 13+ also needs POST_NOTIFICATIONS. */
+    fun notificationsEnabled(context: Context): Boolean =
+        NotificationManagerCompat.from(context.applicationContext).areNotificationsEnabled()
+
+    /** True when the app is exempt from battery optimization; background work survives better. */
+    fun batteryOptimizationIgnored(context: Context): Boolean =
+        context.applicationContext.getSystemService(PowerManager::class.java)
+            ?.isIgnoringBatteryOptimizations(context.packageName) == true
+
+    /** Whether AlarmManager may use exact alarms. Missing means reminders fire late. */
+    fun exactAlarmsAllowed(context: Context): Boolean =
+        context.applicationContext.getSystemService(AlarmManager::class.java)
+            ?.canScheduleExactAlarms() == true
+
+    /**
+     * Requests the battery exemption for this package. The platform screen is the only supported
+     * way to grant it; the manifest carries REQUEST_IGNORE_BATTERY_OPTIMIZATIONS.
+     */
+    fun batteryOptimizationRequestIntent(context: Context): android.content.Intent =
+        android.content.Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+            .setData(android.net.Uri.parse("package:${context.packageName}"))
+
+    /** Fallback list of apps with a battery exemption, for when the direct request is refused. */
+    fun batteryOptimizationSettingsIntent(): android.content.Intent =
+        android.content.Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+
+    /** This app's notification channel settings, where the user can re-enable notifications. */
+    fun notificationSettingsIntent(context: Context): android.content.Intent =
+        android.content.Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+
+    /** Exact-alarm access. With USE_EXACT_ALARM this is normally already granted. */
+    fun exactAlarmSettingsIntent(context: Context): android.content.Intent =
+        android.content.Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+            .setData(android.net.Uri.parse("package:${context.packageName}"))
 
     fun listenerComponent(context: Context): ComponentName =
         ComponentName(context.applicationContext, JudeNotificationListener::class.java)
