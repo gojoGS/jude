@@ -8,6 +8,7 @@ import dev.jude.contracts.MemoryTools
 import dev.jude.contracts.NotesTools
 import dev.jude.contracts.PhoneTools
 import dev.jude.contracts.ToolOutcome
+import dev.jude.contracts.WeatherTools
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -68,7 +69,7 @@ class MemoryToolsTest {
 
         assertEquals(
             PhoneTools.all.size + MemoryTools.all.size + NotesTools.all.size +
-                ConversationTools.all.size,
+                ConversationTools.all.size + WeatherTools.all.size,
             names.size,
         )
         assertEquals(names.size, names.toSet().size)

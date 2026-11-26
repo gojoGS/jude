@@ -57,6 +57,7 @@ fun main(args: Array<String>) {
     val memories = MemoryService(database)
     val notes = NotesService(database)
     val conversations = ConversationService(database)
+    val weather = WeatherService()
     val app = AppContext(
         config = config,
         database = database,
@@ -121,6 +122,7 @@ fun main(args: Array<String>) {
         memory = { name, args -> memories.call(name, args) },
         notes = { name, args -> notes.call(name, args) },
         conversations = { name, args -> conversations.call(name, args) },
+        weather = { name, args -> weather.call(name, args) },
     )
     val phoneMcp = phoneToolServer { name, args -> tools.call(name, args) }.server
     val phoneEngine = embeddedServer(Netty, port = config.mcpPort, host = "127.0.0.1") {
