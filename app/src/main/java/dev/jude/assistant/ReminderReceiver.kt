@@ -32,6 +32,8 @@ class ReminderReceiver : BroadcastReceiver() {
         val reminder = store.get(id) ?: return
 
         showNotification(context, reminder)
+        // Diagnostics and the background self-test read this line back.
+        EventLog.add("${reminderFiredEvent(reminder.id)} (${reminder.kind})")
 
         if (reminder.kind == "alarm" && reminder.days.isNotEmpty()) {
             val next = ReminderScheduler.nextAlarmTime(
