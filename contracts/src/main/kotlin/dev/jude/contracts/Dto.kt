@@ -230,6 +230,43 @@ data class SnapshotAck(val ok: Boolean, val applied: Boolean, val id: String, va
 @Serializable
 data class ConversationRef(val conversationId: String = "default")
 
+// ------------------------------------------------------------------ knowledge
+
+/** One durable fact shown in the app's Knowledge tab; the backend stores the canonical row. */
+@Serializable
+data class MemoryDto(val key: String, val value: String, val updatedAt: String)
+
+@Serializable
+data class MemoriesResponse(val memories: List<MemoryDto> = emptyList())
+
+@Serializable
+data class MemoryUpdate(val value: String = "")
+
+@Serializable
+data class NoteDto(val title: String, val body: String, val updatedAt: String)
+
+@Serializable
+data class NotesResponse(val notes: List<NoteDto> = emptyList())
+
+/** Same semantics as the note_save tool: saving an existing title replaces its body. */
+@Serializable
+data class NoteUpsert(val title: String = "", val body: String = "")
+
+@Serializable
+data class ListItemDto(val id: Long, val text: String, val done: Boolean = false)
+
+@Serializable
+data class ListDto(val name: String, val items: List<ListItemDto> = emptyList())
+
+@Serializable
+data class ListsResponse(val lists: List<ListDto> = emptyList())
+
+@Serializable
+data class ListItemCreate(val text: String = "")
+
+@Serializable
+data class ListItemDone(val done: Boolean = false)
+
 // ------------------------------------------------------------------ speech keys
 
 @Serializable

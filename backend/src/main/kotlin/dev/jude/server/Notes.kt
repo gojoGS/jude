@@ -81,8 +81,33 @@ class NotesService(private val database: Database) {
         else -> ToolOutcome(false, "unknown notes tool: $name")
     }
 
+    /** Notes matching [query], newest update first; null or blank returns every note. */
+    suspend fun notes(query: String?, limit: Int = NotesTools.MAX_NOTES): List<NoteEntry> =
+        database.notes(query, limit)
+
+    /** Inserts or replaces one note by exact title; validation stays in [Database]. */
+    suspend fun noteSave(title: String, body: String): NoteEntry = database.saveNote(title, body)
+
+    /** Deletes one note by exact title; false means the title was not stored. */
+    suspend fun noteDelete(title: String): Boolean = database.deleteNote(title)
+
+    /** Every list with its undone and total counts, ordered by name. */
+    suspend fun listSummaries(): List<ListSummary> = database.listSummaries()
+
+    /** Every item on one list in insertion order. */
+    suspend fun listItems(listName: String): List<ListItem> = database.listItems(listName)
+
+    /** Appends one item, or returns the existing row when the same text is already there. */
+    suspend fun listAdd(listName: String, text: String): ListAddResult = database.addListItem(listName, text)
+
+    /** Marks one stored item done or undone by id; false means the row disappeared. */
+    suspend fun listSetDone(id: Long, done: Boolean): Boolean = database.setListItemDone(id, done)
+
+    /** Removes one stored item by id; false means the row disappeared. */
+    suspend fun listDelete(id: Long): Boolean = database.deleteListItem(id)
+
     private suspend fun saveNote(args: JsonObject): ToolOutcome = try {
-        val note = database.saveNote(text(args, "title"), text(args, "body"))
+        val note = noteSave(text(args, "title"), text(args, "body"))
         ToolOutcome(
             ok = true,
             message = "Saved note \"${note.title}\".",
@@ -95,7 +120,7 @@ class NotesService(private val database: Database) {
     private suspend fun searchNotes(args: JsonObject): ToolOutcome = try {
         val limit = int(args, "limit") ?: NotesTools.DEFAULT_SEARCH_LIMIT
         val query = text(args, "query").trim().takeIf { it.isNotEmpty() }
-        val notes = database.notes(query, limit)
+        val notes = notes(query, limit)
         ToolOutcome(
             ok = true,
             message = when {
@@ -114,7 +139,7 @@ class NotesService(private val database: Database) {
 
     private suspend fun deleteNote(args: JsonObject): ToolOutcome = try {
         val title = text(args, "title").trim()
-        if (database.deleteNote(title)) {
+        if (noteDelete(title)) {
             ToolOutcome(true, "Deleted note \"$title\".")
         } else {
             ToolOutcome(false, "No note titled \"$title\". Use note_search to see saved notes.")
@@ -124,7 +149,7 @@ class NotesService(private val database: Database) {
     }
 
     private suspend fun addItem(args: JsonObject): ToolOutcome = try {
-        val result = database.addListItem(text(args, "list"), text(args, "item"))
+        val result = listAdd(text(args, "list"), text(args, "item"))
         val list = result.item.listName
         ToolOutcome(
             ok = true,
@@ -145,7 +170,7 @@ class NotesService(private val database: Database) {
 
     private suspend fun showList(args: JsonObject): ToolOutcome = try {
         val name = text(args, "list").trim()
-        val items = database.listItems(name)
+        val items = listItems(name)
         val remaining = items.count { !it.done }
         ToolOutcome(
             ok = true,
@@ -180,7 +205,7 @@ class NotesService(private val database: Database) {
 
     private suspend fun markDone(args: JsonObject): ToolOutcome = withResolved(args) { match ->
         val item = match.item
-        database.setListItemDone(item.id, true)
+        listSetDone(item.id, true)
         ToolOutcome(
             ok = true,
             message = if (item.done) {
@@ -194,7 +219,7 @@ class NotesService(private val database: Database) {
 
     private suspend fun removeItem(args: JsonObject): ToolOutcome = withResolved(args) { match ->
         val item = match.item
-        database.deleteListItem(item.id)
+        listDelete(item.id)
         ToolOutcome(
             ok = true,
             message = "Removed \"${item.text}\" from \"${item.listName}\".",
@@ -224,7 +249,7 @@ class NotesService(private val database: Database) {
     }
 
     private suspend fun lists(): ToolOutcome {
-        val summaries = database.listSummaries()
+        val summaries = listSummaries()
         return ToolOutcome(
             ok = true,
             message = if (summaries.isEmpty()) {
@@ -253,7 +278,7 @@ class NotesService(private val database: Database) {
     ): ToolOutcome = try {
         val name = text(args, "list").trim()
         val query = text(args, "item").trim()
-        val items = database.listItems(name)
+        val items = listItems(name)
         when (val match = matchListItem(items, query)) {
             is ItemMatch.One -> block(match)
             is ItemMatch.Ambiguous -> ToolOutcome(
