@@ -44,7 +44,14 @@ internal object SseEvent {
  * event (`done`, `cancelled`, `error`). Reading happens on an OkHttp thread; callers must post to
  * the UI thread themselves.
  */
-class JudeBackend(private val connection: BackendConnection?) : ChatTransport {
+class JudeBackend(
+    private val connection: BackendConnection?,
+    /**
+     * Built off the caller's thread right before the request: reading the calendar and cached
+     * location blocks, so a UI turn must not do it inline. Null sends no context.
+     */
+    private val turnContext: (() -> JSONObject?)? = null,
+) : ChatTransport {
 
     /** Plain URL/token construction, used by tests and by callers that already resolved one. */
     constructor(baseUrl: String, token: String) : this(
@@ -83,6 +90,14 @@ class JudeBackend(private val connection: BackendConnection?) : ChatTransport {
 
     @Volatile
     private var chatCall: Call? = null
+
+    /** Invalidates a queued send when the user cancels before the context is ready. */
+    @Volatile
+    private var chatGeneration = 0
+
+    private val contextIo = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "jude-turn-context").apply { isDaemon = true }
+    }
 
     val isConfigured: Boolean get() = connection?.isConfigured == true
 
@@ -251,10 +266,34 @@ class JudeBackend(private val connection: BackendConnection?) : ChatTransport {
             listener.onError("Not paired. Open Settings → Connection and pair with your laptop.")
             return
         }
+        val generation = ++chatGeneration
+        val provider = turnContext
+        if (provider == null) {
+            sendChat(generation, conversationId, text, attachment, language, null, listener)
+            return
+        }
+        contextIo.execute {
+            if (generation != chatGeneration) return@execute
+            val context = runCatching { provider() }.getOrNull()
+            sendChat(generation, conversationId, text, attachment, language, context, listener)
+        }
+    }
+
+    private fun sendChat(
+        generation: Int,
+        conversationId: String,
+        text: String,
+        attachment: ChatAttachment?,
+        language: String?,
+        context: JSONObject?,
+        listener: Listener,
+    ) {
+        if (generation != chatGeneration) return
         val payload = JSONObject()
             .put("conversationId", conversationId)
             .put("text", text)
         if (!language.isNullOrBlank()) payload.put("language", language)
+        context?.let { payload.put("context", it) }
         if (attachment != null) {
             val json = JSONObject()
                 .put("name", attachment.name)
@@ -271,19 +310,19 @@ class JudeBackend(private val connection: BackendConnection?) : ChatTransport {
             .post(body)
             .build()
 
-        chatCall = client.newCall(request).also { call ->
-            call.enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    if (call.isCanceled()) return
-                    EventLog.add("Backend chat failure: ${e.javaClass.simpleName}: ${e.message}")
-                    listener.onError(e.message ?: "network error")
-                }
+        val call = client.newCall(request)
+        chatCall = call
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (call.isCanceled()) return
+                EventLog.add("Backend chat failure: ${e.javaClass.simpleName}: ${e.message}")
+                listener.onError(e.message ?: "network error")
+            }
 
-                override fun onResponse(call: Call, response: Response) {
-                    response.use { r -> consumeStream(call, r, listener) }
-                }
-            })
-        }
+            override fun onResponse(call: Call, response: Response) {
+                response.use { r -> consumeStream(call, r, listener) }
+            }
+        })
     }
 
     private fun consumeStream(call: Call, response: Response, listener: Listener) {
@@ -364,6 +403,7 @@ class JudeBackend(private val connection: BackendConnection?) : ChatTransport {
     }
 
     override fun cancel(conversationId: String) {
+        chatGeneration++
         chatCall?.cancel()
         chatCall = null
         if (!isConfigured) return
@@ -444,6 +484,12 @@ class JudeBackend(private val connection: BackendConnection?) : ChatTransport {
     fun setAssistantSteps(steps: Int, callback: (Result<AssistantSettings>) -> Unit) {
         val body = JSONObject().put("steps", steps)
         settingsRequest("PUT", "/assistant/steps", body, callback)
+    }
+
+    /** Plain-text preferences applied to every turn; an empty string clears them. */
+    fun setAssistantInstructions(text: String, callback: (Result<AssistantSettings>) -> Unit) {
+        val body = JSONObject().put("instructions", text)
+        settingsRequest("PUT", "/assistant/instructions", body, callback)
     }
 
     private fun settingsRequest(

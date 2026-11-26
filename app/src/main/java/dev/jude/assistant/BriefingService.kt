@@ -136,7 +136,7 @@ class BriefingService : Service() {
         ConversationStore.appendUser(this, conversationId, target.prompt)
         EventLog.add("Briefing ${target.name} started")
 
-        val client = JudeBackend(connection)
+        val client = JudeBackend(connection) { TurnContextBuilder.build(this) }
         backend = client
         handler.postDelayed(timeout, TIMEOUT_MS)
         client.chat(

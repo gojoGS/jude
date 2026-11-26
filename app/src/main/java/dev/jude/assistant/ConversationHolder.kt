@@ -31,7 +31,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
         private set
 
     private var tokens = TokenProvider(connection)
-    private var backend = JudeBackend(connection)
+    private var backend = JudeBackend(connection) { TurnContextBuilder.build(context) }
 
     val state = ConversationState(ConversationStore.active(context).id)
 
@@ -355,7 +355,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
         if (updated == connection) return false
         if (busy) return false
         tokens = TokenProvider(updated)
-        backend = JudeBackend(updated)
+        backend = JudeBackend(updated) { TurnContextBuilder.build(context) }
         connection = updated
         return true
     }
