@@ -30,6 +30,8 @@
         { "action": "memory_*", "resource": "*", "effect": "allow" },
         { "action": "note_*", "resource": "*", "effect": "allow" },
         { "action": "list_*", "resource": "*", "effect": "allow" },
+        { "action": "conversation_*", "resource": "*", "effect": "allow" },
+        { "action": "weather", "resource": "*", "effect": "allow" },
         { "action": "feedback_*", "resource": "*", "effect": "allow" },
         { "action": "websearch", "resource": "*", "effect": "allow" },
         { "action": "google-workspace_*", "resource": "*", "effect": "allow" },

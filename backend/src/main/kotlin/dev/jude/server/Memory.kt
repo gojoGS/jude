@@ -1,8 +1,10 @@
 package dev.jude.server
 
+import dev.jude.contracts.ConversationTools
 import dev.jude.contracts.MemoryTools
 import dev.jude.contracts.NotesTools
 import dev.jude.contracts.ToolOutcome
+import dev.jude.contracts.WeatherTools
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -106,20 +108,30 @@ class MemoryService(private val database: Database) {
 }
 
 /**
- * The phone, memory, and notes catalogs share one MCP server and port. A name from the memory or
- * notes catalog goes to its own store; every other name keeps using the phone relay unchanged.
+ * The phone, memory, notes, recall, and weather catalogs share one MCP server and port. A name from
+ * a backend catalog goes to its own store; every other name keeps using the phone relay unchanged.
  */
 class AssistantToolRouter(
     private val phone: suspend (String, JsonObject) -> ToolOutcome,
     private val memory: suspend (String, JsonObject) -> ToolOutcome,
     private val notes: suspend (String, JsonObject) -> ToolOutcome,
+    private val conversations: suspend (String, JsonObject) -> ToolOutcome = { _, _ ->
+        ToolOutcome(false, "conversation tools are not configured")
+    },
+    private val weather: suspend (String, JsonObject) -> ToolOutcome = { _, _ ->
+        ToolOutcome(false, "weather is not configured")
+    },
 ) {
     private val memoryNames = MemoryTools.all.mapTo(hashSetOf()) { it.name }
     private val notesNames = NotesTools.all.mapTo(hashSetOf()) { it.name }
+    private val conversationNames = ConversationTools.all.mapTo(hashSetOf()) { it.name }
+    private val weatherNames = WeatherTools.all.mapTo(hashSetOf()) { it.name }
 
     suspend fun call(name: String, args: JsonObject): ToolOutcome = when {
         name in notesNames -> notes(name, args)
         name in memoryNames -> memory(name, args)
+        name in conversationNames -> conversations(name, args)
+        name in weatherNames -> weather(name, args)
         else -> phone(name, args)
     }
 }
