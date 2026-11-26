@@ -29,6 +29,8 @@ class SettingsViews(
     private val palette = JudePalette(activity)
     private val type = JudeType(activity)
 
+    fun dp(value: Int): Int = activity.dp(value)
+
     init {
         root.setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(

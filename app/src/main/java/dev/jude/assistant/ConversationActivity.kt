@@ -2,6 +2,8 @@ package dev.jude.assistant
 
 import android.Manifest
 import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -17,6 +19,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.ViewModelProvider
 import dev.jude.assistant.databinding.ActivityConversationBinding
+import java.io.File
 
 /**
  * The assistant surface: transcript, animated orb, push-to-talk, streaming replies.
@@ -132,10 +135,17 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         }
 
         confirmation = ConfirmationPresenter(this, judeSkin)
-        transcript = TranscriptView(this, binding, judeSkin) { attachment ->
-            holder.openAttachment(this, attachment)
-        }
+        transcript = TranscriptView(
+            this,
+            binding,
+            judeSkin,
+            onOpenAttachment = { attachment -> holder.openAttachment(this, attachment) },
+            onRegenerate = { id -> regenerateReply(id) },
+        )
         createGestures()
+
+        // A briefing notification names its own conversation; select it before the transcript load.
+        consumeConversationTarget(intent)?.let { ConversationStore.select(this, it) }
 
         // Restore the last active transcript before anything can write to the store again.
         transcript.load(holder.conversation())
@@ -163,6 +173,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         binding.burger.setOnClickListener {
             startActivity(Intent(this, ConversationListActivity::class.java))
         }
+        binding.share.setOnClickListener { shareTranscript() }
         binding.settings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -177,6 +188,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         status.updateSendState()
 
         binding.orb.contentDescription = getString(R.string.conversation_orb_talk)
+
+        // A capture or a share that launched this screen stages a draft; never send it.
+        consumeStagedContent(intent)
 
         if (!holder.isConfigured) {
             holder.showError(getString(R.string.conversation_error_backend_missing))
@@ -229,7 +243,14 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         super.onNewIntent(intent)
         setIntent(intent)
         if (devTests.consume(intent)) binding.root.post { devTests.open() }
+        consumeConversationTarget(intent)?.let { id ->
+            ConversationStore.select(this, id)
+            holder.setActiveConversationId(id)
+            transcript.load(holder.conversation())
+            holder.setIdle()
+        }
         if (consumeVoiceEntry(intent)) beginVoiceEntry()
+        consumeStagedContent(intent)
     }
 
     /**
@@ -271,6 +292,14 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         if (source?.getBooleanExtra(EXTRA_VOICE_ENTRY, false) != true) return false
         source.removeExtra(EXTRA_VOICE_ENTRY)
         return true
+    }
+
+    /** One-shot conversation target from a briefing notification; consumed so rotation is plain. */
+    private fun consumeConversationTarget(source: Intent?): String? {
+        val id = source?.getStringExtra(EXTRA_CONVERSATION_ID)?.takeIf { it.isNotBlank() }
+            ?: return null
+        source.removeExtra(EXTRA_CONVERSATION_ID)
+        return id
     }
 
     // -------------------------------------------------------------- gestures
@@ -328,6 +357,83 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     private fun chooseAttachment() = holder.chooseAttachment { types ->
         attachmentPicker.launch(types)
+    }
+
+    /**
+     * Consumes a one-shot staged draft from the camera, a screenshot, or a share. The text joins
+     * the composer; only the first image becomes the pending attachment because one chat turn
+     * carries one attachment. The user still has to tap Send.
+     */
+    private fun consumeStagedContent(source: Intent?) {
+        if (source == null) return
+        val staged = CaptureStaging.consume(source)
+        if (staged.isEmpty) return
+
+        holder.cancelDictation()
+        holder.setTextMode(true, animate = false)
+        if (staged.text.isNotEmpty()) {
+            val merged = CaptureStaging.combineText(binding.input.text.toString(), staged.text)
+            binding.input.setText(merged)
+            binding.input.setSelection(merged.length)
+        }
+        status.updateSendState()
+        status.hideKeyboard()
+
+        val first = staged.imagePaths.firstOrNull()
+        if (first != null) {
+            holder.loadAttachment(android.net.Uri.fromFile(File(first)))
+            if (staged.imagePaths.size > 1) {
+                Toast.makeText(
+                    this,
+                    "Jude sends one attachment per message; the first image is attached.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+        EventLog.add("Staged ${if (first == null) "text" else "image"} in the composer")
+    }
+
+    /**
+     * Long-press on an assistant bubble: resend the user turn that produced it and stream the
+     * replacement into the same bubble.
+     */
+    private fun regenerateReply(assistantId: Long) {
+        if (holder.busy) {
+            Toast.makeText(this, "Wait for the current turn to finish", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (transcript.snapshot().none { it.id == assistantId }) {
+            Toast.makeText(this, "No earlier user message to resend", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!holder.regenerate(assistantId, transcript.snapshot())) {
+            Toast.makeText(this, "No earlier user message to resend", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Shares the stored transcript as plain text through the system chooser. */
+    private fun shareTranscript() {
+        val conversation = ConversationStore.snapshot(this, holder.state.activeConversationId)
+        if (conversation == null) {
+            Toast.makeText(this, "This conversation is not available to share", Toast.LENGTH_SHORT)
+                .show()
+            return
+        }
+        val title = ConversationListModel.resolveTitle(
+            conversation.title,
+            ConversationMetaStore.titleOverride(this, conversation.id),
+        )
+        val text = ConversationExport.build(title, conversation.updatedAt, conversation.messages)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        try {
+            startActivity(Intent.createChooser(send, "Share conversation"))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No app can share this conversation", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun startListening() {
@@ -455,9 +561,13 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 if (event.offline) status.markOfflineBlocked()
             }
             ConversationUiEvent.ReplyStarted -> transcript.resetStream()
+            is ConversationUiEvent.RegenerateStarted -> transcript.beginReplacement(event.messageId)
             is ConversationUiEvent.ReplyDelta -> transcript.stream(event.text)
-            is ConversationUiEvent.ReplyFinished -> transcript.complete(event.text)
-            is ConversationUiEvent.ReplySettled -> transcript.settleStream(event.text)
+            is ConversationUiEvent.ReplyFinished -> transcript.complete(event.text, event.usage)
+            is ConversationUiEvent.ReplySettled ->
+                transcript.settleStream(event.text, event.usage)
+            is ConversationUiEvent.TranscriptNotice ->
+                transcript.add(fromUser = false, text = "", chip = ActionChip(event.text, true))
             is ConversationUiEvent.UserTurn ->
                 transcript.add(fromUser = true, text = event.text, attachment = event.attachment)
             is ConversationUiEvent.AttachmentUploaded ->
@@ -594,7 +704,21 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     companion object {
         const val EXTRA_DEV_TESTS = "dev_tests"
         const val EXTRA_VOICE_ENTRY = "voice_entry"
+        const val EXTRA_CONVERSATION_ID = "conversation_id"
         private const val REQUEST_MIC = 11
+
+        /**
+         * Opens the assistant with a draft already staged: text in the composer and images as the
+         * pending attachment. Nothing is sent; the user still taps Send.
+         */
+        fun stagedIntent(context: Context, text: String?, imagePaths: List<String>): Intent =
+            Intent(context, ConversationActivity::class.java)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
+                .also { CaptureStaging.applyTo(it, CaptureStaging.read(text, imagePaths)) }
         /** How often the visible screen re-probes `/health` for the offline hint. */
         private const val PROBE_INTERVAL_MS = 15_000L
         private const val MODE_FADE_MS = 160L

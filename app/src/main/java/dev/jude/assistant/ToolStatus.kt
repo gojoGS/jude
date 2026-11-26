@@ -15,9 +15,12 @@ internal object ToolStatus {
             name == "phone_call_contact" -> "Making a call"
             name == "phone_compose_sms" -> "Drafting a text"
             name == "phone_read_sms" -> "Checking your texts"
+            name == "phone_calendar_events" -> "Checking your calendar"
             name == "phone_compose_email" -> "Drafting an email"
             name == "phone_open_maps" -> "Opening maps"
             name.startsWith("phone_open_") -> "Opening on your phone"
+            name == "phone_take_photo" -> "Opening the camera"
+            name == "phone_screenshot" -> "Requesting screen capture"
             name == "phone_media_status" -> "Checking media"
             name.startsWith("phone_media_") -> "Controlling media"
             name == "phone_set_timer" -> "Setting a timer"
@@ -25,6 +28,7 @@ internal object ToolStatus {
             name == "phone_set_volume" -> "Adjusting the volume"
             name == "phone_control_torch" -> "Controlling the torch"
             name == "phone_set_dnd" -> "Updating Do Not Disturb"
+            name == "phone_location" -> "Finding your location"
             name.startsWith("phone_list_notifications") ||
                 name.startsWith("phone_dismiss_notification") -> "Checking your notifications"
             name.startsWith("phone_list_reminders") ||

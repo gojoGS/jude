@@ -5,22 +5,37 @@
     android:paddingTop="@dimen/space_3"
     android:paddingBottom="@dimen/space_3">
 
-    <TextView
-        android:id="@+id/text"
-        style="@style/Jude.Body"
-                android:tag="jude_body"
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="start"
-        android:background="@drawable/bg_assistant_bubble"
-        android:maxWidth="@dimen/bubble_max_width"
-        android:paddingStart="@dimen/space_17"
-        android:paddingTop="@dimen/space_12"
-        android:paddingEnd="@dimen/space_17"
-        android:paddingBottom="@dimen/space_12"
-        android:textColor="?attr/judeTextPrimary"
-        android:textIsSelectable="true"
-        android:textSize="@dimen/text_body_large" />
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/text"
+            style="@style/Jude.Body"
+            android:tag="jude_body"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_assistant_bubble"
+            android:maxWidth="@dimen/bubble_max_width"
+            android:paddingStart="@dimen/space_17"
+            android:paddingTop="@dimen/space_12"
+            android:paddingEnd="@dimen/space_17"
+            android:paddingBottom="@dimen/space_12"
+            android:textColor="?attr/judeTextPrimary"
+            android:textIsSelectable="true"
+            android:textSize="@dimen/text_body_large" />
+
+        <TextView
+            android:id="@+id/usage"
+            style="@style/Jude.Meta"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_6"
+            android:layout_marginTop="@dimen/space_5"
+            android:textColor="?attr/judeTextMuted"
+            android:textSize="@dimen/text_small"
+            android:visibility="gone" />
+    </LinearLayout>
 </FrameLayout>
-
-

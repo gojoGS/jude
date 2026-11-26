@@ -6,14 +6,12 @@ import android.os.Looper
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Keeps `GET /device/stream` open while the conversation screen is visible, executes the calls the
@@ -27,11 +25,12 @@ import java.util.concurrent.TimeUnit
  */
 class DeviceActionClient(
     context: Context,
-    private val baseUrl: String,
-    private val token: String,
+    private val connection: BackendConnection?,
     private val events: ActionEventSink = ActionEvents,
 ) {
     private val appContext = context.applicationContext
+    private val baseUrl = connection?.url.orEmpty()
+    private val token = connection?.token.orEmpty()
     private val actions = DeviceActions(appContext)
     private val main = Handler(Looper.getMainLooper())
 
@@ -40,11 +39,12 @@ class DeviceActionClient(
     @Volatile
     private var worker = Executors.newSingleThreadExecutor()
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(20, TimeUnit.SECONDS)
-        .build()
+    private val client = BackendHttp.client(
+        connection,
+        connectTimeoutMs = 10_000,
+        readTimeoutMs = 0,
+        pingIntervalMs = 20_000,
+    )
 
     @Volatile
     private var running = false

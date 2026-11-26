@@ -10,7 +10,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Backend transcript sync. The phone stays usable offline: writes are debounced per conversation
@@ -27,11 +26,24 @@ object ConversationSync {
     private fun configuredConnection(context: Context): BackendConnection? =
         BackendConfig(context).connection.takeIf { it.isConfigured }
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private var cachedClient: OkHttpClient? = null
+    private var cachedClientKey: String? = null
+
+    private fun http(connection: BackendConnection): OkHttpClient {
+        val key = connection.url + "|" + connection.tlsFingerprint
+        synchronized(this) {
+            cachedClient?.let { if (cachedClientKey == key) return it }
+            return BackendHttp.client(
+                connection,
+                connectTimeoutMs = 15_000,
+                readTimeoutMs = 30_000,
+                writeTimeoutMs = 30_000,
+            ).also {
+                cachedClient = it
+                cachedClientKey = key
+            }
+        }
+    }
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -44,11 +56,28 @@ object ConversationSync {
     private val pendingPushes = ConcurrentHashMap<String, Runnable>()
 
     /**
+     * A pull merges remote snapshots; the store itself never pushes, but a caller may wrap a batch
+     * of local writes so they are not echoed back to the backend.
+     */
+    @Volatile
+    private var suppressPushes = false
+
+    internal fun suppress(block: () -> Unit) {
+        suppressPushes = true
+        try {
+            block()
+        } finally {
+            suppressPushes = false
+        }
+    }
+
+    /**
      * Schedules a debounced snapshot push. Callers invoke this after a local store mutation; the
      * store itself has no network dependency, and a pull only writes local data.
      */
     fun push(context: Context, conversation: Conversation) {
-        val connection = configuredConnection(context) ?: return
+        if (suppressPushes) return
+        if (configuredConnection(context) == null) return
         val appContext = context.applicationContext
         val id = conversation.id
         pendingPushes.remove(id)?.let { mainHandler.removeCallbacks(it) }
@@ -56,7 +85,10 @@ object ConversationSync {
             pendingPushes.remove(id)
             // Read at send time so a burst of writes is coalesced into the newest transcript.
             val latest = ConversationStore.snapshot(appContext, id) ?: return@Runnable
-            io.execute { putConversation(connection, latest) }
+            io.execute {
+                val connection = configuredConnection(appContext) ?: return@execute
+                putConversation(connection, latest)
+            }
         }
         pendingPushes[id] = task
         mainHandler.postDelayed(task, PUSH_DEBOUNCE_MS)
@@ -64,9 +96,12 @@ object ConversationSync {
 
     /** Removes the transcript (and its OpenCode session) on the backend. Idempotent there. */
     fun delete(context: Context, conversationId: String) {
-        val connection = configuredConnection(context) ?: return
+        val appContext = context.applicationContext
         pendingPushes.remove(conversationId)?.let { mainHandler.removeCallbacks(it) }
-        io.execute { deleteConversation(connection, conversationId) }
+        io.execute {
+            val connection = configuredConnection(appContext) ?: return@execute
+            deleteConversation(connection, conversationId)
+        }
     }
 
     /**
@@ -74,14 +109,10 @@ object ConversationSync {
      * [onComplete] runs on the UI thread with true when the local store changed.
      */
     fun pullAll(context: Context, onComplete: (Boolean) -> Unit) {
-        val connection = configuredConnection(context)
-        if (connection == null) {
-            mainHandler.post { onComplete(false) }
-            return
-        }
         val appContext = context.applicationContext
         io.execute {
-            val changed = pull(appContext, connection)
+            val connection = configuredConnection(appContext)
+            val changed = connection != null && pull(appContext, connection)
             mainHandler.post { onComplete(changed) }
         }
     }
@@ -102,7 +133,7 @@ object ConversationSync {
         val body = ConversationCodec.encode(conversation).toRequestBody(JSON)
         val request = authorized(connection, Request.Builder().url(url)).put(body).build()
         try {
-            client.newCall(request).execute().use { response ->
+            http(connection).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     val text = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
                     EventLog.add("Conversation push failed: HTTP ${response.code} ${text.take(120)}")
@@ -117,7 +148,7 @@ object ConversationSync {
         val url = conversationUrl(connection, conversationId) ?: return
         val request = authorized(connection, Request.Builder().url(url)).delete().build()
         try {
-            client.newCall(request).execute().use { response ->
+            http(connection).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     EventLog.add("Conversation delete failed: HTTP ${response.code}")
                 }
@@ -131,7 +162,7 @@ object ConversationSync {
         val url = conversationsUrl(connection) ?: return false
         val request = authorized(connection, Request.Builder().url(url)).get().build()
         return try {
-            client.newCall(request).execute().use { response ->
+            http(connection).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     EventLog.add("Conversation pull failed: HTTP ${response.code}")
                     return false

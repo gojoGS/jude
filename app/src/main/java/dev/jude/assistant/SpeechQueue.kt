@@ -93,31 +93,38 @@ internal class SpeechQueue(
         queue.markActive()
         callbacks.onState(AssistantState.SPEAKING)
         prefetchNextKey()
-        tts.speak(item.text, item.language, key, object : SonioxTtsEngine.Listener {
-            override fun onSpeakingStarted() {
-                handler.post {
-                    if (disposed) return@post
-                    if (!callbacks.isListening()) callbacks.onState(AssistantState.SPEAKING)
+        tts.speak(
+            item.text,
+            item.language,
+            VoiceSettings.voiceFor(context, item.language),
+            VoiceSettings.speed(context),
+            key,
+            object : SonioxTtsEngine.Listener {
+                override fun onSpeakingStarted() {
+                    handler.post {
+                        if (disposed) return@post
+                        if (!callbacks.isListening()) callbacks.onState(AssistantState.SPEAKING)
+                    }
                 }
-            }
 
-            override fun onFinished() {
-                handler.post {
-                    if (disposed) return@post
-                    queue.markIdle()
-                    onSpeechIdle()
+                override fun onFinished() {
+                    handler.post {
+                        if (disposed) return@post
+                        queue.markIdle()
+                        onSpeechIdle()
+                    }
                 }
-            }
 
-            override fun onError(message: String) {
-                handler.post {
-                    if (disposed) return@post
-                    queue.markIdle()
-                    EventLog.add("TTS error: $message")
-                    onSpeechIdle()
+                override fun onError(message: String) {
+                    handler.post {
+                        if (disposed) return@post
+                        queue.markIdle()
+                        EventLog.add("TTS error: $message")
+                        onSpeechIdle()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun prefetchNextKey() {
@@ -163,13 +170,20 @@ internal class SpeechQueue(
             handler.post {
                 if (disposed) return@post
                 result.onSuccess { key ->
-                    tts.speak(text, language, key, object : SonioxTtsEngine.Listener {
-                        override fun onSpeakingStarted() = Unit
-                        override fun onFinished() = Unit
-                        override fun onError(message: String) {
-                            EventLog.add("Loopback TTS error: $message")
-                        }
-                    })
+                    tts.speak(
+                        text,
+                        language,
+                        VoiceSettings.voiceFor(context, language),
+                        VoiceSettings.speed(context),
+                        key,
+                        object : SonioxTtsEngine.Listener {
+                            override fun onSpeakingStarted() = Unit
+                            override fun onFinished() = Unit
+                            override fun onError(message: String) {
+                                EventLog.add("Loopback TTS error: $message")
+                            }
+                        },
+                    )
                 }.onFailure { e -> onFailure(e) }
             }
         }

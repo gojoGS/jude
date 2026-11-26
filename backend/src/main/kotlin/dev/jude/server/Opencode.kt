@@ -1,5 +1,8 @@
 package dev.jude.server
 
+import dev.jude.contracts.ModelOption
+import dev.jude.contracts.ModelSelection
+import dev.jude.contracts.UsageStats
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,9 +28,28 @@ class OcResponse(
 interface OcGateway {
     suspend fun waitForTools(timeoutMs: Long = 45_000): Boolean
     suspend fun createSession(): String?
+
+    /**
+     * Whether a stored session can still be prompted. Only an explicit 404 counts as gone; a
+     * connection error or 5xx must never discard a good session.
+     */
+    suspend fun sessionAlive(sessionId: String): Boolean
+
     suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse
     suspend fun interrupt(sessionId: String): OcResponse
     suspend fun sessionTitle(sessionId: String): String?
+
+    /** Enabled chat models; null when OpenCode is not reachable or not ready. */
+    suspend fun models(): List<ModelOption>?
+
+    /** The configured agent's pinned model and step limit; null when it cannot be read. */
+    suspend fun agent(name: String): AgentDetails?
+
+    /** Applies a model to a live session so the next prompt uses it. */
+    suspend fun switchModel(sessionId: String, model: ModelSelection): Boolean
+
+    /** Sums cost and tokens of the assistant messages created at or after [sinceMs]. */
+    suspend fun usage(sessionId: String, sinceMs: Long): UsageStats?
 }
 
 /**
@@ -167,15 +189,21 @@ class OpencodeBridge(
             }
             val servers = runCatching { api.servers() }.getOrDefault(emptyMap())
             if (servers["phone"] == "connected") {
-                val configured = OPTIONAL_MCP.filter { servers.containsKey(it) }
-                val allUp = configured.all { servers[it] == "connected" }
-                val noneConfiguredYet = configured.isEmpty() &&
-                    System.currentTimeMillis() - started >= OPTIONAL_GRACE_MS
-                if (allUp || noneConfiguredYet) {
-                    readiness.tools.set(true)
-                    log.info("MCP tools ready: {}", (listOf("phone") + configured).joinToString(", "))
-                    return true
+                // Only the phone catalog is required: chat cannot act without it. Optional MCP
+                // servers (a Google Workspace package speaking a newer protocol, a broken
+                // feedback server) must never block every turn, so their state is logged, not waited
+                // on.
+                val degraded = OPTIONAL_MCP.filter { servers[it] != "connected" }
+                readiness.tools.set(true)
+                if (degraded.isEmpty()) {
+                    log.info("MCP tools ready: phone, {}", OPTIONAL_MCP.joinToString(", "))
+                } else {
+                    log.warn(
+                        "MCP tools ready: phone; optional not connected: {}",
+                        degraded.joinToString(", ") { "$it=${servers[it] ?: "absent"}" },
+                    )
                 }
+                return true
             }
             delay(500)
         }
@@ -193,12 +221,38 @@ class OpencodeBridge(
         return id
     }
 
+    override suspend fun sessionAlive(sessionId: String): Boolean = api.session(sessionId).status != 404
+
     override suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse =
         api.prompt(sessionId, text, files)
 
     override suspend fun interrupt(sessionId: String): OcResponse = api.interrupt(sessionId)
 
     override suspend fun sessionTitle(sessionId: String): String? = api.title(sessionId)
+
+    override suspend fun models(): List<ModelOption>? {
+        val res = api.models(config.workspace.toString())
+        return if (res.ok) modelOptions(res.json) else null
+    }
+
+    override suspend fun agent(name: String): AgentDetails? {
+        val res = api.agents(config.workspace.toString())
+        return if (res.ok) agentDetails(res.json, name) else null
+    }
+
+    override suspend fun switchModel(sessionId: String, model: ModelSelection): Boolean =
+        api.switchModel(sessionId, model.providerID, model.id, model.variant).ok
+
+    override suspend fun usage(sessionId: String, sinceMs: Long): UsageStats? {
+        val first = api.messages(sessionId)
+        if (!first.ok) return null
+        assistantUsage(first.json, sinceMs)?.let { return it }
+        // The message row can land a beat after the execution event on a busy host.
+        delay(150)
+        val second = api.messages(sessionId)
+        if (!second.ok) return null
+        return assistantUsage(second.json, sinceMs)
+    }
 
     /**
      * One long-lived subscription for the whole process. Reconnects on failure; a turn started while
@@ -228,7 +282,6 @@ class OpencodeBridge(
     }
 
     companion object {
-        private const val OPTIONAL_GRACE_MS = 5_000L
         private val OPTIONAL_MCP = listOf("google-workspace", "feedback")
         private val PASSWORD_LINE = Regex("server password (\\S+)")
     }
