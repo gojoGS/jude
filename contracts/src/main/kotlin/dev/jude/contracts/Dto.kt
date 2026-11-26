@@ -237,7 +237,7 @@ data class ConversationRef(val conversationId: String = "default")
 data class MemoryDto(val key: String, val value: String, val updatedAt: String)
 
 @Serializable
-data class MemoriesResponse(val memories: List<MemoryDto> = emptyList())
+data class MemoriesResponse(val memories: List<MemoryDto>)
 
 @Serializable
 data class MemoryUpdate(val value: String = "")
@@ -246,7 +246,7 @@ data class MemoryUpdate(val value: String = "")
 data class NoteDto(val title: String, val body: String, val updatedAt: String)
 
 @Serializable
-data class NotesResponse(val notes: List<NoteDto> = emptyList())
+data class NotesResponse(val notes: List<NoteDto>)
 
 /** Same semantics as the note_save tool: saving an existing title replaces its body. */
 @Serializable
@@ -259,7 +259,7 @@ data class ListItemDto(val id: Long, val text: String, val done: Boolean = false
 data class ListDto(val name: String, val items: List<ListItemDto> = emptyList())
 
 @Serializable
-data class ListsResponse(val lists: List<ListDto> = emptyList())
+data class ListsResponse(val lists: List<ListDto>)
 
 @Serializable
 data class ListItemCreate(val text: String = "")
