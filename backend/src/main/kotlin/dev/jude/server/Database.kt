@@ -3,6 +3,7 @@ package dev.jude.server
 import dev.jude.contracts.AttachmentInfo
 import dev.jude.contracts.ChatMessage
 import dev.jude.contracts.Conversation
+import dev.jude.contracts.ConversationTools
 import dev.jude.contracts.JudeJson
 import dev.jude.contracts.MemoryTools
 import dev.jude.contracts.NotesTools
@@ -17,6 +18,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
+import java.sql.ResultSet
 
 /** One ordered schema step. Never edit a released entry: bump [Database.SCHEMA_VERSION] and append. */
 internal class Migration(
@@ -25,13 +27,37 @@ internal class Migration(
     val apply: (Connection) -> Unit,
 )
 
+private val WHITESPACE = Regex("\\s+")
+
+/** Runs [block] as one transaction and restores the previous auto-commit even on failure. */
+private inline fun <T> inTransaction(connection: Connection, block: () -> T): T {
+    val previousAutoCommit = connection.autoCommit
+    connection.autoCommit = false
+    try {
+        val result = block()
+        connection.commit()
+        return result
+    } catch (err: Throwable) {
+        runCatching { connection.rollback() }
+        throw err
+    } finally {
+        connection.autoCommit = previousAutoCommit
+    }
+}
+
+/** One short snippet, whitespace collapsed; an overlong body keeps the first 199 characters. */
+internal fun clampSnippet(raw: String): String {
+    val clean = raw.replace(WHITESPACE, " ").trim()
+    if (clean.length <= dev.jude.contracts.ConversationTools.SNIPPET_CHARS) return clean
+    return clean.take(dev.jude.contracts.ConversationTools.SNIPPET_CHARS - 1).trimEnd() + "…"
+}
+
 /**
  * SQLite in WAL mode. One connection guarded by a mutex: this service has tiny write volume and
  * correctness beats pool complexity. Every call hops to IO, so JDBC never blocks an event loop.
  */
 class Database private constructor(private val connection: Connection) : AutoCloseable {
     private val mutex = Mutex()
-    private val log = LoggerFactory.getLogger(Database::class.java)
 
     private suspend fun <T> read(block: (Connection) -> T): T =
         withContext(Dispatchers.IO) { mutex.withLock { block(connection) } }
@@ -115,9 +141,12 @@ class Database private constructor(private val connection: Connection) : AutoClo
     }
 
     suspend fun deleteConversation(conversationId: String) = read { conn ->
-        conn.prepareStatement("DELETE FROM conversations WHERE id = ?").use { st ->
-            st.setString(1, conversationId)
-            st.executeUpdate()
+        inTransaction(conn) {
+            deleteConversationIndex(conn, conversationId)
+            conn.prepareStatement("DELETE FROM conversations WHERE id = ?").use { st ->
+                st.setString(1, conversationId)
+                st.executeUpdate()
+            }
         }
     }
 
@@ -154,7 +183,18 @@ class Database private constructor(private val connection: Connection) : AutoClo
 
     data class Snapshot(val title: String, val updatedAt: Long, val messages: List<ChatMessage>)
 
-    /** Last-writer-wins by client clock; an older snapshot is acknowledged but not applied. */
+    data class ConversationHit(
+        val conversationId: String,
+        val title: String,
+        val updatedAt: Long,
+        val snippet: String,
+    )
+
+    /**
+     * Last-writer-wins by client clock; an older snapshot is acknowledged but not applied. The
+     * transcript index is rebuilt in the same transaction, so a failed reindex leaves both the
+     * snapshot and the index at their previous state.
+     */
     suspend fun putSnapshot(conversationId: String, snapshot: Snapshot): Pair<Boolean, Long> = read { conn ->
         val existing = conn.prepareStatement(
             "SELECT updated_at FROM conversations WHERE id = ?",
@@ -165,23 +205,48 @@ class Database private constructor(private val connection: Connection) : AutoClo
         if (existing > 0 && snapshot.updatedAt < existing) {
             return@read false to existing
         }
-        conn.prepareStatement(
-            """
-            INSERT INTO conversations (id, session_id, title, updated_at, messages, created_at)
-            VALUES (?, NULL, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET title = excluded.title,
-                                          updated_at = excluded.updated_at,
-                                          messages = excluded.messages
-            """.trimIndent(),
-        ).use { st ->
-            st.setString(1, conversationId)
-            st.setString(2, snapshot.title)
-            st.setLong(3, snapshot.updatedAt)
-            st.setString(4, JudeJson.encodeToString(snapshot.messages))
-            st.setString(5, java.time.Instant.now().toString())
-            st.executeUpdate()
+        inTransaction(conn) {
+            conn.prepareStatement(
+                """
+                INSERT INTO conversations (id, session_id, title, updated_at, messages, created_at)
+                VALUES (?, NULL, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET title = excluded.title,
+                                              updated_at = excluded.updated_at,
+                                              messages = excluded.messages
+                """.trimIndent(),
+            ).use { st ->
+                st.setString(1, conversationId)
+                st.setString(2, snapshot.title)
+                st.setLong(3, snapshot.updatedAt)
+                st.setString(4, JudeJson.encodeToString(snapshot.messages))
+                st.setString(5, java.time.Instant.now().toString())
+                st.executeUpdate()
+            }
+            indexConversation(conn, conversationId, snapshot.title, snapshot.messages)
         }
         true to snapshot.updatedAt
+    }
+
+    /**
+     * Lexical recall over transcript snippets, newest first only when FTS5 is unavailable. [query]
+     * is always handed to FTS as one quoted phrase, so punctuation cannot become syntax.
+     */
+    suspend fun searchConversations(query: String, limit: Int, sinceMillis: Long?): List<ConversationHit> = read { conn ->
+        val cleanQuery = query.trim()
+        require(cleanQuery.isNotEmpty()) { "query must not be blank" }
+        require(cleanQuery.length <= ConversationTools.MAX_QUERY_LENGTH) {
+            "query must be at most ${ConversationTools.MAX_QUERY_LENGTH} characters"
+        }
+        require(limit in 1..ConversationTools.MAX_LIMIT) {
+            "limit must be between 1 and ${ConversationTools.MAX_LIMIT}"
+        }
+        // Nothing searchable in punctuation alone; an empty FTS phrase would be a syntax error.
+        if (cleanQuery.none { it.isLetterOrDigit() }) return@read emptyList()
+        if (ftsTableExists(conn)) {
+            searchWithFts(conn, cleanQuery, limit, sinceMillis)
+        } else {
+            searchWithLike(conn, cleanQuery, limit, sinceMillis)
+        }
     }
 
     suspend fun attachment(id: String): AttachmentInfo? = read { conn ->
@@ -591,19 +656,23 @@ class Database private constructor(private val connection: Connection) : AutoClo
         messagesJson: String,
         createdAt: String,
     ) = read { conn ->
-        conn.prepareStatement(
-            """
-            INSERT OR IGNORE INTO conversations (id, session_id, title, updated_at, messages, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """.trimIndent(),
-        ).use { st ->
-            st.setString(1, id)
-            st.setString(2, sessionId)
-            st.setString(3, title)
-            st.setLong(4, updatedAt)
-            st.setString(5, messagesJson)
-            st.setString(6, createdAt)
-            st.executeUpdate()
+        inTransaction(conn) {
+            val inserted = conn.prepareStatement(
+                """
+                INSERT OR IGNORE INTO conversations (id, session_id, title, updated_at, messages, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """.trimIndent(),
+            ).use { st ->
+                st.setString(1, id)
+                st.setString(2, sessionId)
+                st.setString(3, title)
+                st.setLong(4, updatedAt)
+                st.setString(5, messagesJson)
+                st.setString(6, createdAt)
+                st.executeUpdate()
+            }
+            // An imported transcript must be searchable without waiting for the next snapshot push.
+            if (inserted > 0) indexConversation(conn, id, title, parseMessages(messagesJson))
         }
     }
 
@@ -674,13 +743,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
         Unit
     }
 
-    private fun decodeMessages(json: String?): List<ChatMessage> {        if (json.isNullOrBlank()) return emptyList()
-        return runCatching { JudeJson.decodeFromString<List<ChatMessage>>(json) }
-            .getOrElse {
-                log.warn("dropping unreadable message snapshot: {}", it.message)
-                emptyList()
-            }
-    }
+    private fun decodeMessages(json: String?): List<ChatMessage> = parseMessages(json)
 
     override fun close() {
         runCatching { connection.close() }
@@ -688,7 +751,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
 
     companion object {
         /** Bump together with a new [Migration]; fresh and existing databases converge here. */
-        const val SCHEMA_VERSION = 4
+        const val SCHEMA_VERSION = 5
 
         private val log = LoggerFactory.getLogger(Database::class.java)
 
@@ -795,7 +858,236 @@ class Database private constructor(private val connection: Connection) : AutoClo
                     )
                 }
             },
+            Migration(5, "conversation message index") { conn ->
+                conn.createStatement().use { st ->
+                    st.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS conversation_messages (
+                            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                            conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+                            message_index   INTEGER NOT NULL,
+                            from_user       INTEGER NOT NULL DEFAULT 0,
+                            text            TEXT NOT NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    st.execute(
+                        "CREATE INDEX IF NOT EXISTS conversation_messages_conversation " +
+                            "ON conversation_messages(conversation_id)",
+                    )
+                }
+                // FTS5 is optional at the driver level: without it search uses LIKE instead.
+                runCatching {
+                    conn.createStatement().use { st ->
+                        st.execute(
+                            """
+                            CREATE VIRTUAL TABLE IF NOT EXISTS conversation_messages_fts USING fts5(
+                                conversation_id UNINDEXED,
+                                title,
+                                body,
+                                tokenize = 'unicode61'
+                            )
+                            """.trimIndent(),
+                        )
+                    }
+                }
+                // Threads written before this migration must be searchable straight away.
+                backfillConversationIndex(conn)
+            },
         )
+
+        internal fun parseMessages(json: String?): List<ChatMessage> {
+            if (json.isNullOrBlank()) return emptyList()
+            return runCatching { JudeJson.decodeFromString<List<ChatMessage>>(json) }
+                .getOrElse {
+                    log.warn("dropping unreadable message snapshot: {}", it.message)
+                    emptyList()
+                }
+        }
+
+        /** True when migration 5 could create the FTS5 table; otherwise search falls back to LIKE. */
+        private fun ftsTableExists(connection: Connection): Boolean =
+            connection.prepareStatement(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_messages_fts'",
+            ).use { st -> st.executeQuery().use { rs -> rs.next() } }
+
+        private fun deleteConversationIndex(connection: Connection, conversationId: String) {
+            if (ftsTableExists(connection)) {
+                connection.prepareStatement(
+                    "DELETE FROM conversation_messages_fts WHERE conversation_id = ?",
+                ).use { st ->
+                    st.setString(1, conversationId)
+                    st.executeUpdate()
+                }
+            }
+            connection.prepareStatement(
+                "DELETE FROM conversation_messages WHERE conversation_id = ?",
+            ).use { st ->
+                st.setString(1, conversationId)
+                st.executeUpdate()
+            }
+        }
+
+        /**
+         * Rebuilds one conversation's rows and FTS entries. Delete-then-insert makes a repeated push
+         * idempotent; an empty transcript keeps one title-only row so the title stays searchable.
+         */
+        internal fun indexConversation(
+            connection: Connection,
+            conversationId: String,
+            title: String,
+            messages: List<ChatMessage>,
+        ) {
+            deleteConversationIndex(connection, conversationId)
+            val searchable = messages.withIndex().filter { it.value.text.isNotBlank() }
+            val rows = searchable.ifEmpty { listOf(IndexedValue(0, ChatMessage(text = ""))) }
+
+            connection.prepareStatement(
+                "INSERT INTO conversation_messages (conversation_id, message_index, from_user, text) " +
+                    "VALUES (?, ?, ?, ?)",
+            ).use { st ->
+                for ((index, message) in rows) {
+                    st.setString(1, conversationId)
+                    st.setInt(2, index)
+                    st.setInt(3, if (message.fromUser) 1 else 0)
+                    st.setString(4, message.text)
+                    st.addBatch()
+                }
+                st.executeBatch()
+            }
+
+            if (!ftsTableExists(connection)) return
+            connection.prepareStatement(
+                "INSERT INTO conversation_messages_fts (conversation_id, title, body) VALUES (?, ?, ?)",
+            ).use { st ->
+                for ((_, message) in rows) {
+                    st.setString(1, conversationId)
+                    st.setString(2, title)
+                    st.setString(3, message.text)
+                    st.addBatch()
+                }
+                st.executeBatch()
+            }
+        }
+
+        private fun backfillConversationIndex(connection: Connection) {
+            val conversations = connection.createStatement().use { st ->
+                st.executeQuery("SELECT id, title, messages FROM conversations").use { rs ->
+                    buildList {
+                        while (rs.next()) {
+                            add(Triple(rs.getString("id"), rs.getString("title").orEmpty(), rs.getString("messages")))
+                        }
+                    }
+                }
+            }
+            for ((id, title, json) in conversations) {
+                indexConversation(connection, id, title, parseMessages(json))
+            }
+        }
+
+        private fun searchWithFts(
+            connection: Connection,
+            query: String,
+            limit: Int,
+            sinceMillis: Long?,
+        ): List<ConversationHit> {
+            // One quoted phrase: FTS operators in the user's words stay literal text.
+            val phrase = "\"" + query.replace("\"", "\"\"") + "\""
+            val sql = buildString {
+                append(
+                    "SELECT conversation_messages_fts.conversation_id AS conversation_id, " +
+                        "c.title AS title, c.updated_at AS updated_at, " +
+                        "snippet(conversation_messages_fts, 2, '', '', '…', 24) AS snippet " +
+                        "FROM conversation_messages_fts " +
+                        "JOIN conversations c ON c.id = conversation_messages_fts.conversation_id " +
+                        "WHERE conversation_messages_fts MATCH ?",
+                )
+                if (sinceMillis != null) append(" AND c.updated_at >= ?")
+                append(" ORDER BY bm25(conversation_messages_fts), c.updated_at DESC LIMIT ?")
+            }
+            connection.prepareStatement(sql).use { st ->
+                st.setString(1, phrase)
+                var next = 2
+                if (sinceMillis != null) st.setLong(next++, sinceMillis)
+                // A conversation can match on several messages; fetch extra rows before deduping.
+                st.setInt(next, limit * 5)
+                return collectHits(st.executeQuery(), limit)
+            }
+        }
+
+        private fun searchWithLike(
+            connection: Connection,
+            query: String,
+            limit: Int,
+            sinceMillis: Long?,
+        ): List<ConversationHit> {
+            val pattern = "%${escapeLike(query)}%"
+            val sql = buildString {
+                append(
+                    "SELECT m.conversation_id AS conversation_id, c.title AS title, " +
+                        "c.updated_at AS updated_at, m.text AS text " +
+                        "FROM conversation_messages m JOIN conversations c ON c.id = m.conversation_id " +
+                        "WHERE (m.text LIKE ? ESCAPE '\\' OR c.title LIKE ? ESCAPE '\\')",
+                )
+                if (sinceMillis != null) append(" AND c.updated_at >= ?")
+                append(" ORDER BY c.updated_at DESC, m.id DESC LIMIT ?")
+            }
+            connection.prepareStatement(sql).use { st ->
+                st.setString(1, pattern)
+                st.setString(2, pattern)
+                var next = 3
+                if (sinceMillis != null) st.setLong(next++, sinceMillis)
+                st.setInt(next, limit * 5)
+                st.executeQuery().use { rs ->
+                    val seen = HashSet<String>()
+                    val hits = ArrayList<ConversationHit>(limit)
+                    while (rs.next() && hits.size < limit) {
+                        val id = rs.getString("conversation_id") ?: continue
+                        if (!seen.add(id)) continue
+                        val title = rs.getString("title").orEmpty()
+                        val body = rs.getString("text").orEmpty()
+                        val source = if (body.contains(query, ignoreCase = true)) body else title
+                        hits += ConversationHit(
+                            conversationId = id,
+                            title = title,
+                            updatedAt = rs.getLong("updated_at"),
+                            snippet = snippetAround(source, query),
+                        )
+                    }
+                    return hits
+                }
+            }
+        }
+
+        private fun collectHits(rs: ResultSet, limit: Int): List<ConversationHit> {
+            val seen = HashSet<String>()
+            val hits = ArrayList<ConversationHit>(limit)
+            while (rs.next() && hits.size < limit) {
+                val id = rs.getString("conversation_id") ?: continue
+                if (!seen.add(id)) continue
+                hits += ConversationHit(
+                    conversationId = id,
+                    title = rs.getString("title").orEmpty(),
+                    updatedAt = rs.getLong("updated_at"),
+                    snippet = clampSnippet(rs.getString("snippet").orEmpty()),
+                )
+            }
+            return hits
+        }
+
+        private fun escapeLike(value: String): String =
+            value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+        private fun snippetAround(text: String, query: String): String {
+            val clean = text.replace(WHITESPACE, " ").trim()
+            val index = clean.indexOf(query, ignoreCase = true)
+            val start = if (index > 40) index - 40 else 0
+            val end = minOf(clean.length, start + ConversationTools.SNIPPET_CHARS)
+            val window = clean.substring(start, end)
+            val prefix = if (start > 0) "…" else ""
+            val suffix = if (end < clean.length) "…" else ""
+            return clampSnippet(prefix + window + suffix)
+        }
 
         fun open(file: Path): Database {
             file.parent?.let { Files.createDirectories(it) }

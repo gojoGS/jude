@@ -19,6 +19,7 @@ class CatalogTest {
         "feedback" to FeedbackTools.all,
         "memory" to MemoryTools.all,
         "notes" to NotesTools.all,
+        "conversation" to ConversationTools.all,
     )
 
     @Test
@@ -85,6 +86,21 @@ class CatalogTest {
             ),
             NotesTools.all.map { it.name },
         )
+        assertEquals(listOf("conversation_search"), ConversationTools.all.map { it.name })
+    }
+
+    @Test
+    fun `conversation search schema carries the documented limits`() {
+        val schema = ConversationTools.all.single().inputSchema
+        val properties = schema["properties"] as JsonObject
+
+        assertTrue(properties.containsKey("query"))
+        assertTrue(properties.containsKey("limit"))
+        assertTrue(properties.containsKey("sinceIso"))
+        assertEquals(listOf("query"), (schema["required"] as JsonArray).map { (it as JsonPrimitive).content })
+        assertEquals(ConversationTools.MAX_LIMIT, properties.limit("limit", "maximum"))
+        assertEquals(1, properties.limit("limit", "minimum"))
+        assertEquals(ConversationTools.MAX_QUERY_LENGTH, properties.limit("query", "maxLength"))
     }
 
     @Test
