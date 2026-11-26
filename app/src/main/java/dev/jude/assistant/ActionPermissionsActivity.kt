@@ -21,13 +21,22 @@ class ActionPermissionsActivity : JudeActivity() {
     private lateinit var binding: ActivityActionPermissionsBinding
     private lateinit var views: SettingsViews
 
+    /** After one runtime request a permanent denial needs the system settings path instead. */
+    private var locationAsked = false
+
+    /** True while the runtime dialog was launched for the calendar row, so a denial can explain. */
+    private var calendarRequest = false
+
     private data class AppLabel(val label: String, val packageName: String)
 
     private val permissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
         // The rows read the real grant state, so a rebuild is enough.
+        val deniedCalendar = calendarRequest
+        calendarRequest = false
         buildContent()
+        if (deniedCalendar && !CapabilityState.calendarGranted(this)) showCalendarSettingsHelp()
     }
 
     /** Result of the Shizuku authorization dialog: only then can the grant command run. */
@@ -119,11 +128,31 @@ class ActionPermissionsActivity : JudeActivity() {
                 grantedText = getString(R.string.access_dnd_granted),
                 missingText = getString(R.string.access_dnd_missing),
             ),
-        ) { openSystemSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) }
+        ) { openSystemSettings(CapabilityState.dndAccessIntent(this)) }
+        views.buttonRow(
+            "Full-screen alarms",
+            accessSummary(
+                granted = CapabilityState.fullScreenIntentAccess(this),
+                grantedText = "Fired alarms can open over the lock screen.",
+                missingText = "Tap to allow full-screen alarms. Without it they stay a notification.",
+            ),
+        ) { openSystemSettings(CapabilityState.fullScreenIntentAccessIntent(this)) }
         views.buttonRow(
             getString(R.string.access_contacts_title),
             contactsPhoneSummary(),
         ) { requestContactsAndPhone() }
+        views.buttonRow(
+            "Location",
+            locationSummary(),
+        ) { openLocationAccess() }
+        views.buttonRow(
+            "Calendar",
+            accessSummary(
+                granted = CapabilityState.calendarGranted(this),
+                grantedText = "Jude can read events from this phone's calendars. It never changes them.",
+                missingText = "Tap to allow calendar access, or allow Calendar in app settings.",
+            ),
+        ) { requestCalendarAccess() }
         views.buttonRow(
             getString(R.string.access_sms_title),
             accessSummary(
@@ -269,6 +298,67 @@ class ActionPermissionsActivity : JudeActivity() {
         permissionsLauncher.launch(missing.toTypedArray())
     }
 
+    private fun locationSummary(): String {
+        val granted = CapabilityState.locationGranted(this)
+        val precise = CapabilityState.fineLocationGranted(this)
+        return accessSummary(
+            granted = granted,
+            grantedText = if (precise) {
+                "Jude can report your coordinates and street address when you ask."
+            } else {
+                "Jude has approximate location only. Tap to allow precise location, or open app settings."
+            },
+            missingText = "Tap to allow location. If no prompt appears, grant it in app settings.",
+        )
+    }
+
+    private fun openLocationAccess() {
+        val precise = CapabilityState.fineLocationGranted(this)
+        if (precise && CapabilityState.coarseLocationGranted(this)) {
+            openSystemSettings(CapabilityState.appSettingsIntent(this))
+            return
+        }
+        val canAsk = shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) ||
+            shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (!locationAsked || canAsk) {
+            locationAsked = true
+            permissionsLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                ),
+            )
+        } else {
+            // Android no longer shows a dialog after a permanent denial; settings still can grant it.
+            openSystemSettings(CapabilityState.appSettingsIntent(this))
+        }
+    }
+
+    private fun requestCalendarAccess() {
+        if (CapabilityState.calendarGranted(this)) {
+            Toast.makeText(this, "Calendar access is already granted.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        calendarRequest = true
+        permissionsLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR))
+    }
+
+    /** After a denial Android may not show the dialog again; settings is the only path back. */
+    private fun showCalendarSettingsHelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Calendar access")
+            .setMessage(
+                "Android did not grant calendar access. Allow Calendar for Jude in app settings, " +
+                    "then come back to this screen.",
+            )
+            .setPositiveButton("App settings") { _, _ ->
+                openSystemSettings(CapabilityState.appSettingsIntent(this))
+            }
+            .setNegativeButton("Close", null)
+            .show()
+            .also { judeSkin.applyDialog(it) }
+    }
+
     private fun requestSmsAccess() {
         if (CapabilityState.smsGranted(this)) {
             Toast.makeText(
@@ -347,8 +437,12 @@ class ActionPermissionsActivity : JudeActivity() {
     }
 
     private fun openSystemSettings(action: String) {
+        openSystemSettings(Intent(action))
+    }
+
+    private fun openSystemSettings(intent: Intent) {
         try {
-            startActivity(Intent(action))
+            startActivity(intent)
         } catch (e: Exception) {
             Toast.makeText(
                 this,

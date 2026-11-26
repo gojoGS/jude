@@ -118,8 +118,11 @@ class ConversationRotationTest {
                     conversationId: String,
                 ) = Unit
 
-                override fun storeAssistant(conversationId: String, text: String): Conversation? =
-                    null
+                override fun storeAssistant(
+                    conversationId: String,
+                    text: String,
+                    usage: TurnUsage?,
+                ): Conversation? = null
 
                 override fun push(conversation: Conversation?) = Unit
             },

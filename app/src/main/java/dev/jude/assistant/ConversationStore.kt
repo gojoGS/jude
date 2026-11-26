@@ -18,6 +18,8 @@ data class StoredMessage(
     /** Attachment metadata at send time; the bytes are not persisted on the phone. */
     val attachment: AttachmentMeta? = null,
     val chip: StoredChip? = null,
+    /** Usage OpenCode reported for this reply, when it was known. */
+    val usage: TurnUsage? = null,
 )
 
 /** A conversation's metadata and its text transcript. */
@@ -26,6 +28,11 @@ data class Conversation(
     val title: String,
     val updatedAt: Long,
     val messages: List<StoredMessage>,
+    /** Accumulated usage reported by the backend; zero when no priced turn has run. */
+    val costUsd: Double = 0.0,
+    val inputTokens: Long = 0,
+    val outputTokens: Long = 0,
+    val cachedInputTokens: Long = 0,
 )
 
 /**
@@ -93,7 +100,10 @@ object ConversationStore {
                 ConversationCodec.encode(conversation),
             )
             .putString(ConversationCodec.KEY_ACTIVE, conversation.id)
-        for (id in dropped) editor.remove(ConversationCodec.conversationKey(id))
+        for (id in dropped) {
+            editor.remove(ConversationCodec.conversationKey(id))
+            ConversationMetaStore.clear(context, id)
+        }
         editor.apply()
         conversation
     }
@@ -104,6 +114,26 @@ object ConversationStore {
             if (prefs.getString(ConversationCodec.KEY_ACTIVE, null) == id) return
             if (!prefs.contains(ConversationCodec.conversationKey(id))) return
             writeActiveId(context, id)
+        }
+    }
+
+    /**
+     * Creates a conversation with a caller-owned id when it does not exist yet, without making it
+     * active. Briefings use this so every brief lands in its own stable history.
+     */
+    fun ensureConversation(context: Context, id: String, title: String): Conversation? {
+        if (id.isBlank()) return null
+        return synchronized(lock) {
+            val prefs = storage(context)
+            readConversation(prefs, id)?.let { return it }
+            val conversation = Conversation(
+                id = id,
+                title = title.trim().ifBlank { INITIAL_TITLE },
+                updatedAt = System.currentTimeMillis(),
+                messages = emptyList(),
+            )
+            writeConversation(prefs, conversation)
+            conversation
         }
     }
 
@@ -121,6 +151,8 @@ object ConversationStore {
             editor.putString(ConversationCodec.KEY_ACTIVE, active)
         }
         editor.apply()
+        ConversationMetaStore.clear(context, id)
+        ConversationSync.delete(context, id)
         true
     }
 
@@ -158,7 +190,12 @@ object ConversationStore {
      * reply, so repeated calls replace the pending assistant message instead of appending.
      * Action chips are already stored as they happen, so they are kept after the reply text.
      */
-    fun upsertAssistant(context: Context, conversationId: String, text: String): Conversation? {
+    fun upsertAssistant(
+        context: Context,
+        conversationId: String,
+        text: String,
+        usage: TurnUsage? = null,
+    ): Conversation? {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return null
         return synchronized(lock) {
@@ -167,10 +204,11 @@ object ConversationStore {
             val trailingChips = conversation.messages.takeLastWhile { it.chip != null }
             val before = conversation.messages.dropLast(trailingChips.size)
             val last = before.lastOrNull()
+            val reply = StoredMessage(false, trimmed, usage = usage)
             val messages = if (last != null && !last.fromUser && last.chip == null) {
-                before.dropLast(1) + StoredMessage(false, trimmed) + trailingChips
+                before.dropLast(1) + reply + trailingChips
             } else {
-                before + StoredMessage(false, trimmed) + trailingChips
+                before + reply + trailingChips
             }
             val updated = conversation.copy(
                 updatedAt = System.currentTimeMillis(),
@@ -178,6 +216,44 @@ object ConversationStore {
             )
             writeConversation(prefs, updated)
             updated
+        }
+    }
+
+    /**
+     * Replaces the text of the nth assistant turn counting from the end. Used by regenerate so the
+     * existing bubble is rewritten in place instead of a second reply being appended.
+     */
+    fun replaceAssistant(
+        context: Context,
+        conversationId: String,
+        ordinalFromEnd: Int,
+        text: String,
+        usage: TurnUsage? = null,
+    ) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || ordinalFromEnd <= 0) return
+        synchronized(lock) {
+            val prefs = storage(context)
+            val conversation = readConversation(prefs, conversationId) ?: return
+            val messages = conversation.messages.toMutableList()
+            var remaining = ordinalFromEnd
+            var target = -1
+            for (position in messages.indices.reversed()) {
+                val message = messages[position]
+                if (message.fromUser || message.chip != null) continue
+                remaining--
+                if (remaining == 0) {
+                    target = position
+                    break
+                }
+            }
+            if (target < 0) return
+            messages[target] = messages[target].copy(text = trimmed, usage = usage)
+            val updated = conversation.copy(
+                updatedAt = System.currentTimeMillis(),
+                messages = messages,
+            )
+            writeConversation(prefs, updated)
         }
     }
 
@@ -234,6 +310,25 @@ object ConversationStore {
         }
     }
 
+    /**
+     * Adds one turn's reported usage to the conversation total. No timestamp change and no push:
+     * the backend keeps the authoritative total and the snapshot does not carry this field.
+     */
+    fun addUsage(context: Context, conversationId: String, usage: TurnUsage) {
+        if (usage.isEmpty()) return
+        synchronized(lock) {
+            val prefs = storage(context)
+            val conversation = readConversation(prefs, conversationId) ?: return
+            val updated = conversation.copy(
+                costUsd = conversation.costUsd + usage.costUsd,
+                inputTokens = conversation.inputTokens + usage.inputTokens,
+                outputTokens = conversation.outputTokens + usage.outputTokens,
+                cachedInputTokens = conversation.cachedInputTokens + usage.cachedInputTokens,
+            )
+            writeConversation(prefs, updated)
+        }
+    }
+
     /** Replaces the local title with the one OpenCode assigned. */
     fun updateTitle(context: Context, conversationId: String, title: String): Conversation? {
         val clean = title.trim()
@@ -273,7 +368,24 @@ object ConversationStore {
             val changedIds = mutableSetOf<String>()
             for (conversation in incoming) {
                 val local = byId[conversation.id]
-                if (local != null && conversation.updatedAt <= local.updatedAt) continue
+                if (local != null && conversation.updatedAt <= local.updatedAt) {
+                    // The transcript is not newer, but the backend may know usage this phone does
+                    // not: keep the larger aggregate without rewriting the message list.
+                    val usage = local.copy(
+                        costUsd = maxOf(local.costUsd, conversation.costUsd),
+                        inputTokens = maxOf(local.inputTokens, conversation.inputTokens),
+                        outputTokens = maxOf(local.outputTokens, conversation.outputTokens),
+                        cachedInputTokens = maxOf(
+                            local.cachedInputTokens,
+                            conversation.cachedInputTokens,
+                        ),
+                    )
+                    if (usage != local) {
+                        byId[conversation.id] = usage
+                        changedIds.add(conversation.id)
+                    }
+                    continue
+                }
                 byId[conversation.id] = conversation.copy(
                     messages = conversation.messages.takeLast(MAX_MESSAGES),
                 )

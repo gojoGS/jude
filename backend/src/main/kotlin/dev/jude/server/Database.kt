@@ -4,6 +4,9 @@ import dev.jude.contracts.AttachmentInfo
 import dev.jude.contracts.ChatMessage
 import dev.jude.contracts.Conversation
 import dev.jude.contracts.JudeJson
+import dev.jude.contracts.MemoryTools
+import dev.jude.contracts.NotesTools
+import dev.jude.contracts.UsageStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -72,9 +75,40 @@ class Database private constructor(private val connection: Connection) : AutoClo
      */
     suspend fun clearSession(conversationId: String) = read { conn ->
         conn.prepareStatement(
-            "UPDATE conversations SET session_id = NULL WHERE id = ?",
+            """
+            UPDATE conversations
+            SET session_id = NULL,
+                cost_usd = 0,
+                input_tokens = 0,
+                output_tokens = 0,
+                cached_input_tokens = 0
+            WHERE id = ?
+            """.trimIndent(),
         ).use { st ->
             st.setString(1, conversationId)
+            st.executeUpdate()
+        }
+        Unit
+    }
+
+    /** Adds one finished turn's reported usage to the conversation total. */
+    suspend fun addUsage(conversationId: String, usage: UsageStats) = read { conn ->
+        if (usage.isEmpty()) return@read
+        conn.prepareStatement(
+            """
+            UPDATE conversations
+            SET cost_usd = cost_usd + ?,
+                input_tokens = input_tokens + ?,
+                output_tokens = output_tokens + ?,
+                cached_input_tokens = cached_input_tokens + ?
+            WHERE id = ?
+            """.trimIndent(),
+        ).use { st ->
+            st.setDouble(1, usage.costUsd)
+            st.setLong(2, usage.inputTokens)
+            st.setLong(3, usage.outputTokens)
+            st.setLong(4, usage.cachedInputTokens)
+            st.setString(5, conversationId)
             st.executeUpdate()
         }
         Unit
@@ -90,7 +124,8 @@ class Database private constructor(private val connection: Connection) : AutoClo
     suspend fun listConversations(): List<Conversation> = read { conn ->
         conn.prepareStatement(
             """
-            SELECT id, session_id, title, updated_at, messages
+            SELECT id, session_id, title, updated_at, messages,
+                   cost_usd, input_tokens, output_tokens, cached_input_tokens
             FROM conversations
             ORDER BY updated_at DESC
             """.trimIndent(),
@@ -105,6 +140,10 @@ class Database private constructor(private val connection: Connection) : AutoClo
                                 title = rs.getString("title"),
                                 updatedAt = rs.getLong("updated_at"),
                                 messages = decodeMessages(rs.getString("messages")),
+                                costUsd = rs.getDouble("cost_usd"),
+                                inputTokens = rs.getLong("input_tokens"),
+                                outputTokens = rs.getLong("output_tokens"),
+                                cachedInputTokens = rs.getLong("cached_input_tokens"),
                             ),
                         )
                     }
@@ -197,7 +236,353 @@ class Database private constructor(private val connection: Connection) : AutoClo
         }
     }
 
-    /** Used only by the one-time import of `server/state.json`; never overwrites newer rows. */
+    /** All memories in stable key order, so prompt composition is deterministic. */
+    suspend fun memories(): List<MemoryEntry> = read { conn ->
+        conn.prepareStatement(
+            "SELECT key, value, created_at, updated_at FROM memories ORDER BY key COLLATE NOCASE, key",
+        ).use { st ->
+            st.executeQuery().use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        add(
+                            MemoryEntry(
+                                key = rs.getString("key"),
+                                value = rs.getString("value"),
+                                createdAt = rs.getString("created_at"),
+                                updatedAt = rs.getString("updated_at"),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun memory(key: String): MemoryEntry? = read { conn ->
+        conn.prepareStatement(
+            "SELECT key, value, created_at, updated_at FROM memories WHERE key = ?",
+        ).use { st ->
+            st.setString(1, key)
+            st.executeQuery().use { rs ->
+                if (rs.next()) {
+                    MemoryEntry(
+                        key = rs.getString("key"),
+                        value = rs.getString("value"),
+                        createdAt = rs.getString("created_at"),
+                        updatedAt = rs.getString("updated_at"),
+                    )
+                } else {
+                    null
+                }
+            }
+        }
+    }
+
+    /**
+     * Inserts or replaces one memory by key. A key that already exists always updates; a new key is
+     * refused once the table is full, so the prompt cannot grow without bound.
+     */
+    suspend fun rememberMemory(key: String, value: String): MemoryEntry = read { conn ->
+        val cleanKey = key.trim()
+        val cleanValue = value.trim()
+        require(cleanKey.isNotEmpty()) { "memory key must not be blank" }
+        require(cleanValue.isNotEmpty()) { "memory value must not be blank" }
+        require(cleanKey.length <= MemoryTools.MAX_KEY_LENGTH) {
+            "memory key must be at most ${MemoryTools.MAX_KEY_LENGTH} characters"
+        }
+        require(cleanValue.length <= MemoryTools.MAX_VALUE_LENGTH) {
+            "memory value must be at most ${MemoryTools.MAX_VALUE_LENGTH} characters"
+        }
+
+        val createdAt = conn.prepareStatement("SELECT created_at FROM memories WHERE key = ?").use { st ->
+            st.setString(1, cleanKey)
+            st.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
+        }
+        if (createdAt == null) {
+            val count = conn.createStatement().use { st ->
+                st.executeQuery("SELECT COUNT(*) FROM memories").use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+            }
+            require(count < MemoryTools.MAX_ENTRIES) {
+                "memory is full (${MemoryTools.MAX_ENTRIES} entries); forget one before adding another"
+            }
+        }
+
+        val now = java.time.Instant.now().toString()
+        conn.prepareStatement(
+            """
+            INSERT INTO memories (key, value, created_at, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+            """.trimIndent(),
+        ).use { st ->
+            st.setString(1, cleanKey)
+            st.setString(2, cleanValue)
+            st.setString(3, createdAt ?: now)
+            st.setString(4, now)
+            st.executeUpdate()
+        }
+        MemoryEntry(cleanKey, cleanValue, createdAt ?: now, now)
+    }
+
+    /** Deletes one memory; false means the key was not stored. */
+    suspend fun forgetMemory(key: String): Boolean = read { conn ->
+        val cleanKey = key.trim()
+        require(cleanKey.isNotEmpty()) { "memory key must not be blank" }
+        require(cleanKey.length <= MemoryTools.MAX_KEY_LENGTH) {
+            "memory key must be at most ${MemoryTools.MAX_KEY_LENGTH} characters"
+        }
+        conn.prepareStatement("DELETE FROM memories WHERE key = ?").use { st ->
+            st.setString(1, cleanKey)
+            st.executeUpdate() > 0
+        }
+    }
+
+    /**
+     * Notes matching [query] in title or body, ignoring case, newest update first. A null or blank
+     * query returns every note. Filtering happens here rather than in SQL so non-ASCII text matches
+     * the same way Kotlin does everywhere else.
+     */
+    suspend fun notes(query: String?, limit: Int): List<NoteEntry> = read { conn ->
+        require(limit >= 1) { "limit must be at least 1" }
+        val needle = query?.trim().orEmpty()
+        conn.createStatement().use { st ->
+            st.executeQuery(
+                "SELECT id, title, body, created_at, updated_at FROM notes ORDER BY updated_at DESC, id DESC",
+            ).use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        val note = NoteEntry(
+                            title = rs.getString("title"),
+                            body = rs.getString("body"),
+                            createdAt = rs.getString("created_at"),
+                            updatedAt = rs.getString("updated_at"),
+                        )
+                        if (needle.isEmpty() || note.title.contains(needle, ignoreCase = true) ||
+                            note.body.contains(needle, ignoreCase = true)
+                        ) {
+                            add(note)
+                        }
+                        if (size == limit) break
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Inserts or replaces one note by exact title. Updating keeps the original creation time; a new
+     * title is refused once the store is full.
+     */
+    suspend fun saveNote(title: String, body: String): NoteEntry = read { conn ->
+        val cleanTitle = title.trim()
+        val cleanBody = body.trim()
+        require(cleanTitle.isNotEmpty()) { "note title must not be blank" }
+        require(cleanBody.isNotEmpty()) { "note body must not be blank" }
+        require(cleanTitle.length <= NotesTools.MAX_TITLE_LENGTH) {
+            "note title must be at most ${NotesTools.MAX_TITLE_LENGTH} characters"
+        }
+        require(cleanBody.length <= NotesTools.MAX_BODY_LENGTH) {
+            "note body must be at most ${NotesTools.MAX_BODY_LENGTH} characters"
+        }
+
+        val createdAt = conn.prepareStatement("SELECT created_at FROM notes WHERE title = ?").use { st ->
+            st.setString(1, cleanTitle)
+            st.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
+        }
+        if (createdAt == null) {
+            val count = conn.createStatement().use { st ->
+                st.executeQuery("SELECT COUNT(*) FROM notes").use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+            }
+            require(count < NotesTools.MAX_NOTES) {
+                "notes are full (${NotesTools.MAX_NOTES} notes); delete one before adding another"
+            }
+        }
+
+        val now = java.time.Instant.now().toString()
+        conn.prepareStatement(
+            """
+            INSERT INTO notes (title, body, created_at, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(title) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at
+            """.trimIndent(),
+        ).use { st ->
+            st.setString(1, cleanTitle)
+            st.setString(2, cleanBody)
+            st.setString(3, createdAt ?: now)
+            st.setString(4, now)
+            st.executeUpdate()
+        }
+        NoteEntry(cleanTitle, cleanBody, createdAt ?: now, now)
+    }
+
+    /** Deletes one note by exact title; false means the title was not stored. */
+    suspend fun deleteNote(title: String): Boolean = read { conn ->
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotEmpty()) { "note title must not be blank" }
+        require(cleanTitle.length <= NotesTools.MAX_TITLE_LENGTH) {
+            "note title must be at most ${NotesTools.MAX_TITLE_LENGTH} characters"
+        }
+        conn.prepareStatement("DELETE FROM notes WHERE title = ?").use { st ->
+            st.setString(1, cleanTitle)
+            st.executeUpdate() > 0
+        }
+    }
+
+    /** Every item on one list in insertion order; list names compare ignoring case. */
+    suspend fun listItems(listName: String): List<ListItem> = read { conn ->
+        queryListItems(conn, cleanListName(listName))
+    }
+
+    private fun queryListItems(conn: Connection, listName: String): List<ListItem> =
+        conn.prepareStatement(
+            """
+            SELECT id, list_name, text, done, created_at, updated_at
+            FROM list_items
+            WHERE list_name = ? COLLATE NOCASE
+            ORDER BY id
+            """.trimIndent(),
+        ).use { st ->
+            st.setString(1, listName)
+            st.executeQuery().use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        add(
+                            ListItem(
+                                id = rs.getLong("id"),
+                                listName = rs.getString("list_name"),
+                                text = rs.getString("text"),
+                                done = rs.getInt("done") != 0,
+                                createdAt = rs.getString("created_at"),
+                                updatedAt = rs.getString("updated_at"),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+    /** Every list with its undone and total item counts, ordered by name. */
+    suspend fun listSummaries(): List<ListSummary> = read { conn ->
+        conn.createStatement().use { st ->
+            st.executeQuery(
+                """
+                SELECT list_name,
+                       SUM(CASE WHEN done = 0 THEN 1 ELSE 0 END) AS remaining,
+                       COUNT(*) AS total
+                FROM list_items
+                GROUP BY list_name COLLATE NOCASE
+                ORDER BY list_name COLLATE NOCASE
+                """.trimIndent(),
+            ).use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        add(
+                            ListSummary(
+                                name = rs.getString("list_name"),
+                                remaining = rs.getInt("remaining"),
+                                total = rs.getInt("total"),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Appends one item to a list. An existing item with the same text ignoring case is returned with
+     * `added = false`; list names compare ignoring case and the stored spelling wins.
+     */
+    suspend fun addListItem(listName: String, text: String): ListAddResult = read { conn ->
+        val cleanName = cleanListName(listName)
+        val cleanText = cleanItemText(text)
+
+        val storedName = conn.prepareStatement(
+            "SELECT list_name FROM list_items WHERE list_name = ? COLLATE NOCASE LIMIT 1",
+        ).use { st ->
+            st.setString(1, cleanName)
+            st.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else cleanName }
+        }
+
+        // Kotlin's ignoreCase covers non-ASCII text that SQLite's NOCASE would treat as different.
+        val items = queryListItems(conn, storedName)
+        items.firstOrNull { it.text.equals(cleanText, ignoreCase = true) }?.let { existing ->
+            return@read ListAddResult(existing, added = false)
+        }
+        require(items.size < NotesTools.MAX_ITEMS_PER_LIST) {
+            "list \"$storedName\" is full (${NotesTools.MAX_ITEMS_PER_LIST} items); remove or clear items first"
+        }
+
+        val now = java.time.Instant.now().toString()
+        conn.prepareStatement(
+            "INSERT INTO list_items (list_name, text, done, created_at, updated_at) VALUES (?, ?, 0, ?, ?)",
+        ).use { st ->
+            st.setString(1, storedName)
+            st.setString(2, cleanText)
+            st.setString(3, now)
+            st.setString(4, now)
+            st.executeUpdate()
+        }
+        val id = conn.createStatement().use { st ->
+            st.executeQuery("SELECT last_insert_rowid()").use { rs -> if (rs.next()) rs.getLong(1) else 0L }
+        }
+        ListAddResult(
+            ListItem(id, storedName, cleanText, done = false, createdAt = now, updatedAt = now),
+            added = true,
+        )
+    }
+
+    /** Marks one stored item done or undone by id; false means the row disappeared. */
+    suspend fun setListItemDone(id: Long, done: Boolean): Boolean = read { conn ->
+        conn.prepareStatement("UPDATE list_items SET done = ?, updated_at = ? WHERE id = ?").use { st ->
+            st.setInt(1, if (done) 1 else 0)
+            st.setString(2, java.time.Instant.now().toString())
+            st.setLong(3, id)
+            st.executeUpdate() > 0
+        }
+    }
+
+    /** Removes one stored item by id; false means the row disappeared. */
+    suspend fun deleteListItem(id: Long): Boolean = read { conn ->
+        conn.prepareStatement("DELETE FROM list_items WHERE id = ?").use { st ->
+            st.setLong(1, id)
+            st.executeUpdate() > 0
+        }
+    }
+
+    /** Removes every item on a list, or only the done ones, and returns how many were removed. */
+    suspend fun clearListItems(listName: String, onlyDone: Boolean): Int = read { conn ->
+        val cleanName = cleanListName(listName)
+        val sql = if (onlyDone) {
+            "DELETE FROM list_items WHERE list_name = ? COLLATE NOCASE AND done = 1"
+        } else {
+            "DELETE FROM list_items WHERE list_name = ? COLLATE NOCASE"
+        }
+        conn.prepareStatement(sql).use { st ->
+            st.setString(1, cleanName)
+            st.executeUpdate()
+        }
+    }
+
+    private fun cleanListName(listName: String): String {
+        val cleanName = listName.trim()
+        require(cleanName.isNotEmpty()) { "list name must not be blank" }
+        require(cleanName.length <= NotesTools.MAX_LIST_NAME_LENGTH) {
+            "list name must be at most ${NotesTools.MAX_LIST_NAME_LENGTH} characters"
+        }
+        return cleanName
+    }
+
+    private fun cleanItemText(text: String): String {
+        val cleanText = text.trim()
+        require(cleanText.isNotEmpty()) { "item must not be blank" }
+        require(cleanText.length <= NotesTools.MAX_ITEM_LENGTH) {
+            "item must be at most ${NotesTools.MAX_ITEM_LENGTH} characters"
+        }
+        return cleanText
+    }
+
+    /** Used only by the one-time import of `config/state.json`; never overwrites newer rows. */
     suspend fun importConversation(
         id: String,
         sessionId: String?,
@@ -222,6 +607,73 @@ class Database private constructor(private val connection: Connection) : AutoClo
         }
     }
 
+    // ------------------------------------------------------------------ devices
+
+    suspend fun insertDevice(id: String, name: String, tokenHash: String, createdAt: String) = read { conn ->
+        conn.prepareStatement(
+            "INSERT INTO devices (id, name, token_hash, created_at) VALUES (?, ?, ?, ?)",
+        ).use { st ->
+            st.setString(1, id)
+            st.setString(2, name)
+            st.setString(3, tokenHash)
+            st.setString(4, createdAt)
+            st.executeUpdate()
+        }
+    }
+
+    suspend fun deviceRows(): List<DeviceRow> = read { conn ->
+        conn.prepareStatement(
+            "SELECT id, name, token_hash, created_at, last_seen_at, revoked_at FROM devices ORDER BY created_at",
+        ).use { st ->
+            st.executeQuery().use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        add(
+                            DeviceRow(
+                                id = rs.getString("id"),
+                                name = rs.getString("name"),
+                                tokenHash = rs.getString("token_hash"),
+                                createdAt = rs.getString("created_at"),
+                                lastSeenAt = rs.getString("last_seen_at"),
+                                revokedAt = rs.getString("revoked_at"),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** One UPDATE, so the previous token stops working at the same moment the new one starts. */
+    suspend fun rotateDevice(id: String, tokenHash: String): Boolean = read { conn ->
+        conn.prepareStatement(
+            "UPDATE devices SET token_hash = ? WHERE id = ? AND revoked_at IS NULL",
+        ).use { st ->
+            st.setString(1, tokenHash)
+            st.setString(2, id)
+            st.executeUpdate() > 0
+        }
+    }
+
+    suspend fun revokeDevice(id: String, revokedAt: String): Boolean = read { conn ->
+        conn.prepareStatement(
+            "UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
+        ).use { st ->
+            st.setString(1, revokedAt)
+            st.setString(2, id)
+            st.executeUpdate() > 0
+        }
+    }
+
+    suspend fun touchDevice(id: String, lastSeenAt: String) = read { conn ->
+        conn.prepareStatement("UPDATE devices SET last_seen_at = ? WHERE id = ?").use { st ->
+            st.setString(1, lastSeenAt)
+            st.setString(2, id)
+            st.executeUpdate()
+        }
+        Unit
+    }
+
     private fun decodeMessages(json: String?): List<ChatMessage> {        if (json.isNullOrBlank()) return emptyList()
         return runCatching { JudeJson.decodeFromString<List<ChatMessage>>(json) }
             .getOrElse {
@@ -236,7 +688,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
 
     companion object {
         /** Bump together with a new [Migration]; fresh and existing databases converge here. */
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 4
 
         private val log = LoggerFactory.getLogger(Database::class.java)
 
@@ -275,11 +727,80 @@ class Database private constructor(private val connection: Connection) : AutoClo
                     )
                 }
             },
+            Migration(2, "conversation usage columns") { conn ->
+                ensureColumn(conn, "conversations", "cost_usd", "REAL NOT NULL DEFAULT 0")
+                ensureColumn(conn, "conversations", "input_tokens", "INTEGER NOT NULL DEFAULT 0")
+                ensureColumn(conn, "conversations", "output_tokens", "INTEGER NOT NULL DEFAULT 0")
+                ensureColumn(conn, "conversations", "cached_input_tokens", "INTEGER NOT NULL DEFAULT 0")
+            },
+            Migration(3, "memories, notes, and lists") { conn ->
+                conn.createStatement().use { st ->
+                    st.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS memories (
+                            key         TEXT PRIMARY KEY,
+                            value       TEXT NOT NULL,
+                            created_at  TEXT NOT NULL,
+                            updated_at  TEXT NOT NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    st.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS notes (
+                            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                            title       TEXT NOT NULL UNIQUE,
+                            body        TEXT NOT NULL,
+                            created_at  TEXT NOT NULL,
+                            updated_at  TEXT NOT NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    st.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS list_items (
+                            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                            list_name   TEXT NOT NULL,
+                            text        TEXT NOT NULL,
+                            done        INTEGER NOT NULL DEFAULT 0,
+                            created_at  TEXT NOT NULL,
+                            updated_at  TEXT NOT NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    st.execute(
+                        """
+                        CREATE UNIQUE INDEX IF NOT EXISTS list_items_unique
+                        ON list_items(list_name COLLATE NOCASE, text COLLATE NOCASE)
+                        """.trimIndent(),
+                    )
+                    st.execute(
+                        "CREATE INDEX IF NOT EXISTS list_items_list ON list_items(list_name COLLATE NOCASE)",
+                    )
+                }
+            },
+            Migration(4, "paired devices") { conn ->
+                conn.createStatement().use { st ->
+                    st.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS devices (
+                            id             TEXT PRIMARY KEY,
+                            name           TEXT NOT NULL,
+                            token_hash     TEXT NOT NULL,
+                            created_at     TEXT NOT NULL,
+                            last_seen_at   TEXT,
+                            revoked_at     TEXT
+                        )
+                        """.trimIndent(),
+                    )
+                }
+            },
         )
 
         fun open(file: Path): Database {
             file.parent?.let { Files.createDirectories(it) }
             val connection = DriverManager.getConnection("jdbc:sqlite:$file")
+
             try {
                 connection.createStatement().use { st ->
                     st.execute("PRAGMA journal_mode=WAL")
@@ -295,6 +816,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
             log.info("sqlite ready at {} (schema v{})", file, SCHEMA_VERSION)
             return Database(connection)
         }
+
 
         /**
          * Applies every migration newer than the database in one transaction and records the new
@@ -344,27 +866,87 @@ class Database private constructor(private val connection: Connection) : AutoClo
             connection.createStatement().use { st ->
                 st.executeQuery("PRAGMA user_version").use { rs -> if (rs.next()) rs.getInt(1) else 0 }
             }
+        /** Column names come from constants in this file, never from request data. */
+        private fun ensureColumn(connection: Connection, table: String, column: String, definition: String) {
+            val exists = connection.createStatement().use { st ->
+                st.executeQuery("PRAGMA table_info($table)").use { rs ->
+                    var found = false
+                    while (rs.next()) {
+                        if (rs.getString("name") == column) {
+                            found = true
+                            break
+                        }
+                    }
+                    found
+                }
+            }
+            if (!exists) {
+                connection.createStatement().use { st ->
+                    st.execute("ALTER TABLE $table ADD COLUMN $column $definition")
+                }
+            }
+        }
     }
 }
 
-/** Conversation id -> OpenCode session id, created once per conversation under a lock. */
+/**
+ * Conversation id -> OpenCode session id, created once per conversation under a lock.
+ *
+ * A stored session that OpenCode no longer knows (the workspace moved, data was cleared) is
+ * replaced instead of failing every later turn. [SessionHandle.recreated] lets the route tell the
+ * phone that the earlier context did not carry over.
+ */
 class Sessions(
     private val database: Database,
     private val bridge: OcGateway,
     private val log: Logger = LoggerFactory.getLogger(Sessions::class.java),
 ) {
+    data class SessionHandle(val id: String, val recreated: Boolean)
+
     private val mutex = Mutex()
 
-    suspend fun ensure(conversationId: String): String {
-        database.sessionId(conversationId)?.let { return it }
+    suspend fun ensure(conversationId: String): SessionHandle {
+        val stored = database.sessionId(conversationId)
+        if (stored != null && bridge.sessionAlive(stored)) {
+            return SessionHandle(stored, recreated = false)
+        }
         return mutex.withLock {
-            database.sessionId(conversationId)?.let { return@withLock it }
+            val current = database.sessionId(conversationId)
+            if (current != null && bridge.sessionAlive(current)) {
+                return@withLock SessionHandle(current, recreated = false)
+            }
             val created = bridge.createSession()
                 ?: throw IllegalStateException("OpenCode session could not be created")
-            database.setSession(conversationId, created)
-            log.info("created session {} for conversation={}", created, conversationId)
-            created
+            if (current != null) {
+                database.clearSession(conversationId)
+                database.setSession(conversationId, created)
+                log.warn(
+                    "replaced dead session {} with {} for conversation={}",
+                    current,
+                    created,
+                    conversationId,
+                )
+            } else {
+                database.setSession(conversationId, created)
+                log.info("created session {} for conversation={}", created, conversationId)
+            }
+            SessionHandle(created, recreated = current != null)
         }
+    }
+
+    /** Always starts a new session, for the retry path when a prompt answers 404. */
+    suspend fun recreate(conversationId: String): String = mutex.withLock {
+        val previous = database.sessionId(conversationId)
+        database.clearSession(conversationId)
+        val created = bridge.createSession()
+            ?: throw IllegalStateException("OpenCode session could not be created")
+        database.setSession(conversationId, created)
+        if (previous != null) {
+            log.warn("replaced session {} with {} for conversation={}", previous, created, conversationId)
+        } else {
+            log.info("created session {} for conversation={}", created, conversationId)
+        }
+        created
     }
 
     suspend fun reset(conversationId: String) {

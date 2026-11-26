@@ -10,6 +10,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.IOException
 import java.net.URI
+import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
@@ -76,6 +77,9 @@ class OpencodeApi(
         },
     )
 
+    /** One session's current state; 404 means the stored session no longer exists. */
+    suspend fun session(id: String): OcResponse = request("GET", "/api/session/$id")
+
     suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse {
         val body = buildJsonObject {
             put("text", text)
@@ -86,6 +90,38 @@ class OpencodeApi(
 
     suspend fun interrupt(sessionId: String): OcResponse =
         request("POST", "/api/session/$sessionId/interrupt", buildJsonObject { })
+
+    /** Enabled chat models for a workspace. */
+    suspend fun models(workspace: String): OcResponse =
+        request("GET", "/api/model?location%5Bdirectory%5D=${encode(workspace)}")
+
+    /** Agents configured for a workspace; carries each agent's pinned model and step limit. */
+    suspend fun agents(workspace: String): OcResponse =
+        request("GET", "/api/agent?location%5Bdirectory%5D=${encode(workspace)}")
+
+    /**
+     * Switches a live session's model. OpenCode accepts the request asynchronously and does not
+     * reject unknown names, so callers validate against [models] before storing a selection.
+     */
+    suspend fun switchModel(sessionId: String, providerID: String, modelID: String, variant: String?): OcResponse =
+        request(
+            "POST",
+            "/api/session/$sessionId/model",
+            buildJsonObject {
+                put(
+                    "model",
+                    buildJsonObject {
+                        put("id", modelID)
+                        put("providerID", providerID)
+                        if (!variant.isNullOrBlank()) put("variant", variant)
+                    },
+                )
+            },
+        )
+
+    /** Every message in the session, newest first. Used to read per-turn cost and token counts. */
+    suspend fun messages(sessionId: String): OcResponse =
+        request("GET", "/api/session/$sessionId/message")
 
     suspend fun title(sessionId: String): String? {
         val res = request("GET", "/api/session/$sessionId")
@@ -143,6 +179,9 @@ class OpencodeApi(
 
     private fun basic(pass: String): String =
         "Basic " + Base64.getEncoder().encodeToString("opencode:$pass".toByteArray(Charsets.UTF_8))
+
+    private fun encode(value: String): String =
+        URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
 
     companion object {
         const val REQUEST_TIMEOUT_SECONDS = 30L

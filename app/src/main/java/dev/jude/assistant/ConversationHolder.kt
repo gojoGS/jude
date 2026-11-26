@@ -30,8 +30,8 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
     var connection: BackendConnection = BackendConfig(context).connection
         private set
 
-    private var tokens = TokenProvider(connection.url, connection.token)
-    private var backend = JudeBackend(connection.url, connection.token)
+    private var tokens = TokenProvider(connection)
+    private var backend = JudeBackend(connection)
 
     val state = ConversationState(ConversationStore.active(context).id)
 
@@ -43,6 +43,9 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
 
     /** Set while the system microphone prompt is open, so the grant resumes the right action. */
     var wantsDictation = false
+
+    /** Assistant bubble being rewritten by regenerate; consumed by the next turn start. */
+    private var replaceMessageId: Long? = null
 
     private val speech: SpeechQueue = SpeechQueue(
         context,
@@ -126,7 +129,8 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
             override fun onTurnStarted(language: String) {
                 speech.replyLanguage = language
                 speech.resetBuffer()
-                state.beginReply()
+                state.beginReply(replaceMessageId)
+                replaceMessageId = null
             }
 
             override fun onState(state: AssistantState) = applyState(state)
@@ -148,6 +152,18 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
 
             override fun onTool(name: String, running: Boolean) = onToolStatus(name, running)
 
+            override fun onUsage(usage: TurnUsage) {
+                if (!usage.isEmpty()) {
+                    ConversationStore.addUsage(context, reply.conversationId, usage)
+                }
+            }
+
+            override fun onNotice(text: String) {
+                state.emit(ConversationUiEvent.TranscriptNotice(text))
+                // Persist like an action badge, so the reset survives a restart and is never spoken.
+                push(ConversationStore.appendChip(context, reply.conversationId, text, true, null))
+            }
+
             override fun onError(message: String) = showError(message)
 
             override fun storeAttachmentId(conversationId: String, id: String): Conversation? =
@@ -159,8 +175,12 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
                 }
             }
 
-            override fun storeAssistant(conversationId: String, text: String): Conversation? =
-                ConversationStore.upsertAssistant(context, conversationId, text)
+            override fun storeAssistant(
+                conversationId: String,
+                text: String,
+                usage: TurnUsage?,
+            ): Conversation? =
+                ConversationStore.upsertAssistant(context, conversationId, text, usage)
 
             override fun push(conversation: Conversation?) =
                 this@ConversationHolder.push(conversation)
@@ -334,8 +354,8 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
         val updated = BackendConfig(context).connection
         if (updated == connection) return false
         if (busy) return false
-        tokens = TokenProvider(updated.url, updated.token)
-        backend = JudeBackend(updated.url, updated.token)
+        tokens = TokenProvider(updated)
+        backend = JudeBackend(updated)
         connection = updated
         return true
     }
@@ -376,6 +396,38 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
     fun onPauseCapture() = voiceCtl.onPauseCapture()
 
     fun canSend(text: String): Boolean = text.isNotBlank() || attachments.pending != null
+
+    /**
+     * Long-press on an assistant bubble: resend the user turn that produced it and stream the
+     * replacement into the same bubble. Returns false when the turn cannot be recovered or the
+     * phone is busy.
+     */
+    fun regenerate(assistantId: Long, messages: List<Message>): Boolean {
+        if (busy) return false
+        val target = RegenerateTargets.find(messages, assistantId) ?: return false
+        val stored = target.attachment
+        val attachment = if (stored != null && !stored.id.isNullOrBlank()) {
+            ChatAttachment(
+                name = stored.name,
+                mime = stored.mime ?: "application/octet-stream",
+                size = stored.size,
+                base64 = "",
+                id = stored.id,
+            )
+        } else {
+            null
+        }
+        voiceCtl.cancelDictation()
+        speech.cancel()
+        replaceMessageId = assistantId
+        reply.start(
+            target.userText,
+            typedLanguage(),
+            attachment,
+            replaceOrdinal = target.assistantOrdinalFromEnd,
+        )
+        return true
+    }
 
     fun sendTypedMessage(text: String) {
         val attachment = attachments.pending
@@ -478,9 +530,24 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
 
     private fun finishReply(text: String) {
         speech.finishReply()
-        state.finishReply(text)
-        // One write per turn: streaming deltas only touch the UI.
-        push(ConversationStore.upsertAssistant(context, reply.conversationId, text))
+        val usage = reply.reportedUsage
+        state.finishReply(text, usage)
+        // One write per turn: streaming deltas only touch the UI. Regenerate rewrites the turn
+        // that was long-pressed instead of appending a second assistant reply.
+        val ordinal = reply.replaceOrdinal
+        if (ordinal != null) {
+            ConversationStore.replaceAssistant(
+                context,
+                reply.conversationId,
+                ordinal,
+                text,
+                usage,
+            )
+            push(ConversationStore.snapshot(context, reply.conversationId))
+        } else {
+            push(ConversationStore.upsertAssistant(context, reply.conversationId, text, usage))
+        }
+        reply.clearReplacement()
         if (!speech.active && !speech.hasPending && state.assistantState != AssistantState.LISTENING) {
             applyState(AssistantState.IDLE)
         }

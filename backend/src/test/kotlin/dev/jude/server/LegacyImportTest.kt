@@ -65,6 +65,7 @@ class LegacyImportTest {
         port = 0,
         token = "t",
         configFile = dir.resolve("config.json"),
+        home = dir,
         workspace = dir,
         opencodePort = 4097,
         opencodeCommand = "opencode",

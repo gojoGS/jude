@@ -2,6 +2,7 @@ package dev.jude.server
 
 import dev.jude.contracts.JudeJson
 import dev.jude.contracts.TurnEvent
+import dev.jude.contracts.UsageStats
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -225,6 +226,74 @@ class TurnRegistryTest {
             """{"type":"tool","name":"phone_spotify_play","phase":"running"}""",
             encoded,
         )
+    }
+
+    @Test
+    fun `usage is persisted and sent between the reply and done`() = runTest {
+        val registry = TurnRegistry()
+        var persisted: UsageStats? = null
+        val usage = UsageStats(
+            costUsd = 0.0031,
+            inputTokens = 12_000,
+            outputTokens = 340,
+            cachedInputTokens = 1_000,
+        )
+        registry.register(
+            Turn(
+                conversationId = "c1",
+                sessionID = "s1",
+                usageReader = { usage },
+                usageSink = { persisted = it },
+                sink = { events += it },
+            ),
+        )
+
+        registry.onEvent("session.text.delta", delta("s1", "hi"))
+        registry.onEvent("session.execution.succeeded", buildJsonObject { put("sessionID", "s1") })
+
+        assertEquals(usage, persisted)
+        assertEquals(
+            listOf(
+                TurnEvent.Delta("hi"),
+                TurnEvent.Usage(0.0031, 12_000, 340, 1_000),
+                TurnEvent.Done("hi"),
+            ),
+            events,
+        )
+    }
+
+    @Test
+    fun `a failed usage reading still closes the turn`() = runTest {
+        val registry = TurnRegistry()
+        registry.register(
+            Turn(
+                conversationId = "c1",
+                sessionID = "s1",
+                usageReader = { error("message list unavailable") },
+                sink = { events += it },
+            ),
+        )
+
+        registry.onEvent("session.execution.succeeded", buildJsonObject { put("sessionID", "s1") })
+
+        assertEquals(listOf<TurnEvent>(TurnEvent.Done("")), events)
+    }
+
+    @Test
+    fun `empty usage adds no event`() = runTest {
+        val registry = TurnRegistry()
+        registry.register(
+            Turn(
+                conversationId = "c1",
+                sessionID = "s1",
+                usageReader = { UsageStats() },
+                sink = { events += it },
+            ),
+        )
+
+        registry.onEvent("session.execution.succeeded", buildJsonObject { put("sessionID", "s1") })
+
+        assertEquals(listOf<TurnEvent>(TurnEvent.Done("")), events)
     }
 
     @Test

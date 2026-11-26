@@ -3,14 +3,12 @@ package dev.jude.assistant
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 /** A file queued with the next chat turn, already Base64 encoded for the backend. */
 data class ChatAttachment(
@@ -46,7 +44,12 @@ internal object SseEvent {
  * event (`done`, `cancelled`, `error`). Reading happens on an OkHttp thread; callers must post to
  * the UI thread themselves.
  */
-class JudeBackend(private val baseUrl: String, private val token: String) : ChatTransport {
+class JudeBackend(private val connection: BackendConnection?) : ChatTransport {
+
+    /** Plain URL/token construction, used by tests and by callers that already resolved one. */
+    constructor(baseUrl: String, token: String) : this(
+        BackendConnection(baseUrl, token, BackendSource.SAVED),
+    )
 
     interface Listener {
         fun onStart()
@@ -56,6 +59,12 @@ class JudeBackend(private val baseUrl: String, private val token: String) : Chat
         /** [name] is OpenCode's raw tool name; the UI owns the friendly mapping. */
         fun onTool(name: String, running: Boolean) {}
 
+        /** Reported cost/tokens for the reply; never spoken. */
+        fun onUsage(usage: TurnUsage) {}
+
+        /** Informational transcript line, such as a reset session; never spoken. */
+        fun onNotice(text: String) {}
+
         fun onDone(text: String)
 
         fun onCancelled(text: String)
@@ -63,25 +72,40 @@ class JudeBackend(private val baseUrl: String, private val token: String) : Chat
         fun onError(message: String)
     }
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
+    private val client = BackendHttp.client(
+        connection,
+        connectTimeoutMs = 15_000,
+        readTimeoutMs = 0,
         // Attachment turns can be ~11 MB of Base64 JSON.
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .pingInterval(20, TimeUnit.SECONDS)
-        .build()
+        writeTimeoutMs = 60_000,
+        pingIntervalMs = 20_000,
+    )
 
     @Volatile
     private var chatCall: Call? = null
 
-    val isConfigured: Boolean get() = baseUrl.isNotBlank() && token.isNotBlank()
+    val isConfigured: Boolean get() = connection?.isConfigured == true
 
     /** Short timeouts: this runs every few seconds while the conversation screen is visible. */
-    private val probeClient = OkHttpClient.Builder()
-        .connectTimeout(1500, TimeUnit.MILLISECONDS)
-        .readTimeout(2000, TimeUnit.MILLISECONDS)
-        .callTimeout(4, TimeUnit.SECONDS)
-        .build()
+    private val probeClient = BackendHttp.client(
+        connection,
+        connectTimeoutMs = 1_500,
+        readTimeoutMs = 2_000,
+        callTimeoutMs = 4_000,
+    )
+
+    private fun authorized(path: String): Request.Builder {
+        val active = connection ?: error("not paired")
+        return BackendHttp.request(active, path)
+    }
+
+    /** The chat client has no read timeout for SSE; the settings screen must not hang forever. */
+    private val settingsClient = BackendHttp.client(
+        connection,
+        connectTimeoutMs = 5_000,
+        readTimeoutMs = 15_000,
+        callTimeoutMs = 20_000,
+    )
 
     /**
      * Cheap `/health` probe (unauthenticated liveness). The result only drives UI hints: a failed
@@ -93,9 +117,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) : Chat
             callback(false)
             return
         }
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/health")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/health")
             .get()
             .build()
         probeClient.newCall(request).enqueue(object : Callback {
@@ -112,16 +134,14 @@ class JudeBackend(private val baseUrl: String, private val token: String) : Chat
     /** Uploads the bytes once; the returned id is content-addressed and safe to cache. */
     override fun uploadAttachment(attachment: ChatAttachment, onResult: (Result<String>) -> Unit) {
         if (!isConfigured) {
-            onResult(Result.failure(IllegalStateException("Backend not configured. Add it in Settings > Integrations.")))
+            onResult(Result.failure(IllegalStateException("Not paired. Open Settings → Connection.")))
             return
         }
         val payload = JSONObject()
             .put("name", attachment.name)
             .put("mime", attachment.mime)
             .put("data", attachment.base64)
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/attachments")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/attachments")
             .post(payload.toString().toRequestBody(JSON))
             .build()
         client.newCall(request).enqueue(object : Callback {
@@ -158,16 +178,14 @@ class JudeBackend(private val baseUrl: String, private val token: String) : Chat
      */
     fun downloadAttachment(id: String, target: File, onResult: (Result<Unit>) -> Unit) {
         if (!isConfigured) {
-            onResult(Result.failure(IllegalStateException("Backend not configured. Add it in Settings > Integrations.")))
+            onResult(Result.failure(IllegalStateException("Not paired. Open Settings → Connection.")))
             return
         }
         if (id.isBlank()) {
             onResult(Result.failure(IllegalArgumentException("Missing attachment id")))
             return
         }
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/attachments/$id")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/attachments/$id")
             .get()
             .build()
         client.newCall(request).enqueue(object : Callback {
@@ -230,7 +248,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) : Chat
         listener: Listener,
     ) {
         if (!isConfigured) {
-            listener.onError("Backend not configured. Add it in Settings > Integrations.")
+            listener.onError("Not paired. Open Settings → Connection and pair with your laptop.")
             return
         }
         val payload = JSONObject()
@@ -249,9 +267,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) : Chat
             }
         }
         val body = payload.toString().toRequestBody(JSON)
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/chat")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/chat")
             .post(body)
             .build()
 
@@ -304,6 +320,20 @@ class JudeBackend(private val baseUrl: String, private val token: String) : Chat
                             listener.onTool(name, json.optString("phase") != SseEvent.FINISHED)
                         }
                     }
+                    "notice" -> {
+                        val notice = json.optString("text")
+                        if (notice.isNotEmpty()) listener.onNotice(notice)
+                    }
+                    "usage" -> listener.onUsage(
+                        TurnUsage(
+                            costUsd = json.optDouble("costUsd", 0.0)
+                                .takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+                            inputTokens = json.optLong("inputTokens", 0L).coerceAtLeast(0L),
+                            outputTokens = json.optLong("outputTokens", 0L).coerceAtLeast(0L),
+                            cachedInputTokens = json.optLong("cachedInputTokens", 0L)
+                                .coerceAtLeast(0L),
+                        ),
+                    )
                     SseEvent.DONE -> {
                         sawTerminal = true
                         listener.onDone(json.optString("text").ifEmpty { full.toString() })
@@ -338,9 +368,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) : Chat
         chatCall = null
         if (!isConfigured) return
         val payload = JSONObject().put("conversationId", conversationId).toString().toRequestBody(JSON)
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/chat/cancel")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/chat/cancel")
             .post(payload)
             .build()
         client.newCall(request).enqueue(object : Callback {
@@ -363,9 +391,7 @@ class JudeBackend(private val baseUrl: String, private val token: String) : Chat
             callback(emptyMap())
             return
         }
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/conversations")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/conversations")
             .get()
             .build()
         client.newCall(request).enqueue(object : Callback {
@@ -400,12 +426,73 @@ class JudeBackend(private val baseUrl: String, private val token: String) : Chat
         })
     }
 
+    // ------------------------------------------------------- assistant settings
+
+    fun assistantSettings(callback: (Result<AssistantSettings>) -> Unit) {
+        settingsRequest("GET", "/assistant/settings", null, callback)
+    }
+
+    /** Null clears the override and lets the agent's configured model apply again. */
+    fun setAssistantModel(
+        model: ModelSelection?,
+        callback: (Result<AssistantSettings>) -> Unit,
+    ) {
+        val body = JSONObject().put("model", AssistantSettingsJson.selectionJson(model))
+        settingsRequest("PUT", "/assistant/model", body, callback)
+    }
+
+    fun setAssistantSteps(steps: Int, callback: (Result<AssistantSettings>) -> Unit) {
+        val body = JSONObject().put("steps", steps)
+        settingsRequest("PUT", "/assistant/steps", body, callback)
+    }
+
+    private fun settingsRequest(
+        method: String,
+        path: String,
+        body: JSONObject?,
+        callback: (Result<AssistantSettings>) -> Unit,
+    ) {
+        if (!isConfigured) {
+            callback(Result.failure(IllegalStateException("Not paired. Open Settings → Connection.")))
+            return
+        }
+        val builder = authorized(path)
+        if (body == null) {
+            builder.get()
+        } else {
+            builder.method(method, body.toString().toRequestBody(JSON))
+        }
+        settingsClient.newCall(builder.build()).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (call.isCanceled()) return
+                callback(Result.failure(IOException(e.message ?: "settings request failed", e)))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use { r ->
+                    val raw = runCatching { r.body?.string().orEmpty() }.getOrDefault("")
+                    if (!r.isSuccessful) {
+                        val message = runCatching { JSONObject(raw).optString("error") }
+                            .getOrNull()
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "backend HTTP ${r.code}"
+                        callback(Result.failure(IOException(message)))
+                        return
+                    }
+                    val parsed = runCatching { AssistantSettingsJson.parse(raw) }
+                    parsed.fold(
+                        onSuccess = { callback(Result.success(it)) },
+                        onFailure = { callback(Result.failure(it)) },
+                    )
+                }
+            }
+        })
+    }
+
     fun resetConversation(conversationId: String) {
         if (!isConfigured) return
         val payload = JSONObject().put("conversationId", conversationId).toString().toRequestBody(JSON)
-        val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/conversation/reset")
-            .header("Authorization", "Bearer $token")
+        val request = authorized("/conversation/reset")
             .post(payload)
             .build()
         client.newCall(request).enqueue(object : Callback {

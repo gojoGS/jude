@@ -79,12 +79,50 @@ object PhoneTools {
             ),
         ),
         ToolDefinition(
+            name = "take_photo",
+            description =
+                "Open the phone camera so the user can take a photo. It returns immediately: the " +
+                    "tool cannot wait while a person takes a picture. After the shutter is confirmed, Jude " +
+                    "stages the photo as an attachment in the conversation composer; the user still has to " +
+                    "tap Send. Never claim the photo is sent or that you can see it until the user sends it. " +
+                    "Needs Jude open on screen. Nothing is sent automatically.",
+            inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
+            name = "screenshot",
+            description =
+                "Capture one screenshot of the phone screen. Android shows its screen-capture consent " +
+                    "dialog; the tool returns immediately with that request pending because it cannot wait " +
+                    "for a person. If the user allows it, Jude captures a single frame and stages it as an " +
+                    "attachment in the conversation composer; the user still has to tap Send. If the user " +
+                    "denies or cancels, nothing is attached. Needs Jude open on screen. Nothing is sent " +
+                    "automatically.",
+            inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
             name = "device_status",
             description =
                 "Read the phone state: local time, battery, charging, network, volumes, ringer mode, " +
                     "Do Not Disturb, screen state, device model, Android version, Jude version, and locale. " +
                     "Use this before guessing device context.",
             inputSchema = Schemas.obj(properties = emptyMap()),
+        ),
+        ToolDefinition(
+            name = "location",
+            description =
+                "Report where the phone is: latitude and longitude, accuracy, fix age, provider, and a " +
+                    "street address when reverse geocoding works. Use it only when the user asks where they " +
+                    "are or asks for something location-dependent. Needs location permission. If the result " +
+                    "says the location or the street address is unavailable, say so and do not guess.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "high_accuracy" to Schemas.bool(
+                        description =
+                            "Prefer a GPS fix over the network provider. Only for a request that needs " +
+                                "precise location (default false).",
+                    ),
+                ),
+            ),
         ),
         ToolDefinition(
             name = "list_reminders",
@@ -140,6 +178,46 @@ object PhoneTools {
                         minimum = 1,
                         maximum = 30,
                         description = "Maximum messages to return (default 10).",
+                    ),
+                ),
+            ),
+        ),
+        ToolDefinition(
+            name = "calendar_events",
+            description =
+                "Read events from the phone's own calendar provider: local calendars and any account " +
+                    "the system Calendar app syncs, so it works without the laptop. Recurring events are " +
+                    "expanded. Returns start and end as local ISO-8601 with offset (all-day events use " +
+                    "date-only values, with the end date exclusive) plus epoch millis, title, location, " +
+                    "calendar name, and organizer/attendee status. Declined events are hidden unless " +
+                    "include_declined is true. Read-only: it never creates or changes events, and Google " +
+                    "Calendar writes stay on the confirmed Google path.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "start" to Schemas.str(
+                        description =
+                            "Window start as RFC3339, e.g. 2026-02-01T09:00:00+01:00, or epoch millis. " +
+                                "Defaults to now.",
+                        maxLength = 64,
+                    ),
+                    "end" to Schemas.str(
+                        description =
+                            "Window end as RFC3339 or epoch millis. Defaults to 24 hours after start and " +
+                                "can be at most 31 days after it.",
+                        maxLength = 64,
+                    ),
+                    "query" to Schemas.str(
+                        minLength = 1,
+                        maxLength = 100,
+                        description = "Keyword to find in the event title or description, ignoring case.",
+                    ),
+                    "limit" to Schemas.int(
+                        minimum = 1,
+                        maximum = 50,
+                        description = "Maximum events to return (default 20).",
+                    ),
+                    "include_declined" to Schemas.bool(
+                        description = "Include events the user declined. Off by default.",
                     ),
                 ),
             ),
@@ -436,5 +514,7 @@ object PhoneTools {
     val instructions: String =
         "These tools act on the user's Android phone. Every call returns a status: only claim " +
             "success when ok is true. Timers, alarms, app launches and URLs are accepted by the system " +
-            "rather than verified; volume and device_status are read back."
+            "rather than verified; volume and device_status are read back. take_photo and screenshot " +
+            "return before the person finishes the camera or consent step, so do not claim an image " +
+            "was attached or sent until the user confirms it."
 }

@@ -1,0 +1,13 @@
+.git
+.github
+.gradle
+.kotlin
+.idea
+app
+build
+design-demos
+/config
+**/build
+local.properties
+*.apk
+*.aab

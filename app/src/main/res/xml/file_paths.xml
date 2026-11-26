@@ -4,4 +4,8 @@
     <files-path
         name="attachments"
         path="attachments/" />
+    <!-- The system camera writes its full-size JPEG through this one cache root. -->
+    <cache-path
+        name="camera_captures"
+        path="captures/camera/" />
 </paths>

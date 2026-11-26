@@ -46,6 +46,16 @@ data class OpenAppArgsData(val name: String = "") : ToolArgs
 
 data class OpenUrlArgsData(val url: String = "") : ToolArgs
 
+data class LocationArgsData(val highAccuracy: Boolean = false) : ToolArgs
+
+data class CalendarArgsData(
+    val start: String = "",
+    val end: String = "",
+    val query: String = "",
+    val limit: Int? = null,
+    val includeDeclined: Boolean = false,
+) : ToolArgs
+
 data object NoToolArgs : ToolArgs
 
 data class CancelReminderArgsData(val id: Long = -1L) : ToolArgs
@@ -317,6 +327,56 @@ data class NetworkData(val transport: String, val validated: Boolean)
 
 data class VolumeLevelsData(val media: Int, val ring: Int, val alarm: Int, val notification: Int)
 
+data class CaptureResultData(
+    val awaitingCapture: String? = null,
+    val awaitingConsent: String? = null,
+) : ToolResult
+
+data class LocationResultData(
+    val available: Boolean = false,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val accuracyMeters: Int? = null,
+    val provider: String? = null,
+    val fixAgeSeconds: Long? = null,
+    val fixTime: Long? = null,
+    val fresh: Boolean? = null,
+    val fromFreshRequest: Boolean? = null,
+    val address: String? = null,
+    val addressAvailable: Boolean? = null,
+    val highAccuracy: Boolean = false,
+    val permission: Boolean? = null,
+    val precise: Boolean? = null,
+    val locationEnabled: Boolean? = null,
+    val providers: List<String>? = null,
+) : ToolResult
+
+data class CalendarEventItemData(
+    val title: String,
+    val start: String,
+    val end: String,
+    val startAt: Long,
+    val endAt: Long,
+    val allDay: Boolean,
+    val location: String,
+    val calendar: String,
+    val organizer: String,
+    val selfStatus: String,
+)
+
+data class CalendarResultData(
+    val events: List<CalendarEventItemData> = emptyList(),
+    val count: Int = 0,
+    val matched: Int = 0,
+    val calendars: Int = 0,
+    val timezone: String = "",
+    val windowStart: String = "",
+    val windowEnd: String = "",
+    val windowStartAt: Long = 0L,
+    val windowEndAt: Long = 0L,
+    val truncated: Boolean = false,
+) : ToolResult
+
 data class DeviceStatusResultData(
     val time: String = "",
     val timezone: String = "",
@@ -371,9 +431,18 @@ object ToolPayloads {
         )
         "open_app" -> OpenAppArgsData(name = text(json, "name"))
         "open_url" -> OpenUrlArgsData(url = text(json, "url"))
+        "take_photo", "screenshot",
         "device_status", "list_reminders", "media_status", "spotify_status",
         "spotify_pause", "spotify_next", "spotify_previous",
         -> NoToolArgs
+        "location" -> LocationArgsData(highAccuracy = bool(json, "high_accuracy", false))
+        "calendar_events" -> CalendarArgsData(
+            start = text(json, "start"),
+            end = text(json, "end"),
+            query = text(json, "query"),
+            limit = optionalInt(json, "limit"),
+            includeDeclined = bool(json, "include_declined", false),
+        )
         "cancel_reminder" -> CancelReminderArgsData(id = long(json, "id", -1L))
         "list_notifications" -> ListNotificationsArgsData(limit = optionalInt(json, "limit"))
         "read_sms" -> ReadSmsArgsData(
@@ -477,6 +546,38 @@ object ToolPayloads {
                 )
             }
             "open_url" -> LinkResultData(url = text(json, "url"))
+            "take_photo" -> CaptureResultData(awaitingCapture = optionalText(json, "awaiting_capture"))
+            "screenshot" -> CaptureResultData(awaitingConsent = optionalText(json, "awaiting_consent"))
+            "location" -> LocationResultData(
+                available = bool(json, "available", false),
+                latitude = optionalDouble(json, "latitude"),
+                longitude = optionalDouble(json, "longitude"),
+                accuracyMeters = optionalInt(json, "accuracyMeters"),
+                provider = optionalText(json, "provider"),
+                fixAgeSeconds = optionalLong(json, "fixAgeSeconds"),
+                fixTime = optionalLong(json, "fixTime"),
+                fresh = optionalBool(json, "fresh"),
+                fromFreshRequest = optionalBool(json, "fromFreshRequest"),
+                address = optionalText(json, "address"),
+                addressAvailable = optionalBool(json, "addressAvailable"),
+                highAccuracy = bool(json, "highAccuracy", false),
+                permission = optionalBool(json, "permission"),
+                precise = optionalBool(json, "precise"),
+                locationEnabled = optionalBool(json, "locationEnabled"),
+                providers = if (has(json, "providers")) stringList(json, "providers") else null,
+            )
+            "calendar_events" -> CalendarResultData(
+                events = calendarEvents(json),
+                count = int(json, "count", 0),
+                matched = int(json, "matched", 0),
+                calendars = int(json, "calendars", 0),
+                timezone = text(json, "timezone"),
+                windowStart = text(json, "windowStart"),
+                windowEnd = text(json, "windowEnd"),
+                windowStartAt = long(json, "windowStartAt", 0L),
+                windowEndAt = long(json, "windowEndAt", 0L),
+                truncated = bool(json, "truncated", false),
+            )
             "list_notifications" -> NotificationsResultData(
                 notifications = notifications(json),
                 total = optionalInt(json, "total"),
@@ -625,6 +726,13 @@ object ToolPayloads {
             .put("percent", args.percent)
         is OpenAppArgsData -> JSONObject().put("name", args.name)
         is OpenUrlArgsData -> JSONObject().put("url", args.url)
+        is LocationArgsData -> JSONObject().put("high_accuracy", args.highAccuracy)
+        is CalendarArgsData -> JSONObject()
+            .put("start", args.start)
+            .put("end", args.end)
+            .put("query", args.query)
+            .putOptional("limit", args.limit)
+            .put("include_declined", args.includeDeclined)
         is NoToolArgs -> JSONObject()
         is CancelReminderArgsData -> JSONObject().put("id", args.id)
         is ListNotificationsArgsData -> JSONObject().putOptional("limit", args.limit)
@@ -681,6 +789,49 @@ object ToolPayloads {
             })
             .putOptional("note", result.note)
             .putOptional("allowLabel", result.allowLabel)
+        is CaptureResultData -> JSONObject()
+            .putOptional("awaiting_capture", result.awaitingCapture)
+            .putOptional("awaiting_consent", result.awaitingConsent)
+        is LocationResultData -> JSONObject()
+            .put("available", result.available)
+            .putOptional("latitude", result.latitude)
+            .putOptional("longitude", result.longitude)
+            .putOptional("accuracyMeters", result.accuracyMeters)
+            .putOptional("provider", result.provider)
+            .putOptional("fixAgeSeconds", result.fixAgeSeconds)
+            .putOptional("fixTime", result.fixTime)
+            .putOptional("fresh", result.fresh)
+            .putOptional("fromFreshRequest", result.fromFreshRequest)
+            .putOptional("address", result.address)
+            .putOptional("addressAvailable", result.addressAvailable)
+            .put("highAccuracy", result.highAccuracy)
+            .putOptional("permission", result.permission)
+            .putOptional("precise", result.precise)
+            .putOptional("locationEnabled", result.locationEnabled)
+            .putOptional("providers", result.providers?.let { JSONArray(it) })
+        is CalendarResultData -> JSONObject()
+            .put("events", JSONArray(result.events.map { event ->
+                JSONObject()
+                    .put("title", event.title)
+                    .put("start", event.start)
+                    .put("end", event.end)
+                    .put("startAt", event.startAt)
+                    .put("endAt", event.endAt)
+                    .put("allDay", event.allDay)
+                    .put("location", event.location)
+                    .put("calendar", event.calendar)
+                    .put("organizer", event.organizer)
+                    .put("selfStatus", event.selfStatus)
+            }))
+            .put("count", result.count)
+            .put("matched", result.matched)
+            .put("calendars", result.calendars)
+            .put("timezone", result.timezone)
+            .put("windowStart", result.windowStart)
+            .put("windowEnd", result.windowEnd)
+            .put("windowStartAt", result.windowStartAt)
+            .put("windowEndAt", result.windowEndAt)
+            .put("truncated", result.truncated)
         is TimerResultData -> JSONObject()
             .put("id", result.id)
             .put("kind", result.kind)
@@ -880,6 +1031,12 @@ object ToolPayloads {
     private fun optionalInt(json: JSONObject, key: String): Int? =
         if (!json.has(key) || json.isNull(key)) null else int(json, key, 0)
 
+    private fun optionalLong(json: JSONObject, key: String): Long? =
+        if (!json.has(key) || json.isNull(key)) null else long(json, key, 0L)
+
+    private fun optionalDouble(json: JSONObject, key: String): Double? =
+        if (!json.has(key) || json.isNull(key)) null else number(json.opt(key))?.toDouble()
+
     private fun long(json: JSONObject, key: String, fallback: Long): Long =
         number(json.opt(key))?.toLong() ?: fallback
 
@@ -947,6 +1104,25 @@ object ToolPayloads {
                 at = text(item, "at"),
                 label = text(item, "label"),
                 days = intList(item, "days"),
+            )
+        }
+    }
+
+    private fun calendarEvents(json: JSONObject): List<CalendarEventItemData> {
+        val array = json.optJSONArray("events") ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            CalendarEventItemData(
+                title = text(item, "title"),
+                start = text(item, "start"),
+                end = text(item, "end"),
+                startAt = long(item, "startAt", 0L),
+                endAt = long(item, "endAt", 0L),
+                allDay = bool(item, "allDay", false),
+                location = text(item, "location"),
+                calendar = text(item, "calendar"),
+                organizer = text(item, "organizer"),
+                selfStatus = text(item, "selfStatus"),
             )
         }
     }

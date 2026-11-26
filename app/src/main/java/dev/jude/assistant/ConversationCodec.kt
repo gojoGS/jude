@@ -147,6 +147,9 @@ internal object ConversationCodec {
                                     .apply { putDetail(chip.detail) },
                             )
                         }
+                        message.usage?.takeUnless { it.isEmpty() }?.let { usage ->
+                            put("usage", usage.toJson())
+                        }
                     },
             )
         }
@@ -155,7 +158,21 @@ internal object ConversationCodec {
             .put("title", conversation.title)
             .put("updatedAt", conversation.updatedAt)
             .put("messages", messages)
+            .apply {
+                if (conversation.costUsd > 0.0) put("costUsd", conversation.costUsd)
+                if (conversation.inputTokens > 0) put("inputTokens", conversation.inputTokens)
+                if (conversation.outputTokens > 0) put("outputTokens", conversation.outputTokens)
+                if (conversation.cachedInputTokens > 0) {
+                    put("cachedInputTokens", conversation.cachedInputTokens)
+                }
+            }
     }
+
+    private fun TurnUsage.toJson(): JSONObject = JSONObject()
+        .put("costUsd", costUsd)
+        .put("inputTokens", inputTokens)
+        .put("outputTokens", outputTokens)
+        .put("cachedInputTokens", cachedInputTokens)
 
     private fun JSONObject.putDetail(detail: ActionDetail?) {
         if (detail == null) return
@@ -181,6 +198,10 @@ internal object ConversationCodec {
             title = item.optString("title").ifBlank { INITIAL_TITLE },
             updatedAt = item.optLong("updatedAt", 0L),
             messages = parseMessages(item.optJSONArray("messages")).takeLast(MAX_MESSAGES),
+            costUsd = item.optDouble("costUsd", 0.0).takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+            inputTokens = item.optLong("inputTokens", 0L).coerceAtLeast(0L),
+            outputTokens = item.optLong("outputTokens", 0L).coerceAtLeast(0L),
+            cachedInputTokens = item.optLong("cachedInputTokens", 0L).coerceAtLeast(0L),
         )
     }
 
@@ -204,13 +225,33 @@ internal object ConversationCodec {
                             )
                         }
                     val chip = parseChip(item.optJSONObject("chip"))
+                    val usage = parseUsage(item.optJSONObject("usage"))
                     if (chip == null && text.isEmpty() && attachment == null) continue
-                    add(StoredMessage(item.optBoolean("fromUser", false), text, attachment, chip))
+                    add(
+                        StoredMessage(
+                            fromUser = item.optBoolean("fromUser", false),
+                            text = text,
+                            attachment = attachment,
+                            chip = chip,
+                            usage = usage,
+                        ),
+                    )
                 }
             }
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    private fun parseUsage(item: JSONObject?): TurnUsage? {
+        if (item == null) return null
+        val usage = TurnUsage(
+            costUsd = item.optDouble("costUsd", 0.0).takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+            inputTokens = item.optLong("inputTokens", 0L).coerceAtLeast(0L),
+            outputTokens = item.optLong("outputTokens", 0L).coerceAtLeast(0L),
+            cachedInputTokens = item.optLong("cachedInputTokens", 0L).coerceAtLeast(0L),
+        )
+        return usage.takeUnless { it.isEmpty() }
     }
 
     private fun parseChip(item: JSONObject?): StoredChip? {
