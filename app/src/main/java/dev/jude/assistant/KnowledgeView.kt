@@ -11,6 +11,7 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -40,6 +41,14 @@ class KnowledgeView(
 
         fun onDeleteItem(list: KnowledgeList, item: KnowledgeItem)
 
+        fun onAddReminder()
+
+        fun onEditReminder(reminder: Reminder)
+
+        fun onToggleReminder(reminder: Reminder, done: Boolean)
+
+        fun onDeleteReminder(reminder: Reminder)
+
         fun onCancelReminder(reminder: Reminder)
 
         fun onRetry()
@@ -68,6 +77,7 @@ class KnowledgeView(
             addNotes(snapshot.notes)
             addLists(snapshot.lists)
         }
+        addReminders(reminders)
         addTimers(reminders)
     }
 
@@ -223,27 +233,170 @@ class KnowledgeView(
         content.addView(row)
     }
 
+    // ------------------------------------------------------ reminders/tasks
+
+    private fun addReminders(reminders: List<Reminder>) {
+        val now = System.currentTimeMillis()
+        val zone = ZoneId.systemDefault()
+        val items = reminders.filter { it.kind != ReminderLogic.KIND_TIMER }
+        val grouped = ReminderLogic.group(items, now, zone)
+        val open = grouped.today.size + grouped.upcoming.size + grouped.overdue.size
+        addSection(
+            title = "REMINDERS & TASKS",
+            summary = when {
+                items.isEmpty() -> "0"
+                open == 0 -> "${items.size} done"
+                else -> "$open open"
+            },
+            actionLabel = "Add",
+            onAction = { listener?.onAddReminder() },
+        )
+        if (items.isEmpty()) {
+            addEmpty("No reminders or tasks.")
+            return
+        }
+        addReminderGroup("TODAY", grouped.today, now, zone)
+        addReminderGroup("UPCOMING", grouped.upcoming, now, zone)
+        addReminderGroup("OVERDUE", grouped.overdue, now, zone)
+        addReminderGroup("DONE", grouped.done, now, zone)
+    }
+
+    private fun addReminderGroup(
+        title: String,
+        reminders: List<Reminder>,
+        now: Long,
+        zone: ZoneId,
+    ) {
+        if (reminders.isEmpty()) return
+        addSubheading(title)
+        reminders.forEach { reminder -> addReminderRow(reminder, now, zone) }
+    }
+
+    private fun addReminderRow(reminder: Reminder, now: Long, zone: ZoneId) {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+            setPadding(0, dp(6), 0, dp(6))
+            isClickable = true
+            isFocusable = true
+            val selectable = TypedValue()
+            if (activity.theme.resolveAttribute(
+                    android.R.attr.selectableItemBackground,
+                    selectable,
+                    true,
+                )
+            ) {
+                setBackgroundResource(selectable.resourceId)
+            }
+            setOnClickListener { listener?.onEditReminder(reminder) }
+        }
+        val check = CheckBox(activity).apply {
+            isChecked = reminder.done
+            buttonTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(palette.accent, palette.textMuted),
+            )
+            contentDescription = if (reminder.done) {
+                "Mark ${reminder.label} not done"
+            } else {
+                "Mark ${reminder.label} done"
+            }
+            setOnCheckedChangeListener { _, checked ->
+                if (checked != reminder.done) listener?.onToggleReminder(reminder, checked)
+            }
+        }
+        row.addView(check)
+
+        val column = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f,
+            )
+        }
+        column.addView(
+            TextView(activity).apply {
+                text = reminder.label.trim().ifEmpty { defaultReminderTitle(reminder) }
+                setTextColor(if (reminder.done) palette.textMuted else palette.textPrimary)
+                textSize = 14f
+                typeface = type.bodyStrong
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                paintFlags = if (reminder.done) {
+                    paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                } else {
+                    paintFlags
+                }
+            },
+        )
+        val kindLabel = when (reminder.kind) {
+            ReminderLogic.KIND_ALARM -> "Alarm"
+            ReminderLogic.KIND_TASK -> "Task"
+            else -> ""
+        }
+        val note = reminder.note.trim().replace('\n', ' ')
+        val subtitle = buildList {
+            if (kindLabel.isNotEmpty()) add(kindLabel)
+            add(ReminderLogic.dueDescription(reminder, now, zone))
+            if (note.isNotEmpty()) add(if (note.length <= 90) note else note.take(89).trimEnd() + "…")
+        }.joinToString(" · ")
+        column.addView(
+            TextView(activity).apply {
+                text = subtitle
+                setTextColor(palette.textSecondary)
+                textSize = 12f
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(1), 0, 0)
+                typeface = type.body
+            },
+        )
+        row.addView(column)
+        row.addView(link("Delete", palette.danger) { listener?.onDeleteReminder(reminder) })
+        content.addView(row)
+    }
+
+    private fun defaultReminderTitle(reminder: Reminder): String = when (reminder.kind) {
+        ReminderLogic.KIND_ALARM -> "Alarm"
+        else -> "Reminder"
+    }
+
+    private fun addSubheading(title: String) {
+        content.addView(
+            TextView(activity).apply {
+                text = title
+                setTextColor(palette.textMuted)
+                textSize = 9f
+                letterSpacing = 0.14f
+                typeface = type.ui
+                setPadding(0, dp(10), 0, dp(1))
+            },
+        )
+    }
+
     // ------------------------------------------------------- timers/alarms
 
     private fun addTimers(reminders: List<Reminder>) {
+        val now = System.currentTimeMillis()
+        val timers = reminders.filter {
+            it.kind == ReminderLogic.KIND_TIMER && !it.done && it.triggerAt > now
+        }
         addSection(
-            title = "TIMERS & ALARMS",
-            summary = if (reminders.isEmpty()) "0 scheduled" else "${reminders.size} scheduled",
+            title = "TIMERS",
+            summary = if (timers.isEmpty()) "0 running" else "${timers.size} running",
         )
-        if (reminders.isEmpty()) {
-            addEmpty("No timers or alarms.")
+        if (timers.isEmpty()) {
+            addEmpty("No running timers.")
             return
         }
-        reminders.forEach { reminder ->
-            val alarm = reminder.kind == "alarm"
+        timers.forEach { reminder ->
             val label = reminder.label.trim()
-            val whenText = SimpleDateFormat(
-                if (alarm) "EEE HH:mm" else "HH:mm",
-                Locale.getDefault(),
-            ).format(Date(reminder.triggerAt))
+            val whenText = SimpleDateFormat("HH:mm", Locale.getDefault())
+                .format(Date(reminder.triggerAt))
             addRow(
-                title = label.ifEmpty { if (alarm) "Alarm" else "Timer" },
-                subtitle = if (label.isEmpty()) whenText else "${if (alarm) "Alarm" else "Timer"} · $whenText",
+                title = label.ifEmpty { "Timer" },
+                subtitle = if (label.isEmpty()) whenText else "Timer · $whenText",
                 actionLabel = "Cancel",
                 actionColor = palette.danger,
                 onAction = { listener?.onCancelReminder(reminder) },
