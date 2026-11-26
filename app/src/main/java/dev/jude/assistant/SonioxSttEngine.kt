@@ -275,7 +275,8 @@ class SonioxSttEngine(
         finals.setLength(0)
         val language = detectedLanguage()
         languageCounts.clear()
-        EventLog.add("SonioxStt segment lang=$language: $text")
+        // The transcript is user content; keep it out of the persisted Diagnostics ring.
+        EventLog.addPrivate("SonioxStt segment lang=$language: $text")
         listener.onSegment(text, language)
     }
 

@@ -146,6 +146,49 @@ class JudeBackend(
         })
     }
 
+    /**
+     * Typed `/health` for Diagnostics. [probe] above stays boolean-only for the conversation hint;
+     * this variant keeps the body so the readiness flags and latency can be shown. The callback
+     * runs on an OkHttp thread.
+     */
+    fun health(callback: (Result<HealthProbe>) -> Unit) {
+        if (!isConfigured) {
+            callback(
+                Result.failure(
+                    IllegalStateException("Not paired. Open Settings → Connection."),
+                ),
+            )
+            return
+        }
+        val request = authorized("/health").get().build()
+        val started = System.nanoTime()
+        probeClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (call.isCanceled()) return
+                callback(Result.failure(IOException(e.message ?: "/health failed", e)))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use { r ->
+                    val latencyMs = (System.nanoTime() - started) / 1_000_000L
+                    if (!r.isSuccessful) {
+                        callback(Result.failure(IOException("backend HTTP ${r.code}")))
+                        return
+                    }
+                    val raw = runCatching { r.body?.string().orEmpty() }.getOrDefault("")
+                    runCatching { HealthJson.parse(raw) }.fold(
+                        onSuccess = {
+                            callback(Result.success(HealthProbe(it, latencyMs)))
+                        },
+                        onFailure = {
+                            callback(Result.failure(IOException("unreadable /health response", it)))
+                        },
+                    )
+                }
+            }
+        })
+    }
+
     /** Uploads the bytes once; the returned id is content-addressed and safe to cache. */
     override fun uploadAttachment(attachment: ChatAttachment, onResult: (Result<String>) -> Unit) {
         if (!isConfigured) {

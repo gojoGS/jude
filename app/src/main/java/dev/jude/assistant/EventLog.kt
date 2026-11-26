@@ -13,20 +13,47 @@ data class ActionLogEntry(
     val summary: String,
 )
 
+/** One persisted event line: a timestamp and the same message that reaches logcat. */
+data class EventLogEntry(
+    val at: Long,
+    val message: String,
+)
+
 /**
- * Logcat event log for `adb logcat -s JUDE`. Action results are also kept in shared preferences
+ * Logcat event log for `adb logcat -s JUDE`, plus a short persisted ring buffer so Diagnostics can
+ * show what happened without a cable. Action results are also kept in shared preferences
  * (last [MAX_ACTIONS]) for the Action history screen.
+ *
+ * Messages may contain an error string but never a token; pass user speech to [addPrivate], which
+ * stays out of the persisted buffer.
  */
 object EventLog {
     private const val TAG = "JUDE"
 
     private const val PREFS = "jude_event_log"
     private const val KEY_ACTIONS = "action_history"
+    private const val KEY_EVENTS = "events"
     private const val MAX_ACTIONS = 50
+    private const val MAX_EVENTS = 100
+    private const val MAX_EVENT_CHARS = 200
 
     private val lock = Any()
 
+    /** Set once by the application so background receivers can persist without a Context. */
+    @Volatile
+    private var appContext: Context? = null
+
+    fun install(context: Context) {
+        appContext = context.applicationContext
+    }
+
     fun add(message: String) {
+        Log.i(TAG, message)
+        persist(message)
+    }
+
+    /** Logcat only: for messages whose text is user content, such as a dictated segment. */
+    fun addPrivate(message: String) {
         Log.i(TAG, message)
     }
 
@@ -52,6 +79,30 @@ object EventLog {
 
     fun clearActions(context: Context) {
         synchronized(lock) { writeActions(context, emptyList()) }
+    }
+
+    /** Newest first, capped by the caller's limit as well as the stored ring. */
+    fun recent(context: Context, limit: Int = 20): List<EventLogEntry> =
+        synchronized(lock) { readEvents(context) }.take(limit.coerceAtLeast(0))
+
+    fun clearEvents(context: Context) {
+        synchronized(lock) { writeEvents(context, emptyList()) }
+    }
+
+    private fun persist(message: String) {
+        val context = appContext ?: return
+        val cleaned = message.replace('\n', ' ').replace('\r', ' ').trim()
+        if (cleaned.isEmpty()) return
+        val entry = EventLogEntry(
+            at = System.currentTimeMillis(),
+            message = cleaned.take(MAX_EVENT_CHARS),
+        )
+        synchronized(lock) {
+            val entries = readEvents(context).toMutableList()
+            entries.add(0, entry)
+            while (entries.size > MAX_EVENTS) entries.removeAt(entries.lastIndex)
+            writeEvents(context, entries)
+        }
     }
 
     private fun prefs(context: Context) =
@@ -87,5 +138,33 @@ object EventLog {
             )
         }
         prefs(context).edit().putString(KEY_ACTIONS, array.toString()).apply()
+    }
+
+    private fun readEvents(context: Context): List<EventLogEntry> {
+        val raw = prefs(context).getString(KEY_EVENTS, null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                EventLogEntry(
+                    at = item.optLong("at", 0L),
+                    message = item.optString("message"),
+                )
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun writeEvents(context: Context, entries: List<EventLogEntry>) {
+        val array = JSONArray()
+        for (entry in entries) {
+            array.put(
+                JSONObject()
+                    .put("at", entry.at)
+                    .put("message", entry.message),
+            )
+        }
+        prefs(context).edit().putString(KEY_EVENTS, array.toString()).apply()
     }
 }
