@@ -212,6 +212,16 @@ class ConversationListActivity : JudeActivity() {
     }
 
     private val knowledgeListener = object : KnowledgeView.Listener {
+        override fun onAcceptSuggestion(suggestion: KnowledgeSuggestion) {
+            knowledgeRequest { it.acceptSuggestion(suggestion.id, null) { result -> finishMutation(result) } }
+        }
+
+        override fun onEditSuggestion(suggestion: KnowledgeSuggestion) = showSuggestionDialog(suggestion)
+
+        override fun onDismissSuggestion(suggestion: KnowledgeSuggestion) {
+            knowledgeRequest { it.dismissSuggestion(suggestion.id) { result -> finishMutation(result) } }
+        }
+
         override fun onEditMemory(memory: KnowledgeMemory) = showMemoryDialog(memory)
 
         override fun onDeleteMemory(memory: KnowledgeMemory) = confirmDestructive(
@@ -307,6 +317,16 @@ class ConversationListActivity : JudeActivity() {
         dialogWithInput("Edit memory", memory.key, input) { value ->
             knowledgeRequest {
                 it.updateMemory(memory.key, value) { result -> finishMutation(result) }
+            }
+        }
+    }
+
+    /** The same prefilled value dialog, but saving accepts the suggestion with the edited text. */
+    private fun showSuggestionDialog(suggestion: KnowledgeSuggestion) {
+        val input = inputField(suggestion.value, "Value", multiline = true)
+        dialogWithInput("Accept suggestion", suggestion.key, input) { value ->
+            knowledgeRequest {
+                it.acceptSuggestion(suggestion.id, value) { result -> finishMutation(result) }
             }
         }
     }

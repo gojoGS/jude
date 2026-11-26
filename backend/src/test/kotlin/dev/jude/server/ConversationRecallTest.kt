@@ -90,7 +90,7 @@ class ConversationRecallTest {
         )
 
         Database.open(path).use { database ->
-            assertEquals(5, database.schemaVersion())
+            assertEquals(Database.SCHEMA_VERSION, database.schemaVersion())
 
             val byText = database.searchConversations("second quote", 5, null)
             assertEquals(listOf("old-1"), byText.map { it.conversationId })

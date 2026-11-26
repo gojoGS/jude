@@ -20,6 +20,28 @@ data class MemoryEntry(
     val updatedAt: String,
 )
 
+/**
+ * A fact the model proposed but did not store. It stays out of every prompt until the user accepts it
+ * in the Knowledge tab, which moves it into [MemoryEntry]. Dismissing keeps the key as a tombstone so
+ * it is never suggested again.
+ */
+data class MemorySuggestion(
+    val id: Long,
+    val key: String,
+    val value: String,
+    val conversationId: String?,
+    val createdAt: String,
+)
+
+/** What a suggest call did, including the two cases where the queue deliberately stays unchanged. */
+sealed interface MemorySuggestResult {
+    data class Queued(val suggestion: MemorySuggestion) : MemorySuggestResult
+
+    data object AlreadyRemembered : MemorySuggestResult
+
+    data object Dismissed : MemorySuggestResult
+}
+
 /** Room for the header plus a useful number of entries; values are capped to keep prompts small. */
 internal const val MAX_MEMORY_BLOCK_CHARS = 8 * 1024
 
@@ -37,6 +59,7 @@ private val WHITESPACE = Regex("\\s+")
 class MemoryService(private val database: Database) {
     suspend fun call(name: String, args: JsonObject): ToolOutcome = when (name) {
         "memory_remember" -> remember(args)
+        "memory_suggest" -> suggest(args)
         "memory_forget" -> forget(args)
         "memory_list" -> list()
         else -> ToolOutcome(false, "unknown memory tool: $name")
@@ -45,8 +68,18 @@ class MemoryService(private val database: Database) {
     /** Every stored memory in stable key order; shared by the tool and the Knowledge routes. */
     suspend fun all(): List<MemoryEntry> = database.memories()
 
+    /** Every pending suggestion, newest first; never part of the prompt. */
+    suspend fun suggestions(): List<MemorySuggestion> = database.memorySuggestions()
+
     /** Inserts or replaces one memory; validation stays in [Database]. */
     suspend fun remember(key: String, value: String): MemoryEntry = database.rememberMemory(key, value)
+
+    /** Accepts one suggestion into memories, optionally with the user's edited [value]. */
+    suspend fun accept(id: Long, value: String? = null): MemoryEntry? =
+        database.acceptMemorySuggestion(id, value)
+
+    /** Dismisses one suggestion by tombstone; false means no suggestion has that id. */
+    suspend fun dismiss(id: Long): Boolean = database.dismissMemorySuggestion(id)
 
     /** Updates an existing key only, leaving "remember a new fact" to the tool. */
     suspend fun update(key: String, value: String): MemoryEntry? {
@@ -70,6 +103,31 @@ class MemoryService(private val database: Database) {
         )
     } catch (invalid: IllegalArgumentException) {
         ToolOutcome(false, invalid.message ?: "invalid memory")
+    }
+
+    private suspend fun suggest(args: JsonObject): ToolOutcome = try {
+        when (val result = database.suggestMemory(text(args, "key"), text(args, "value"))) {
+            is MemorySuggestResult.Queued -> ToolOutcome(
+                ok = true,
+                message = "Suggested \"${result.suggestion.key}\". The user can accept it in Knowledge.",
+                data = buildJsonObject {
+                    put("key", result.suggestion.key)
+                    put("value", result.suggestion.value)
+                },
+            )
+
+            MemorySuggestResult.AlreadyRemembered -> ToolOutcome(
+                false,
+                "\"${text(args, "key").trim()}\" is already a stored memory; nothing to suggest.",
+            )
+
+            MemorySuggestResult.Dismissed -> ToolOutcome(
+                false,
+                "\"${text(args, "key").trim()}\" was dismissed; not suggesting it again.",
+            )
+        }
+    } catch (invalid: IllegalArgumentException) {
+        ToolOutcome(false, invalid.message ?: "invalid memory suggestion")
     }
 
     private suspend fun forget(args: JsonObject): ToolOutcome = try {
@@ -137,9 +195,10 @@ class AssistantToolRouter(
 }
 
 /**
- * Compact, deterministic memory block for a chat turn. Empty memory adds nothing, so a turn with no
- * stored facts is byte-for-byte what it was before memory existed. Entries are sorted by key and a
- * whole entry is never cut, so the same rows always produce the same prompt.
+ * Compact, deterministic memory block for a chat turn. Only accepted memories belong here:
+ * suggestions live in their own table and never reach the prompt. Empty memory adds nothing, so a
+ * turn with no stored facts is byte-for-byte what it was before memory existed. Entries are sorted by
+ * key and a whole entry is never cut, so the same rows always produce the same prompt.
  */
 internal fun memoryPromptBlock(entries: List<MemoryEntry>): String? {
     if (entries.isEmpty()) return null
