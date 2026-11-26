@@ -10,8 +10,13 @@ data class BackendConnection(
     val url: String,
     val token: String,
     val source: BackendSource,
+    /** SHA-256 leaf-certificate pin in `AA:BB:…` form, or null for a plain/ordinary TLS host. */
+    val tlsFingerprint: String? = null,
 ) {
     val isConfigured: Boolean get() = url.isNotBlank() && token.isNotBlank()
+
+    /** The URL in the wording the pairing and HTTP helpers use. */
+    val baseUrl: String get() = url
 }
 
 /**
@@ -26,12 +31,14 @@ fun resolveBackendConnection(
     savedToken: String?,
     defaultUrl: String,
     defaultToken: String,
+    savedTlsFingerprint: String? = null,
+    saved: Boolean = savedUrl != null || savedToken != null,
 ): BackendConnection {
-    val saved = savedUrl != null || savedToken != null
     return BackendConnection(
         url = (if (saved) savedUrl else defaultUrl).orEmpty().trim().trimEnd('/'),
         token = (if (saved) savedToken else defaultToken).orEmpty().trim(),
         source = if (saved) BackendSource.SAVED else BackendSource.DEFAULT,
+        tlsFingerprint = if (saved) savedTlsFingerprint else null,
     )
 }
 

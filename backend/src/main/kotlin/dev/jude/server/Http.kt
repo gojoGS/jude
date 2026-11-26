@@ -4,25 +4,49 @@ import dev.jude.contracts.AttachmentPayload
 import dev.jude.contracts.ChatRequest
 import dev.jude.contracts.ConversationRef
 import dev.jude.contracts.ConversationsResponse
+import dev.jude.contracts.CreateDeviceRequest
+import dev.jude.contracts.DeviceInfo
 import dev.jude.contracts.DeviceResult
+import dev.jude.contracts.DeviceTokenResponse
+import dev.jude.contracts.DevicesResponse
 import dev.jude.contracts.ErrorBody
 import dev.jude.contracts.Health
 import dev.jude.contracts.JudeJson
+import dev.jude.contracts.ListDto
+import dev.jude.contracts.ListItemCreate
+import dev.jude.contracts.ListItemDone
+import dev.jude.contracts.ListItemDto
+import dev.jude.contracts.ListsResponse
+import dev.jude.contracts.MemoriesResponse
+import dev.jude.contracts.MemoryDto
+import dev.jude.contracts.MemoryUpdate
+import dev.jude.contracts.ModelUpdate
+import dev.jude.contracts.NoteDto
+import dev.jude.contracts.NoteUpsert
+import dev.jude.contracts.NotesResponse
+import dev.jude.contracts.NotesTools
 import dev.jude.contracts.OkBody
+import dev.jude.contracts.PairCodeResponse
+import dev.jude.contracts.PairRequest
+import dev.jude.contracts.PairResponse
 import dev.jude.contracts.SnapshotAck
 import dev.jude.contracts.SonioxKeyRequest
+import dev.jude.contracts.StepsUpdate
+import dev.jude.contracts.TlsFingerprintResponse
 import dev.jude.contracts.TurnEvent
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.UserIdPrincipal
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.bearer
+import io.ktor.server.auth.principal
 import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callId
 import io.ktor.server.plugins.calllogging.CallLogging
@@ -49,18 +73,37 @@ import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
 import io.ktor.util.AttributeKey
 import java.nio.file.Files
-import java.security.MessageDigest
 import java.util.UUID
 
 private val startedAtKey = AttributeKey<Long>("jude.startedAt")
 
 private const val DEVICE_HEARTBEAT_MS = 20_000L
 private const val HelloFrame = """{"type":"hello","server":"jude-backend"}"""
+private const val SESSION_RESET_NOTICE =
+    "Session reset - earlier context in this conversation was not carried over."
+
+/** The config token is the bootstrap/admin credential; devices carry their own tokens. */
+private const val BOOTSTRAP_PRINCIPAL = "bootstrap"
+private const val PAIRING_ERROR = "pairing code is invalid or expired"
+
+private fun devicePrincipal(id: String) = "device:$id"
+
+private fun ApplicationCall.isBootstrap(): Boolean =
+    principal<UserIdPrincipal>()?.name == BOOTSTRAP_PRINCIPAL
+
+/** Device id of the bearer that authenticated this call, or null for the bootstrap token. */
+private fun ApplicationCall.authenticatedDeviceId(): String? {
+    val name = principal<UserIdPrincipal>()?.name ?: return null
+    if (!name.startsWith("device:")) return null
+    return name.removePrefix("device:")
+}
 
 /** Everything a route needs. Subsystems are added here as they land, not as globals. */
 class AppContext(
     val config: ServerConfig,
     val database: Database,
+    val devices: Devices,
+    val pairing: PairingCodes,
     val readiness: Readiness,
     val device: DeviceChannel,
     val bridge: OcGateway,
@@ -69,7 +112,13 @@ class AppContext(
     val attachments: Attachments,
     val soniox: SonioxKeys,
     val limits: Limits,
+    val settings: AssistantSettingsService,
     val scope: CoroutineScope,
+    /** Memory and notes are shared with the MCP tool server so both surfaces use one store. */
+    val memory: MemoryService = MemoryService(database),
+    val notes: NotesService = NotesService(database),
+    /** SHA-256 of the leaf certificate when TLS is enabled; null on plain HTTP. */
+    val tlsFingerprint: String? = null,
 ) {
     suspend fun health(): Health = readiness.snapshot(
         version = Version,
@@ -77,15 +126,14 @@ class AppContext(
         feedbackConfigured = config.githubToken != null,
         phone = device.connected,
         pendingCalls = device.pendingCount,
+        // Read live: a workspace deleted while the backend runs must show up immediately.
+        workspace = Files.isDirectory(config.workspace),
     )
 
     companion object {
         const val Version = "2.0.0-dev"
     }
 }
-
-private fun constantTimeEquals(a: String, b: String): Boolean =
-    MessageDigest.isEqual(a.toByteArray(Charsets.UTF_8), b.toByteArray(Charsets.UTF_8))
 
 fun Application.module(app: AppContext) {
     val log = LoggerFactory.getLogger("jude.http")
@@ -129,18 +177,108 @@ fun Application.module(app: AppContext) {
     install(Authentication) {
         bearer("phone") {
             authenticate { credential ->
-                if (constantTimeEquals(credential.token, token)) UserIdPrincipal("phone") else null
+                when {
+                    constantTimeEquals(credential.token, token) -> UserIdPrincipal(BOOTSTRAP_PRINCIPAL)
+                    else -> app.devices.authenticate(credential.token)
+                        ?.let { UserIdPrincipal(devicePrincipal(it.id)) }
+                }
             }
         }
     }
 
     routing {
-        // Unauthenticated: liveness and readiness, nothing else.
+        // Unauthenticated: liveness and readiness, pairing, and the public TLS digest. Nothing else.
         get("/health") {
             call.respond(HttpStatusCode.OK, app.health())
         }
 
+        get("/tls/fingerprint") {
+            val fingerprint = app.tlsFingerprint
+                ?: return@get call.respond(HttpStatusCode.NotFound, ErrorBody("TLS is not enabled"))
+            call.respond(HttpStatusCode.OK, TlsFingerprintResponse(fingerprint))
+        }
+
+        // Code-gated pairing, so a phone never has to carry a 64-character secret by hand. Errors
+        // stay identical for every failure so a caller cannot probe device names or codes.
+        post("/pair") {
+            val limiter = app.limits.pairAttempts(call.request.local.remoteHost)
+            if (!limiter.tryAcquire()) {
+                call.response.header("Retry-After", limiter.retryAfterSeconds().toString())
+                return@post call.respond(HttpStatusCode.TooManyRequests, ErrorBody(PAIRING_ERROR))
+            }
+            val body = runCatching { call.receive<PairRequest>() }.getOrNull()
+                ?: return@post call.respond(HttpStatusCode.BadRequest, ErrorBody(PAIRING_ERROR))
+            if (!app.pairing.consume(body.code.trim())) {
+                return@post call.respond(HttpStatusCode.BadRequest, ErrorBody(PAIRING_ERROR))
+            }
+            val issued = app.devices.create(body.deviceName)
+            call.respond(
+                HttpStatusCode.OK,
+                PairResponse(
+                    deviceId = issued.deviceId,
+                    token = issued.token,
+                    serverName = app.config.serverName,
+                    tlsFingerprint = app.tlsFingerprint,
+                ),
+            )
+        }
+
         authenticate("phone") {
+            // ---------------------------------------------------------------- devices
+
+            post("/devices") {
+                if (!call.isBootstrap()) {
+                    return@post call.respond(HttpStatusCode.Forbidden, ErrorBody("bootstrap token required"))
+                }
+                val body = call.receive<CreateDeviceRequest>()
+                val issued = app.devices.create(body.name)
+                call.respond(HttpStatusCode.Created, DeviceTokenResponse(issued.deviceId, issued.token))
+            }
+
+            get("/devices") {
+                if (!call.isBootstrap()) {
+                    return@get call.respond(HttpStatusCode.Forbidden, ErrorBody("bootstrap token required"))
+                }
+                val devices: List<DeviceInfo> = app.devices.list().map { app.devices.toInfo(it) }
+                call.respond(HttpStatusCode.OK, DevicesResponse(devices))
+            }
+
+            post("/devices/{id}/rotate") {
+                val id = call.parameters["id"].orEmpty()
+                if (!call.isBootstrap() && call.authenticatedDeviceId() != id) {
+                    return@post call.respond(HttpStatusCode.Forbidden, ErrorBody("not allowed for this device"))
+                }
+                val issued = app.devices.rotate(id)
+                    ?: return@post call.respond(HttpStatusCode.NotFound, ErrorBody("device not found"))
+                call.respond(HttpStatusCode.OK, DeviceTokenResponse(issued.deviceId, issued.token))
+            }
+
+            delete("/devices/{id}") {
+                if (!call.isBootstrap()) {
+                    return@delete call.respond(HttpStatusCode.Forbidden, ErrorBody("bootstrap token required"))
+                }
+                val id = call.parameters["id"].orEmpty()
+                if (!app.devices.revoke(id)) {
+                    return@delete call.respond(HttpStatusCode.NotFound, ErrorBody("device not found"))
+                }
+                call.respond(HttpStatusCode.OK, OkBody(ok = true))
+            }
+
+            post("/pair/code") {
+                if (!call.isBootstrap()) {
+                    return@post call.respond(HttpStatusCode.Forbidden, ErrorBody("bootstrap token required"))
+                }
+                val issued = app.pairing.issue()
+                call.respond(
+                    HttpStatusCode.OK,
+                    PairCodeResponse(
+                        code = issued.code,
+                        expiresAt = issued.expiresAt,
+                        file = app.config.pairingFile.toString(),
+                    ),
+                )
+            }
+
             get("/conversations") {
                 // OpenCode owns the title once a session exists; the pushed snapshot is the fallback.
                 val conversations = app.database.listConversations().map { conversation ->
@@ -231,7 +369,7 @@ fun Application.module(app: AppContext) {
                         )
                 }
 
-                val sessionID = try {
+                val handle = try {
                     app.sessions.ensure(conversationId)
                 } catch (err: Exception) {
                     log.error("session create failed for conversation={}", conversationId, err)
@@ -241,21 +379,69 @@ fun Application.module(app: AppContext) {
                     )
                 }
 
+                val memoryBlock = memoryPromptBlock(app.database.memories())
+
                 call.respondTextWriter(ContentType.Text.EventStream) {
                     val sink: suspend (TurnEvent) -> Unit = { event ->
                         write("data: ${JudeJson.encodeToString(TurnEvent.serializer(), event)}\n\n")
                         flush()
                     }
-                    val turn = Turn(conversationId, sessionID, sink)
+                    val turnStartedAt = System.currentTimeMillis()
+                    fun turnFor(sessionID: String) = Turn(
+                        conversationId = conversationId,
+                        sessionID = sessionID,
+                        usageReader = { app.bridge.usage(sessionID, turnStartedAt) },
+                        usageSink = { usage -> app.database.addUsage(conversationId, usage) },
+                        sink = sink,
+                    )
+                    var turn = turnFor(handle.id)
                     if (!app.turns.register(turn)) {
                         runCatching { sink(TurnEvent.Failed("turn already running")) }
                         return@respondTextWriter
                     }
                     val message = text.ifEmpty { "Please look at the attached file." }
-                    val promptText = replyLanguageDirective(body.language)?.let { "$it $message" } ?: message
+                    val promptText = composePrompt(replyLanguageDirective(body.language), memoryBlock, message)
                     try {
-                        turn.send(TurnEvent.Start(sessionID))
-                        val prompt = app.bridge.prompt(sessionID, promptText, files)
+                        turn.send(TurnEvent.Start(turn.sessionID))
+                        if (handle.recreated) turn.send(TurnEvent.Notice(SESSION_RESET_NOTICE))
+                        val model = app.settings.model()
+                        if (model != null && !app.bridge.switchModel(turn.sessionID, model)) {
+                            turn.finish(
+                                TurnEvent.Failed(
+                                    "model ${model.providerID}/${model.id} could not be applied",
+                                ),
+                            )
+                            return@respondTextWriter
+                        }
+                        var prompt = app.bridge.prompt(turn.sessionID, promptText, files)
+                        if (prompt.status == 404) {
+                            // The stored session vanished under us (workspace moved, OpenCode data
+                            // cleared). Start a fresh one and retry the prompt exactly once.
+                            app.turns.remove(turn)
+                            val recreated = try {
+                                app.sessions.recreate(conversationId)
+                            } catch (err: Exception) {
+                                log.error("session recreate failed for conversation={}", conversationId, err)
+                                runCatching { sink(TurnEvent.Failed("assistant session could not be recreated")) }
+                                return@respondTextWriter
+                            }
+                            turn = turnFor(recreated)
+                            if (!app.turns.register(turn)) {
+                                runCatching { sink(TurnEvent.Failed("turn already running")) }
+                                return@respondTextWriter
+                            }
+                            turn.send(TurnEvent.Start(turn.sessionID))
+                            turn.send(TurnEvent.Notice(SESSION_RESET_NOTICE))
+                            if (model != null && !app.bridge.switchModel(turn.sessionID, model)) {
+                                turn.finish(
+                                    TurnEvent.Failed(
+                                        "model ${model.providerID}/${model.id} could not be applied",
+                                    ),
+                                )
+                                return@respondTextWriter
+                            }
+                            prompt = app.bridge.prompt(turn.sessionID, promptText, files)
+                        }
                         if (!prompt.ok) {
                             turn.finish(
                                 TurnEvent.Failed("prompt rejected: ${prompt.status} ${prompt.text.take(200)}"),
@@ -269,7 +455,7 @@ fun Application.module(app: AppContext) {
                     } catch (disconnect: java.io.IOException) {
                         // The phone dropped mid-turn: stop the agent instead of letting it run on.
                         log.info("client disconnected from conversation={}", conversationId)
-                        runCatching { app.bridge.interrupt(sessionID) }
+                        runCatching { app.bridge.interrupt(turn.sessionID) }
                     } finally {
                         app.turns.remove(turn)
                     }
@@ -328,6 +514,162 @@ fun Application.module(app: AppContext) {
                 call.respond(HttpStatusCode.OK, OkBody(ok = true))
             }
 
+            // ------------------------------------------------------------ knowledge
+            // The in-app Knowledge tab reads and edits the same stores as the MCP tools.
+
+            get("/memories") {
+                call.respond(
+                    HttpStatusCode.OK,
+                    MemoriesResponse(app.memory.all().map { it.toDto() }),
+                )
+            }
+
+            put("/memories/{key}") {
+                val key = call.parameters["key"].orEmpty()
+                val body = call.receive<MemoryUpdate>()
+                try {
+                    val entry = app.memory.update(key, body.value)
+                        ?: return@put call.respond(
+                            HttpStatusCode.NotFound,
+                            ErrorBody("no memory with key \"$key\""),
+                        )
+                    call.respond(HttpStatusCode.OK, entry.toDto())
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid memory"))
+                }
+            }
+
+            delete("/memories/{key}") {
+                val key = call.parameters["key"].orEmpty()
+                try {
+                    if (!app.memory.forget(key)) {
+                        return@delete call.respond(
+                            HttpStatusCode.NotFound,
+                            ErrorBody("no memory with key \"$key\""),
+                        )
+                    }
+                    call.respond(HttpStatusCode.OK, OkBody(ok = true))
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid memory key"))
+                }
+            }
+
+            get("/notes") {
+                val query = call.request.queryParameters["q"]?.trim()?.takeIf { it.isNotEmpty() }
+                val notes = app.notes.notes(query, NotesTools.MAX_NOTES)
+                call.respond(HttpStatusCode.OK, NotesResponse(notes.map { it.toDto() }))
+            }
+
+            post("/notes") {
+                val body = call.receive<NoteUpsert>()
+                try {
+                    call.respond(HttpStatusCode.OK, app.notes.noteSave(body.title, body.body).toDto())
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid note"))
+                }
+            }
+
+            delete("/notes") {
+                val title = call.request.queryParameters["title"].orEmpty().trim()
+                if (title.isEmpty()) {
+                    return@delete call.respond(HttpStatusCode.BadRequest, ErrorBody("note title required"))
+                }
+                try {
+                    if (!app.notes.noteDelete(title)) {
+                        return@delete call.respond(
+                            HttpStatusCode.NotFound,
+                            ErrorBody("no note titled \"$title\""),
+                        )
+                    }
+                    call.respond(HttpStatusCode.OK, OkBody(ok = true))
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid note title"))
+                }
+            }
+
+            get("/lists") {
+                val lists = app.notes.listSummaries().map { summary ->
+                    ListDto(
+                        name = summary.name,
+                        items = app.notes.listItems(summary.name).map { it.toDto() },
+                    )
+                }
+                call.respond(HttpStatusCode.OK, ListsResponse(lists))
+            }
+
+            post("/lists/{name}/items") {
+                val name = call.parameters["name"].orEmpty()
+                val body = call.receive<ListItemCreate>()
+                try {
+                    call.respond(HttpStatusCode.OK, app.notes.listAdd(name, body.text).item.toDto())
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid list item"))
+                }
+            }
+
+            post("/lists/{name}/items/{id}/done") {
+                val name = call.parameters["name"].orEmpty()
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, ErrorBody("invalid item id"))
+                val body = call.receive<ListItemDone>()
+                try {
+                    if (app.notes.listItems(name).none { it.id == id } || !app.notes.listSetDone(id, body.done)) {
+                        return@post call.respond(HttpStatusCode.NotFound, ErrorBody("item not found"))
+                    }
+                    call.respond(HttpStatusCode.OK, OkBody(ok = true))
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid list name"))
+                }
+            }
+
+            delete("/lists/{name}/items/{id}") {
+                val name = call.parameters["name"].orEmpty()
+                val id = call.parameters["id"]?.toLongOrNull()
+                    ?: return@delete call.respond(HttpStatusCode.BadRequest, ErrorBody("invalid item id"))
+                try {
+                    if (app.notes.listItems(name).none { it.id == id } || !app.notes.listDelete(id)) {
+                        return@delete call.respond(HttpStatusCode.NotFound, ErrorBody("item not found"))
+                    }
+                    call.respond(HttpStatusCode.OK, OkBody(ok = true))
+                } catch (invalid: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid list name"))
+                }
+            }
+
+            get("/assistant/settings") {
+                try {
+                    call.respond(HttpStatusCode.OK, app.settings.current())
+                } catch (unavailable: OpenCodeUnavailable) {
+                    call.respond(HttpStatusCode.ServiceUnavailable, ErrorBody(unavailable.message ?: "OpenCode unavailable"))
+                }
+            }
+
+            put("/assistant/model") {
+                val body = call.receive<ModelUpdate>()
+                try {
+                    call.respond(HttpStatusCode.OK, app.settings.setModel(body.model))
+                } catch (bad: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(bad.message ?: "invalid model"))
+                } catch (unavailable: OpenCodeUnavailable) {
+                    call.respond(HttpStatusCode.ServiceUnavailable, ErrorBody(unavailable.message ?: "OpenCode unavailable"))
+                } catch (io: java.io.IOException) {
+                    call.respond(HttpStatusCode.InternalServerError, ErrorBody("cannot write settings: ${io.message}"))
+                }
+            }
+
+            put("/assistant/steps") {
+                val body = call.receive<StepsUpdate>()
+                try {
+                    call.respond(HttpStatusCode.OK, app.settings.setSteps(body.steps))
+                } catch (bad: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(bad.message ?: "invalid step limit"))
+                } catch (broken: IllegalStateException) {
+                    call.respond(HttpStatusCode.InternalServerError, ErrorBody(broken.message ?: "cannot write config"))
+                } catch (io: java.io.IOException) {
+                    call.respond(HttpStatusCode.InternalServerError, ErrorBody("cannot write config: ${io.message}"))
+                }
+            }
+
             post("/attachments") {
                 val body = call.receive<AttachmentPayload>()
                 val info = try {
@@ -377,3 +719,9 @@ fun Application.module(app: AppContext) {
         }
     }
 }
+
+private fun MemoryEntry.toDto() = MemoryDto(key = key, value = value, updatedAt = updatedAt)
+
+private fun NoteEntry.toDto() = NoteDto(title = title, body = body, updatedAt = updatedAt)
+
+private fun ListItem.toDto() = ListItemDto(id = id, text = text, done = done)

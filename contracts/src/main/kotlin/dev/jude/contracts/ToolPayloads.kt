@@ -53,6 +53,20 @@ data class OpenAppArgs(val name: String = "") : ToolArgs
 @Serializable
 data class OpenUrlArgs(val url: String = "") : ToolArgs
 
+@Serializable
+data class LocationArgs(
+    @SerialName("high_accuracy") val highAccuracy: Boolean = false,
+) : ToolArgs
+
+@Serializable
+data class CalendarEventsArgs(
+    val start: String = "",
+    val end: String = "",
+    val query: String = "",
+    val limit: Int? = null,
+    @SerialName("include_declined") val includeDeclined: Boolean = false,
+) : ToolArgs
+
 /** Device reads, reminder lists, media reads, Spotify status and transport take no arguments. */
 @Serializable
 data object NoArgs : ToolArgs
@@ -392,6 +406,60 @@ data class SmsResult(
 ) : ToolResult
 
 @Serializable
+data class CaptureResult(
+    @SerialName("awaiting_capture") val awaitingCapture: String? = null,
+    @SerialName("awaiting_consent") val awaitingConsent: String? = null,
+) : ToolResult
+
+@Serializable
+data class LocationResult(
+    val available: Boolean = false,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val accuracyMeters: Int? = null,
+    val provider: String? = null,
+    val fixAgeSeconds: Long? = null,
+    val fixTime: Long? = null,
+    val fresh: Boolean? = null,
+    val fromFreshRequest: Boolean? = null,
+    val address: String? = null,
+    val addressAvailable: Boolean? = null,
+    val highAccuracy: Boolean = false,
+    val permission: Boolean? = null,
+    val precise: Boolean? = null,
+    val locationEnabled: Boolean? = null,
+    val providers: List<String>? = null,
+) : ToolResult
+
+@Serializable
+data class CalendarEventItem(
+    val title: String = "",
+    val start: String = "",
+    val end: String = "",
+    val startAt: Long = 0L,
+    val endAt: Long = 0L,
+    val allDay: Boolean = false,
+    val location: String = "",
+    val calendar: String = "",
+    val organizer: String = "",
+    val selfStatus: String = "",
+)
+
+@Serializable
+data class CalendarEventsResult(
+    val events: List<CalendarEventItem> = emptyList(),
+    val count: Int = 0,
+    val matched: Int = 0,
+    val calendars: Int = 0,
+    val timezone: String = "",
+    val windowStart: String = "",
+    val windowEnd: String = "",
+    val windowStartAt: Long = 0L,
+    val windowEndAt: Long = 0L,
+    val truncated: Boolean = false,
+) : ToolResult
+
+@Serializable
 data class NetworkInfo(val transport: String = "", val validated: Boolean = false)
 
 @Serializable
@@ -440,6 +508,10 @@ object ToolWire {
         "set_volume" to SetVolumeArgs.serializer(),
         "open_app" to OpenAppArgs.serializer(),
         "open_url" to OpenUrlArgs.serializer(),
+        "take_photo" to NoArgs.serializer(),
+        "screenshot" to NoArgs.serializer(),
+        "location" to LocationArgs.serializer(),
+        "calendar_events" to CalendarEventsArgs.serializer(),
         "device_status" to NoArgs.serializer(),
         "list_reminders" to NoArgs.serializer(),
         "cancel_reminder" to CancelReminderArgs.serializer(),
@@ -473,6 +545,10 @@ object ToolWire {
         "set_volume" to VolumeResult.serializer(),
         "open_app" to OpenAppResult.serializer(),
         "open_url" to OpenUrlResult.serializer(),
+        "take_photo" to CaptureResult.serializer(),
+        "screenshot" to CaptureResult.serializer(),
+        "location" to LocationResult.serializer(),
+        "calendar_events" to CalendarEventsResult.serializer(),
         "list_notifications" to NotificationsResult.serializer(),
         "dismiss_notification" to DismissNotificationResult.serializer(),
         "media_status" to MediaStatusResult.serializer(),
@@ -519,6 +595,8 @@ object ToolWire {
         is SetVolumeArgs -> encode(SetVolumeArgs.serializer(), value)
         is OpenAppArgs -> encode(OpenAppArgs.serializer(), value)
         is OpenUrlArgs -> encode(OpenUrlArgs.serializer(), value)
+        is LocationArgs -> encode(LocationArgs.serializer(), value)
+        is CalendarEventsArgs -> encode(CalendarEventsArgs.serializer(), value)
         is NoArgs -> encode(NoArgs.serializer(), value)
         is CancelReminderArgs -> encode(CancelReminderArgs.serializer(), value)
         is ListNotificationsArgs -> encode(ListNotificationsArgs.serializer(), value)
@@ -546,6 +624,9 @@ object ToolWire {
         is VolumeResult -> encode(VolumeResult.serializer(), value)
         is OpenAppResult -> encode(OpenAppResult.serializer(), value)
         is OpenUrlResult -> encode(OpenUrlResult.serializer(), value)
+        is CaptureResult -> encode(CaptureResult.serializer(), value)
+        is LocationResult -> encode(LocationResult.serializer(), value)
+        is CalendarEventsResult -> encode(CalendarEventsResult.serializer(), value)
         is NotificationsResult -> encode(NotificationsResult.serializer(), value)
         is DismissNotificationResult -> encode(DismissNotificationResult.serializer(), value)
         is MediaStatusResult -> encode(MediaStatusResult.serializer(), value)

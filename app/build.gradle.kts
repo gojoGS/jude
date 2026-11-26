@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     // Resolved from Maven Local; see settings.gradle.kts. Runs :patterns:patternsCheck.
     id("io.github.gojogs.patterns") version "0.3.0-SNAPSHOT"
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // All secrets live in local.properties, which is git-ignored and never committed.
@@ -51,6 +52,8 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
+            // Compile-time defaults only: on first run the app migrates them into the encrypted
+            // pairing store (Settings -> Connection manages the live pairing).
             buildConfigField("String", "BACKEND_URL", "\"$backendUrl\"")
             buildConfigField("String", "BACKEND_TOKEN", "\"$backendToken\"")
             buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
@@ -62,7 +65,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Release builds must obtain keys from the backend, never a bundled key.
+            // Release builds must obtain keys from the backend or the on-device pairing flow,
+            // never a bundled key.
             buildConfigField("String", "BACKEND_URL", "\"\"")
             buildConfigField("String", "BACKEND_TOKEN", "\"\"")
             buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
@@ -105,6 +109,7 @@ dependencies {
     patterns(project(":patterns"))
     // OkHttp 5.5.x requires compileSdk 37; pin the stable 4.x line until we move compileSdk.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")

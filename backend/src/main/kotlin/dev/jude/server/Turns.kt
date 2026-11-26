@@ -1,6 +1,7 @@
 package dev.jude.server
 
 import dev.jude.contracts.TurnEvent
+import dev.jude.contracts.UsageStats
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -17,6 +18,10 @@ import java.util.concurrent.ConcurrentHashMap
 class Turn(
     val conversationId: String,
     val sessionID: String,
+    /** Reads the usage of this turn from OpenCode; null when the runtime cannot report it. */
+    private val usageReader: (suspend () -> UsageStats?)? = null,
+    /** Persists the usage before the terminal frame is written. */
+    private val usageSink: (suspend (UsageStats) -> Unit)? = null,
     private val sink: suspend (TurnEvent) -> Unit,
 ) {
     private val mutex = Mutex()
@@ -85,6 +90,26 @@ class Turn(
     }
 
     suspend fun text(): String = mutex.withLock { textBuilder.toString() }
+
+    /**
+     * Closes a successful turn. Usage is read before `done` so the phone can attach it to the
+     * reply it is about to commit; a missing or failed reading never blocks the reply.
+     */
+    suspend fun succeed() {
+        val usage = runCatching { usageReader?.invoke() }.getOrNull()
+        if (usage != null && !usage.isEmpty()) {
+            runCatching { usageSink?.invoke(usage) }
+            send(
+                TurnEvent.Usage(
+                    costUsd = usage.costUsd,
+                    inputTokens = usage.inputTokens,
+                    outputTokens = usage.outputTokens,
+                    cachedInputTokens = usage.cachedInputTokens,
+                ),
+            )
+        }
+        finish(TurnEvent.Done(text()))
+    }
 }
 
 /** All active turns, keyed by conversation. An event is routed by OpenCode session id. */
@@ -121,7 +146,7 @@ class TurnRegistry(private val log: Logger = LoggerFactory.getLogger(TurnRegistr
                 turn.toolFinished((data["id"] as? JsonPrimitive)?.content)
 
             "session.execution.succeeded" ->
-                turn.finish(TurnEvent.Done(turn.text()))
+                turn.succeed()
 
             "session.execution.failed" -> {
                 val message = ((data["error"] as? JsonObject)?.get("message") as? JsonPrimitive)?.content

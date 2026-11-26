@@ -29,6 +29,9 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
     /** Set by the Activity: downloads (if needed) and opens the stored copy. */
     var onOpenAttachment: ((AttachmentMeta) -> Unit)? = null
 
+    /** Set by the Activity: resends the user turn that produced this assistant bubble. */
+    var onRegenerate: ((Long) -> Unit)? = null
+
     override fun getItemViewType(position: Int): Int {
         val message = getItem(position)
         return when {
@@ -100,6 +103,11 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
                 holder.binding.text.typeface = skin.type.body
                 holder.binding.text.setTextColor(skin.palette.textPrimary)
                 holder.binding.text.background = skin.bubbleAssistant()
+                val usageLine = UsageFormat.replyLine(message.usage)
+                holder.binding.usage.text = usageLine.orEmpty()
+                holder.binding.usage.visibility = if (usageLine == null) View.GONE else View.VISIBLE
+                holder.binding.usage.typeface = skin.type.ui
+                holder.binding.usage.setTextColor(skin.palette.textMuted)
             }
             is ActionHolder -> {
                 val chip = message.chip ?: return
@@ -315,7 +323,21 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
     private inner class AssistantHolder(val binding: ItemMessageAssistantBinding) :
         RecyclerView.ViewHolder(binding.root) {
         init {
-            MessageCopy.install(binding.text)
+            MessageCopy.install(binding.text) {
+                val position = bindingAdapterPosition
+                if (position != RecyclerView.NO_POSITION) onRegenerate?.invoke(getItem(position).id)
+            }
+            // The text itself keeps long-press selection; the bubble's edges are a direct gesture.
+            binding.root.setOnLongClickListener {
+                val position = bindingAdapterPosition
+                val callback = onRegenerate
+                if (position == RecyclerView.NO_POSITION || callback == null) {
+                    false
+                } else {
+                    callback(getItem(position).id)
+                    true
+                }
+            }
         }
     }
 

@@ -18,15 +18,27 @@ internal sealed interface ConversationUiEvent {
     /** A one-off hint override, such as "nothing heard", that outlives the state change. */
     data class Notice(val text: String) : ConversationUiEvent
 
+    /** A notice persisted as a transcript chip, such as "Session reset". */
+    data class TranscriptNotice(val text: String) : ConversationUiEvent
+
     data class Failed(val message: String, val offline: Boolean) : ConversationUiEvent
 
     data object ReplyStarted : ConversationUiEvent
 
+    /** Rewrite the bubble with this id instead of opening a new one (regenerate). */
+    data class RegenerateStarted(val messageId: Long) : ConversationUiEvent
+
     data class ReplyDelta(val text: String) : ConversationUiEvent
 
-    data class ReplyFinished(val text: String) : ConversationUiEvent
+    data class ReplyFinished(
+        val text: String,
+        val usage: TurnUsage? = null,
+    ) : ConversationUiEvent
 
-    data class ReplySettled(val text: String) : ConversationUiEvent
+    data class ReplySettled(
+        val text: String,
+        val usage: TurnUsage? = null,
+    ) : ConversationUiEvent
 
     data class UserTurn(val text: String, val attachment: AttachmentMeta?) : ConversationUiEvent
 
@@ -208,10 +220,14 @@ internal class ConversationState(initialConversationId: String) {
     }
 
     /** A new reply owns the stream and the transcript bubble. */
-    fun beginReply() {
+    fun beginReply(replaceMessageId: Long? = null) {
         replyText.setLength(0)
         replyStreaming = true
-        emit(ConversationUiEvent.ReplyStarted)
+        if (replaceMessageId != null) {
+            emit(ConversationUiEvent.RegenerateStarted(replaceMessageId))
+        } else {
+            emit(ConversationUiEvent.ReplyStarted)
+        }
     }
 
     /** [text] is the full accumulated reply, not the delta. */
@@ -221,17 +237,17 @@ internal class ConversationState(initialConversationId: String) {
         emit(ConversationUiEvent.ReplyDelta(text))
     }
 
-    fun finishReply(text: String) {
+    fun finishReply(text: String, usage: TurnUsage? = null) {
         replyStreaming = false
         replyText.setLength(0)
-        emit(ConversationUiEvent.ReplyFinished(text))
+        emit(ConversationUiEvent.ReplyFinished(text, usage))
     }
 
     /** Interrupt: keep the partial bubble visible on the current screen, stop streaming. */
-    fun settleReply(text: String) {
+    fun settleReply(text: String, usage: TurnUsage? = null) {
         replyStreaming = false
         replyText.setLength(0)
-        emit(ConversationUiEvent.ReplySettled(text))
+        emit(ConversationUiEvent.ReplySettled(text, usage))
     }
 
     private fun render(target: ConversationUi) {

@@ -1,6 +1,7 @@
 package dev.jude.assistant
 
 import android.content.Context
+
 import org.json.JSONObject
 
 /**
@@ -11,13 +12,16 @@ import org.json.JSONObject
 class DeviceActions(context: Context) {
 
     private val context = context.applicationContext
-    private val reminders = ReminderActions(this.context)
+    private val reminders = ReminderTools(this.context)
     private val system = SystemActions(this.context)
     private val media = MediaActions(this.context)
     private val notifications = NotificationActions(this.context)
     private val spotify = SpotifyActions(this.context)
     private val contacts = ContactActions(this.context)
     private val apps = AppActions(this.context)
+    private val capture = CaptureActions(this.context)
+    private val location = LocationActions(this.context)
+    private val calendar = CalendarActions(this.context)
     private val confirmation = ConfirmationActions(this.context)
 
     fun execute(tool: String, args: JSONObject): ActionResult =
@@ -30,6 +34,7 @@ class DeviceActions(context: Context) {
         if (!ActionSettings.isToolEnabled(context, tool)) {
             return ActionResult(false, "The $tool action is turned off in Jude settings.")
         }
+
         val action = PhoneAction.fromId(tool)
             ?: return ActionResult(false, "Unknown action: $tool")
         val typed = ToolPayloads.args(tool, args)
@@ -40,13 +45,19 @@ class DeviceActions(context: Context) {
             PhoneAction.SET_VOLUME -> system.setVolume(typed as? VolumeArgsData ?: VolumeArgsData())
             PhoneAction.OPEN_APP -> apps.openApp(typed as? OpenAppArgsData ?: OpenAppArgsData())
             PhoneAction.OPEN_URL -> apps.openUrl(typed as? OpenUrlArgsData ?: OpenUrlArgsData())
+            PhoneAction.TAKE_PHOTO -> capture.takePhoto()
+            PhoneAction.SCREENSHOT -> capture.screenshot()
             PhoneAction.DEVICE_STATUS -> system.deviceStatus()
+            PhoneAction.LOCATION ->
+                location.location(typed as? LocationArgsData ?: LocationArgsData())
             PhoneAction.LIST_REMINDERS -> reminders.listReminders()
             PhoneAction.CANCEL_REMINDER ->
                 reminders.cancelReminder(typed as? CancelReminderArgsData ?: CancelReminderArgsData())
             PhoneAction.LIST_NOTIFICATIONS ->
                 notifications.listNotifications(typed as? ListNotificationsArgsData ?: ListNotificationsArgsData())
             PhoneAction.READ_SMS -> notifications.readSms(typed as? ReadSmsArgsData ?: ReadSmsArgsData())
+            PhoneAction.CALENDAR_EVENTS ->
+                calendar.calendarEvents(typed as? CalendarArgsData ?: CalendarArgsData())
             PhoneAction.DISMISS_NOTIFICATION ->
                 notifications.dismissNotification(typed as? DismissNotificationArgsData ?: DismissNotificationArgsData())
             PhoneAction.MEDIA_STATUS -> media.mediaStatus()
@@ -89,5 +100,6 @@ class DeviceActions(context: Context) {
         ) {
             confirmation.request(args, done)
         }
+
     }
 }

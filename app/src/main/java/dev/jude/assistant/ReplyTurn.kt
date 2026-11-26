@@ -40,6 +40,12 @@ internal class ReplyTurn(
 
         fun onTool(name: String, running: Boolean)
 
+        /** Cost/tokens reported for the reply; shown as metadata, never spoken. */
+        fun onUsage(usage: TurnUsage) {}
+
+        /** Informational transcript line, such as a reset session; never spoken. */
+        fun onNotice(text: String) {}
+
         fun onError(message: String)
 
         /** Persist the uploaded file id on the latest user message. */
@@ -48,8 +54,12 @@ internal class ReplyTurn(
         /** Replace the local badge metadata with the uploaded id. */
         fun onAttachmentUploaded(attachment: ChatAttachment, conversationId: String)
 
-        /** Persist the completed assistant text. */
-        fun storeAssistant(conversationId: String, text: String): Conversation?
+        /** Persist the completed assistant text, with its usage when reported. */
+        fun storeAssistant(
+            conversationId: String,
+            text: String,
+            usage: TurnUsage? = null,
+        ): Conversation?
 
         fun push(conversation: Conversation?)
     }
@@ -73,13 +83,26 @@ internal class ReplyTurn(
 
     private val text = StringBuilder()
 
+    private var usage: TurnUsage? = null
+
+    /** Set for a regenerate: the assistant turn to rewrite in place, counted from the end. */
+    var replaceOrdinal: Int? = null
+        private set
+
     val textSnapshot: String get() = text.toString()
 
+    val reportedUsage: TurnUsage? get() = usage
+
     /** Starts a turn, uploading a new attachment first when the backend has no id for it yet. */
-    fun start(userText: String, language: String, attachment: ChatAttachment? = null) {
+    fun start(
+        userText: String,
+        language: String,
+        attachment: ChatAttachment? = null,
+        replaceOrdinal: Int? = null,
+    ) {
         callbacks.onTurnStarted(language)
         if (attachment == null || !attachment.id.isNullOrBlank()) {
-            startNow(userText, language, attachment)
+            startNow(userText, language, attachment, replaceOrdinal)
             return
         }
         // Store the file on the backend before the turn, so the transcript only needs its id.
@@ -98,7 +121,7 @@ internal class ReplyTurn(
                     val stored = attachment.copy(id = id)
                     callbacks.push(callbacks.storeAttachmentId(conversationId, id))
                     callbacks.onAttachmentUploaded(stored, conversationId)
-                    startNow(userText, language, stored)
+                    startNow(userText, language, stored, replaceOrdinal)
                 }.onFailure { e ->
                     awaiting = false
                     complete = true
@@ -110,10 +133,17 @@ internal class ReplyTurn(
         }
     }
 
-    private fun startNow(userText: String, language: String, attachment: ChatAttachment?) {
+    private fun startNow(
+        userText: String,
+        language: String,
+        attachment: ChatAttachment?,
+        replaceOrdinal: Int? = null,
+    ) {
         val turn = ++generation
         conversationId = callbacks.conversationId()
         text.setLength(0)
+        usage = null
+        this.replaceOrdinal = replaceOrdinal
         awaiting = true
         complete = false
         callbacks.onState(AssistantState.SENDING)
@@ -132,6 +162,17 @@ internal class ReplyTurn(
                 override fun onTool(name: String, running: Boolean) { post {
                     if (disposed || turn != generation || !awaiting) return@post
                     callbacks.onTool(name, running)
+                } }
+
+                override fun onUsage(usage: TurnUsage) { post {
+                    if (disposed || turn != generation || !awaiting) return@post
+                    this@ReplyTurn.usage = usage
+                    callbacks.onUsage(usage)
+                } }
+
+                override fun onNotice(text: String) { post {
+                    if (disposed || turn != generation || !awaiting) return@post
+                    callbacks.onNotice(text)
                 } }
 
                 override fun onDelta(delta: String) { post {
@@ -170,6 +211,11 @@ internal class ReplyTurn(
     /** Conversation switch or new conversation: every in-flight callback becomes stale. */
     fun invalidate() {
         generation++
+    }
+
+    /** Clears the regenerate target after a completed or abandoned replacement. */
+    fun clearReplacement() {
+        replaceOrdinal = null
     }
 
     /** User interrupt: drop the turn state and ask the backend to cancel, without a new generation. */

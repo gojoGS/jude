@@ -99,6 +99,38 @@ sealed interface TurnEvent {
     @Serializable
     @SerialName(WireEvents.CANCELLED)
     data class Cancelled(val text: String = "") : TurnEvent
+
+    /**
+     * Informational line for the transcript, such as a reset OpenCode session. It is never spoken
+     * and older clients ignore it.
+     */
+    @Serializable
+    @SerialName("notice")
+    data class Notice(val text: String) : TurnEvent
+
+    /**
+     * What the turn used, read from OpenCode's assistant message after execution. A zero cost means
+     * the provider reported no charge; it is not an estimate. Older clients ignore this event.
+     */
+    @Serializable
+    @SerialName("usage")
+    data class Usage(
+        val costUsd: Double = 0.0,
+        val inputTokens: Long = 0,
+        val outputTokens: Long = 0,
+        val cachedInputTokens: Long = 0,
+    ) : TurnEvent
+}
+
+/** One assistant message's reported usage, kept with the transcript when a snapshot round-trips. */
+@Serializable
+data class UsageStats(
+    val costUsd: Double = 0.0,
+    val inputTokens: Long = 0,
+    val outputTokens: Long = 0,
+    val cachedInputTokens: Long = 0,
+) {
+    fun isEmpty(): Boolean = costUsd <= 0.0 && inputTokens <= 0 && outputTokens <= 0 && cachedInputTokens <= 0
 }
 
 // ------------------------------------------------------------------ device channel
@@ -151,6 +183,8 @@ data class ChatMessage(
     val attachmentSize: Long? = null,
     val attachmentId: String? = null,
     val chip: Chip? = null,
+    /** Usage of the assistant reply, when known; null for user turns and old transcripts. */
+    val usage: UsageStats? = null,
 )
 
 @Serializable
@@ -170,16 +204,93 @@ data class Conversation(
     val title: String? = null,
     val updatedAt: Long = 0,
     val messages: List<ChatMessage> = emptyList(),
+    /** Accumulated for this conversation by the backend; zero when the provider reports no cost. */
+    val costUsd: Double = 0.0,
+    val inputTokens: Long = 0,
+    val outputTokens: Long = 0,
+    val cachedInputTokens: Long = 0,
 )
 
 @Serializable
 data class ConversationsResponse(val conversations: List<Conversation>)
+
+// ------------------------------------------------------------------ assistant settings
+
+/** A model as OpenCode identifies it. [variant] is optional and normally left unset. */
+@Serializable
+data class ModelSelection(
+    val providerID: String,
+    val id: String,
+    val variant: String? = null,
+)
+
+/** One pickable chat model, kept small because the phone renders the list. */
+@Serializable
+data class ModelOption(
+    val providerID: String,
+    val id: String,
+    val name: String,
+)
+
+@Serializable
+data class AssistantSettings(
+    /** The saved override; null means the agent's configured model is used. */
+    val model: ModelSelection? = null,
+    /** What the next turn will use, whether saved here or pinned by the agent config. */
+    val effectiveModel: ModelSelection? = null,
+    /** The agent's current step limit; null when OpenCode applies its own default. */
+    val steps: Int? = null,
+    val models: List<ModelOption> = emptyList(),
+)
+
+@Serializable
+data class ModelUpdate(val model: ModelSelection? = null)
+
+@Serializable
+data class StepsUpdate(val steps: Int)
 
 @Serializable
 data class SnapshotAck(val ok: Boolean, val applied: Boolean, val id: String, val updatedAt: Long)
 
 @Serializable
 data class ConversationRef(val conversationId: String = "default")
+
+// ------------------------------------------------------------------ knowledge
+
+/** One durable fact shown in the app's Knowledge tab; the backend stores the canonical row. */
+@Serializable
+data class MemoryDto(val key: String, val value: String, val updatedAt: String)
+
+@Serializable
+data class MemoriesResponse(val memories: List<MemoryDto>)
+
+@Serializable
+data class MemoryUpdate(val value: String = "")
+
+@Serializable
+data class NoteDto(val title: String, val body: String, val updatedAt: String)
+
+@Serializable
+data class NotesResponse(val notes: List<NoteDto>)
+
+/** Same semantics as the note_save tool: saving an existing title replaces its body. */
+@Serializable
+data class NoteUpsert(val title: String = "", val body: String = "")
+
+@Serializable
+data class ListItemDto(val id: Long, val text: String, val done: Boolean = false)
+
+@Serializable
+data class ListDto(val name: String, val items: List<ListItemDto> = emptyList())
+
+@Serializable
+data class ListsResponse(val lists: List<ListDto>)
+
+@Serializable
+data class ListItemCreate(val text: String = "")
+
+@Serializable
+data class ListItemDone(val done: Boolean = false)
 
 // ------------------------------------------------------------------ speech keys
 
@@ -192,6 +303,46 @@ data class SonioxKeyResponse(
     val expiresAt: kotlinx.serialization.json.JsonElement? = null,
     val usageType: String,
 )
+
+// ------------------------------------------------------------------ devices and pairing
+
+/** One paired phone. Tokens and hashes never appear in a listing. */
+@Serializable
+data class DeviceInfo(
+    val id: String,
+    val name: String,
+    val createdAt: String,
+    val lastSeenAt: String? = null,
+    val revokedAt: String? = null,
+)
+
+@Serializable
+data class DevicesResponse(val devices: List<DeviceInfo>)
+
+@Serializable
+data class CreateDeviceRequest(val name: String = "")
+
+/** The only response that ever carries a device token. */
+@Serializable
+data class DeviceTokenResponse(val deviceId: String, val token: String)
+
+@Serializable
+data class PairRequest(val code: String = "", val deviceName: String = "")
+
+@Serializable
+data class PairResponse(
+    val deviceId: String,
+    val token: String,
+    val serverName: String,
+    val tlsFingerprint: String? = null,
+)
+
+@Serializable
+data class PairCodeResponse(val code: String, val expiresAt: Long, val file: String)
+
+/** Public certificate digest; needed once when the user explicitly trusts a new certificate. */
+@Serializable
+data class TlsFingerprintResponse(val fingerprint: String? = null)
 
 // ------------------------------------------------------------------ service metadata
 
@@ -206,6 +357,8 @@ data class Health(
     val feedback: Boolean,
     val pendingCalls: Int,
     val conversations: Int,
+    /** Whether the agent workspace directory exists. Defaulted so older clients keep parsing. */
+    val workspace: Boolean = true,
 )
 
 @Serializable
