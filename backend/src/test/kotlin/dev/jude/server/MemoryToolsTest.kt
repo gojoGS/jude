@@ -3,6 +3,7 @@ package dev.jude.server
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import dev.jude.contracts.ConversationTools
 import dev.jude.contracts.MemoryTools
 import dev.jude.contracts.NotesTools
 import dev.jude.contracts.PhoneTools
@@ -65,7 +66,11 @@ class MemoryToolsTest {
         val server = phoneToolServer { _, _ -> ToolOutcome(true, "unused") }.server
         val names = server.tools.keys.toList()
 
-        assertEquals(PhoneTools.all.size + MemoryTools.all.size + NotesTools.all.size, names.size)
+        assertEquals(
+            PhoneTools.all.size + MemoryTools.all.size + NotesTools.all.size +
+                ConversationTools.all.size,
+            names.size,
+        )
         assertEquals(names.size, names.toSet().size)
         assertTrue(names.containsAll(PhoneTools.all.map { it.name }))
         assertTrue(names.containsAll(MemoryTools.all.map { it.name }))
