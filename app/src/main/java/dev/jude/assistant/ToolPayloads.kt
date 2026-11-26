@@ -38,6 +38,33 @@ data class AlarmArgsData(
     val days: List<Int> = emptyList(),
 ) : ToolArgs
 
+data class ReminderAddArgsData(
+    val text: String = "",
+    val note: String = "",
+    val kind: String = "task",
+    val dueAt: String = "",
+    val inMinutes: Int? = null,
+    val days: List<Int> = emptyList(),
+) : ToolArgs
+
+data class ReminderListArgsData(
+    val filter: String = "all",
+    val limit: Int? = null,
+) : ToolArgs
+
+/** Null means the caller did not send the field, so the stored value is kept. */
+data class ReminderUpdateArgsData(
+    val id: Long = -1L,
+    val text: String? = null,
+    val note: String? = null,
+    val dueAt: String? = null,
+    val inMinutes: Int? = null,
+    val days: List<Int>? = null,
+    val done: Boolean? = null,
+) : ToolArgs
+
+data class ReminderDoneArgsData(val id: Long = -1L, val done: Boolean = false) : ToolArgs
+
 data class TorchArgsData(val on: Boolean = false) : ToolArgs
 
 data class VolumeArgsData(val stream: String = "", val percent: Int = -1) : ToolArgs
@@ -156,6 +183,28 @@ data class ReminderItemData(
 )
 
 data class RemindersResultData(val reminders: List<ReminderItemData>) : ToolResult
+
+data class ReminderTaskData(
+    val id: Long,
+    val text: String,
+    val note: String,
+    val dueAt: Long,
+    val at: String,
+    val kind: String,
+    val done: Boolean,
+)
+
+data class ReminderListResultData(val reminders: List<ReminderTaskData>) : ToolResult
+
+data class ReminderChangeResultData(
+    val id: Long,
+    val text: String,
+    val note: String,
+    val dueAt: Long,
+    val at: String,
+    val kind: String,
+    val done: Boolean,
+) : ToolResult
 
 data class TorchResultData(val on: Boolean = false) : ToolResult
 
@@ -424,6 +473,31 @@ object ToolPayloads {
             label = text(json, "label"),
             days = intList(json, "days"),
         )
+        "reminder_add" -> ReminderAddArgsData(
+            text = text(json, "text"),
+            note = text(json, "note"),
+            kind = text(json, "kind", "task"),
+            dueAt = text(json, "dueAt"),
+            inMinutes = optionalInt(json, "inMinutes"),
+            days = intList(json, "days"),
+        )
+        "reminder_list" -> ReminderListArgsData(
+            filter = text(json, "filter", "all"),
+            limit = optionalInt(json, "limit"),
+        )
+        "reminder_update" -> ReminderUpdateArgsData(
+            id = long(json, "id", -1L),
+            text = optionalText(json, "text"),
+            note = optionalText(json, "note"),
+            dueAt = optionalText(json, "dueAt"),
+            inMinutes = optionalInt(json, "inMinutes"),
+            days = if (has(json, "days")) intList(json, "days") else null,
+            done = optionalBool(json, "done"),
+        )
+        "reminder_done" -> ReminderDoneArgsData(
+            id = long(json, "id", -1L),
+            done = bool(json, "done", false),
+        )
         "control_torch" -> TorchArgsData(on = bool(json, "on", false))
         "set_volume" -> VolumeArgsData(
             stream = text(json, "stream"),
@@ -526,6 +600,16 @@ object ToolPayloads {
                 exact = bool(json, "exact", false),
                 notifications = bool(json, "notifications", false),
             )
+            "reminder_add", "reminder_update", "reminder_done" -> ReminderChangeResultData(
+                id = long(json, "id", 0L),
+                text = text(json, "text"),
+                note = text(json, "note"),
+                dueAt = long(json, "dueAt", 0L),
+                at = text(json, "at"),
+                kind = text(json, "kind", "task"),
+                done = bool(json, "done", false),
+            )
+            "reminder_list" -> ReminderListResultData(reminderTasks(json))
             "list_reminders" -> RemindersResultData(reminders(json))
             "control_torch" -> TorchResultData(on = bool(json, "on", false))
             "set_volume" -> VolumeResultData(
@@ -720,6 +804,27 @@ object ToolPayloads {
             .put("minute", args.minute)
             .put("label", args.label)
             .put("days", JSONArray(args.days))
+        is ReminderAddArgsData -> JSONObject()
+            .put("text", args.text)
+            .put("note", args.note)
+            .put("kind", args.kind)
+            .put("dueAt", args.dueAt)
+            .putOptional("inMinutes", args.inMinutes)
+            .put("days", JSONArray(args.days))
+        is ReminderListArgsData -> JSONObject()
+            .put("filter", args.filter)
+            .putOptional("limit", args.limit)
+        is ReminderUpdateArgsData -> JSONObject()
+            .put("id", args.id)
+            .putOptional("text", args.text)
+            .putOptional("note", args.note)
+            .putOptional("dueAt", args.dueAt)
+            .putOptional("inMinutes", args.inMinutes)
+            .putOptional("days", args.days?.let { JSONArray(it) })
+            .putOptional("done", args.done)
+        is ReminderDoneArgsData -> JSONObject()
+            .put("id", args.id)
+            .put("done", args.done)
         is TorchArgsData -> JSONObject().put("on", args.on)
         is VolumeArgsData -> JSONObject()
             .put("stream", args.stream)
@@ -847,6 +952,18 @@ object ToolPayloads {
             .put("days", JSONArray(result.days))
             .put("exact", result.exact)
             .put("notifications", result.notifications)
+        is ReminderChangeResultData -> JSONObject()
+            .put("id", result.id)
+            .put("text", result.text)
+            .put("note", result.note)
+            .put("dueAt", result.dueAt)
+            .put("at", result.at)
+            .put("kind", result.kind)
+            .put("done", result.done)
+        is ReminderListResultData -> JSONObject().put(
+            "reminders",
+            JSONArray(result.reminders.map { reminderTaskJson(it) }),
+        )
         is RemindersResultData -> JSONObject().put(
             "reminders",
             JSONArray(result.reminders.map { reminderJson(it) }),
@@ -1108,6 +1225,22 @@ object ToolPayloads {
         }
     }
 
+    private fun reminderTasks(json: JSONObject): List<ReminderTaskData> {
+        val array = json.optJSONArray("reminders") ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            ReminderTaskData(
+                id = long(item, "id", 0L),
+                text = text(item, "text"),
+                note = text(item, "note"),
+                dueAt = long(item, "dueAt", 0L),
+                at = text(item, "at"),
+                kind = text(item, "kind"),
+                done = bool(item, "done", false),
+            )
+        }
+    }
+
     private fun calendarEvents(json: JSONObject): List<CalendarEventItemData> {
         val array = json.optJSONArray("events") ?: return emptyList()
         return (0 until array.length()).mapNotNull { index ->
@@ -1244,6 +1377,15 @@ object ToolPayloads {
         .put("at", item.at)
         .put("label", item.label)
         .put("days", JSONArray(item.days))
+
+    private fun reminderTaskJson(item: ReminderTaskData): JSONObject = JSONObject()
+        .put("id", item.id)
+        .put("text", item.text)
+        .put("note", item.note)
+        .put("dueAt", item.dueAt)
+        .put("at", item.at)
+        .put("kind", item.kind)
+        .put("done", item.done)
 
     private fun notificationJson(item: NotificationItemData): JSONObject = JSONObject()
         .put("key", item.key)
