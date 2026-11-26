@@ -56,6 +56,7 @@ object ActionEvents : ActionEventSink {
 /** Human wording for action results and confirmations. No raw tool names in UI. */
 object ActionCopy {
 
+
     fun label(tool: String): String = PhoneAction.fromId(tool)?.chipLabel ?: "Action"
 
     /** Transcript chip text, or null when a successful pure read adds no value. */
@@ -86,7 +87,10 @@ object ActionCopy {
             PhoneAction.OPEN_APP -> (payload as? AppOpenedResultData)?.label.orEmpty().let {
                 if (it.isEmpty()) "App opened" else "Opened $it"
             }
+
             PhoneAction.OPEN_URL -> "Link opened"
+            PhoneAction.TAKE_PHOTO -> "Camera opening"
+            PhoneAction.SCREENSHOT -> "Screen capture requested"
             PhoneAction.CANCEL_REMINDER -> "Reminder cancelled"
             PhoneAction.DISMISS_NOTIFICATION -> "Notification dismissed"
             PhoneAction.MEDIA_CONTROL -> {

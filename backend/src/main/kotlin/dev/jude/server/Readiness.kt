@@ -21,6 +21,7 @@ class Readiness {
         feedbackConfigured: Boolean,
         phone: Boolean,
         pendingCalls: Int,
+        workspace: Boolean,
     ): Health = Health(
         ok = true,
         version = version,
@@ -31,5 +32,6 @@ class Readiness {
         feedback = feedbackConfigured,
         pendingCalls = pendingCalls,
         conversations = conversations,
+        workspace = workspace,
     )
 }

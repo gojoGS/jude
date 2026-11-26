@@ -305,4 +305,16 @@
     <string name="dev_tests_speak_long">Speak long test (playback)</string>
     <string name="dev_tests_loopback_en">Loopback test (English)</string>
     <string name="dev_tests_loopback_hu">Loopback test (magyar)</string>
+    <string name="shortcut_talk_short">Talk to Jude</string>
+    <string name="shortcut_talk_long">Start a voice turn with Jude</string>
+    <string name="widget_description">Tap the mic to talk to Jude.</string>
+    <string name="widget_mic_description">Talk to Jude</string>
+    <string name="share_target_label">Share to Jude</string>
+
+    <!-- Settings: model and briefings -->
+    <string name="settings_model_title">Model &amp; limits</string>
+    <string name="settings_model_summary">Choose the model and how many tool steps a turn may use</string>
+    <string name="section_proactive">PROACTIVE</string>
+    <string name="section_results">RESULTS</string>
+    <string name="briefings_title">Briefings</string>
 </resources>

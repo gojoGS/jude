@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 class DeviceBridgeService : Service() {
 
     private var client: DeviceActionClient? = null
+    private var activeConnection: BackendConnection? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -42,12 +43,10 @@ class DeviceBridgeService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (client == null) {
-            client = DeviceActionClient(
-                applicationContext,
-                connection.url,
-                connection.token,
-            ).also { it.start() }
+        if (client == null || activeConnection?.token != connection.token) {
+            client?.stop()
+            activeConnection = connection
+            client = DeviceActionClient(applicationContext, connection).also { it.start() }
             EventLog.add("Device bridge service started")
         }
         return START_STICKY
@@ -56,6 +55,7 @@ class DeviceBridgeService : Service() {
     override fun onDestroy() {
         client?.stop()
         client = null
+        activeConnection = null
         EventLog.add("Device bridge service stopped")
         super.onDestroy()
     }

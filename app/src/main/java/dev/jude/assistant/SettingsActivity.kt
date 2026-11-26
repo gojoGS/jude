@@ -42,6 +42,11 @@ class SettingsActivity : JudeActivity() {
 
         views.section(getString(R.string.section_assistant))
         assistantRow()
+        views.buttonRow(
+            getString(R.string.settings_model_title),
+            getString(R.string.settings_model_summary),
+        ) { open(AssistantSettingsActivity::class.java) }
+        connectionRow()
 
         views.section(getString(R.string.section_appearance))
         // The base activity already resolved the theme for this instance: no second store read.
@@ -67,6 +72,11 @@ class SettingsActivity : JudeActivity() {
                 },
             ),
         ) { open(VoiceSettingsActivity::class.java) }
+
+        views.section(getString(R.string.section_proactive))
+        views.buttonRow(getString(R.string.briefings_title), briefingsSummary()) {
+            open(BriefingsActivity::class.java)
+        }
 
         views.section(getString(R.string.section_integrations))
         views.buttonRow(
@@ -107,6 +117,17 @@ class SettingsActivity : JudeActivity() {
         startActivity(Intent(this, activity))
     }
 
+    private fun connectionRow() {
+        val config = BackendConfig(this)
+        val pairing = config.pairing
+        val summary = if (pairing == null) {
+            "Not paired. Tap to enter your laptop's host and a pairing code."
+        } else {
+            "${pairing.serverName} · ${pairing.baseUrl}"
+        }
+        views.buttonRow("Connection", summary) { open(ConnectionActivity::class.java) }
+    }
+
     /**
      * The assistant role is what wires the system gesture to Jude. The role request dialog is the
      * only supported way to grant it, so this row drives that and reports the result.
@@ -133,6 +154,19 @@ class SettingsActivity : JudeActivity() {
         }
     }
 
+    private fun briefingsSummary(): String {
+        val store = BriefingStore(this)
+        val briefings = store.all()
+        val enabled = briefings.count { it.enabled }
+        return when {
+            briefings.isEmpty() -> "Off · add a briefing to get a notification at a set time"
+            !store.enabled() -> "Paused · $enabled scheduled"
+            enabled == 0 -> "On · every briefing is switched off"
+            enabled == 1 -> "On · 1 briefing scheduled"
+            else -> "On · $enabled briefings scheduled"
+        }
+    }
+
     private fun spotifySummary(): String = getString(
         when {
             !SpotifyAuth.configured() -> R.string.spotify_not_configured
@@ -145,7 +179,10 @@ class SettingsActivity : JudeActivity() {
         var missing = 0
         if (!CapabilityState.notificationAccess(this)) missing++
         if (!CapabilityState.dndAccess(this)) missing++
+        if (!CapabilityState.fullScreenIntentAccess(this)) missing++
         if (!CapabilityState.contactsGranted(this) || !CapabilityState.callGranted(this)) missing++
+        if (!CapabilityState.locationGranted(this)) missing++
+        if (!CapabilityState.calendarGranted(this)) missing++
         val access = when (missing) {
             0 -> getString(R.string.settings_access_all)
             else -> resources.getQuantityString(

@@ -60,13 +60,22 @@ class SonioxTtsEngine {
         var totalAudioBytes = 0
     }
 
-    fun speak(text: String, language: String, apiKey: String, listener: Listener) {
+    fun speak(
+        text: String,
+        language: String,
+        voice: String,
+        speed: Float,
+        apiKey: String,
+        listener: Listener,
+    ) {
         if (apiKey.isBlank()) {
             listener.onError("No Soniox API key in this build")
             return
         }
         val sanitized = text.trim()
         if (sanitized.isEmpty()) return
+        val safeVoice = voice.trim().ifEmpty { VoiceProfile.DEFAULT_VOICE }
+        val safeSpeed = VoiceProfile.clampSpeed(speed)
 
         stop()
         this.listener = listener
@@ -79,7 +88,10 @@ class SonioxTtsEngine {
             .header("Authorization", "Bearer $apiKey")
             .build()
 
-        EventLog.add("SonioxTts speak chars=${sanitized.length} lang=$language id=${utterance.streamId.takeLast(8)}")
+        EventLog.add(
+            "SonioxTts speak chars=${sanitized.length} lang=$language voice=$safeVoice " +
+                "speed=$safeSpeed id=${utterance.streamId.takeLast(8)}",
+        )
         val socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (utterance.cancelled) {
@@ -88,7 +100,7 @@ class SonioxTtsEngine {
                 }
                 utterance.socket = webSocket
                 EventLog.add("SonioxTts open code=${response.code}")
-                webSocket.send(config(utterance.streamId, language).toString())
+                webSocket.send(config(utterance.streamId, language, safeVoice, safeSpeed).toString())
                 webSocket.send(
                     JSONObject().apply {
                         put("text", sanitized)
@@ -159,10 +171,16 @@ class SonioxTtsEngine {
         }
     }
 
-    private fun config(streamId: String, language: String): JSONObject = JSONObject().apply {
+    private fun config(
+        streamId: String,
+        language: String,
+        voice: String,
+        speed: Float,
+    ): JSONObject = JSONObject().apply {
         put("model", "tts-rt-v2")
         put("language", language)
-        put("voice", VOICE)
+        put("voice", voice)
+        put("speed", speed.toDouble())
         put("audio_format", "pcm_s16le")
         put("sample_rate", SAMPLE_RATE)
         put("stream_id", streamId)
@@ -319,7 +337,6 @@ class SonioxTtsEngine {
 
     companion object {
         private const val TTS_URL = "wss://tts-rt.soniox.com/tts-websocket"
-        private const val VOICE = "Adrian"
         private const val SAMPLE_RATE = 24000
         private val END_OF_AUDIO = ByteArray(0)
     }

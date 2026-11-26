@@ -9,10 +9,12 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.Locale
 
 /**
  * Owns the pending attachment: the worker-thread read with its size limit and the cached copy
@@ -87,17 +89,23 @@ internal class AttachmentFlow(
     }
 
     private fun read(uri: Uri): ChatAttachment {
-        var name = "attachment"
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (index >= 0) {
-                        cursor.getString(index)?.takeIf { it.isNotBlank() }?.let { name = it }
+        var name = uri.lastPathSegment?.substringAfterLast('/').orEmpty().ifBlank { "attachment" }
+        runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (index >= 0) {
+                            cursor.getString(index)?.takeIf { it.isNotBlank() }?.let { name = it }
+                        }
                     }
                 }
-            }
-        val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+        }
+        // A file:// URI (camera output, screenshot, shared copy) has no content resolver MIME
+        // type, so the extension is the only hint the backend needs to build a data: URL.
+        val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+            ?: mimeFromName(name)
+            ?: "application/octet-stream"
         val input = context.contentResolver.openInputStream(uri)
             ?: throw IllegalArgumentException("Could not open attachment")
         val bytes = input.use { stream ->
@@ -108,8 +116,8 @@ internal class AttachmentFlow(
                 val read = stream.read(buffer)
                 if (read < 0) break
                 total += read
-                if (total > MAX_ATTACHMENT_BYTES) {
-                    throw IllegalArgumentException("Attachment is too large (max 8 MB)")
+                if (AttachmentLimits.tooLarge(total.toLong())) {
+                    throw IllegalArgumentException(AttachmentLimits.tooLargeMessage())
                 }
                 out.write(buffer, 0, read)
             }
@@ -122,6 +130,12 @@ internal class AttachmentFlow(
             size = bytes.size.toLong(),
             base64 = Base64.encodeToString(bytes, Base64.NO_WRAP),
         )
+    }
+
+    private fun mimeFromName(name: String): String? {
+        val suffix = name.substringAfterLast('.', "").lowercase(Locale.US)
+        if (suffix.isEmpty()) return null
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(suffix)
     }
 
     /**
@@ -185,8 +199,6 @@ internal class AttachmentFlow(
     }
 
     companion object {
-        private const val MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
-
         private val MIME_TYPES = arrayOf(
             "image/*",
             "application/pdf",

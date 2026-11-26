@@ -14,6 +14,7 @@ internal class TranscriptView(
     private val binding: ActivityConversationBinding,
     skin: JudeSkin,
     onOpenAttachment: (AttachmentMeta) -> Unit,
+    onRegenerate: (Long) -> Unit = {},
 ) {
 
     private val adapter = ConversationAdapter(skin)
@@ -23,6 +24,7 @@ internal class TranscriptView(
 
     init {
         adapter.onOpenAttachment = onOpenAttachment
+        adapter.onRegenerate = onRegenerate
         binding.messages.layoutManager = LinearLayoutManager(context).apply { stackFromEnd = true }
         binding.messages.adapter = adapter
         binding.messages.itemAnimator = DefaultItemAnimator().apply {
@@ -44,6 +46,7 @@ internal class TranscriptView(
                     text = stored.text,
                     chip = stored.chip?.let { ActionChip(it.text, it.ok, it.detail) },
                     attachment = stored.attachment,
+                    usage = stored.usage,
                 ),
             )
         }
@@ -57,17 +60,18 @@ internal class TranscriptView(
         text: String,
         chip: ActionChip? = null,
         attachment: AttachmentMeta? = null,
+        usage: TurnUsage? = null,
     ): Long {
-        val message = Message(nextMessageId++, fromUser, text, chip, attachment)
+        val message = Message(nextMessageId++, fromUser, text, chip, attachment, usage)
         messages.add(message)
         submit()
         return message.id
     }
 
-    fun update(id: Long, text: String) {
+    fun update(id: Long, text: String, usage: TurnUsage? = null) {
         val index = messages.indexOfFirst { it.id == id }
         if (index < 0) return
-        messages[index] = messages[index].copy(text = text)
+        messages[index] = messages[index].copy(text = text, usage = usage)
         submit()
     }
 
@@ -87,20 +91,29 @@ internal class TranscriptView(
         streamingMessageId = null
     }
 
+    /** Regenerate: the next deltas overwrite this existing assistant bubble. */
+    fun beginReplacement(id: Long) {
+        streamingMessageId = id
+        val index = messages.indexOfFirst { it.id == id }
+        if (index < 0) return
+        messages[index] = messages[index].copy(text = "", usage = null)
+        submit()
+    }
+
     /** The reply ended: write the final text into the streaming bubble (or open one). */
-    fun complete(text: String) {
+    fun complete(text: String, usage: TurnUsage? = null) {
         val bubble = streamingMessageId
         if (bubble == null && text.isNotBlank()) {
-            add(fromUser = false, text = text)
+            add(fromUser = false, text = text, usage = usage)
         } else if (bubble != null) {
-            update(bubble, text)
+            update(bubble, text, usage)
         }
     }
 
     /** Interrupt: keep the partial text visible, then drop the streaming ownership. */
-    fun settleStream(text: String) {
+    fun settleStream(text: String, usage: TurnUsage? = null) {
         val bubble = streamingMessageId
-        if (bubble != null && text.isNotBlank()) update(bubble, text)
+        if (bubble != null && text.isNotBlank()) update(bubble, text, usage)
         streamingMessageId = null
     }
 
@@ -111,6 +124,9 @@ internal class TranscriptView(
         messages[index] = messages[index].copy(attachment = attachment)
         submit()
     }
+
+    /** The in-memory transcript, used by regenerate to find the user turn behind a bubble. */
+    fun snapshot(): List<Message> = messages.toList()
 
     /**
      * Publishes the in-memory transcript to the adapter. [follow] is read before submitting
