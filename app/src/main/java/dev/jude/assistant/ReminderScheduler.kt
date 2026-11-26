@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import java.time.ZoneId
 import java.util.Calendar
 
 /** Which AlarmManager call a reminder gets. Exact needs the Alarms & reminders grant. */
@@ -20,8 +21,9 @@ internal fun reminderAlarmMode(canScheduleExactAlarms: Boolean): ReminderAlarmMo
     if (canScheduleExactAlarms) ReminderAlarmMode.EXACT else ReminderAlarmMode.INEXACT
 
 /**
- * Schedules Jude-owned reminders with AlarmManager. Unlike Clock intents these work while the app
- * is in the background, and the entries are stored so they can be re-scheduled after reboot.
+ * Schedules Jude-owned reminders and tasks with AlarmManager. Unlike Clock intents these work
+ * while the app is in the background, and the entries are stored so they can be re-scheduled
+ * after reboot.
  */
 class ReminderScheduler(context: Context) {
 
@@ -62,26 +64,22 @@ class ReminderScheduler(context: Context) {
         alarmManager?.cancel(pendingIntent(id))
     }
 
-    /** Re-arms everything after boot or an app update. Missed reminders fire shortly after boot. */
+    /**
+     * Re-arms everything after boot or an app update. A repeating reminder advances to its next
+     * occurrence; a missed one-shot fires shortly after boot; a done or already-fired one-shot is
+     * not re-armed.
+     */
     fun rescheduleAll() {
         val now = System.currentTimeMillis()
-        for (reminder in store.all()) {
-            var effective = reminder
-            if (reminder.triggerAt <= now) {
-                if (reminder.kind == "alarm" && reminder.days.isNotEmpty()) {
-                    effective = reminder.copy(
-                        triggerAt = nextAlarmTime(
-                            reminder.hour,
-                            reminder.minute,
-                            reminder.days.toSet(),
-                            now + 1_000L,
-                        ),
-                    )
-                } else {
-                    effective = reminder.copy(triggerAt = now + 2_000L)
-                }
-                store.update(effective)
+        val zone = ZoneId.systemDefault()
+        for (stored in store.all()) {
+            val at = ReminderLogic.nextSchedule(stored, now, zone)
+            if (at == null) {
+                cancel(stored.id)
+                continue
             }
+            val effective = if (at == stored.triggerAt) stored else stored.copy(triggerAt = at)
+            if (effective != stored) store.update(effective)
             schedule(effective)
         }
     }

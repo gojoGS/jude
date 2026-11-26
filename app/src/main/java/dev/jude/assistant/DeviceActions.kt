@@ -41,6 +41,14 @@ class DeviceActions(context: Context) {
         return when (action) {
             PhoneAction.SET_TIMER -> reminders.setTimer(typed as? TimerArgsData ?: TimerArgsData())
             PhoneAction.SET_ALARM -> reminders.setAlarm(typed as? AlarmArgsData ?: AlarmArgsData())
+            PhoneAction.REMINDER_ADD ->
+                reminders.addReminder(typed as? ReminderAddArgsData ?: ReminderAddArgsData())
+            PhoneAction.REMINDER_LIST ->
+                reminders.listTasks(typed as? ReminderListArgsData ?: ReminderListArgsData())
+            PhoneAction.REMINDER_UPDATE ->
+                reminders.updateReminder(typed as? ReminderUpdateArgsData ?: ReminderUpdateArgsData())
+            PhoneAction.REMINDER_DONE ->
+                reminders.doneReminder(typed as? ReminderDoneArgsData ?: ReminderDoneArgsData())
             PhoneAction.CONTROL_TORCH -> system.controlTorch(typed as? TorchArgsData ?: TorchArgsData())
             PhoneAction.SET_VOLUME -> system.setVolume(typed as? VolumeArgsData ?: VolumeArgsData())
             PhoneAction.OPEN_APP -> apps.openApp(typed as? OpenAppArgsData ?: OpenAppArgsData())

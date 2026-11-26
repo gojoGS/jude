@@ -42,6 +42,37 @@ data class SetAlarmArgs(
 ) : ToolArgs
 
 @Serializable
+data class ReminderAddArgs(
+    val text: String = "",
+    val note: String = "",
+    val kind: String = "task",
+    val dueAt: String = "",
+    val inMinutes: Int? = null,
+    val days: List<Int> = emptyList(),
+) : ToolArgs
+
+@Serializable
+data class ReminderListArgs(
+    val filter: String = "all",
+    val limit: Int? = null,
+) : ToolArgs
+
+/** Only the fields the caller sends change; null means "keep the current value". */
+@Serializable
+data class ReminderUpdateArgs(
+    val id: Long = -1L,
+    val text: String? = null,
+    val note: String? = null,
+    val dueAt: String? = null,
+    val inMinutes: Int? = null,
+    val days: List<Int>? = null,
+    val done: Boolean? = null,
+) : ToolArgs
+
+@Serializable
+data class ReminderDoneArgs(val id: Long = -1L, val done: Boolean = false) : ToolArgs
+
+@Serializable
 data class ControlTorchArgs(val on: Boolean = false) : ToolArgs
 
 @Serializable
@@ -190,6 +221,34 @@ data class ReminderItem(
 
 @Serializable
 data class RemindersResult(val reminders: List<ReminderItem> = emptyList()) : ToolResult
+
+/** One reminder or task in `reminder_list`; timers stay on `list_reminders`. */
+@Serializable
+data class ReminderTaskItem(
+    val id: Long = 0L,
+    val text: String = "",
+    val note: String = "",
+    val dueAt: Long = 0L,
+    val at: String = "",
+    val kind: String = "",
+    val done: Boolean = false,
+)
+
+@Serializable
+data class ReminderListResult(val reminders: List<ReminderTaskItem> = emptyList()) : ToolResult
+
+/** `reminder_add`, `reminder_update`, and `reminder_done` answer with the stored reminder. */
+@Serializable
+data class ReminderChangeResult(
+    val id: Long = 0L,
+    val text: String = "",
+    val note: String = "",
+    val dueAt: Long = 0L,
+    val at: String = "",
+    val kind: String = "",
+    val done: Boolean = false,
+) : ToolResult
+
 
 @Serializable
 data class TorchResult(val on: Boolean = false) : ToolResult
@@ -504,6 +563,10 @@ object ToolWire {
     private val argsByTool: Map<String, KSerializer<out ToolArgs>> = mapOf(
         "set_timer" to SetTimerArgs.serializer(),
         "set_alarm" to SetAlarmArgs.serializer(),
+        "reminder_add" to ReminderAddArgs.serializer(),
+        "reminder_list" to ReminderListArgs.serializer(),
+        "reminder_update" to ReminderUpdateArgs.serializer(),
+        "reminder_done" to ReminderDoneArgs.serializer(),
         "control_torch" to ControlTorchArgs.serializer(),
         "set_volume" to SetVolumeArgs.serializer(),
         "open_app" to OpenAppArgs.serializer(),
@@ -540,6 +603,10 @@ object ToolWire {
         "request_confirmation" to ConfirmationResult.serializer(),
         "set_timer" to TimerResult.serializer(),
         "set_alarm" to AlarmResult.serializer(),
+        "reminder_add" to ReminderChangeResult.serializer(),
+        "reminder_list" to ReminderListResult.serializer(),
+        "reminder_update" to ReminderChangeResult.serializer(),
+        "reminder_done" to ReminderChangeResult.serializer(),
         "list_reminders" to RemindersResult.serializer(),
         "control_torch" to TorchResult.serializer(),
         "set_volume" to VolumeResult.serializer(),
@@ -591,6 +658,10 @@ object ToolWire {
     fun encodeArgs(value: ToolArgs): JsonObject = when (value) {
         is SetTimerArgs -> encode(SetTimerArgs.serializer(), value)
         is SetAlarmArgs -> encode(SetAlarmArgs.serializer(), value)
+        is ReminderAddArgs -> encode(ReminderAddArgs.serializer(), value)
+        is ReminderListArgs -> encode(ReminderListArgs.serializer(), value)
+        is ReminderUpdateArgs -> encode(ReminderUpdateArgs.serializer(), value)
+        is ReminderDoneArgs -> encode(ReminderDoneArgs.serializer(), value)
         is ControlTorchArgs -> encode(ControlTorchArgs.serializer(), value)
         is SetVolumeArgs -> encode(SetVolumeArgs.serializer(), value)
         is OpenAppArgs -> encode(OpenAppArgs.serializer(), value)
@@ -619,6 +690,8 @@ object ToolWire {
         is ConfirmationResult -> encode(ConfirmationResult.serializer(), value)
         is TimerResult -> encode(TimerResult.serializer(), value)
         is AlarmResult -> encode(AlarmResult.serializer(), value)
+        is ReminderListResult -> encode(ReminderListResult.serializer(), value)
+        is ReminderChangeResult -> encode(ReminderChangeResult.serializer(), value)
         is RemindersResult -> encode(RemindersResult.serializer(), value)
         is TorchResult -> encode(TorchResult.serializer(), value)
         is VolumeResult -> encode(VolumeResult.serializer(), value)

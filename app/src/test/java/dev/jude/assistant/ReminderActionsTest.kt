@@ -3,6 +3,7 @@ package dev.jude.assistant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
 
@@ -68,9 +69,13 @@ class ReminderActionsTest {
     }
 
     @Test
-    fun `notification actions parse and ignore any other intent action`() {
+    fun `notification actions parse and old Dismiss keeps working as Done`() {
         assertEquals(
-            ReminderActions.Action.DISMISS,
+            ReminderActions.Action.DONE,
+            ReminderActions.parse(ReminderActions.ACTION_DONE),
+        )
+        assertEquals(
+            ReminderActions.Action.DONE,
             ReminderActions.parse(ReminderActions.ACTION_DISMISS),
         )
         assertEquals(
@@ -89,7 +94,7 @@ class ReminderActionsTest {
         }
         val codes = ids.flatMap { id ->
             listOf(
-                ReminderActions.Action.DISMISS.requestCode(id),
+                ReminderActions.Action.DONE.requestCode(id),
                 ReminderActions.Action.SNOOZE.requestCode(id),
                 ReminderActions.activityRequestCode(id),
             )
@@ -101,8 +106,24 @@ class ReminderActionsTest {
     @Test
     fun `the two notification actions use different request codes for one reminder`() {
         assertNotEquals(
-            ReminderActions.Action.DISMISS.requestCode(42L),
+            ReminderActions.Action.DONE.requestCode(42L),
             ReminderActions.Action.SNOOZE.requestCode(42L),
         )
+    }
+
+    @Test
+    fun `Done on a one-shot completes it and Done on a repeating reminder skips one firing`() {
+        val now = 1_700_000_500_000L
+        val oneShot = reminder(kind = "task", days = emptyList(), triggerAt = 1_700_000_000_000L)
+        val completed = ReminderActions.notificationDone(oneShot, now)
+        assertTrue(completed.done)
+        assertEquals(now, completed.completedAt)
+        assertEquals(now, completed.lastFiredAt)
+
+        val repeating = reminder()
+        val skipped = ReminderActions.notificationDone(repeating, now)
+        assertEquals(false, skipped.done)
+        assertEquals(repeating.triggerAt, skipped.triggerAt)
+        assertEquals(now, skipped.lastFiredAt)
     }
 }

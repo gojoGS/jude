@@ -146,7 +146,7 @@ class BriefingPolicyTest {
                 BriefingPolicy.actionRequestCode(id),
             )
             val reminders = setOf(
-                ReminderActions.Action.DISMISS.requestCode(id),
+                ReminderActions.Action.DONE.requestCode(id),
                 ReminderActions.Action.SNOOZE.requestCode(id),
                 ReminderActions.activityRequestCode(id),
                 // ReminderScheduler/ReminderReceiver use the raw folded id for their broadcast
