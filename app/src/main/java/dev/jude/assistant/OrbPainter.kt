@@ -2,7 +2,6 @@ package dev.jude.assistant
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
@@ -163,15 +162,12 @@ internal class OrbPainter(
         Shader.TileMode.CLAMP,
     )
 
-    private val paperDash = DashPathEffect(floatArrayOf(dp(4f), dp(3.5f)), 0f)
     private val micArc = Path()
 
     fun paperSun(canvas: Canvas, cx: Float, cy: Float, r: Float, t: Float, rays: Boolean) {
         detailPaint.strokeWidth = dp(1.2f)
         detailPaint.color = withAlpha(rim, 150)
-        detailPaint.pathEffect = paperDash
         canvas.drawCircle(cx, cy, r + dp(5f), detailPaint)
-        detailPaint.pathEffect = null
 
         if (rays) {
             detailPaint.strokeWidth = dp(1.3f)
