@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
@@ -21,6 +23,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.updatePadding
 import dev.jude.assistant.databinding.ActivityConversationListBinding
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -239,6 +242,28 @@ class ConversationListActivity : JudeActivity() {
             knowledgeRequest { it.deleteItem(list.name, item.id) { result -> finishMutation(result) } }
         }
 
+        override fun onAddReminder() = showReminderDialog(null)
+
+        override fun onEditReminder(reminder: Reminder) = showReminderDialog(reminder)
+
+        override fun onToggleReminder(reminder: Reminder, done: Boolean) {
+            val now = System.currentTimeMillis()
+            val updated = ReminderLogic.markDone(reminder, done, now)
+            reminderScheduler.cancel(reminder.id)
+            reminderStore.update(updated)
+            if (!done) armReminder(updated)
+            renderKnowledge()
+        }
+
+        override fun onDeleteReminder(reminder: Reminder) = confirmDestructive(
+            "Delete reminder?",
+            "\"${reminder.label.ifBlank { "This reminder" }}\" will be removed. This cannot be undone.",
+        ) {
+            reminderScheduler.cancel(reminder.id)
+            reminderStore.remove(reminder.id)
+            renderKnowledge()
+        }
+
         override fun onCancelReminder(reminder: Reminder) {
             reminderScheduler.cancel(reminder.id)
             reminderStore.remove(reminder.id)
@@ -347,6 +372,200 @@ class ConversationListActivity : JudeActivity() {
                 it.addListItem(list.name, text) { result -> finishMutation(result) }
             }
         }
+    }
+
+    // -------------------------------------------------------------- reminders
+
+    /**
+     * One editor for adding and editing: text, note, date, time, and repeat days. Saving rewrites
+     * the single stored row, cancels its old alarm, and arms the new due time.
+     */
+    private fun showReminderDialog(existing: Reminder?) {
+        val zone = ZoneId.systemDefault()
+        val now = System.currentTimeMillis()
+        val selected = Calendar.getInstance().apply {
+            timeInMillis = existing?.triggerAt ?: (now + 60 * 60_000L)
+            if (existing == null) {
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                val minute = get(Calendar.MINUTE)
+                add(Calendar.MINUTE, (5 - minute % 5) % 5)
+            }
+        }
+        var days = existing?.days.orEmpty().toMutableList()
+        val dayNames = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+        val dateFormat = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
+
+        val title = inputField(existing?.label.orEmpty(), "What do you need to do?")
+        val note = inputField(existing?.note.orEmpty(), "Note", multiline = true)
+        val dateRow = pickerRow()
+        val timeRow = pickerRow()
+        val repeatRow = pickerRow()
+
+        fun refresh() {
+            dateRow.text = "Date · ${dateFormat.format(selected.time)}"
+            timeRow.text = "Time · ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(selected.time)}"
+            repeatRow.text = "Repeat · ${ReminderLogic.repeatText(days)}"
+        }
+        refresh()
+
+        dateRow.setOnClickListener {
+            DatePickerDialog(
+                this,
+                { _, year, month, day ->
+                    selected.set(year, month, day)
+                    refresh()
+                },
+                selected.get(Calendar.YEAR),
+                selected.get(Calendar.MONTH),
+                selected.get(Calendar.DAY_OF_MONTH),
+            ).show()
+        }
+        timeRow.setOnClickListener {
+            TimePickerDialog(
+                this,
+                { _, hour, minute ->
+                    selected.set(Calendar.HOUR_OF_DAY, hour)
+                    selected.set(Calendar.MINUTE, minute)
+                    refresh()
+                },
+                selected.get(Calendar.HOUR_OF_DAY),
+                selected.get(Calendar.MINUTE),
+                true,
+            ).show()
+        }
+        repeatRow.setOnClickListener {
+            val checked = BooleanArray(7) { index -> (index + 1) in days }
+            AlertDialog.Builder(this)
+                .setTitle("Repeat")
+                .setMultiChoiceItems(dayNames, checked) { _, _, _ -> }
+                .setPositiveButton("Done") { _, _ ->
+                    days = checked.withIndex()
+                        .filter { it.value }
+                        .map { it.index + 1 }
+                        .toMutableList()
+                    refresh()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+                .also { judeSkin.applyDialog(it) }
+        }
+
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(title)
+            addView(
+                note,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(8) },
+            )
+            for (row in listOf(dateRow, timeRow, repeatRow)) {
+                addView(
+                    row,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(8) },
+                )
+            }
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (existing == null) "New reminder" else "Edit reminder")
+            .setView(fields, dp(20), dp(8), dp(20), 0)
+            .setPositiveButton("Save", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val text = title.text.toString().trim()
+                if (text.isEmpty()) {
+                    Toast.makeText(this, "A reminder needs a title.", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                if (text.length > ReminderLogic.MAX_TEXT) {
+                    Toast.makeText(
+                        this,
+                        "Keep the reminder under ${ReminderLogic.MAX_TEXT} characters.",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@setOnClickListener
+                }
+                val noteText = note.text.toString().trim()
+                if (noteText.length > ReminderLogic.MAX_NOTE) {
+                    Toast.makeText(
+                        this,
+                        "Keep the note under ${ReminderLogic.MAX_NOTE} characters.",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@setOnClickListener
+                }
+                val repeatDays = days.distinct().filter { it in 1..7 }.sorted()
+                val savedAt = System.currentTimeMillis()
+                var candidate = Reminder(
+                    id = existing?.id ?: reminderStore.nextId(),
+                    kind = existing?.kind ?: ReminderLogic.KIND_TASK,
+                    triggerAt = selected.timeInMillis,
+                    label = text,
+                    note = noteText,
+                    days = repeatDays,
+                    hour = if (repeatDays.isEmpty()) -1 else selected.get(Calendar.HOUR_OF_DAY),
+                    minute = if (repeatDays.isEmpty()) -1 else selected.get(Calendar.MINUTE),
+                    createdAt = existing?.createdAt ?: savedAt,
+                )
+                if (repeatDays.isNotEmpty()) {
+                    val next = ReminderLogic.nextOccurrence(candidate, savedAt, zone)
+                    if (next != null) candidate = candidate.copy(triggerAt = next)
+                }
+                candidate = candidate.copy(done = false, completedAt = 0L, lastFiredAt = 0L)
+
+                dialog.dismiss()
+                if (existing == null) {
+                    reminderStore.add(candidate)
+                } else {
+                    reminderScheduler.cancel(existing.id)
+                    reminderStore.update(candidate)
+                }
+                armReminder(candidate)
+                renderKnowledge()
+            }
+        }
+        dialog.setOnDismissListener {
+            title.clearFocus()
+            note.clearFocus()
+        }
+        dialog.show()
+        judeSkin.applyDialog(dialog)
+        title.requestFocus()
+    }
+
+    /** Arms a reminder at its next valid time, or cancels it when nothing should fire. */
+    private fun armReminder(reminder: Reminder) {
+        if (reminder.done) {
+            reminderScheduler.cancel(reminder.id)
+            return
+        }
+        val now = System.currentTimeMillis()
+        val at = ReminderLogic.nextSchedule(reminder, now, ZoneId.systemDefault())
+        if (at == null) {
+            reminderScheduler.cancel(reminder.id)
+            return
+        }
+        val effective = if (at == reminder.triggerAt) reminder else reminder.copy(triggerAt = at)
+        if (effective != reminder) reminderStore.update(effective)
+        reminderScheduler.schedule(effective)
+    }
+
+    private fun pickerRow(): TextView = TextView(this).apply {
+        setTextColor(judePalette.textPrimary)
+        textSize = 14f
+        typeface = judeType.body
+        background = judeSkin.input()
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        isClickable = true
+        isFocusable = true
     }
 
     private fun dialogWithInput(
