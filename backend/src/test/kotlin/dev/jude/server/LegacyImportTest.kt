@@ -47,6 +47,8 @@ class LegacyImportTest {
             assertEquals("ses_abc", conversations[0].sessionID)
             assertEquals("Old chat", conversations[0].title)
             assertEquals(1, conversations[0].messages.size)
+            // The import indexes the transcript, so recall works before the first snapshot push.
+            assertEquals(listOf("c1"), database.searchConversations("hello", 5, null).map { it.conversationId })
 
             val info = assertNotNull(database.attachment(attachmentId))
             assertEquals("a.png", info.name)
