@@ -705,17 +705,11 @@ class ConversationListActivity : JudeActivity() {
         } else {
             resources.getQuantityString(R.plurals.conversation_message_count, count, count)
         }
-        val base = getString(
+        return getString(
             R.string.conversations_row_summary,
             turns,
             timestamp(conversation.updatedAt),
         )
-        val usage = UsageFormat.conversationTotal(
-            costUsd = conversation.costUsd,
-            inputTokens = conversation.inputTokens + conversation.cachedInputTokens,
-            outputTokens = conversation.outputTokens,
-        )
-        return if (usage == null) base else "$base · $usage"
     }
 
     /** A message-less thread shows its saved composer draft instead of a bare "No messages". */

@@ -103,11 +103,6 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
                 holder.binding.text.typeface = skin.type.body
                 holder.binding.text.setTextColor(skin.palette.textPrimary)
                 holder.binding.text.background = skin.bubbleAssistant()
-                val usageLine = UsageFormat.replyLine(message.usage)
-                holder.binding.usage.text = usageLine.orEmpty()
-                holder.binding.usage.visibility = if (usageLine == null) View.GONE else View.VISIBLE
-                holder.binding.usage.typeface = skin.type.ui
-                holder.binding.usage.setTextColor(skin.palette.textMuted)
             }
             is ActionHolder -> {
                 val chip = message.chip ?: return
