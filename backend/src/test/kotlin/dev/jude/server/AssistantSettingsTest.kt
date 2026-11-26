@@ -116,8 +116,42 @@ class AssistantSettingsTest {
         )
 
         assertNull(service.model())
+        assertEquals("", service.instructions())
         assertEquals(9, service.setSteps(9).steps)
         assertNotNull(readJson(dir.resolve("settings.json"))["steps"])
+    }
+
+    @Test
+    fun `instructions are written, reloaded, and cleared`() = runTest {
+        val (dir, service) = prepare()
+        assertEquals("", service.instructions())
+
+        val saved = service.setInstructions("Call me Barth.\r\nKeep replies short.")
+        assertEquals("Call me Barth.\nKeep replies short.", saved.instructions)
+        assertEquals(
+            "Call me Barth.\nKeep replies short.",
+            readJson(dir.resolve("settings.json"))["instructions"]!!.jsonPrimitive.content,
+        )
+
+        val reloaded = AssistantSettingsService(config(dir), FakeGateway(), dir.resolve("settings.json"))
+        assertEquals("Call me Barth.\nKeep replies short.", reloaded.instructions())
+
+        val cleared = service.setInstructions("")
+        assertEquals("", cleared.instructions)
+        assertNull(readJson(dir.resolve("settings.json"))["instructions"])
+        assertEquals("", service.instructions())
+    }
+
+    @Test
+    fun `instructions over the cap are rejected without touching the file`() = runTest {
+        val (dir, service) = prepare()
+        service.setInstructions("keep me")
+        val before = Files.readString(dir.resolve("settings.json"))
+
+        assertFailsWith<IllegalArgumentException> { service.setInstructions("x".repeat(2_001)) }
+
+        assertEquals(before, Files.readString(dir.resolve("settings.json")))
+        assertEquals("keep me", service.instructions())
     }
 
     @Test

@@ -221,6 +221,70 @@ class ChatRouteTest {
     }
 
     @Test
+    fun `standing instructions and turn context sit before the user text`() = withApp {
+        builder, ctx, gateway, _ ->
+        val saved = builder.client.put("/assistant/instructions") {
+            authorize(this)
+            setBody("""{"instructions":"Call me Barth.\nKeep replies short."}""")
+        }
+        assertEquals(HttpStatusCode.OK, saved.status)
+        ctx.database.rememberMemory("city", "Budapest")
+
+        val epoch = java.time.Instant.parse("2026-11-26T13:05:00Z").toEpochMilli()
+        val start = java.time.Instant.parse("2026-11-26T15:00:00Z").toEpochMilli()
+        val end = java.time.Instant.parse("2026-11-26T15:45:00Z").toEpochMilli()
+        val response = builder.client.post("/chat") {
+            authorize(this)
+            setBody(
+                """{"conversationId":"c1","text":"what is next","language":"en",""" +
+                    """"context":{"epochMillis":$epoch,"timeZoneId":"Europe/Budapest",""" +
+                    """"batteryPercent":82,"charging":true,""" +
+                    """"nextEvent":{"title":"Dentist","startMillis":$start,"endMillis":$end}}}""",
+            )
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+
+        val sent = gateway.promptTexts.single()
+        assertTrue(sent.indexOf("[Language: reply in English.") < sent.indexOf("Standing instructions"), sent)
+        assertTrue(sent.indexOf("Standing instructions") < sent.indexOf("Long-term memory"), sent)
+        assertTrue(sent.indexOf("Long-term memory") < sent.indexOf("Current context"), sent)
+        assertTrue(sent.indexOf("Current context") < sent.indexOf("what is next"), sent)
+        assertTrue(sent.contains("Call me Barth. Keep replies short."), sent)
+        assertTrue(sent.contains("Next event: Dentist today 16:00-16:45."), sent)
+    }
+
+    @Test
+    fun `clearing instructions removes the block from the next prompt`() = withApp {
+        builder, _, gateway, _ ->
+        builder.client.put("/assistant/instructions") {
+            authorize(this)
+            setBody("""{"instructions":"Call me Barth."}""")
+        }
+        builder.client.put("/assistant/instructions") {
+            authorize(this)
+            setBody("""{"instructions":""}""")
+        }
+
+        builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"c1","text":"hi"}""")
+        }
+
+        assertEquals("hi", gateway.promptTexts.single())
+    }
+
+    @Test
+    fun `instructions over the cap are a bad request`() = withApp { builder, _, _, _ ->
+        val response = builder.client.put("/assistant/instructions") {
+            authorize(this)
+            setBody("""{"instructions":"${"x".repeat(2_001)}"}""")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertTrue(response.bodyAsText().contains("2000"), response.bodyAsText())
+    }
+
+    @Test
     fun `no memories adds no block to the prompt`() = withApp { builder, _, gateway, _ ->
         val response = builder.client.post("/chat") {
             authorize(this)

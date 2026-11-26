@@ -6,6 +6,7 @@ import dev.jude.contracts.ModelSelection
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -20,12 +21,13 @@ import java.nio.file.StandardOpenOption
 class OpenCodeUnavailable(message: String) : Exception(message)
 
 /**
- * The two assistant knobs the phone may change at runtime.
+ * The assistant knobs the phone may change at runtime: model, step limit, and standing
+ * instructions.
  *
- * Both live in the runtime home's `settings.json`. The model override is applied to each session
+ * All live in the runtime home's `settings.json`. The model override is applied to each session
  * before its next prompt, so a change takes effect on the next turn without restarting the
  * backend. The step limit is rendered into the generated workspace `opencode.json`, which OpenCode
- * watches, so new sessions pick it up the same way.
+ * watches, so new sessions pick it up the same way. Instructions are read before every prompt.
  */
 class AssistantSettingsService(
     private val config: ServerConfig,
@@ -51,6 +53,12 @@ class AssistantSettingsService(
     /** Read by the chat route before every prompt. */
     fun model(): ModelSelection? = selectedModel
 
+    @Volatile
+    private var savedInstructions: String = readInstructions(file)
+
+    /** Read by the chat route before every prompt; empty adds no block. */
+    fun instructions(): String = savedInstructions
+
     suspend fun current(): AssistantSettings {
         val models = bridge.models()
             ?: throw OpenCodeUnavailable("OpenCode model list is unavailable")
@@ -60,6 +68,7 @@ class AssistantSettingsService(
             effectiveModel = selectedModel ?: agent?.model,
             // The saved value wins even if OpenCode has not reloaded the generated config yet.
             steps = readSteps() ?: agent?.steps,
+            instructions = savedInstructions,
             models = models,
         )
     }
@@ -96,6 +105,22 @@ class AssistantSettingsService(
         return current().copy(steps = steps)
     }
 
+    /** Stores plain-text preferences; an empty value clears them and adds no prompt block. */
+    suspend fun setInstructions(text: String): AssistantSettings {
+        val sanitized = sanitizeInstructions(text)
+        require(sanitized.length <= MAX_INSTRUCTIONS_CHARS) {
+            "instructions must be at most $MAX_INSTRUCTIONS_CHARS characters"
+        }
+        writeInstructions(sanitized)
+        savedInstructions = sanitized
+        log.info(
+            "assistant instructions {}/{} characters",
+            sanitized.length,
+            MAX_INSTRUCTIONS_CHARS,
+        )
+        return current()
+    }
+
     // ----------------------------------------------------------------- config
 
     private fun writeModel(selection: ModelSelection?) {
@@ -120,6 +145,16 @@ class AssistantSettingsService(
         Workspace.write(config, log)
     }
 
+    private fun writeInstructions(instructions: String) {
+        val root = readJsonObject(file) ?: JsonObject(emptyMap())
+        val updated = if (instructions.isEmpty()) {
+            JsonObject(root - "instructions")
+        } else {
+            JsonObject(root + ("instructions" to JsonPrimitive(instructions)))
+        }
+        atomicWrite(file, pretty.encodeToString(JsonObject.serializer(), updated) + "\n")
+    }
+
     /** Missing or malformed settings are simply "no override"; they must never block startup. */
     private fun readModel(path: Path): ModelSelection? {
         val root = readJsonObject(path) ?: return null
@@ -131,6 +166,12 @@ class AssistantSettingsService(
         return (root["steps"] as? JsonPrimitive)
             ?.intOrNull
             ?.takeIf { it in MIN_STEPS..MAX_STEPS }
+    }
+
+    private fun readInstructions(path: Path): String {
+        val root = readJsonObject(path) ?: return ""
+        val raw = (root["instructions"] as? JsonPrimitive)?.contentOrNull ?: return ""
+        return sanitizeInstructions(raw).take(MAX_INSTRUCTIONS_CHARS)
     }
 
     private fun readJsonObject(path: Path): JsonObject? {
