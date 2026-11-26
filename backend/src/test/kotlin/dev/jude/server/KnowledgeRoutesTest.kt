@@ -35,6 +35,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class KnowledgeRoutesTest {
@@ -172,8 +173,8 @@ class KnowledgeRoutesTest {
     @Test
     fun `memory suggestions list accept edit and dismiss`() = withApp { builder, app ->
         val device = builder.client.device("Pixel")
-        val birthday = app.database.suggestMemory("sister's birthday", "May 3")!!
-        val coffee = app.database.suggestMemory("coffee order", "flat white")!!
+        val birthday = app.suggest("sister's birthday", "May 3")
+        val coffee = app.suggest("coffee order", "flat white")
 
         val listed = builder.client.getJson("/memories/suggestions", device.token)
         assertEquals(HttpStatusCode.OK, listed.status)
@@ -212,17 +213,37 @@ class KnowledgeRoutesTest {
             builder.client.postJson("/memories/suggestions/not-a-number/accept", device.token, "{}").status,
         )
 
-        val dismissed = app.database.suggestMemory("landlord", "call on Thursday")!!
+        val dismissed = app.suggest("landlord", "call on Thursday")
         assertEquals(
             HttpStatusCode.OK,
             builder.client.delete("/memories/suggestions/${dismissed.id}") { bearer(device.token) }.status,
         )
-        assertTrue(app.memory.suggestions().isEmpty())
+        val afterDismiss = builder.client.getJson("/memories/suggestions", device.token)
+        assertEquals(HttpStatusCode.OK, afterDismiss.status)
+        assertTrue(
+            JudeJson.decodeFromString<MemorySuggestionsResponse>(afterDismiss.bodyAsText()).suggestions.isEmpty(),
+        )
+
+        // The tombstone keeps the key out of the queue and out of memories.
         assertEquals(
-            HttpStatusCode.NotFound,
+            MemorySuggestResult.Dismissed,
+            app.database.suggestMemory("landlord", "call on Friday"),
+        )
+        assertTrue(app.memory.suggestions().isEmpty())
+        assertTrue(app.memory.all().none { it.key == "landlord" })
+        // Dismissing again is a no-op success on the existing tombstone; only a missing id is 404.
+        assertEquals(
+            HttpStatusCode.OK,
             builder.client.delete("/memories/suggestions/${dismissed.id}") { bearer(device.token) }.status,
         )
+        assertEquals(
+            HttpStatusCode.NotFound,
+            builder.client.delete("/memories/suggestions/${Long.MAX_VALUE}") { bearer(device.token) }.status,
+        )
     }
+
+    private suspend fun AppContext.suggest(key: String, value: String): MemorySuggestion =
+        assertIs<MemorySuggestResult.Queued>(database.suggestMemory(key, value)).suggestion
 
     @Test
     fun `memories list update and delete round-trip`() = withApp { builder, app ->

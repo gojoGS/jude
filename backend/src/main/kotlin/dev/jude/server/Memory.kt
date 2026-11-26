@@ -20,7 +20,8 @@ data class MemoryEntry(
 
 /**
  * A fact the model proposed but did not store. It stays out of every prompt until the user accepts it
- * in the Knowledge tab, which moves it into [MemoryEntry].
+ * in the Knowledge tab, which moves it into [MemoryEntry]. Dismissing keeps the key as a tombstone so
+ * it is never suggested again.
  */
 data class MemorySuggestion(
     val id: Long,
@@ -29,6 +30,15 @@ data class MemorySuggestion(
     val conversationId: String?,
     val createdAt: String,
 )
+
+/** What a suggest call did, including the two cases where the queue deliberately stays unchanged. */
+sealed interface MemorySuggestResult {
+    data class Queued(val suggestion: MemorySuggestion) : MemorySuggestResult
+
+    data object AlreadyRemembered : MemorySuggestResult
+
+    data object Dismissed : MemorySuggestResult
+}
 
 /** Room for the header plus a useful number of entries; values are capped to keep prompts small. */
 internal const val MAX_MEMORY_BLOCK_CHARS = 8 * 1024
@@ -66,7 +76,7 @@ class MemoryService(private val database: Database) {
     suspend fun accept(id: Long, value: String? = null): MemoryEntry? =
         database.acceptMemorySuggestion(id, value)
 
-    /** Dismisses one suggestion; false means it was already gone. */
+    /** Dismisses one suggestion by tombstone; false means no suggestion has that id. */
     suspend fun dismiss(id: Long): Boolean = database.dismissMemorySuggestion(id)
 
     /** Updates an existing key only, leaving "remember a new fact" to the tool. */
@@ -94,20 +104,24 @@ class MemoryService(private val database: Database) {
     }
 
     private suspend fun suggest(args: JsonObject): ToolOutcome = try {
-        val suggestion = database.suggestMemory(text(args, "key"), text(args, "value"))
-        if (suggestion == null) {
-            ToolOutcome(
+        when (val result = database.suggestMemory(text(args, "key"), text(args, "value"))) {
+            is MemorySuggestResult.Queued -> ToolOutcome(
+                ok = true,
+                message = "Suggested \"${result.suggestion.key}\". The user can accept it in Knowledge.",
+                data = buildJsonObject {
+                    put("key", result.suggestion.key)
+                    put("value", result.suggestion.value)
+                },
+            )
+
+            MemorySuggestResult.AlreadyRemembered -> ToolOutcome(
                 false,
                 "\"${text(args, "key").trim()}\" is already a stored memory; nothing to suggest.",
             )
-        } else {
-            ToolOutcome(
-                ok = true,
-                message = "Suggested \"${suggestion.key}\". The user can accept it in Knowledge.",
-                data = buildJsonObject {
-                    put("key", suggestion.key)
-                    put("value", suggestion.value)
-                },
+
+            MemorySuggestResult.Dismissed -> ToolOutcome(
+                false,
+                "\"${text(args, "key").trim()}\" was dismissed; not suggesting it again.",
             )
         }
     } catch (invalid: IllegalArgumentException) {

@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -30,9 +31,12 @@ class MemorySuggestionsTest {
         for ((key, value) in values) put(key, value)
     }
 
+    private suspend fun queued(database: Database, key: String, value: String): MemorySuggestion =
+        assertIs<MemorySuggestResult.Queued>(database.suggestMemory(key, value)).suggestion
+
     @Test
     fun `a suggestion is never a memory and never reaches the prompt`() = withDatabase { database ->
-        val suggestion = assertNotNull(database.suggestMemory("sister's birthday", "May 3"))
+        val suggestion = queued(database, "sister's birthday", "May 3")
 
         assertEquals("sister's birthday", suggestion.key)
         assertEquals("May 3", suggestion.value)
@@ -45,8 +49,8 @@ class MemorySuggestionsTest {
 
     @Test
     fun `suggesting the same key replaces the earlier value`() = withDatabase { database ->
-        val first = assertNotNull(database.suggestMemory("home city", "Vienna"))
-        val second = assertNotNull(database.suggestMemory("home city", "Graz"))
+        val first = queued(database, "home city", "Vienna")
+        val second = queued(database, "home city", "Graz")
 
         assertEquals(first.id, second.id)
         assertEquals(1, database.memorySuggestions().size)
@@ -57,14 +61,17 @@ class MemorySuggestionsTest {
     fun `a key that is already remembered is not suggested`() = withDatabase { database ->
         database.rememberMemory("timezone", "UTC")
 
-        assertNull(database.suggestMemory("timezone", "Europe/Budapest"))
+        assertEquals(
+            MemorySuggestResult.AlreadyRemembered,
+            database.suggestMemory("timezone", "Europe/Budapest"),
+        )
         assertTrue(database.memorySuggestions().isEmpty())
         assertEquals("UTC", database.memory("timezone")?.value)
     }
 
     @Test
     fun `accept moves the suggestion into memories`() = withDatabase { database ->
-        val suggestion = assertNotNull(database.suggestMemory("coffee order", "flat white"))
+        val suggestion = queued(database, "coffee order", "flat white")
 
         val entry = assertNotNull(database.acceptMemorySuggestion(suggestion.id))
         assertEquals("coffee order", entry.key)
@@ -76,7 +83,7 @@ class MemorySuggestionsTest {
 
     @Test
     fun `accept with an edit stores the edited value`() = withDatabase { database ->
-        val suggestion = assertNotNull(database.suggestMemory("coffee order", "flat white"))
+        val suggestion = queued(database, "coffee order", "flat white")
 
         val entry = assertNotNull(database.acceptMemorySuggestion(suggestion.id, "  cortado  "))
 
@@ -87,7 +94,7 @@ class MemorySuggestionsTest {
 
     @Test
     fun `accept with an invalid edit stores nothing`() = withDatabase { database ->
-        val suggestion = assertNotNull(database.suggestMemory("coffee order", "flat white"))
+        val suggestion = queued(database, "coffee order", "flat white")
 
         assertFailsWith<IllegalArgumentException> {
             database.acceptMemorySuggestion(suggestion.id, "v".repeat(MemoryTools.MAX_VALUE_LENGTH + 1))
@@ -97,14 +104,36 @@ class MemorySuggestionsTest {
     }
 
     @Test
-    fun `dismiss removes only the named suggestion`() = withDatabase { database ->
-        val keep = assertNotNull(database.suggestMemory("keep", "one"))
-        val drop = assertNotNull(database.suggestMemory("drop", "two"))
+    fun `accept deletes the suggestion row`() = withDatabase { database ->
+        val suggestion = queued(database, "coffee order", "flat white")
+
+        assertNotNull(database.acceptMemorySuggestion(suggestion.id))
+
+        // A deleted row cannot be dismissed or accepted a second time.
+        assertFalse(database.dismissMemorySuggestion(suggestion.id))
+        assertNull(database.acceptMemorySuggestion(suggestion.id))
+    }
+
+    @Test
+    fun `dismiss hides only the named suggestion and keeps its tombstone`() = withDatabase { database ->
+        val keep = queued(database, "keep", "one")
+        val drop = queued(database, "drop", "two")
 
         assertTrue(database.dismissMemorySuggestion(drop.id))
         assertEquals(listOf(keep.id), database.memorySuggestions().map { it.id })
-        assertFalse(database.dismissMemorySuggestion(drop.id))
+        assertFalse(database.dismissMemorySuggestion(Long.MAX_VALUE))
         assertTrue(database.memories().isEmpty())
+    }
+
+    @Test
+    fun `a dismissed key is never suggested again`() = withDatabase { database ->
+        val suggestion = queued(database, "landlord", "call on Thursday")
+        assertTrue(database.dismissMemorySuggestion(suggestion.id))
+
+        assertEquals(MemorySuggestResult.Dismissed, database.suggestMemory("landlord", "call Friday"))
+        assertTrue(database.memorySuggestions().isEmpty())
+        assertTrue(database.memories().isEmpty())
+        assertNull(memoryPromptBlock(database.memories()))
     }
 
     @Test
@@ -121,7 +150,7 @@ class MemorySuggestionsTest {
         assertFailsWith<IllegalArgumentException> {
             database.suggestMemory("key", "v".repeat(MemoryTools.MAX_VALUE_LENGTH + 1))
         }
-        assertEquals("padded", assertNotNull(database.suggestMemory(" padded ", " value ")).key)
+        assertEquals("padded", queued(database, " padded ", " value ").key)
     }
 
     @Test
@@ -147,6 +176,25 @@ class MemorySuggestionsTest {
         assertFalse(again.ok)
         assertTrue(again.message.contains("already a stored memory"), again.message)
         assertEquals("May 3", database.memory("sister's birthday")?.value)
+    }
+
+    @Test
+    fun `the suggest tool refuses a dismissed key without queueing it`() = withDatabase { database ->
+        val service = MemoryService(database)
+
+        assertTrue(
+            service.call("memory_suggest", args("key" to "landlord", "value" to "call Thursday")).ok,
+        )
+        val dismissed = service.suggestions().single()
+        assertTrue(service.dismiss(dismissed.id))
+        assertTrue(service.suggestions().isEmpty())
+
+        val again = service.call("memory_suggest", args("key" to "landlord", "value" to "call Friday"))
+        assertFalse(again.ok)
+        assertTrue(again.message.contains("was dismissed"), again.message)
+        assertTrue(service.suggestions().isEmpty())
+        assertTrue(service.all().isEmpty())
+        assertNull(memoryPromptBlock(service.all()))
     }
 
     @Test

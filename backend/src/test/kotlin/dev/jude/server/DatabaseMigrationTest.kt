@@ -27,6 +27,7 @@ class DatabaseMigrationTest {
         assertEquals(Database.SCHEMA_VERSION, rawUserVersion(path))
         DriverManager.getConnection("jdbc:sqlite:$path").use { conn ->
             assertTrue(tableExists(conn, "memory_suggestions"))
+            assertTrue(columnExists(conn, "memory_suggestions", "dismissed_at"))
         }
     }
 
@@ -85,7 +86,7 @@ class DatabaseMigrationTest {
             assertEquals(Database.SCHEMA_VERSION, database.schemaVersion())
             assertEquals("Vienna", database.memory("home city")?.value)
             val suggestion = database.suggestMemory("coffee order", "flat white")
-            assertEquals("coffee order", suggestion?.key)
+            assertEquals("coffee order", (suggestion as MemorySuggestResult.Queued).suggestion.key)
             assertEquals(1, database.memorySuggestions().size)
         }
     }
@@ -196,6 +197,20 @@ class DatabaseMigrationTest {
         ).use { st ->
             st.setString(1, name)
             st.executeQuery().use { rs -> rs.next() }
+        }
+
+    private fun columnExists(connection: Connection, table: String, column: String): Boolean =
+        connection.createStatement().use { st ->
+            st.executeQuery("PRAGMA table_info($table)").use { rs ->
+                var found = false
+                while (rs.next()) {
+                    if (rs.getString("name") == column) {
+                        found = true
+                        break
+                    }
+                }
+                found
+            }
         }
 
     private companion object {
