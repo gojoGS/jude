@@ -1493,6 +1493,14 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 streamingMessageId?.let { updateMessage(it, replyText.toString(), usage) }
             }
 
+            override fun onNotice(text: String) = runOnUiThread {
+                if (generation != turnGeneration || !awaitingReply) return@runOnUiThread
+                addMessage(fromUser = false, text = "", chip = ActionChip(text = text, ok = true))
+                // Persist like an action badge, so the reset survives a restart and is never spoken.
+                val target = if (awaitingReply) replyConversationId else activeConversationId
+                ConversationStore.appendChip(this@ConversationActivity, target, text, true, null)
+            }
+
             override fun onDone(text: String) = runOnUiThread {
                 if (generation != turnGeneration) return@runOnUiThread
                 finishReply(text)

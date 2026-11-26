@@ -84,6 +84,14 @@ sealed interface TurnEvent {
     data class Cancelled(val text: String = "") : TurnEvent
 
     /**
+     * Informational line for the transcript, such as a reset OpenCode session. It is never spoken
+     * and older clients ignore it.
+     */
+    @Serializable
+    @SerialName("notice")
+    data class Notice(val text: String) : TurnEvent
+
+    /**
      * What the turn used, read from OpenCode's assistant message after execution. A zero cost means
      * the provider reported no charge; it is not an estimate. Older clients ignore this event.
      */
@@ -332,6 +340,8 @@ data class Health(
     val feedback: Boolean,
     val pendingCalls: Int,
     val conversations: Int,
+    /** Whether the agent workspace directory exists. Defaulted so older clients keep parsing. */
+    val workspace: Boolean = true,
 )
 
 @Serializable

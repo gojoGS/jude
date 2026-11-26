@@ -804,24 +804,64 @@ class Database private constructor(private val connection: Connection) : AutoClo
     }
 }
 
-/** Conversation id -> OpenCode session id, created once per conversation under a lock. */
+/**
+ * Conversation id -> OpenCode session id, created once per conversation under a lock.
+ *
+ * A stored session that OpenCode no longer knows (the workspace moved, data was cleared) is
+ * replaced instead of failing every later turn. [SessionHandle.recreated] lets the route tell the
+ * phone that the earlier context did not carry over.
+ */
 class Sessions(
     private val database: Database,
     private val bridge: OcGateway,
     private val log: Logger = LoggerFactory.getLogger(Sessions::class.java),
 ) {
+    data class SessionHandle(val id: String, val recreated: Boolean)
+
     private val mutex = Mutex()
 
-    suspend fun ensure(conversationId: String): String {
-        database.sessionId(conversationId)?.let { return it }
+    suspend fun ensure(conversationId: String): SessionHandle {
+        val stored = database.sessionId(conversationId)
+        if (stored != null && bridge.sessionAlive(stored)) {
+            return SessionHandle(stored, recreated = false)
+        }
         return mutex.withLock {
-            database.sessionId(conversationId)?.let { return@withLock it }
+            val current = database.sessionId(conversationId)
+            if (current != null && bridge.sessionAlive(current)) {
+                return@withLock SessionHandle(current, recreated = false)
+            }
             val created = bridge.createSession()
                 ?: throw IllegalStateException("OpenCode session could not be created")
-            database.setSession(conversationId, created)
-            log.info("created session {} for conversation={}", created, conversationId)
-            created
+            if (current != null) {
+                database.clearSession(conversationId)
+                database.setSession(conversationId, created)
+                log.warn(
+                    "replaced dead session {} with {} for conversation={}",
+                    current,
+                    created,
+                    conversationId,
+                )
+            } else {
+                database.setSession(conversationId, created)
+                log.info("created session {} for conversation={}", created, conversationId)
+            }
+            SessionHandle(created, recreated = current != null)
         }
+    }
+
+    /** Always starts a new session, for the retry path when a prompt answers 404. */
+    suspend fun recreate(conversationId: String): String = mutex.withLock {
+        val previous = database.sessionId(conversationId)
+        database.clearSession(conversationId)
+        val created = bridge.createSession()
+            ?: throw IllegalStateException("OpenCode session could not be created")
+        database.setSession(conversationId, created)
+        if (previous != null) {
+            log.warn("replaced session {} with {} for conversation={}", previous, created, conversationId)
+        } else {
+            log.info("created session {} for conversation={}", created, conversationId)
+        }
+        created
     }
 
     suspend fun reset(conversationId: String) {

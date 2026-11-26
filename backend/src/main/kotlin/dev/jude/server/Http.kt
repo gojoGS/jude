@@ -79,6 +79,8 @@ private val startedAtKey = AttributeKey<Long>("jude.startedAt")
 
 private const val DEVICE_HEARTBEAT_MS = 20_000L
 private const val HelloFrame = """{"type":"hello","server":"jude-backend"}"""
+private const val SESSION_RESET_NOTICE =
+    "Session reset - earlier context in this conversation was not carried over."
 
 /** The config token is the bootstrap/admin credential; devices carry their own tokens. */
 private const val BOOTSTRAP_PRINCIPAL = "bootstrap"
@@ -124,6 +126,8 @@ class AppContext(
         feedbackConfigured = config.githubToken != null,
         phone = device.connected,
         pendingCalls = device.pendingCount,
+        // Read live: a workspace deleted while the backend runs must show up immediately.
+        workspace = Files.isDirectory(config.workspace),
     )
 
     companion object {
@@ -365,7 +369,7 @@ fun Application.module(app: AppContext) {
                         )
                 }
 
-                val sessionID = try {
+                val handle = try {
                     app.sessions.ensure(conversationId)
                 } catch (err: Exception) {
                     log.error("session create failed for conversation={}", conversationId, err)
@@ -383,13 +387,14 @@ fun Application.module(app: AppContext) {
                         flush()
                     }
                     val turnStartedAt = System.currentTimeMillis()
-                    val turn = Turn(
+                    fun turnFor(sessionID: String) = Turn(
                         conversationId = conversationId,
                         sessionID = sessionID,
                         usageReader = { app.bridge.usage(sessionID, turnStartedAt) },
                         usageSink = { usage -> app.database.addUsage(conversationId, usage) },
                         sink = sink,
                     )
+                    var turn = turnFor(handle.id)
                     if (!app.turns.register(turn)) {
                         runCatching { sink(TurnEvent.Failed("turn already running")) }
                         return@respondTextWriter
@@ -397,9 +402,10 @@ fun Application.module(app: AppContext) {
                     val message = text.ifEmpty { "Please look at the attached file." }
                     val promptText = composePrompt(replyLanguageDirective(body.language), memoryBlock, message)
                     try {
-                        turn.send(TurnEvent.Start(sessionID))
+                        turn.send(TurnEvent.Start(turn.sessionID))
+                        if (handle.recreated) turn.send(TurnEvent.Notice(SESSION_RESET_NOTICE))
                         val model = app.settings.model()
-                        if (model != null && !app.bridge.switchModel(sessionID, model)) {
+                        if (model != null && !app.bridge.switchModel(turn.sessionID, model)) {
                             turn.finish(
                                 TurnEvent.Failed(
                                     "model ${model.providerID}/${model.id} could not be applied",
@@ -407,7 +413,35 @@ fun Application.module(app: AppContext) {
                             )
                             return@respondTextWriter
                         }
-                        val prompt = app.bridge.prompt(sessionID, promptText, files)
+                        var prompt = app.bridge.prompt(turn.sessionID, promptText, files)
+                        if (prompt.status == 404) {
+                            // The stored session vanished under us (workspace moved, OpenCode data
+                            // cleared). Start a fresh one and retry the prompt exactly once.
+                            app.turns.remove(turn)
+                            val recreated = try {
+                                app.sessions.recreate(conversationId)
+                            } catch (err: Exception) {
+                                log.error("session recreate failed for conversation={}", conversationId, err)
+                                runCatching { sink(TurnEvent.Failed("assistant session could not be recreated")) }
+                                return@respondTextWriter
+                            }
+                            turn = turnFor(recreated)
+                            if (!app.turns.register(turn)) {
+                                runCatching { sink(TurnEvent.Failed("turn already running")) }
+                                return@respondTextWriter
+                            }
+                            turn.send(TurnEvent.Start(turn.sessionID))
+                            turn.send(TurnEvent.Notice(SESSION_RESET_NOTICE))
+                            if (model != null && !app.bridge.switchModel(turn.sessionID, model)) {
+                                turn.finish(
+                                    TurnEvent.Failed(
+                                        "model ${model.providerID}/${model.id} could not be applied",
+                                    ),
+                                )
+                                return@respondTextWriter
+                            }
+                            prompt = app.bridge.prompt(turn.sessionID, promptText, files)
+                        }
                         if (!prompt.ok) {
                             turn.finish(
                                 TurnEvent.Failed("prompt rejected: ${prompt.status} ${prompt.text.take(200)}"),
@@ -421,7 +455,7 @@ fun Application.module(app: AppContext) {
                     } catch (disconnect: java.io.IOException) {
                         // The phone dropped mid-turn: stop the agent instead of letting it run on.
                         log.info("client disconnected from conversation={}", conversationId)
-                        runCatching { app.bridge.interrupt(sessionID) }
+                        runCatching { app.bridge.interrupt(turn.sessionID) }
                     } finally {
                         app.turns.remove(turn)
                     }

@@ -37,6 +37,7 @@ class PairingRouteTest {
     private class NoopGateway : OcGateway {
         override suspend fun waitForTools(timeoutMs: Long) = true
         override suspend fun createSession(): String = "sess"
+        override suspend fun sessionAlive(sessionId: String): Boolean = true
         override suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>) =
             OcResponse(true, 200, JsonObject(emptyMap()), "")
         override suspend fun interrupt(sessionId: String) = OcResponse(true, 200, JsonObject(emptyMap()), "")
@@ -52,6 +53,7 @@ class PairingRouteTest {
         port = 0,
         token = token,
         configFile = dir.resolve("config.json"),
+        home = dir,
         workspace = dir,
         opencodePort = 4097,
         opencodeCommand = "opencode",
