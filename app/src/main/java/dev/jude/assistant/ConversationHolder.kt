@@ -455,20 +455,24 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
 
     // ----------------------------------------------------------- conversations
 
-    /** Swiping left: reuse an untouched thread, otherwise mint an id the backend has never seen. */
+    /**
+     * Swiping left: reuse an untouched thread, otherwise mint an id the backend has never seen.
+     * A composer draft counts as touched, so the text stays behind as a draft on the old thread.
+     */
     fun newConversation(): Conversation {
         reply.invalidate()
         voiceCtl.cancelDictation()
         stopEverything()
-        clearAttachment()
         val current = ConversationStore.active(context)
-        if (current.messages.isEmpty()) {
+        if (current.messages.isEmpty() && !ConversationDrafts.hasDraft(context, current.id)) {
+            // The current thread is already the new one: the composer text and a staged
+            // attachment still belong to it.
             state.setActiveConversationId(current.id)
             reply.clearText()
             return current
         }
+        clearAttachment()
         val conversation = ConversationStore.create(context)
-        push(conversation)
         state.setActiveConversationId(conversation.id)
         reply.clearText()
         return conversation

@@ -189,7 +189,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
         binding.orb.contentDescription = getString(R.string.conversation_orb_talk)
 
-        // A capture or a share that launched this screen stages a draft; never send it.
+        // The composer shows what this conversation had saved; a capture or a share that launched
+        // this screen then merges its text into that draft and is never sent on its own.
+        showDraft(holder.state.activeConversationId)
         consumeStagedContent(intent)
 
         if (!holder.isConfigured) {
@@ -244,9 +246,14 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         setIntent(intent)
         if (devTests.consume(intent)) binding.root.post { devTests.open() }
         consumeConversationTarget(intent)?.let { id ->
+            // A briefing conversation arrives while this screen is live: the composer text still
+            // belongs to the old id, so it is saved before the switch.
+            val previous = holder.state.activeConversationId
+            saveDraft(previous)
             ConversationStore.select(this, id)
             holder.setActiveConversationId(id)
             transcript.load(holder.conversation())
+            showDraft(id)
             holder.setIdle()
         }
         if (consumeVoiceEntry(intent)) beginVoiceEntry()
@@ -463,8 +470,23 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         val text = binding.input.text.toString().trim()
         if (!holder.canSend(text)) return
         status.hideKeyboard()
+        val conversationId = holder.state.activeConversationId
         binding.input.text?.clear()
+        ConversationDrafts.clear(this, conversationId)
         holder.sendTypedMessage(text)
+    }
+
+    /** Puts this conversation's saved composer text on screen; a missing draft clears it. */
+    private fun showDraft(conversationId: String) {
+        val draft = ConversationDrafts.draft(this, conversationId).orEmpty()
+        if (binding.input.text.toString() == draft) return
+        binding.input.setText(draft)
+        binding.input.setSelection(draft.length)
+    }
+
+    /** The composer text belongs to the conversation on screen, so it is saved under its id. */
+    private fun saveDraft(conversationId: String) {
+        ConversationDrafts.save(this, conversationId, binding.input.text.toString())
     }
 
     private fun onDictateTap() {
@@ -499,7 +521,12 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     // --------------------------------------------------------------- backend
 
     private fun newConversation() {
+        // The typed text belongs to the old id; save it before the holder can switch away.
+        val previous = holder.state.activeConversationId
+        saveDraft(previous)
         val conversation = holder.newConversation()
+        // A reused thread keeps its composer text; a genuinely new one starts blank.
+        if (conversation.id != previous) showDraft(conversation.id)
         transcript.load(conversation)
         status.applyGreeting()
         binding.emptyState.animate().alpha(1f).setDuration(180).start()
@@ -621,9 +648,11 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         if (CapabilityState.notificationAccess(this) && !JudeNotificationListener.connected()) {
             JudeNotificationListener.rebind(this)
         }
-        // A selection made on the conversation list applies as soon as we are back.
+        // A selection made on the conversation list applies as soon as we are back. The composer
+        // text was saved under the old id in onPause, so the new conversation's draft replaces it.
         holder.syncActiveFromStore()?.let { conversation ->
             transcript.load(conversation)
+            showDraft(conversation.id)
             holder.setIdle()
         }
         // Reachability drives the idle hint: probe now and keep it fresh while visible.
@@ -639,6 +668,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         mainHandler.removeCallbacks(backendProbe)
         holder.onPauseCapture()
         holder.cancelDictation()
+        // The composer is the conversation's draft; the holder still names the conversation the
+        // text was typed in.
+        saveDraft(holder.state.activeConversationId)
         super.onPause()
     }
 

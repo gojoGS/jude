@@ -83,6 +83,7 @@
     <string name="conversations_new_subtitle">Start a fresh thread</string>
     <string name="conversations_active">Active</string>
     <string name="conversation_no_messages">No messages</string>
+    <string name="conversation_draft_preview">Draft · %1$s</string>
     <string name="conversations_row_summary">%1$s · %2$s</string>
     <plurals name="conversation_message_count">
         <item quantity="one">%1$d message</item>
