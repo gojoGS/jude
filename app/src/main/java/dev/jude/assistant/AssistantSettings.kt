@@ -16,11 +16,12 @@ data class ModelOption(
     val name: String,
 )
 
-/** The model and step-limit state shown by the assistant settings screen. */
+/** The model, step-limit, and instruction state shown by the assistant settings screen. */
 data class AssistantSettings(
     val model: ModelSelection?,
     val effectiveModel: ModelSelection?,
     val steps: Int?,
+    val instructions: String = "",
     val models: List<ModelOption>,
 )
 
@@ -49,6 +50,7 @@ internal object AssistantSettingsJson {
             model = selection(root.optJSONObject("model")),
             effectiveModel = selection(root.optJSONObject("effectiveModel")),
             steps = if (root.has("steps") && !root.isNull("steps")) root.optInt("steps") else null,
+            instructions = root.optString("instructions"),
             models = models,
         )
     }
