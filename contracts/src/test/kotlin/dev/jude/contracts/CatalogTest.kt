@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -20,6 +21,7 @@ class CatalogTest {
         "memory" to MemoryTools.all,
         "notes" to NotesTools.all,
         "conversation" to ConversationTools.all,
+        "weather" to WeatherTools.all,
     )
 
     @Test
@@ -87,6 +89,7 @@ class CatalogTest {
             NotesTools.all.map { it.name },
         )
         assertEquals(listOf("conversation_search"), ConversationTools.all.map { it.name })
+        assertEquals(listOf("weather"), WeatherTools.all.map { it.name })
     }
 
     @Test
@@ -101,6 +104,22 @@ class CatalogTest {
         assertEquals(ConversationTools.MAX_LIMIT, properties.limit("limit", "maximum"))
         assertEquals(1, properties.limit("limit", "minimum"))
         assertEquals(ConversationTools.MAX_QUERY_LENGTH, properties.limit("query", "maxLength"))
+    }
+
+    @Test
+    fun `weather schema keeps coordinates, city, and the day cap`() {
+        val schema = WeatherTools.all.single().inputSchema
+        val properties = schema["properties"] as JsonObject
+
+        assertEquals("number", (properties["latitude"] as JsonObject)["type"]!!.jsonPrimitive.content)
+        assertEquals("number", (properties["longitude"] as JsonObject)["type"]!!.jsonPrimitive.content)
+        assertEquals("string", (properties["city"] as JsonObject)["type"]!!.jsonPrimitive.content)
+        assertEquals(WeatherTools.MIN_DAYS, properties.limit("days", "minimum"))
+        assertEquals(WeatherTools.MAX_DAYS, properties.limit("days", "maximum"))
+        // Coordinates or city are alternatives, so no field is unconditionally required.
+        assertEquals(null, schema["required"])
+        assertTrue(WeatherTools.instructions.contains("latitude"))
+        assertTrue(WeatherTools.instructions.contains("city"))
     }
 
     @Test
