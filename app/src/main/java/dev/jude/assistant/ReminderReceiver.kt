@@ -34,6 +34,8 @@ class ReminderReceiver : BroadcastReceiver() {
         if (reminder.done) return
 
         showNotification(context, reminder)
+        // Diagnostics and the background self-test read this line back.
+        EventLog.add("${reminderFiredEvent(reminder.id)} (${reminder.kind})")
 
         // A finished timer has no Done state, so drop the row as before; keeping it would leave an
         // invisible, never-scheduled entry behind for every timer that ever ran.
