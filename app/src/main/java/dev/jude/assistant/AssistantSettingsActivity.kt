@@ -106,9 +106,7 @@ class AssistantSettingsActivity : JudeActivity() {
             ) { saveModel(null) }
         }
         views.paragraph(
-            "Applies from the next reply. Choosing a model here does not restart the backend. " +
-                "Cost is whatever the provider reports; when it reports zero, replies show token " +
-                "counts only.",
+            "Applies from the next reply. Choosing a model here does not restart the backend.",
         )
 
         if (current.models.isNotEmpty()) {
