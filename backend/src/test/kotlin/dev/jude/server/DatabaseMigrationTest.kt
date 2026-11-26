@@ -21,9 +21,14 @@ class DatabaseMigrationTest {
             assertEquals(Database.SCHEMA_VERSION, database.schemaVersion())
             assertEquals(0, database.conversationCount())
             assertTrue(database.attachments().isEmpty())
+            assertTrue(database.memorySuggestions().isEmpty())
         }
 
         assertEquals(Database.SCHEMA_VERSION, rawUserVersion(path))
+        DriverManager.getConnection("jdbc:sqlite:$path").use { conn ->
+            assertTrue(tableExists(conn, "memory_suggestions"))
+            assertTrue(columnExists(conn, "memory_suggestions", "dismissed_at"))
+        }
     }
 
     @Test
@@ -50,6 +55,31 @@ class DatabaseMigrationTest {
         }
 
         assertEquals(Database.SCHEMA_VERSION, rawUserVersion(path))
+    }
+
+    @Test
+    fun `a version four database gains the suggestion table and keeps working`() = runTest {
+        val path = Files.createTempDirectory("jude-migrate-suggestions").resolve("state.db")
+        DriverManager.getConnection("jdbc:sqlite:$path").use { conn ->
+            // A real v4 database: every table that shipped through migration 4, nothing later.
+            Database.migrate(conn, Database.migrations.take(4), 4)
+            conn.createStatement().use { st ->
+                st.execute(
+                    """
+                    INSERT INTO memories (key, value, created_at, updated_at)
+                    VALUES ('home city', 'Vienna', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        Database.open(path).use { database ->
+            assertEquals(Database.SCHEMA_VERSION, database.schemaVersion())
+            assertEquals("Vienna", database.memory("home city")?.value)
+            val suggestion = database.suggestMemory("coffee order", "flat white")
+            assertEquals("coffee order", (suggestion as MemorySuggestResult.Queued).suggestion.key)
+            assertEquals(1, database.memorySuggestions().size)
+        }
     }
 
     @Test
@@ -158,6 +188,20 @@ class DatabaseMigrationTest {
         ).use { st ->
             st.setString(1, name)
             st.executeQuery().use { rs -> rs.next() }
+        }
+
+    private fun columnExists(connection: Connection, table: String, column: String): Boolean =
+        connection.createStatement().use { st ->
+            st.executeQuery("PRAGMA table_info($table)").use { rs ->
+                var found = false
+                while (rs.next()) {
+                    if (rs.getString("name") == column) {
+                        found = true
+                        break
+                    }
+                }
+                found
+            }
         }
 
     private companion object {

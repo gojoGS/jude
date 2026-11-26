@@ -304,6 +304,22 @@ data class MemoriesResponse(val memories: List<MemoryDto>)
 @Serializable
 data class MemoryUpdate(val value: String = "")
 
+/** One pending suggestion; it becomes a memory only when the user accepts it. */
+@Serializable
+data class MemorySuggestionDto(
+    val id: Long,
+    val key: String,
+    val value: String,
+    val createdAt: String = "",
+)
+
+@Serializable
+data class MemorySuggestionsResponse(val suggestions: List<MemorySuggestionDto> = emptyList())
+
+/** Accepting with a value stores that edit instead of the suggested text. */
+@Serializable
+data class MemorySuggestionAccept(val value: String? = null)
+
 @Serializable
 data class NoteDto(val title: String, val body: String, val updatedAt: String)
 

@@ -348,16 +348,12 @@ class Database private constructor(private val connection: Connection) : AutoClo
      * refused once the table is full, so the prompt cannot grow without bound.
      */
     suspend fun rememberMemory(key: String, value: String): MemoryEntry = read { conn ->
-        val cleanKey = key.trim()
-        val cleanValue = value.trim()
-        require(cleanKey.isNotEmpty()) { "memory key must not be blank" }
-        require(cleanValue.isNotEmpty()) { "memory value must not be blank" }
-        require(cleanKey.length <= MemoryTools.MAX_KEY_LENGTH) {
-            "memory key must be at most ${MemoryTools.MAX_KEY_LENGTH} characters"
-        }
-        require(cleanValue.length <= MemoryTools.MAX_VALUE_LENGTH) {
-            "memory value must be at most ${MemoryTools.MAX_VALUE_LENGTH} characters"
-        }
+        rememberMemory(conn, key, value)
+    }
+
+    private fun rememberMemory(conn: Connection, key: String, value: String): MemoryEntry {
+        val cleanKey = cleanMemoryKey(key)
+        val cleanValue = cleanMemoryValue(value)
 
         val createdAt = conn.prepareStatement("SELECT created_at FROM memories WHERE key = ?").use { st ->
             st.setString(1, cleanKey)
@@ -386,7 +382,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
             st.setString(4, now)
             st.executeUpdate()
         }
-        MemoryEntry(cleanKey, cleanValue, createdAt ?: now, now)
+        return MemoryEntry(cleanKey, cleanValue, createdAt ?: now, now)
     }
 
     /** Deletes one memory; false means the key was not stored. */
@@ -400,6 +396,140 @@ class Database private constructor(private val connection: Connection) : AutoClo
             st.setString(1, cleanKey)
             st.executeUpdate() > 0
         }
+    }
+
+    /** Every pending suggestion, newest first. Dismissed keys stay only as tombstones. */
+    suspend fun memorySuggestions(): List<MemorySuggestion> = read { conn ->
+        conn.createStatement().use { st ->
+            st.executeQuery(
+                "SELECT id, key, value, conversation_id, created_at FROM memory_suggestions " +
+                    "WHERE dismissed_at IS NULL ORDER BY created_at DESC, id DESC",
+            ).use { rs ->
+                buildList {
+                    while (rs.next()) add(rs.toSuggestion())
+                }
+            }
+        }
+    }
+
+    /**
+     * Inserts or replaces one suggestion for [key]. A key the user already has in memories, or one
+     * they dismissed, is reported instead of queued; the tombstone is never cleared here. Never
+     * writes memories.
+     */
+    suspend fun suggestMemory(
+        key: String,
+        value: String,
+        conversationId: String? = null,
+    ): MemorySuggestResult = read { conn ->
+        val cleanKey = cleanMemoryKey(key)
+        val cleanValue = cleanMemoryValue(value)
+        if (memoryExists(conn, cleanKey)) return@read MemorySuggestResult.AlreadyRemembered
+        if (suggestionDismissed(conn, cleanKey)) return@read MemorySuggestResult.Dismissed
+
+        val now = java.time.Instant.now().toString()
+        conn.prepareStatement(
+            """
+            INSERT INTO memory_suggestions (key, value, conversation_id, created_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+                                          conversation_id = excluded.conversation_id,
+                                          created_at = excluded.created_at
+            """.trimIndent(),
+        ).use { st ->
+            st.setString(1, cleanKey)
+            st.setString(2, cleanValue)
+            st.setString(3, conversationId)
+            st.setString(4, now)
+            st.executeUpdate()
+        }
+        val id = conn.prepareStatement("SELECT id FROM memory_suggestions WHERE key = ?").use { st ->
+            st.setString(1, cleanKey)
+            st.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else 0L }
+        }
+        MemorySuggestResult.Queued(MemorySuggestion(id, cleanKey, cleanValue, conversationId, now))
+    }
+
+    /**
+     * Accepts one suggestion: upserts it into memories, optionally with the user's [value] edit, and
+     * deletes the suggestion in the same transaction. Null means the suggestion is gone.
+     */
+    suspend fun acceptMemorySuggestion(id: Long, value: String? = null): MemoryEntry? = read { conn ->
+        val suggestion = conn.prepareStatement(
+            "SELECT id, key, value, conversation_id, created_at FROM memory_suggestions WHERE id = ?",
+        ).use { st ->
+            st.setLong(1, id)
+            st.executeQuery().use { rs -> if (rs.next()) rs.toSuggestion() else null }
+        } ?: return@read null
+
+        val previousAutoCommit = conn.autoCommit
+        conn.autoCommit = false
+        try {
+            val entry = rememberMemory(conn, suggestion.key, value ?: suggestion.value)
+            conn.prepareStatement("DELETE FROM memory_suggestions WHERE id = ?").use { st ->
+                st.setLong(1, id)
+                st.executeUpdate()
+            }
+            conn.commit()
+            entry
+        } catch (err: Throwable) {
+            runCatching { conn.rollback() }
+            throw err
+        } finally {
+            conn.autoCommit = previousAutoCommit
+        }
+    }
+
+    /**
+     * Dismisses one suggestion by keeping it as a tombstone, so the same key is never suggested
+     * again; false means no suggestion has this id. Accepting a dismissed suggestion still works.
+     */
+    suspend fun dismissMemorySuggestion(id: Long): Boolean = read { conn ->
+        conn.prepareStatement("UPDATE memory_suggestions SET dismissed_at = ? WHERE id = ?").use { st ->
+            st.setString(1, java.time.Instant.now().toString())
+            st.setLong(2, id)
+            st.executeUpdate() > 0
+        }
+    }
+
+    private fun memoryExists(conn: Connection, key: String): Boolean =
+        conn.prepareStatement("SELECT 1 FROM memories WHERE key = ?").use { st ->
+            st.setString(1, key)
+            st.executeQuery().use { rs -> rs.next() }
+        }
+
+    private fun suggestionDismissed(conn: Connection, key: String): Boolean =
+        conn.prepareStatement(
+            "SELECT 1 FROM memory_suggestions WHERE key = ? AND dismissed_at IS NOT NULL",
+        ).use { st ->
+            st.setString(1, key)
+            st.executeQuery().use { rs -> rs.next() }
+        }
+
+    private fun ResultSet.toSuggestion() = MemorySuggestion(
+        id = getLong("id"),
+        key = getString("key"),
+        value = getString("value"),
+        conversationId = getString("conversation_id"),
+        createdAt = getString("created_at"),
+    )
+
+    private fun cleanMemoryKey(key: String): String {
+        val cleanKey = key.trim()
+        require(cleanKey.isNotEmpty()) { "memory key must not be blank" }
+        require(cleanKey.length <= MemoryTools.MAX_KEY_LENGTH) {
+            "memory key must be at most ${MemoryTools.MAX_KEY_LENGTH} characters"
+        }
+        return cleanKey
+    }
+
+    private fun cleanMemoryValue(value: String): String {
+        val cleanValue = value.trim()
+        require(cleanValue.isNotEmpty()) { "memory value must not be blank" }
+        require(cleanValue.length <= MemoryTools.MAX_VALUE_LENGTH) {
+            "memory value must be at most ${MemoryTools.MAX_VALUE_LENGTH} characters"
+        }
+        return cleanValue
     }
 
     /**
@@ -751,7 +881,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
 
     companion object {
         /** Bump together with a new [Migration]; fresh and existing databases converge here. */
-        const val SCHEMA_VERSION = 5
+        const val SCHEMA_VERSION = 6
 
         private val log = LoggerFactory.getLogger(Database::class.java)
 
@@ -893,6 +1023,22 @@ class Database private constructor(private val connection: Connection) : AutoClo
                 }
                 // Threads written before this migration must be searchable straight away.
                 backfillConversationIndex(conn)
+            },
+            Migration(6, "memory suggestions") { conn ->
+                conn.createStatement().use { st ->
+                    st.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS memory_suggestions (
+                            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+                            key              TEXT NOT NULL UNIQUE,
+                            value            TEXT NOT NULL,
+                            conversation_id  TEXT,
+                            created_at       TEXT NOT NULL,
+                            dismissed_at     TEXT
+                        )
+                        """.trimIndent(),
+                    )
+                }
             },
         )
 

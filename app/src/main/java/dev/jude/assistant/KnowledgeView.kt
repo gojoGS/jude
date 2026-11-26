@@ -25,6 +25,12 @@ class KnowledgeView(
 ) {
 
     interface Listener {
+        fun onAcceptSuggestion(suggestion: KnowledgeSuggestion)
+
+        fun onEditSuggestion(suggestion: KnowledgeSuggestion)
+
+        fun onDismissSuggestion(suggestion: KnowledgeSuggestion)
+
         fun onEditMemory(memory: KnowledgeMemory)
 
         fun onDeleteMemory(memory: KnowledgeMemory)
@@ -73,12 +79,67 @@ class KnowledgeView(
         if (snapshot == null) {
             if (loading) addParagraph("Loading knowledge…")
         } else {
+            addSuggestions(snapshot.suggestions)
             addMemories(snapshot.memories)
             addNotes(snapshot.notes)
             addLists(snapshot.lists)
         }
         addReminders(reminders)
         addTimers(reminders)
+    }
+
+    // ----------------------------------------------------------- suggestions
+
+    private fun addSuggestions(suggestions: List<KnowledgeSuggestion>) {
+        addSection(
+            title = "SUGGESTED",
+            summary = if (suggestions.isEmpty()) "0 pending" else "${suggestions.size} pending",
+        )
+        if (suggestions.isEmpty()) {
+            addEmpty("No suggestions waiting. Jude adds one when it hears a fact worth keeping.")
+            return
+        }
+        suggestions.forEach { suggestion ->
+            val row = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(10), 0, dp(10))
+            }
+            val titleRow = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            titleRow.addView(
+                TextView(activity).apply {
+                    text = suggestion.value
+                    setTextColor(palette.textPrimary)
+                    textSize = 15f
+                    typeface = type.bodyStrong
+                    maxLines = 3
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f,
+                    )
+                },
+            )
+            titleRow.addView(link("Accept", palette.link) { listener?.onAcceptSuggestion(suggestion) })
+            titleRow.addView(link("Edit", palette.link) { listener?.onEditSuggestion(suggestion) })
+            titleRow.addView(link("Dismiss", palette.danger) { listener?.onDismissSuggestion(suggestion) })
+            row.addView(titleRow)
+            row.addView(
+                TextView(activity).apply {
+                    text = suggestion.key
+                    setTextColor(palette.textSecondary)
+                    textSize = 12f
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(0, dp(2), dp(12), 0)
+                    typeface = type.body
+                },
+            )
+            content.addView(row)
+        }
     }
 
     // ------------------------------------------------------------- memories

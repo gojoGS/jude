@@ -37,6 +37,37 @@ class KnowledgeJsonTest {
     }
 
     @Test
+    fun `suggestions map id key value and created time`() {
+        val suggestions = KnowledgeJson.suggestions(
+            """
+            {
+              "suggestions": [
+                {
+                  "id": 7,
+                  "key": "sister's birthday",
+                  "value": "May 3",
+                  "createdAt": "2026-11-24T18:00:00Z",
+                  "unexpected": true
+                }
+              ]
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(1, suggestions.size)
+        assertEquals(7L, suggestions.single().id)
+        assertEquals("sister's birthday", suggestions.single().key)
+        assertEquals("May 3", suggestions.single().value)
+        assertEquals("2026-11-24T18:00:00Z", suggestions.single().createdAt)
+    }
+
+    @Test
+    fun `empty suggestions payload becomes an empty list`() {
+        assertTrue(KnowledgeJson.suggestions("{}").isEmpty())
+        assertTrue(KnowledgeJson.suggestions("""{"suggestions":[]}""").isEmpty())
+    }
+
+    @Test
     fun `notes map title body and updated time`() {
         val notes = KnowledgeJson.notes(
             """
@@ -92,7 +123,7 @@ class KnowledgeJsonTest {
     }
 
     @Test
-    fun `snapshot combines all three payloads and counts remaining items`() {
+    fun `snapshot combines all payloads and counts remaining items`() {
         val snapshot = KnowledgeJson.snapshot(
             memoriesRaw = """{"memories":[{"key":"k","value":"v","updatedAt":"now"}]}""",
             notesRaw = """{"notes":[{"title":"t","body":"b","updatedAt":"now"}]}""",
@@ -101,10 +132,12 @@ class KnowledgeJsonTest {
                   {"name":"a","items":[{"id":1,"text":"x","done":true},{"id":2,"text":"y","done":false}]}
                 ]}
             """.trimIndent(),
+            suggestionsRaw = """{"suggestions":[{"id":3,"key":"k","value":"v"}]}""",
         )
 
         assertEquals(1, snapshot.memories.size)
         assertEquals(1, snapshot.notes.size)
+        assertEquals(1, snapshot.suggestions.size)
         assertEquals(2, snapshot.listItemCount)
         assertEquals(1, snapshot.listRemaining)
     }

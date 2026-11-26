@@ -29,17 +29,18 @@ class KnowledgeApi(connection: BackendConnection?) {
 
     val isConfigured: Boolean get() = connection?.isConfigured == true
 
-    /** Fetches memories, notes, and grouped lists together; one failure fails the whole load. */
+    /** Fetches memories, suggestions, notes, and grouped lists together; one failure fails the load. */
     fun load(callback: (Result<KnowledgeSnapshot>) -> Unit) {
         if (!isConfigured) {
             callback(Result.failure(IllegalStateException("Not paired.")))
             return
         }
         val memories = AtomicReference<List<KnowledgeMemory>>(emptyList())
+        val suggestions = AtomicReference<List<KnowledgeSuggestion>>(emptyList())
         val notes = AtomicReference<List<KnowledgeNote>>(emptyList())
         val lists = AtomicReference<List<KnowledgeList>>(emptyList())
         val failure = AtomicReference<Throwable?>(null)
-        val remaining = AtomicInteger(3)
+        val remaining = AtomicInteger(4)
 
         val finish: () -> Unit = {
             if (remaining.decrementAndGet() == 0) {
@@ -53,6 +54,7 @@ class KnowledgeApi(connection: BackendConnection?) {
                                 memories = memories.get(),
                                 notes = notes.get(),
                                 lists = lists.get(),
+                                suggestions = suggestions.get(),
                             ),
                         ),
                     )
@@ -66,6 +68,21 @@ class KnowledgeApi(connection: BackendConnection?) {
                 runCatching { KnowledgeJson.memories(it) }
                     .fold(
                         onSuccess = { value -> memories.set(value) },
+                        onFailure = { failure.compareAndSet(null, it) },
+                    )
+                finish()
+            },
+            onFailure = {
+                failure.compareAndSet(null, it)
+                finish()
+            },
+        )
+        fetch(
+            "/memories/suggestions",
+            onSuccess = {
+                runCatching { KnowledgeJson.suggestions(it) }
+                    .fold(
+                        onSuccess = { value -> suggestions.set(value) },
                         onFailure = { failure.compareAndSet(null, it) },
                     )
                 finish()
@@ -114,6 +131,16 @@ class KnowledgeApi(connection: BackendConnection?) {
 
     fun deleteMemory(key: String, callback: (Result<Unit>) -> Unit) {
         write("DELETE", "/memories/${segment(key)}", null, callback)
+    }
+
+    /** Accepting with [value] stores that edit instead of the suggested text. */
+    fun acceptSuggestion(id: Long, value: String?, callback: (Result<Unit>) -> Unit) {
+        val body = if (value == null) "{}" else JSONObject().put("value", value).toString()
+        write("POST", "/memories/suggestions/$id/accept", body, callback)
+    }
+
+    fun dismissSuggestion(id: Long, callback: (Result<Unit>) -> Unit) {
+        write("DELETE", "/memories/suggestions/$id", null, callback)
     }
 
     fun saveNote(title: String, body: String, callback: (Result<Unit>) -> Unit) {

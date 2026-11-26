@@ -35,6 +35,13 @@ class ReminderReceiver : BroadcastReceiver() {
 
         showNotification(context, reminder)
 
+        // A finished timer has no Done state, so drop the row as before; keeping it would leave an
+        // invisible, never-scheduled entry behind for every timer that ever ran.
+        if (reminder.kind == ReminderLogic.KIND_TIMER) {
+            store.remove(id)
+            return
+        }
+
         val now = System.currentTimeMillis()
         val after = ReminderLogic.afterFiring(reminder, now, ZoneId.systemDefault())
         if (after == null) {
