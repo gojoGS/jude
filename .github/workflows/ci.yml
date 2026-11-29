@@ -33,8 +33,17 @@ jobs:
       - name: Pattern budget
         run: bash scripts/check-patterns.sh
 
-      - name: Tests and lint
-        run: gradle :contracts:test :server:test :app:testDebugUnitTest :app:lintDebug --console=plain
+      - name: Tests, lint, and static analysis
+        run: gradle verify --continue --console=plain
+
+      # The release variant is the only one with R8 and resource shrinking, so it is the only
+      # build that can prove proguard-rules.pro still keeps what reflection needs.
+      - name: Release build
+        run: gradle :app:assembleRelease --console=plain
+
+      # Build context is the repository root; see backend/Dockerfile.
+      - name: Backend image
+        run: docker build -f backend/Dockerfile -t jude-backend:ci .
 
       # The analyzer caches per-file facts in the per-user cache directory. Restore the newest set
       # and save this run's: an unchanged source file keeps its facts even when the branch moves.

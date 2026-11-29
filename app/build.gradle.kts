@@ -5,6 +5,7 @@ plugins {
     // Resolved from Maven Local; see settings.gradle.kts. Runs :patterns:patternsCheck.
     id("io.github.gojogs.patterns") version "0.3.0-SNAPSHOT"
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("io.gitlab.arturbosch.detekt")
 }
 
 // All secrets live in local.properties, which is git-ignored and never committed.
@@ -103,6 +104,22 @@ patterns {
 // The BuildConfig reads resolve against the generated source, so it must exist first.
 tasks.named("patternsCheck") {
     dependsOn("generateDebugBuildConfig")
+}
+
+// Static analysis over the hand-written sources; generated BuildConfig output is excluded.
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    source.setFrom(files("src/main/java"))
+    parallel = true
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+    jvmTarget = "17"
+    reports {
+        html.required.set(true)
+        sarif.required.set(true)
+    }
 }
 
 dependencies {

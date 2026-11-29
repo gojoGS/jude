@@ -168,3 +168,20 @@ authoritative until every reported site is resolved.
 
 The analyzer caches per-file facts in the per-user cache directory, and CI restores it with
 `actions/cache`: a run only resolves files whose content, classpath or analyzer version changed.
+
+## Verification gates
+
+`gradle verify` runs every blocking check: the three test suites, `:app:lintDebug`, and detekt for
+`:app`, `:server`, and `:contracts`. Gradle stops at the first failing task, so run it with
+`--continue` to see every gate's result in one pass.
+
+detekt reads `config/detekt/detekt.yml` and fails on every finding; nothing is baselined or
+suppressed. Console output is the finding list, and each module also writes
+`build/reports/detekt/<module>.{html,sarif}`. Formatting rules stay off: adopting them means
+reformatting the tree in one mechanical change, not mixing it into other work.
+
+The tree does not pass these gates yet. The failing list — detekt findings plus the lint errors in
+`app/` — is the backlog, and it has to shrink, never grow.
+
+CI additionally builds the release APK (`:app:assembleRelease`, the only variant with R8 and
+resource shrinking) and the backend image (`docker build -f backend/Dockerfile .`).

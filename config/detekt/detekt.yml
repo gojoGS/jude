@@ -1,0 +1,48 @@
+# Detekt gate for app/, backend/ and contracts/.
+#
+# Only rules that change are listed; everything else runs on detekt's default config.
+# Every finding fails the build: there is no baseline. The report lists all of them, so the
+# count is the debt and it can only go down.
+build:
+  maxIssues: 0
+
+complexity:
+  # The codebase already has handler-shaped functions; keep the default 60 out of the way and
+  # catch only functions that keep growing.
+  LongMethod:
+    threshold: 120
+  CyclomaticComplexMethod:
+    threshold: 20
+  NestedBlockDepth:
+    threshold: 6
+  LargeClass:
+    threshold: 800
+  LongParameterList:
+    functionThreshold: 8
+    constructorThreshold: 10
+  TooManyFunctions:
+    thresholdInFiles: 45
+    thresholdInClasses: 45
+    thresholdInInterfaces: 25
+    thresholdInObjects: 45
+    thresholdInEnums: 25
+
+exceptions:
+  # Interrupts and parse failures are legitimately ignored where the caller has nothing to add.
+  SwallowedException:
+    ignoredExceptionTypes:
+      - 'InterruptedException'
+      - 'MalformedURLException'
+      - 'NumberFormatException'
+      - 'ParseException'
+      - 'SSLException'
+
+style:
+  # Numeric literals carry meaning in the Android layout and timing code; the size and
+  # duplication rules are the ones worth enforcing.
+  MagicNumber:
+    active: false
+  MaxLineLength:
+    maxLineLength: 140
+  ReturnCount:
+    max: 8
