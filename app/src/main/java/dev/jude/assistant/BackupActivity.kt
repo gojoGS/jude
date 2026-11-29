@@ -412,7 +412,7 @@ class BackupActivity : JudeActivity() {
             ) { result ->
                 main.post {
                     result.fold(
-                        onSuccess = { applyPhone(read, replace) },
+                        onSuccess = { body -> applyPhone(read, replace, appliedCounts(body)) },
                         onFailure = { failed ->
                             busy = false
                             status = null
@@ -427,11 +427,15 @@ class BackupActivity : JudeActivity() {
                 }
             }
         } else {
-            applyPhone(read, replace)
+            applyPhone(read, replace, null)
         }
     }
 
-    private fun applyPhone(read: BackupArchive.ReadResult.Read, replace: Boolean) {
+    private fun applyPhone(
+        read: BackupArchive.ReadResult.Read,
+        replace: Boolean,
+        applied: BackupArchive.Counts?,
+    ) {
         io.execute {
             val result = runCatching {
                 PhoneBackup.apply(this, read.phone, merge = !replace)
@@ -443,10 +447,17 @@ class BackupActivity : JudeActivity() {
                 busy = false
                 result.fold(
                     onSuccess = {
-                        val message = getString(
-                            R.string.backup_restore_success,
-                            describeCounts(BackupArchive.counts(read.backend, read.phone)),
-                        )
+                        // Replace writes every row, so the archive counts are what landed. A merge
+                        // only adds missing rows, so report what the laptop actually added.
+                        val message = when {
+                            replace -> getString(
+                                R.string.backup_restore_success,
+                                describeCounts(BackupArchive.counts(read.backend, read.phone)),
+                            )
+                            applied != null && applied.total > 0 ->
+                                getString(R.string.backup_restore_merged, describeCounts(applied))
+                            else -> getString(R.string.backup_restore_merged_none)
+                        }
                         status = message
                         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                         // Restored conversations live on the laptop; pull them into the list.
@@ -491,6 +502,21 @@ class BackupActivity : JudeActivity() {
         add(R.string.backup_count_drafts, counts.drafts)
         if (parts.isEmpty()) return getString(R.string.backup_nothing)
         return parts.joinToString(", ") { getString(R.string.backup_count, it.first, it.second) }
+    }
+
+    /** Rows the laptop reported as written by a merge; null when the archive had no laptop part. */
+    private fun appliedCounts(body: String?): BackupArchive.Counts? = body?.let { raw ->
+        runCatching {
+            val json = JSONObject(raw)
+            BackupArchive.Counts(
+                conversations = json.optInt("conversations"),
+                memories = json.optInt("memories"),
+                suggestions = json.optInt("suggestions"),
+                notes = json.optInt("notes"),
+                lists = json.optInt("lists"),
+                listItems = json.optInt("listItems"),
+            )
+        }.getOrNull()
     }
 
     private fun reason(failed: Throwable): String =

@@ -196,9 +196,15 @@ object BackupRunner {
      */
     fun write(context: Context, treeUri: Uri, name: String, bytes: ByteArray) {
         val resolver = context.contentResolver
+        // A persisted tree grant is not a document: child creation needs the tree's own document
+        // URI, or the provider rejects it with "Invalid URI".
+        val treeDocument = DocumentsContract.buildDocumentUriUsingTree(
+            treeUri,
+            DocumentsContract.getTreeDocumentId(treeUri),
+        )
         val document = DocumentsContract.createDocument(
             resolver,
-            treeUri,
+            treeDocument,
             BackupArchive.MIME,
             name,
         ) ?: throw IOException("the chosen folder did not accept a new file")

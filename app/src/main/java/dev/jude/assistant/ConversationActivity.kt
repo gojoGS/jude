@@ -693,6 +693,11 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             showDraft(conversation.id)
             holder.setIdle()
         }
+        // A queued answer can land while this screen is paused and its event is then missed, so
+        // the stored transcript is authoritative on return.
+        if (!holder.replyAwaiting && state == AssistantState.IDLE) {
+            transcript.load(holder.conversation())
+        }
         AppVisibility.conversationId = holder.state.activeConversationId
         // Reachability drives the idle hint: probe now and keep it fresh while visible.
         mainHandler.removeCallbacks(backendProbe)

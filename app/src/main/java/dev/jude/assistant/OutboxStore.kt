@@ -17,7 +17,7 @@ data class OutboxAttachment(
 
 /**
  * One turn the phone could not hand to the backend. [id] is the client-generated request id sent
- * as `requestId` on every attempt, so a retry is not submitted twice.
+ * as `requestId` on every attempt, so the backend can recognise a repeated send.
  */
 data class OutboxEntry(
     val id: String,

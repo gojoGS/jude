@@ -590,6 +590,8 @@
     <string name="backup_restore_merge">Merge</string>
     <string name="backup_restore_cancel">Cancel</string>
     <string name="backup_restore_success">Restored: %1$s</string>
+    <string name="backup_restore_merged">Merged. Added: %1$s</string>
+    <string name="backup_restore_merged_none">Merged. Everything in this file was already here; this phone\'s settings were applied.</string>
     <string name="backup_restore_failed">Could not read that file: %1$s</string>
     <string name="backup_restore_phone_failed">The laptop restored, but this phone\'s settings could not be written: %1$s</string>
     <string name="backup_restore_backend_missing">The backup says it contains laptop data, but backend.json is missing.</string>
