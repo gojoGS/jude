@@ -444,7 +444,13 @@
     <string name="automations_trigger_power">Charging or battery</string>
     <string name="automations_trigger_wifi">Wi-Fi network</string>
     <string name="automations_trigger_calendar">Calendar event</string>
+    <string name="automations_trigger_webhook">Webhook</string>
     <string name="automations_trigger_manual">Manual only</string>
+    <string name="automations_webhook_hint">A script on your computer or router starts this one. It POSTs to the address below with the bearer token this phone uses; an optional text field reaches a prompt action as context.</string>
+    <string name="automations_webhook_endpoint">POST %1$s/automations/hooks\nBody: {\"id\": %2$s, \"text\": \"…\"}</string>
+    <string name="automations_webhook_id_placeholder">&lt;id&gt;</string>
+    <string name="automations_webhook_id_hint">Save first; the id appears here.</string>
+    <string name="automations_webhook_no_backend">No backend connection is set, so there is no hook address yet. Set it under Settings, Connection, then save.</string>
     <string name="automations_pick_repeat">When should it run?</string>
     <string name="automations_repeat_once">Once</string>
     <string name="automations_repeat_daily">Every day</string>

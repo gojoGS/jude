@@ -180,6 +180,8 @@ class AutomationEngine(context: Context) {
                     pending.incrementAndGet()
                     armCalendar(automation, now, finish)
                 }
+                // A webhook has no alarm and no runtime receiver: the backend calls it directly.
+                automation.trigger is AutomationTrigger.Webhook -> Unit
                 else -> scheduler.cancel(automation.id)
             }
         }
@@ -233,6 +235,48 @@ class AutomationEngine(context: Context) {
         }
     }
 
+    /**
+     * One inbound webhook firing. Rejection is decided before [attempt], so a paused automation
+     * never runs and the caller learns why; everything else goes through the shared attempt path,
+     * which applies the daily cap, cooldown, and failure pause unchanged.
+     */
+    fun runWebhook(id: Long, text: String): AutomationHookRun {
+        val automation = store.get(id)
+        val rejection = AutomationHook.reject(automation)
+        if (rejection != null || automation == null) {
+            val message = if (rejection == AutomationHook.DISABLED) {
+                "Webhook automation $id is paused."
+            } else {
+                "No webhook automation has id $id."
+            }
+            return AutomationHookRun(false, rejection ?: AutomationHook.UNKNOWN, "", message)
+        }
+        val payload = AutomationValidation.hookText(text).getOrElse { error ->
+            return AutomationHookRun(
+                false,
+                AutomationHook.TEXT_TOO_LONG,
+                "",
+                error.message ?: "Invalid webhook text.",
+            )
+        }
+        attempt(id, System.currentTimeMillis(), hookText = payload)
+        val after = store.get(id)
+        val status = when {
+            after == null -> AutomationPolicy.STATUS_RAN
+            after.lastStatus in SKIP_STATUSES -> after.lastStatus
+            // A phone action finishes on the engine's worker after attempt returns.
+            automation.action is AutomationAction.Phone -> AutomationPolicy.STATUS_RUNNING
+            else -> after.lastStatus.ifBlank { AutomationPolicy.STATUS_RAN }
+        }
+        EventLog.add("Automation \"${automation.title}\" fired by a webhook")
+        val message = if (status in SKIP_STATUSES) {
+            "Automation \"${automation.title}\" did not run: $status."
+        } else {
+            "Automation \"${automation.title}\": $status."
+        }
+        return AutomationHookRun(true, AutomationHook.ACCEPTED, status, message)
+    }
+
     /** The editor's Run now row. Manual firings obey the same cap and cooldown as any other. */
     fun runManual(id: Long): ActionResult {
         val automation = store.get(id) ?: return ActionResult(false, "No automation has id $id.")
@@ -279,7 +323,12 @@ class AutomationEngine(context: Context) {
 
     // ---------------------------------------------------------------- firing
 
-    private fun attempt(id: Long, now: Long, onDone: (() -> Unit)? = null) {
+    private fun attempt(
+        id: Long,
+        now: Long,
+        onDone: (() -> Unit)? = null,
+        hookText: String? = null,
+    ) {
         val automation = store.get(id)
         if (automation == null || !automation.enabled) {
             onDone?.invoke()
@@ -327,7 +376,7 @@ class AutomationEngine(context: Context) {
                     }
                 }
             }
-            is AutomationAction.Prompt -> runPrompt(automation, now)
+            is AutomationAction.Prompt -> runPrompt(automation, now, hookText)
         }
 
         // A prompt's turn finishes later and disables a one-shot from its outcome, so the service
@@ -361,7 +410,7 @@ class AutomationEngine(context: Context) {
         )
     }
 
-    private fun runPrompt(automation: Automation, now: Long) {
+    private fun runPrompt(automation: Automation, now: Long, hookText: String? = null) {
         if (!BackendConfig(app).isConfigured) {
             store.setOutcome(automation.id, AutomationPolicy.STATUS_WAITING, at = now)
             EventLog.add("Automation \"${automation.title}\" waiting for the backend")
@@ -371,7 +420,10 @@ class AutomationEngine(context: Context) {
             return
         }
         store.setOutcome(automation.id, AutomationPolicy.STATUS_RUNNING, at = now)
-        if (!AutomationService.startPrompt(app, automation.id)) {
+        val prompt = hookText?.let {
+            AutomationHook.promptWithText((automation.action as AutomationAction.Prompt).prompt, it)
+        }
+        if (!AutomationService.startPrompt(app, automation.id, prompt)) {
             promptFailed(automation.id, "Android blocked the background start", now)
         }
     }
@@ -437,6 +489,14 @@ class AutomationEngine(context: Context) {
     }
 
     private companion object {
+        /** Statuses that mean the request was accepted but the engine did not act. */
+        val SKIP_STATUSES = setOf(
+            AutomationPolicy.STATUS_SKIPPED_CAP,
+            AutomationPolicy.STATUS_SKIPPED_COOLDOWN,
+            AutomationPolicy.STATUS_SKIPPED_BUSY,
+            AutomationPolicy.STATUS_PAUSED,
+        )
+
         /** One action at a time, off the main thread; same idea as the device-action worker. */
         val WORKER = Executors.newSingleThreadExecutor()
 

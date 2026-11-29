@@ -22,6 +22,9 @@ object AutomationValidation {
     const val MAX_PHONE_ARGS = 2000
     const val MAX_LIST = 100
 
+    /** Optional payload of one inbound webhook firing; mirrored by AutomationLimits. */
+    const val MAX_HOOK_TEXT = 2000
+
     /** Calendar lead time: 1 minute to one day, and the editor and the tool share this default. */
     const val MIN_LEAD_MINUTES = 1
     const val MAX_LEAD_MINUTES = 1440
@@ -96,6 +99,8 @@ object AutomationValidation {
             }
         }
         AutomationJson.KIND_MANUAL -> Result.success(AutomationTrigger.Manual)
+        // The id, the bearer token, and the enabled switch are the whole guard; no fields.
+        AutomationJson.KIND_WEBHOOK -> Result.success(AutomationTrigger.Webhook)
         AutomationJson.KIND_CALENDAR -> {
             val clean = text.trim()
             when {
@@ -112,7 +117,7 @@ object AutomationValidation {
             }
         }
         else -> failure(
-            "Trigger must be time, notification, power, wifi, calendar, or manual.",
+            "Trigger must be time, notification, power, wifi, calendar, webhook, or manual.",
         )
     }
 
@@ -162,6 +167,19 @@ object AutomationValidation {
         if (id.isEmpty() || id in EXCLUDED_TOOLS) return null
         if (id.startsWith("automation_")) return null
         return PhoneAction.fromId(id)?.id
+    }
+
+    /**
+     * One hook's optional payload, trimmed. Empty is allowed: a notify action can ignore it, and a
+     * prompt action simply gets no extra turn context.
+     */
+    fun hookText(raw: String): Result<String> {
+        val clean = raw.trim()
+        return if (clean.length > MAX_HOOK_TEXT) {
+            failure("Webhook text can be at most $MAX_HOOK_TEXT characters.")
+        } else {
+            Result.success(clean)
+        }
     }
 
     /** A normalized JSON object string, or an empty string when there are no arguments. */
@@ -223,6 +241,7 @@ object AutomationValidation {
                 }
             }
             AutomationTrigger.Manual -> Unit
+            AutomationTrigger.Webhook -> Unit
         }
         when (val action = automation.action) {
             is AutomationAction.Notify -> {

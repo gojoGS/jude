@@ -151,10 +151,58 @@ class DeviceActionClient(
                         finishCall(callId, tool, result)
                     }
                 }
+                // The backend's webhook route, not a model tool: no settings switch, no chip.
+                tool == AutomationHook.TOOL -> handleHook(callId, tool, args)
                 call.confirm -> askThenExecute(callId, tool, args)
                 else -> executeAndFinish(callId, tool, args)
             }
         }
+    }
+
+    /** Runs one inbound webhook on the action worker and answers the backend with the outcome. */
+    private fun handleHook(callId: String, tool: String, args: JSONObject) {
+        val hook = ToolPayloads.args(tool, args) as? AutomationHookArgsData
+        if (hook == null) {
+            finishHook(
+                callId,
+                AutomationHookRun(
+                    accepted = false,
+                    code = AutomationHook.UNKNOWN,
+                    status = "",
+                    message = "The webhook call is missing its automation id.",
+                ),
+            )
+            return
+        }
+        try {
+            worker.execute {
+                val run = AutomationEngine(appContext).runWebhook(hook.id, hook.text)
+                main.post { finishHook(callId, run) }
+            }
+        } catch (e: Exception) {
+            finishHook(
+                callId,
+                AutomationHookRun(
+                    accepted = false,
+                    code = AutomationHook.UNKNOWN,
+                    status = "",
+                    message = "Action worker is not available: ${e.message}",
+                ),
+            )
+        }
+    }
+
+    private fun finishHook(callId: String, run: AutomationHookRun) {
+        val data = ToolPayloads.encodeResult(
+            AutomationHookResultData(
+                accepted = run.accepted,
+                code = run.code,
+                status = run.status,
+                message = run.message,
+            ),
+        )
+        EventLog.addAction(appContext, AutomationHook.TOOL, run.accepted, run.message)
+        postResult(callId, ActionResult(run.accepted, run.message), data)
     }
 
     /** A `confirm: true` tool shows Allow / Cancel before the executor sees it. */
