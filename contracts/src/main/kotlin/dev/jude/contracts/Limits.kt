@@ -27,6 +27,28 @@ object ReplyLimits {
     const val MAX_TEXT = 500
 }
 
+/**
+ * Caps for the phone calendar writes. The tool schemas advertise them, the phone validates the
+ * same values, and `ContractLinkTest` pins the phone's copy to this object.
+ */
+object CalendarWriteLimits {
+    const val TITLE_MAX = 200
+    const val LOCATION_MAX = 300
+    const val DESCRIPTION_MAX = 2000
+    const val ATTENDEES_MAX = 500
+    const val CALENDAR_NAME_MAX = 120
+
+    /** One event may run at most seven days; an all-day event uses the same cap in whole days. */
+    const val DURATION_MAX_MINUTES = 10_080
+    const val DURATION_DEFAULT_MINUTES = 60
+
+    /** How long a deleted event can be put back by `undo_event_delete`. */
+    const val UNDO_WINDOW_MS = 24L * 60 * 60 * 1000
+
+    /** Snapshots kept for undo; expired and surplus ones are pruned on every delete. */
+    const val UNDO_MAX_RECORDS = 10
+}
+
 /** Caps for conversation snapshots, shared by the phone store and the backend sanitizer. */
 object SnapshotLimits {
     /** Newest messages kept per transcript on the phone and accepted from a snapshot. */

@@ -21,6 +21,8 @@ data class CalendarEvent(
     val calendar: String,
     val organizer: String,
     val selfStatus: Int,
+    /** The provider event id, so update_event and delete_event can address this row. */
+    val id: Long = 0L,
 )
 
 /**
@@ -167,7 +169,11 @@ object CalendarEvents {
     /** End value. For an all-day event this is the exclusive next UTC midnight, as a date. */
     fun endText(event: CalendarEvent, zone: ZoneId): String = timeText(event.end, event.allDay, zone)
 
-    private fun timeText(millis: Long, allDay: Boolean, zone: ZoneId): String =
+    /**
+     * One bound rendered the way the contract describes it: an offset time for a timed event, a UTC
+     * date for an all-day event. Writes reuse it so a created or changed event reads back the same.
+     */
+    fun timeText(millis: Long, allDay: Boolean, zone: ZoneId): String =
         if (allDay) {
             Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
         } else {

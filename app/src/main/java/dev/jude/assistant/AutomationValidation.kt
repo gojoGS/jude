@@ -56,6 +56,9 @@ object AutomationValidation {
         "screenshot",
         // A quick reply sends a message and has no person to approve it in an automation.
         "reply_notification",
+        // Calendar edits and deletes ask for an Allow / Cancel sheet, which needs a person.
+        "update_event",
+        "delete_event",
     )
 
     /** Trimmed title in 1..80 characters, otherwise null. */

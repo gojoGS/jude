@@ -251,6 +251,8 @@ class SettingsActivity : JudeActivity() {
         if (!CapabilityState.contactsGranted(this) || !CapabilityState.callGranted(this)) missing++
         if (!CapabilityState.locationGranted(this)) missing++
         if (!CapabilityState.calendarGranted(this)) missing++
+        // Writes are a separate grant, so reading access alone is not the whole calendar story.
+        if (!CapabilityState.calendarWriteGranted(this)) missing++
         val access = when (missing) {
             0 -> getString(R.string.settings_access_all)
             else -> resources.getQuantityString(

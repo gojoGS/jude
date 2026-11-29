@@ -178,6 +178,45 @@ class ToolPayloadsTest {
                 ),
             ),
         )
+        assertEquals(
+            CalendarCreateArgsData(
+                title = "Vet appointment",
+                start = "2026-02-01",
+                end = "2026-02-02",
+                location = "Clinic",
+                allDay = true,
+                calendarName = "Personal",
+                attendees = "Anna",
+            ),
+            ToolPayloads.args(
+                "create_event",
+                json(
+                    """{"title":"Vet appointment","start":"2026-02-01","end":"2026-02-02","all_day":true,"location":"Clinic","calendarName":"Personal","attendees":"Anna"}""",
+                ),
+            ),
+        )
+        assertEquals(
+            CalendarUpdateArgsData(
+                id = 7L,
+                start = "2026-02-01T16:00:00+01:00",
+                durationMinutes = 45,
+            ),
+            ToolPayloads.args(
+                "update_event",
+                json("""{"id":7,"start":"2026-02-01T16:00:00+01:00","durationMinutes":45}"""),
+            ),
+        )
+        assertEquals(
+            CalendarDeleteArgsData(id = 7L, title = "Vet appointment", scope = "single"),
+            ToolPayloads.args(
+                "delete_event",
+                json("""{"id":7,"title":"Vet appointment","scope":"single"}"""),
+            ),
+        )
+        assertEquals(
+            CalendarUndoArgsData(id = 7L),
+            ToolPayloads.args("undo_event_delete", json("""{"id":7}""")),
+        )
     }
 
     @Test
@@ -208,6 +247,10 @@ class ToolPayloadsTest {
         assertEquals(SpotifyPlayArgsData(), ToolPayloads.args("spotify_play", json("{}")))
         assertEquals(SpotifyOpenArgsData(), ToolPayloads.args("spotify_open", json("{}")))
         assertEquals(ConfirmationArgsData(), ToolPayloads.args("request_confirmation", json("{}")))
+        assertEquals(CalendarCreateArgsData(), ToolPayloads.args("create_event", json("{}")))
+        assertEquals(CalendarUpdateArgsData(), ToolPayloads.args("update_event", json("{}")))
+        assertEquals(CalendarDeleteArgsData(), ToolPayloads.args("delete_event", json("{}")))
+        assertEquals(CalendarUndoArgsData(), ToolPayloads.args("undo_event_delete", json("{}")))
     }
 
     @Test
@@ -289,6 +332,29 @@ class ToolPayloadsTest {
                 "Cannot undo.",
                 "Send",
             ),
+            "create_event" to CalendarCreateArgsData(
+                "Vet appointment",
+                "2026-02-01T09:00:00+01:00",
+                "2026-02-01T09:30:00+01:00",
+                30,
+                "Clinic",
+                "Bring the forms",
+                false,
+                3L,
+                "Personal",
+                "Anna",
+            ),
+            "update_event" to CalendarUpdateArgsData(
+                7L,
+                "Vet appointment",
+                "2026-02-01T16:00:00+01:00",
+                null,
+                45,
+                "New clinic",
+                null,
+            ),
+            "delete_event" to CalendarDeleteArgsData(7L, "Vet appointment", "all"),
+            "undo_event_delete" to CalendarUndoArgsData(7L),
         )
         for ((tool, sample) in samples) {
             assertEquals(tool, sample, ToolPayloads.args(tool, ToolPayloads.encodeArgs(sample)))
@@ -607,6 +673,104 @@ class ToolPayloadsTest {
             ),
         )
         assertEquals(
+            CalendarResultData(
+                events = listOf(
+                    CalendarEventItemData(
+                        title = "Standup",
+                        start = "2026-02-01T09:00:00+01:00",
+                        end = "2026-02-01T10:00:00+01:00",
+                        startAt = 1_700_000_000_000L,
+                        endAt = 1_700_003_600_000L,
+                        allDay = false,
+                        location = "Office",
+                        calendar = "Personal",
+                        organizer = "me@example.org",
+                        selfStatus = "accepted",
+                        id = 42L,
+                    ),
+                ),
+                count = 1,
+                matched = 1,
+                calendars = 1,
+                timezone = "Europe/Budapest",
+                windowStart = "2026-02-01T00:00:00+01:00",
+                windowEnd = "2026-02-02T00:00:00+01:00",
+                windowStartAt = 1_769_990_400_000L,
+                windowEndAt = 1_770_076_800_000L,
+            ),
+            ToolPayloads.result(
+                "calendar_events",
+                ToolPayloads.encodeResult(
+                    CalendarResultData(
+                        events = listOf(
+                            CalendarEventItemData(
+                                title = "Standup",
+                                start = "2026-02-01T09:00:00+01:00",
+                                end = "2026-02-01T10:00:00+01:00",
+                                startAt = 1_700_000_000_000L,
+                                endAt = 1_700_003_600_000L,
+                                allDay = false,
+                                location = "Office",
+                                calendar = "Personal",
+                                organizer = "me@example.org",
+                                selfStatus = "accepted",
+                                id = 42L,
+                            ),
+                        ),
+                        count = 1,
+                        matched = 1,
+                        calendars = 1,
+                        timezone = "Europe/Budapest",
+                        windowStart = "2026-02-01T00:00:00+01:00",
+                        windowEnd = "2026-02-02T00:00:00+01:00",
+                        windowStartAt = 1_769_990_400_000L,
+                        windowEndAt = 1_770_076_800_000L,
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            CalendarWriteResultData(
+                id = 12L,
+                title = "Vet appointment",
+                action = "created",
+                start = "2026-02-01T09:00:00+01:00",
+                end = "2026-02-01T09:30:00+01:00",
+                startAt = 1_700_000_000_000L,
+                endAt = 1_700_001_800_000L,
+                calendar = "Personal",
+                calendarId = 3L,
+                note = "No invitation was sent.",
+            ),
+            ToolPayloads.result(
+                "create_event",
+                json(
+                    """{"id":12,"title":"Vet appointment","action":"created","start":"2026-02-01T09:00:00+01:00","end":"2026-02-01T09:30:00+01:00","startAt":1700000000000,"endAt":1700001800000,"allDay":false,"calendar":"Personal","calendarId":3,"invitesSent":false,"note":"No invitation was sent."}""",
+                ),
+            ),
+        )
+        assertEquals(
+            CalendarWriteResultData(
+                id = 7L,
+                title = "Vet appointment",
+                action = "deleted",
+                start = "2026-02-01",
+                end = "2026-02-02",
+                startAt = 1_700_000_000_000L,
+                endAt = 1_700_086_400_000L,
+                allDay = true,
+                calendar = "Personal",
+                calendarId = 3L,
+                undoUntil = 1_700_086_400_000L,
+            ),
+            ToolPayloads.result(
+                "delete_event",
+                json(
+                    """{"id":7,"title":"Vet appointment","action":"deleted","start":"2026-02-01","end":"2026-02-02","startAt":1700000000000,"endAt":1700086400000,"allDay":true,"calendar":"Personal","calendarId":3,"undoUntil":1700086400000,"invitesSent":false,"note":""}""",
+                ),
+            ),
+        )
+        assertEquals(
             ConfirmationResultData(allowed = false),
             ToolPayloads.result("request_confirmation", json("""{"allowed":false}""")),
         )
@@ -704,6 +868,20 @@ class ToolPayloadsTest {
                 allowLabel = "Send",
             ) to
                 """{"allowed":true,"title":"Send","message":"","kind":"","fields":[{"label":"To","value":"a@example.org"}],"note":"","allowLabel":"Send"}""",
+            CalendarWriteResultData(
+                id = 7L,
+                title = "Vet appointment",
+                action = "deleted",
+                start = "2026-02-01",
+                end = "2026-02-02",
+                startAt = 1_700_000_000_000L,
+                endAt = 1_700_086_400_000L,
+                allDay = true,
+                calendar = "Personal",
+                calendarId = 3L,
+                undoUntil = 1_700_086_400_000L,
+            ) to
+                """{"id":7,"title":"Vet appointment","action":"deleted","start":"2026-02-01","end":"2026-02-02","startAt":1700000000000,"endAt":1700086400000,"allDay":true,"calendar":"Personal","calendarId":3,"undoUntil":1700086400000,"invitesSent":false,"note":""}""",
         )
         for ((payload, expected) in cases) {
             assertJsonSimilar(json(expected), ToolPayloads.encodeResult(payload))

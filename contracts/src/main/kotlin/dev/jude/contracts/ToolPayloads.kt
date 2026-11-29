@@ -105,6 +105,45 @@ data object NoArgs : ToolArgs
 @Serializable
 data class CancelReminderArgs(val id: Long = -1L) : ToolArgs
 
+/** `create_event`: `end` or `durationMinutes`, never both. All-day values are dates. */
+@Serializable
+data class CreateEventArgs(
+    val title: String = "",
+    val start: String = "",
+    val end: String = "",
+    val durationMinutes: Int? = null,
+    val location: String = "",
+    val description: String = "",
+    @SerialName("all_day") val allDay: Boolean = false,
+    val calendarId: Long? = null,
+    val calendarName: String = "",
+    val attendees: String = "",
+) : ToolArgs
+
+/** Only the fields the caller sends change; null means "keep the current value". */
+@Serializable
+data class UpdateEventArgs(
+    val id: Long = -1L,
+    val title: String? = null,
+    val start: String? = null,
+    val end: String? = null,
+    val durationMinutes: Int? = null,
+    val location: String? = null,
+    val description: String? = null,
+) : ToolArgs
+
+/** `scope` is "all" (default) or "single"; `title` is only for the confirmation sheet. */
+@Serializable
+data class DeleteEventArgs(
+    val id: Long = -1L,
+    val title: String = "",
+    val scope: String = "",
+) : ToolArgs
+
+/** [id] is the deleted event's original id, as `delete_event` returned it. */
+@Serializable
+data class UndoEventDeleteArgs(val id: Long = -1L) : ToolArgs
+
 @Serializable
 data class ListNotificationsArgs(val limit: Int? = null) : ToolArgs
 
@@ -584,6 +623,8 @@ data class CalendarEventItem(
     val calendar: String = "",
     val organizer: String = "",
     val selfStatus: String = "",
+    /** The provider event id; `update_event` and `delete_event` take it back. */
+    val id: Long = 0L,
 )
 
 @Serializable
@@ -598,6 +639,28 @@ data class CalendarEventsResult(
     val windowStartAt: Long = 0L,
     val windowEndAt: Long = 0L,
     val truncated: Boolean = false,
+) : ToolResult
+
+/**
+ * One calendar write. [action] is created, updated, deleted, or restored. [undoUntil] is set only
+ * for a delete. [invitesSent] stays false: the phone has no invitation path, so attendee names go
+ * into the description instead.
+ */
+@Serializable
+data class CalendarWriteResult(
+    val id: Long = 0L,
+    val title: String = "",
+    val action: String = "",
+    val start: String = "",
+    val end: String = "",
+    val startAt: Long = 0L,
+    val endAt: Long = 0L,
+    val allDay: Boolean = false,
+    val calendar: String = "",
+    val calendarId: Long = 0L,
+    val undoUntil: Long? = null,
+    val invitesSent: Boolean = false,
+    val note: String = "",
 ) : ToolResult
 
 @Serializable
@@ -705,6 +768,10 @@ object ToolWire {
         "screenshot" to NoArgs.serializer(),
         "location" to LocationArgs.serializer(),
         "calendar_events" to CalendarEventsArgs.serializer(),
+        "create_event" to CreateEventArgs.serializer(),
+        "update_event" to UpdateEventArgs.serializer(),
+        "delete_event" to DeleteEventArgs.serializer(),
+        "undo_event_delete" to UndoEventDeleteArgs.serializer(),
         "device_status" to NoArgs.serializer(),
         "list_reminders" to NoArgs.serializer(),
         "cancel_reminder" to CancelReminderArgs.serializer(),
@@ -753,6 +820,10 @@ object ToolWire {
         "screenshot" to CaptureResult.serializer(),
         "location" to LocationResult.serializer(),
         "calendar_events" to CalendarEventsResult.serializer(),
+        "create_event" to CalendarWriteResult.serializer(),
+        "update_event" to CalendarWriteResult.serializer(),
+        "delete_event" to CalendarWriteResult.serializer(),
+        "undo_event_delete" to CalendarWriteResult.serializer(),
         "list_notifications" to NotificationsResult.serializer(),
         "dismiss_notification" to DismissNotificationResult.serializer(),
         "reply_notification" to ReplyNotificationResult.serializer(),
@@ -812,6 +883,10 @@ object ToolWire {
         is OpenUrlArgs -> encode(OpenUrlArgs.serializer(), value)
         is LocationArgs -> encode(LocationArgs.serializer(), value)
         is CalendarEventsArgs -> encode(CalendarEventsArgs.serializer(), value)
+        is CreateEventArgs -> encode(CreateEventArgs.serializer(), value)
+        is UpdateEventArgs -> encode(UpdateEventArgs.serializer(), value)
+        is DeleteEventArgs -> encode(DeleteEventArgs.serializer(), value)
+        is UndoEventDeleteArgs -> encode(UndoEventDeleteArgs.serializer(), value)
         is NoArgs -> encode(NoArgs.serializer(), value)
         is CancelReminderArgs -> encode(CancelReminderArgs.serializer(), value)
         is ListNotificationsArgs -> encode(ListNotificationsArgs.serializer(), value)
@@ -851,6 +926,7 @@ object ToolWire {
         is CaptureResult -> encode(CaptureResult.serializer(), value)
         is LocationResult -> encode(LocationResult.serializer(), value)
         is CalendarEventsResult -> encode(CalendarEventsResult.serializer(), value)
+        is CalendarWriteResult -> encode(CalendarWriteResult.serializer(), value)
         is NotificationsResult -> encode(NotificationsResult.serializer(), value)
         is DismissNotificationResult -> encode(DismissNotificationResult.serializer(), value)
         is ReplyNotificationResult -> encode(ReplyNotificationResult.serializer(), value)

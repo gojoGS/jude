@@ -2,6 +2,7 @@ package dev.jude.assistant
 
 import dev.jude.contracts.AutomationHook as SharedHook
 import dev.jude.contracts.AutomationLimits
+import dev.jude.contracts.CalendarWriteLimits
 import dev.jude.contracts.ConfirmLimits
 import dev.jude.contracts.PhoneTools
 import dev.jude.contracts.ReplyLimits
@@ -142,6 +143,19 @@ class ContractLinkTest {
     fun `notification reply limits mirror the shared constants`() {
         assertEquals(ReplyLimits.MAX_KEY, NotificationReply.MAX_KEY)
         assertEquals(ReplyLimits.MAX_TEXT, NotificationReply.MAX_TEXT)
+    }
+
+    @Test
+    fun `calendar write caps mirror the shared constants`() {
+        assertEquals(CalendarWriteLimits.TITLE_MAX, CalendarWrites.MAX_TITLE)
+        assertEquals(CalendarWriteLimits.LOCATION_MAX, CalendarWrites.MAX_LOCATION)
+        assertEquals(CalendarWriteLimits.DESCRIPTION_MAX, CalendarWrites.MAX_DESCRIPTION)
+        assertEquals(CalendarWriteLimits.ATTENDEES_MAX, CalendarWrites.MAX_ATTENDEES)
+        assertEquals(CalendarWriteLimits.CALENDAR_NAME_MAX, CalendarWrites.MAX_CALENDAR_NAME)
+        assertEquals(CalendarWriteLimits.DURATION_MAX_MINUTES, CalendarWrites.MAX_DURATION_MINUTES)
+        assertEquals(CalendarWriteLimits.DURATION_DEFAULT_MINUTES, CalendarWrites.DEFAULT_DURATION_MINUTES)
+        assertEquals(CalendarWriteLimits.UNDO_WINDOW_MS, CalendarWrites.UNDO_WINDOW_MS)
+        assertEquals(CalendarWriteLimits.UNDO_MAX_RECORDS, CalendarWrites.MAX_UNDO_RECORDS)
     }
 
     @Test

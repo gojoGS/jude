@@ -579,9 +579,11 @@ object PhoneTools {
                     "the system Calendar app syncs, so it works without the laptop. Recurring events are " +
                     "expanded. Returns start and end as local ISO-8601 with offset (all-day events use " +
                     "date-only values, with the end date exclusive) plus epoch millis, title, location, " +
-                    "calendar name, and organizer/attendee status. Declined events are hidden unless " +
-                    "include_declined is true. Read-only: it never creates or changes events, and Google " +
-                    "Calendar writes stay on the confirmed Google path.",
+                    "calendar name, and organizer/attendee status. Each event carries its provider id, " +
+                    "which update_event and delete_event take back. Declined events are hidden unless " +
+                    "include_declined is true. Read-only: it never creates or changes events. Use " +
+                    "create_event, update_event, or delete_event for the phone calendar; Google Calendar " +
+                    "writes stay on the confirmed Google path.",
             inputSchema = Schemas.obj(
                 properties = mapOf(
                     "start" to Schemas.str(
@@ -610,6 +612,162 @@ object PhoneTools {
                         description = "Include events the user declined. Off by default.",
                     ),
                 ),
+            ),
+        ),
+        ToolDefinition(
+            name = "create_event",
+            description =
+                "Add an event to the phone's own calendar: local calendars and any account the system " +
+                    "Calendar app syncs, so it works without the laptop. Use it when the user asks to put " +
+                    "something in their phone calendar or to block time. start is RFC3339 with an offset; " +
+                    "give end or durationMinutes (default ${CalendarWriteLimits.DURATION_DEFAULT_MINUTES} " +
+                    "minutes), and all_day for a date-only event. The phone cannot send invitations: " +
+                    "attendee names are recorded in the description and no invite goes out, so say so if the " +
+                    "user expected one. A create runs without a confirmation sheet, but it needs Calendar " +
+                    "changes access on the phone. Returns the new event id, title, and time.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "title" to Schemas.str(
+                        description = "Event title, e.g. \"Vet appointment\".",
+                        minLength = 1,
+                        maxLength = CalendarWriteLimits.TITLE_MAX,
+                    ),
+                    "start" to Schemas.str(
+                        description =
+                            "Start as RFC3339 with an offset, e.g. 2026-02-01T09:00:00+01:00, or a date " +
+                                "such as 2026-02-01 for an all-day event. Required.",
+                        maxLength = 64,
+                    ),
+                    "end" to Schemas.str(
+                        description =
+                            "End as RFC3339 with an offset, or a date for an all-day event where it is " +
+                                "exclusive. Omit to use durationMinutes.",
+                        maxLength = 64,
+                    ),
+                    "durationMinutes" to Schemas.int(
+                        description =
+                            "Event length when end is absent (default " +
+                                "${CalendarWriteLimits.DURATION_DEFAULT_MINUTES}). Not used for an all-day " +
+                                "event: give its end date instead.",
+                        minimum = 1,
+                        maximum = CalendarWriteLimits.DURATION_MAX_MINUTES.toLong(),
+                    ),
+                    "location" to Schemas.str(
+                        description = "Optional place, e.g. the clinic address.",
+                        maxLength = CalendarWriteLimits.LOCATION_MAX,
+                    ),
+                    "description" to Schemas.str(
+                        description = "Optional notes shown in the event.",
+                        maxLength = CalendarWriteLimits.DESCRIPTION_MAX,
+                    ),
+                    "all_day" to Schemas.bool(
+                        description =
+                            "True for a date-only event such as a birthday. start and end are dates and " +
+                                "the end date is exclusive.",
+                    ),
+                    "calendarId" to Schemas.int(
+                        description =
+                            "Target calendar id. Omit to use the phone's primary writable calendar.",
+                    ),
+                    "calendarName" to Schemas.str(
+                        description =
+                            "Target calendar by display name, as calendar_events showed it, when the id is " +
+                                "unknown. Only one calendar may match.",
+                        maxLength = CalendarWriteLimits.CALENDAR_NAME_MAX,
+                    ),
+                    "attendees" to Schemas.str(
+                        description =
+                            "Optional names or addresses the event is for. No invitation is sent: the " +
+                                "phone records them in the event description.",
+                        maxLength = CalendarWriteLimits.ATTENDEES_MAX,
+                    ),
+                ),
+                required = listOf("title", "start"),
+            ),
+        ),
+        ToolDefinition(
+            name = "update_event",
+            description =
+                "Change one event on the phone calendar by the id calendar_events returned. Send only the " +
+                    "fields that change: title, start, end, durationMinutes, location, or description. A new " +
+                    "start keeps the old length unless end or durationMinutes is also sent. The phone shows " +
+                    "an Allow / Cancel sheet before changing anything, so do not call request_confirmation " +
+                    "first. This edits the whole event: a repeating series changes for every occurrence. " +
+                    "Returns the event id, title, and time.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "id" to Schemas.int(description = "Event id from calendar_events.", minimum = 1),
+                    "title" to Schemas.str(
+                        description = "New title when it changes.",
+                        minLength = 1,
+                        maxLength = CalendarWriteLimits.TITLE_MAX,
+                    ),
+                    "start" to Schemas.str(
+                        description = "New start as RFC3339 with an offset, or a date for an all-day event.",
+                        maxLength = 64,
+                    ),
+                    "end" to Schemas.str(
+                        description = "New end as RFC3339 with an offset, or an exclusive date.",
+                        maxLength = 64,
+                    ),
+                    "durationMinutes" to Schemas.int(
+                        description = "New length in minutes instead of an end time.",
+                        minimum = 1,
+                        maximum = CalendarWriteLimits.DURATION_MAX_MINUTES.toLong(),
+                    ),
+                    "location" to Schemas.str(
+                        description = "New place; an empty string clears it.",
+                        maxLength = CalendarWriteLimits.LOCATION_MAX,
+                    ),
+                    "description" to Schemas.str(
+                        description = "New notes; an empty string clears them.",
+                        maxLength = CalendarWriteLimits.DESCRIPTION_MAX,
+                    ),
+                ),
+                required = listOf("id"),
+            ),
+            // Destructive: the phone asks before changing an event in the user's calendar.
+            confirm = true,
+        ),
+        ToolDefinition(
+            name = "delete_event",
+            description =
+                "Delete one event on the phone calendar by the id calendar_events returned. The phone shows " +
+                    "an Allow / Cancel sheet first, so do not call request_confirmation. The delete is " +
+                    "reversible for 24 hours with undo_event_delete. scope all (default) removes a whole " +
+                    "repeating series; scope single is accepted only for a one-off event, because the " +
+                    "Android provider cannot drop a single occurrence of a series. Returns the event id, " +
+                    "title, and the undo deadline.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "id" to Schemas.int(description = "Event id from calendar_events.", minimum = 1),
+                    "title" to Schemas.str(
+                        description = "Optional event title, shown on the confirmation sheet.",
+                        maxLength = CalendarWriteLimits.TITLE_MAX,
+                    ),
+                    "scope" to Schemas.str(
+                        enum = listOf("all", "single"),
+                        description =
+                            "Which occurrences to remove (default all). single is only for a one-off event.",
+                    ),
+                ),
+                required = listOf("id"),
+            ),
+            // Destructive: the phone asks before removing an event from the user's calendar.
+            confirm = true,
+        ),
+        ToolDefinition(
+            name = "undo_event_delete",
+            description =
+                "Put back an event deleted by delete_event within the last 24 hours, using the id " +
+                    "delete_event returned. The event is re-created on the same calendar with a new id; " +
+                    "invitations are not re-sent and attendees stay in the description. Runs without a " +
+                    "confirmation sheet. Fails once the 24-hour window has passed.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "id" to Schemas.int(description = "Event id that delete_event returned.", minimum = 1),
+                ),
+                required = listOf("id"),
             ),
         ),
         ToolDefinition(
