@@ -1,10 +1,15 @@
 package dev.jude.server
 
+import dev.jude.contracts.ChatRequest
+import dev.jude.contracts.JudeJson
 import dev.jude.contracts.NextEvent
+import dev.jude.contracts.ScreenContext
+import dev.jude.contracts.ScreenLimits
 import dev.jude.contracts.TurnContext
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -23,6 +28,7 @@ class TurnContextTest {
         latitude: Double? = null,
         longitude: Double? = null,
         nextEvent: NextEvent? = null,
+        screen: ScreenContext? = null,
     ) = TurnContext(
         epochMillis = epochMillis,
         timeZoneId = timeZoneId,
@@ -34,6 +40,7 @@ class TurnContextTest {
         latitude = latitude,
         longitude = longitude,
         nextEvent = nextEvent,
+        screen = screen,
     )
 
     @Test
@@ -103,6 +110,76 @@ class TurnContextTest {
     fun `coordinates are rounded to five decimals`() {
         val block = turnContextBlock(context(latitude = 47.49791234, longitude = 19.04024999))
         assertTrue(block!!.contains("Location: 47.49791, 19.04025."), block)
+    }
+
+    @Test
+    fun `chat request decodes the phone screen object`() {
+        val request = JudeJson.decodeFromString(
+            ChatRequest.serializer(),
+            """{"conversationId":"c1","text":"summarize","context":{"epochMillis":123,"screen":{"appLabel":"Chrome","packageName":"com.android.chrome","text":"Hello"}}}""",
+        )
+
+        assertEquals("Chrome", request.context?.screen?.appLabel)
+        assertEquals("com.android.chrome", request.context?.screen?.packageName)
+        assertEquals("Hello", request.context?.screen?.text)
+    }
+
+    @Test
+    fun `screen text is its own section and appears exactly once`() {
+        val screen = ScreenContext(
+            appLabel = "Chrome",
+            packageName = "com.android.chrome",
+            text = "Total due: 4,200 Ft\nPay by Friday",
+        )
+        val context = context(screen = screen)
+        val block = turnContextBlock(context)!!
+        val prompt = composePrompt(
+            languageDirective = "Reply in English.",
+            instructionsBlock = null,
+            memoryBlock = null,
+            contextBlock = block,
+            message = "What does this mean?",
+        )
+
+        assertEquals(1, Regex("Screen text from Chrome").findAll(prompt).count())
+        assertTrue(prompt.contains("(the user asked Jude to read it):\nTotal due: 4,200 Ft"), prompt)
+        assertTrue(prompt.endsWith("What does this mean?"), prompt)
+        // The user's words stay last, and the screen text is not copied into the reply.
+        assertFalse(prompt.substringAfterLast("What does this mean?").contains("Total due"))
+    }
+
+    @Test
+    fun `empty screen text adds nothing to the block`() {
+        val base = turnContextBlock(context())
+        val blank = turnContextBlock(
+            context(
+                screen = ScreenContext(
+                    appLabel = "   ",
+                    packageName = "",
+                    text = " \n ",
+                ),
+            ),
+        )
+
+        assertEquals(base, blank)
+    }
+
+    @Test
+    fun `screen text is capped and labelled by package when the title is blank`() {
+        val block = turnContextBlock(
+            context(
+                screen = ScreenContext(
+                    appLabel = "",
+                    packageName = "com.example.app",
+                    text = "x".repeat(ScreenLimits.MAX_TEXT_CHARS + 500),
+                ),
+            ),
+        )!!
+
+        assertTrue(block.contains("Screen text from com.example.app"), block)
+        val screenText = block.substringAfter("):\n")
+        assertEquals(ScreenLimits.MAX_TEXT_CHARS, screenText.length)
+        assertTrue(block.length <= MAX_TURN_CONTEXT_CHARS + ScreenLimits.MAX_TEXT_CHARS + 100)
     }
 
     @Test

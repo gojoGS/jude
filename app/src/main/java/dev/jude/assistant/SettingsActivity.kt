@@ -104,6 +104,12 @@ class SettingsActivity : JudeActivity() {
             notificationRulesSummary(),
         ) { open(NotificationRulesActivity::class.java) }
 
+        views.section(getString(R.string.section_privacy))
+        views.buttonRow(
+            getString(R.string.screen_awareness_title),
+            screenAwarenessSummary(),
+        ) { open(ScreenAwarenessActivity::class.java) }
+
         views.section(getString(R.string.section_history))
         views.buttonRow(getString(R.string.action_history_title), historySummary()) {
             open(ActionHistoryActivity::class.java)
@@ -273,6 +279,16 @@ class SettingsActivity : JudeActivity() {
         )
         return getString(R.string.settings_action_summary, access, tools)
     }
+
+    private fun screenAwarenessSummary(): String = getString(
+        when {
+            !ScreenSettings.enabled(this) -> R.string.screen_awareness_settings_summary_off
+            !CapabilityState.accessibilityGranted(this) ->
+                R.string.screen_awareness_settings_summary_missing
+            ScreenSettings.askEveryTime(this) -> R.string.screen_awareness_settings_summary_ask
+            else -> R.string.screen_awareness_settings_summary_direct
+        },
+    )
 
     private fun notificationRulesSummary(): String {
         val count = NotificationRules(this).all().size

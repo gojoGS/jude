@@ -37,6 +37,10 @@ object PhoneBackup {
         PrefsSpec("jude_actions") {
             it in setOf("actions_enabled", "background_enabled", "disabled_tools", "blocked_packages")
         },
+        // Opt-in switches and app names only. Captured screen text is never written to prefs.
+        PrefsSpec("jude_screen") {
+            it in setOf("enabled", "ask_every_time", "blocked_packages")
+        },
     )
 
     private val JSON_ARRAY_KEYS = setOf("reminders", "briefings", "automations")
@@ -45,6 +49,7 @@ object PhoneBackup {
         "auto_send",
         "vad_gate",
         "enabled",
+        "ask_every_time",
         "actions_enabled",
         "background_enabled",
     )

@@ -152,6 +152,64 @@
             android:visibility="gone" />
 
         <LinearLayout
+            android:id="@+id/screenAttachmentBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_10"
+            android:background="@drawable/bg_partial"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/space_14"
+            android:paddingTop="@dimen/space_6"
+            android:paddingEnd="@dimen/space_4"
+            android:paddingBottom="@dimen/space_6"
+            android:visibility="gone">
+
+            <View
+                android:layout_width="@dimen/space_7"
+                android:layout_height="@dimen/space_7"
+                android:layout_marginEnd="@dimen/space_9"
+                android:background="@drawable/bg_status_dot" />
+
+            <TextView
+                android:id="@+id/screenAttachmentText"
+                style="@style/Jude.Meta"
+                android:tag="jude_ui"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="?attr/judeTextSecondary"
+                android:textSize="@dimen/text_secondary" />
+
+            <ImageButton
+                android:id="@+id/screenAttachmentStop"
+                android:layout_width="@dimen/icon_button_small"
+                android:layout_height="@dimen/icon_button_small"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/conversation_screen_stop"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/readScreen"
+            style="@style/Jude.Meta"
+            android:tag="jude_ui"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_8"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
+            android:minHeight="@dimen/touch_target"
+            android:paddingStart="@dimen/space_12"
+            android:paddingTop="@dimen/space_8"
+            android:paddingEnd="@dimen/space_12"
+            android:paddingBottom="@dimen/space_8"
+            android:text="@string/conversation_read_screen"
+            android:textColor="?attr/judeLink"
+            android:textSize="@dimen/text_secondary"
+            android:visibility="gone" />
+
+        <LinearLayout
             android:id="@+id/pendingAttachment"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/touch_target"

@@ -6,6 +6,7 @@ import dev.jude.contracts.CalendarWriteLimits
 import dev.jude.contracts.ConfirmLimits
 import dev.jude.contracts.PhoneTools
 import dev.jude.contracts.ReplyLimits
+import dev.jude.contracts.ScreenLimits
 import dev.jude.contracts.SnapshotLimits
 import dev.jude.contracts.ToolWire
 import dev.jude.contracts.WireEvents
@@ -137,6 +138,16 @@ class ContractLinkTest {
             AutomationValidation.MAX_LONGITUDE,
             0.0,
         )
+    }
+
+    @Test
+    fun `screen awareness limits mirror the shared constants`() {
+        assertEquals(ScreenLimits.MAX_TEXT_CHARS, ScreenTextRules.MAX_CHARS)
+        assertEquals(ScreenLimits.MAX_TEXT_CHARS, TurnContextBuilder.MAX_SCREEN_CHARS)
+        assertEquals(ScreenLimits.MAX_LABEL_CHARS, ScreenTextRules.MAX_LABEL_CHARS)
+        assertEquals(ScreenLimits.MAX_LABEL_CHARS, TurnContextBuilder.MAX_SCREEN_LABEL_CHARS)
+        assertEquals(ScreenLimits.MAX_PACKAGE_CHARS, ScreenTextRules.MAX_PACKAGE_CHARS)
+        assertEquals(ScreenLimits.MAX_PACKAGE_CHARS, TurnContextBuilder.MAX_SCREEN_PACKAGE_CHARS)
     }
 
     @Test

@@ -33,7 +33,17 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
         private set
 
     private var tokens = TokenProvider(connection)
-    private var backend = JudeBackend(connection) { TurnContextBuilder.build(context) }
+    private var backend = JudeBackend(connection) {
+        TurnContextBuilder.build(context, screenValues())
+    }
+
+    /**
+     * The one on-demand screen read, held only in memory. [screenInTurn] records that a turn has
+     * been given it, so an interrupt ends the capture instead of leaving it attached.
+     */
+    @Volatile
+    private var attachedScreen: ScreenCaptureResult? = null
+    private var screenInTurn = false
 
     val state = ConversationState(ConversationStore.active(context).id)
 
@@ -161,6 +171,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
             override fun onCancelled(text: String) {
                 speech.cancel()
                 finishReply(text)
+                clearScreen()
                 if (state.assistantState != AssistantState.LISTENING) {
                     applyState(AssistantState.IDLE)
                 }
@@ -209,6 +220,8 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
                 attachment: ChatAttachment?,
             ): Boolean {
                 if (requestId == null) return false
+                // Screen text never enters the outbox: it dies with the live turn.
+                if (screenInTurn) clearScreen()
                 // Base64 decoding and the file write are too big for the main thread.
                 val conversationId = reply.conversationId
                 state.setState(AssistantState.IDLE)
@@ -290,6 +303,8 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
 
     override fun onCleared() {
         cleared = true
+        attachedScreen = null
+        screenInTurn = false
         voiceCtl.dispose()
         speech.dispose()
         reply.dispose()
@@ -318,6 +333,35 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
     val devTestsShown: Boolean get() = state.devTestsShown
 
     val pendingAttachment: ChatAttachment? get() = attachments.pending
+
+    /**
+     * Attaches a screen read to the next turn. The text stays in memory until that turn ends or the
+     * user dismisses the banner; it never reaches a store, draft, outbox entry, or event log.
+     */
+    fun attachScreen(capture: ScreenCaptureResult): Boolean {
+        if (!capture.hasText) return false
+        attachedScreen = capture
+        screenInTurn = false
+        state.setScreen(capture.appLabel)
+        return true
+    }
+
+    /** The banner's Stop action and every turn/error path that ends a capture. */
+    fun clearScreen() {
+        attachedScreen = null
+        screenInTurn = false
+        state.clearScreen()
+    }
+
+    /** Read by the backend's off-main context builder on the turn that consumes the capture. */
+    private fun screenValues(): TurnContextBuilder.ScreenValues? =
+        attachedScreen?.takeIf { screenInTurn && it.hasText }?.let { capture ->
+            TurnContextBuilder.ScreenValues(
+                appLabel = capture.appLabel,
+                packageName = capture.packageName,
+                text = capture.text,
+            )
+        }
 
     /** The stored transcript the screen should draw right now. */
     fun conversation(): Conversation {
@@ -374,6 +418,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
         voiceCtl.abort()
         reply.settle()
         speech.cancel()
+        if (screenInTurn) clearScreen()
         state.showError(message, offline)
     }
 
@@ -408,7 +453,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
         if (updated == connection) return false
         if (busy) return false
         tokens = TokenProvider(updated)
-        backend = JudeBackend(updated) { TurnContextBuilder.build(context) }
+        backend = JudeBackend(updated) { TurnContextBuilder.build(context, screenValues()) }
         connection = updated
         return true
     }
@@ -473,6 +518,8 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
         voiceCtl.cancelDictation()
         speech.cancel()
         replaceMessageId = assistantId
+        // Regenerating an old turn is not a new screen question; never leak a pending capture into it.
+        screenInTurn = false
         reply.start(
             target.userText,
             typedLanguage(),
@@ -502,6 +549,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
             ),
         )
         clearAttachment()
+        screenInTurn = attachedScreen != null
         reply.start(text, typedLanguage(), attachment, requestId = requestId)
     }
 
@@ -525,6 +573,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
         reply.invalidate()
         voiceCtl.cancelDictation()
         stopEverything()
+        clearScreen()
         val current = ConversationStore.active(context)
         if (current.messages.isEmpty() && !ConversationDrafts.hasDraft(context, current.id)) {
             // The current thread is already the new one: the composer text and a staged
@@ -547,6 +596,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
         reply.invalidate()
         voiceCtl.cancelDictation()
         stopEverything()
+        clearScreen()
         clearAttachment()
         ConversationStore.select(context, id)
         state.setActiveConversationId(id)
@@ -589,6 +639,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
             ),
         )
         clearAttachment()
+        screenInTurn = attachedScreen != null
         reply.start(text, language, attachment, requestId = requestId)
     }
 
@@ -701,6 +752,8 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
         speech.cancel()
         speech.resetBuffer()
         reply.stop()
+        // Only a capture already given to a turn ends here; a fresh capture still waits for its turn.
+        if (screenInTurn) clearScreen()
         state.setPartial("")
         state.settleReply(reply.textSnapshot)
         if (setIdle) applyState(AssistantState.IDLE)
@@ -729,6 +782,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
         }
         replyCard = null
         reply.clearReplacement()
+        if (screenInTurn) clearScreen()
         if (!speech.active && !speech.hasPending && state.assistantState != AssistantState.LISTENING) {
             applyState(AssistantState.IDLE)
         }

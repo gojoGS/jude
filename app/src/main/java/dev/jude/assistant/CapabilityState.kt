@@ -70,6 +70,32 @@ object CapabilityState {
         context.applicationContext.getSystemService(NotificationManager::class.java)
             ?.canUseFullScreenIntent() ?: false
 
+    /**
+     * True when this app is listed in the system's enabled accessibility services. The service
+     * may still be reconnecting, so the conversation action also checks [ScreenReaderService.connected].
+     */
+    fun accessibilityGranted(context: Context): Boolean {
+        val raw = try {
+            Settings.Secure.getString(
+                context.applicationContext.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            )
+        } catch (e: Exception) {
+            null
+        }
+        return ScreenSettings.serviceEntries(raw).any { entry ->
+            ScreenSettings.matchesService(
+                entry,
+                context.packageName,
+                ScreenReaderService::class.java.name,
+            )
+        }
+    }
+
+    /** Opens the system screen where Jude's screen reader is enabled. */
+    fun accessibilitySettingsIntent(): android.content.Intent =
+        android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+
     /** Whether the app may post notifications at all. Android 13+ also needs POST_NOTIFICATIONS. */
     fun notificationsEnabled(context: Context): Boolean =
         NotificationManagerCompat.from(context.applicationContext).areNotificationsEnabled()

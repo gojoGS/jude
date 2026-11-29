@@ -24,10 +24,45 @@ class TurnContextTest {
                 endMillis = 1_796_006_300_000,
                 allDay = false,
             ),
+            screen = ScreenContext(
+                appLabel = "Chrome",
+                packageName = "com.android.chrome",
+                text = "Groceries\nMilk\nEggs",
+            ),
         )
 
         val encoded = JudeJson.encodeToString(TurnContext.serializer(), context)
         assertEquals(context, JudeJson.decodeFromString(TurnContext.serializer(), encoded))
+    }
+
+    @Test
+    fun `screen context is optional and its absence is not encoded`() {
+        val encoded = JudeJson.encodeToString(
+            TurnContext.serializer(),
+            TurnContext(epochMillis = 123),
+        )
+
+        assertEquals("""{"epochMillis":123}""", encoded)
+        val decoded = JudeJson.decodeFromString(TurnContext.serializer(), encoded)
+        assertNull(decoded.screen)
+    }
+
+    @Test
+    fun `an older phone context without screen still decodes`() {
+        val decoded = JudeJson.decodeFromString(
+            TurnContext.serializer(),
+            """{"epochMillis":123,"timeZoneId":"Europe/Budapest"}""",
+        )
+
+        assertEquals(123, decoded.epochMillis)
+        assertNull(decoded.screen)
+    }
+
+    @Test
+    fun `screen limits match the documented caps`() {
+        assertEquals(4_000, ScreenLimits.MAX_TEXT_CHARS)
+        assertEquals(80, ScreenLimits.MAX_LABEL_CHARS)
+        assertEquals(200, ScreenLimits.MAX_PACKAGE_CHARS)
     }
 
     @Test
