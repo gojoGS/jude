@@ -260,6 +260,11 @@
             android:name=".AutomationReceiver"
             android:exported="false" />
 
+        <!-- Retries the offline outbox after its backoff. One alarm for the whole queue. -->
+        <receiver
+            android:name=".OutboxReceiver"
+            android:exported="false" />
+
         <!-- One proximity transition from the system's location service. The fence itself belongs
              to LocationManager, so delivery needs no foreground service; the engine applies the
              usual caps when the broadcast arrives. -->
@@ -287,6 +292,17 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-enabled automation watchers and one prompt turn to the user's own backend" />
+        </service>
+
+        <!-- One outbox retry at foreground importance: the user's own queued turn to their own
+             backend, delivered after the laptop came back. Stops itself when the pass ends. -->
+        <service
+            android:name=".OutboxService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Sends messages the user queued while the assistant backend was unreachable" />
         </service>
 
         <!-- Home-screen widget: name plus a mic button into the voice entry. -->

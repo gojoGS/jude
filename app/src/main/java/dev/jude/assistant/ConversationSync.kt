@@ -80,6 +80,8 @@ object ConversationSync {
         // A conversation with no messages carries nothing the backend needs, and pushing one
         // leaves a stub there after the phone drops it again.
         if (conversation.messages.isEmpty()) return
+        // A turn still waiting, failed, or cancelled is local state until it actually goes through.
+        if (conversation.messages.none { it.delivery == null }) return
         if (configuredConnection(context) == null) return
         val appContext = context.applicationContext
         val id = conversation.id
@@ -133,7 +135,8 @@ object ConversationSync {
 
     private fun putConversation(connection: BackendConnection, conversation: Conversation) {
         val url = conversationUrl(connection, conversation.id) ?: return
-        val body = ConversationCodec.encode(conversation).toRequestBody(JSON)
+        // A queued, failed, or cancelled turn is local state until it actually goes through.
+        val body = ConversationCodec.encode(conversation, includeQueued = false).toRequestBody(JSON)
         val request = authorized(connection, Request.Builder().url(url)).put(body).build()
         try {
             http(connection).newCall(request).execute().use { response ->

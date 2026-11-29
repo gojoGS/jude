@@ -9,6 +9,18 @@ data class AttachmentMeta(
     val id: String? = null,
 )
 
+/** Delivery state of a user turn whose send did not complete; null on a normal turn. */
+enum class MessageDelivery {
+    /** In the outbox, waiting for the backend. */
+    WAITING,
+
+    /** The backend answered with a definitive error; retry is manual from the transcript. */
+    FAILED,
+
+    /** The user cancelled the queued turn before it was sent. */
+    NOT_SENT,
+}
+
 /** One rendered conversational turn. Assistant text is replaced in place while it streams. */
 data class Message(
     val id: Long,
@@ -19,6 +31,12 @@ data class Message(
     val attachment: AttachmentMeta? = null,
     /** Reported usage of this reply, shown in the meta line; null for user turns. */
     val usage: TurnUsage? = null,
+    /** Set while a queued send is waiting, failed, or was cancelled. */
+    val delivery: MessageDelivery? = null,
+    /** Why the queued send failed; only meaningful with [MessageDelivery.FAILED]. */
+    val deliveryError: String? = null,
+    /** Outbox request id; identifies the queued turn for cancel, retry, and delivery. */
+    val requestId: String? = null,
 )
 
 /** Display metadata for a queued attachment; the bytes stay in the request. */

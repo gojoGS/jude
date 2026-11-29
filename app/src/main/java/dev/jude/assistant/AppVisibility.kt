@@ -8,4 +8,8 @@ package dev.jude.assistant
 object AppVisibility {
     @Volatile
     var visible: Boolean = false
+
+    /** Conversation on screen while [visible]; the outbox uses it to decide about a notification. */
+    @Volatile
+    var conversationId: String? = null
 }

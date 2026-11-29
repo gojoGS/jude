@@ -6,8 +6,10 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
 import java.util.Locale
+import java.util.UUID
 
 /**
  * Retains everything a conversation turn needs across a configuration change.
@@ -185,6 +187,23 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
             }
 
             override fun onError(message: String) = showError(message)
+
+            override fun onUnreachable(
+                requestId: String?,
+                userText: String,
+                language: String,
+                attachment: ChatAttachment?,
+            ): Boolean {
+                if (requestId == null) return false
+                // Base64 decoding and the file write are too big for the main thread.
+                val conversationId = reply.conversationId
+                state.setState(AssistantState.IDLE)
+                Thread {
+                    val outcome = queueTurn(conversationId, requestId, userText, language, attachment)
+                    handler.post { onQueued(outcome, requestId, conversationId) }
+                }.start()
+                return true
+            }
 
             override fun storeAttachmentId(conversationId: String, id: String): Conversation? =
                 ConversationStore.setAttachmentId(context, conversationId, id)
@@ -457,10 +476,19 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
             stopEverything(setIdle = false)
         }
         val meta = attachment?.toMeta()
-        state.emit(ConversationUiEvent.UserTurn(text, meta))
-        push(ConversationStore.appendUser(context, state.activeConversationId, text, meta))
+        val requestId = UUID.randomUUID().toString()
+        state.emit(ConversationUiEvent.UserTurn(text, meta, requestId))
+        push(
+            ConversationStore.appendUser(
+                context,
+                state.activeConversationId,
+                text,
+                meta,
+                requestId,
+            ),
+        )
         clearAttachment()
-        reply.start(text, typedLanguage(), attachment)
+        reply.start(text, typedLanguage(), attachment, requestId = requestId)
     }
 
     /**
@@ -535,10 +563,122 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
     private fun onVoiceSegment(text: String, language: String) {
         val attachment = attachments.pending
         val meta = attachment?.toMeta()
-        state.emit(ConversationUiEvent.UserTurn(text, meta))
-        push(ConversationStore.appendUser(context, state.activeConversationId, text, meta))
+        val requestId = UUID.randomUUID().toString()
+        state.emit(ConversationUiEvent.UserTurn(text, meta, requestId))
+        push(
+            ConversationStore.appendUser(
+                context,
+                state.activeConversationId,
+                text,
+                meta,
+                requestId,
+            ),
+        )
         clearAttachment()
-        reply.start(text, language, attachment)
+        reply.start(text, language, attachment, requestId = requestId)
+    }
+
+    // --------------------------------------------------------------- outbox
+
+    private enum class QueueOutcome { QUEUED, FULL, ATTACHMENT_FAILED }
+
+    /**
+     * Copies a turn into the outbox. Runs off the main thread: an attachment can be several
+     * megabytes of Base64. The stored entry keeps the request id the live send already used.
+     */
+    private fun queueTurn(
+        conversationId: String,
+        requestId: String,
+        userText: String,
+        language: String,
+        attachment: ChatAttachment?,
+    ): QueueOutcome {
+        var bytes: ByteArray? = null
+        if (attachment != null) {
+            if (attachment.base64.isBlank()) return QueueOutcome.ATTACHMENT_FAILED
+            bytes = runCatching { Base64.decode(attachment.base64, Base64.NO_WRAP) }.getOrNull()
+                ?: return QueueOutcome.ATTACHMENT_FAILED
+            if (!AttachmentLimits.withinCap(bytes.size.toLong())) {
+                return QueueOutcome.ATTACHMENT_FAILED
+            }
+        }
+        val entry = OutboxEntry(
+            id = requestId,
+            conversationId = conversationId,
+            text = userText.trim(),
+            language = language,
+            attachment = attachment?.let {
+                OutboxAttachment(
+                    name = it.name,
+                    mime = it.mime,
+                    size = it.size,
+                    // Replaced with the real path once the write succeeds.
+                    path = "",
+                )
+            },
+            createdAt = System.currentTimeMillis(),
+            // The live send already counted as the first attempt.
+            attempts = 1,
+            nextAttemptAt = System.currentTimeMillis() + OutboxBackoff.delayFor(1),
+        )
+        return when (OutboxStore.enqueue(context, entry, bytes)) {
+            is OutboxQueueResult.Queued -> QueueOutcome.QUEUED
+            OutboxQueueResult.Full -> QueueOutcome.FULL
+            OutboxQueueResult.AttachmentFailed -> QueueOutcome.ATTACHMENT_FAILED
+        }
+    }
+
+    private fun onQueued(outcome: QueueOutcome, requestId: String, conversationId: String) {
+        if (cleared) return
+        when (outcome) {
+            QueueOutcome.QUEUED -> {
+                EventLog.add("Turn queued in the outbox")
+                push(
+                    ConversationStore.setMessageDelivery(
+                        context,
+                        conversationId,
+                        requestId,
+                        MessageDelivery.WAITING,
+                    ),
+                )
+                state.emit(ConversationUiEvent.PendingChanged(requestId, MessageDelivery.WAITING, null))
+                if (isConfigured) OutboxScheduler(context).armNext()
+            }
+            QueueOutcome.FULL -> showError(text(R.string.outbox_full), offline = true)
+            QueueOutcome.ATTACHMENT_FAILED -> showError(text(R.string.outbox_attachment_failed))
+        }
+    }
+
+    /** The transcript's Cancel action on a waiting or failed turn. */
+    fun cancelQueued(requestId: String) {
+        val entry = OutboxStore.get(context, requestId) ?: return
+        OutboxStore.remove(context, requestId)
+        push(
+            ConversationStore.setMessageDelivery(
+                context,
+                entry.conversationId,
+                requestId,
+                MessageDelivery.NOT_SENT,
+            ),
+        )
+        state.emit(ConversationUiEvent.PendingChanged(requestId, MessageDelivery.NOT_SENT, null))
+        OutboxScheduler(context).armNext()
+        EventLog.add("Outbox entry cancelled")
+    }
+
+    /** The transcript's Retry action on a definitively failed turn. */
+    fun retryQueued(requestId: String) {
+        val entry = OutboxStore.markForRetry(context, requestId) ?: return
+        push(
+            ConversationStore.setMessageDelivery(
+                context,
+                entry.conversationId,
+                requestId,
+                MessageDelivery.WAITING,
+            ),
+        )
+        state.emit(ConversationUiEvent.PendingChanged(requestId, MessageDelivery.WAITING, null))
+        OutboxWorker.attemptNow(context, "manual retry")
     }
 
     /** Interrupt: drop capture, speech, and the turn, keeping whatever text was streamed. */
