@@ -1,0 +1,214 @@
+package dev.jude.assistant
+
+import android.content.Context
+import java.time.ZoneId
+
+/**
+ * The five automation tools the agent can call. All validation goes through [AutomationValidation]
+ * and all persistence through [AutomationStore], so a tool call and the settings screen cannot
+ * disagree about what a valid automation is.
+ */
+class AutomationTools(context: Context) {
+
+    private val app = context.applicationContext
+    private val store = AutomationStore(app)
+    private val scheduler = AutomationScheduler(app)
+    private val zone: ZoneId get() = ZoneId.systemDefault()
+
+    fun create(args: AutomationCreateArgsData): ActionResult {
+        val now = System.currentTimeMillis()
+        val title = AutomationValidation.title(args.title)
+            ?: return fail("A title of 1 to ${AutomationValidation.MAX_TITLE} characters is required.")
+        val trigger = AutomationValidation.trigger(
+            kind = args.trigger,
+            at = args.at,
+            repeat = args.repeat,
+            hour = args.hour ?: -1,
+            minute = args.minute ?: -1,
+            days = args.days,
+            packageName = args.packageName,
+            text = args.text,
+            plugged = args.plugged,
+            percentAtMost = args.batteryAtMost,
+            ssid = args.ssid,
+            connected = args.connected,
+            now = now,
+            zone = zone,
+        ).getOrElse { return fail(it.message ?: "Invalid trigger.") }
+        val action = AutomationValidation.action(
+            kind = args.action,
+            title = args.notificationTitle,
+            body = args.notificationBody,
+            prompt = args.prompt,
+            phoneTool = args.phoneTool,
+            phoneArgs = args.phoneArgs?.toString().orEmpty(),
+        ).getOrElse { return fail(it.message ?: "Invalid action.") }
+
+        val automation = Automation(
+            id = store.nextId(),
+            title = title,
+            enabled = args.enabled,
+            trigger = trigger,
+            action = action,
+            createdAt = now,
+        )
+        AutomationValidation.validate(automation, now)
+            .getOrElse { return fail(it.message ?: "Invalid automation.") }
+
+        store.add(automation)
+        applyScheduling(automation)
+        EventLog.add("Automation \"$title\" created (${AutomationText.summary(automation, now, zone)})")
+        return ActionResult(
+            true,
+            "Created \"$title\": ${AutomationText.summary(automation, now, zone)}.",
+            change(automation),
+        )
+    }
+
+    fun list(args: AutomationListArgsData): ActionResult {
+        val limit = (args.limit ?: DEFAULT_LIST_LIMIT).coerceIn(1, AutomationValidation.MAX_LIST)
+        val all = store.all()
+        if (all.isEmpty()) {
+            return ActionResult(true, "No automations yet.", AutomationListResultData(emptyList()))
+        }
+        val shown = all.take(limit)
+        return ActionResult(
+            true,
+            "You have ${all.size} automation${if (all.size == 1) "" else "s"}.",
+            AutomationListResultData(shown.map(::item)),
+        )
+    }
+
+    fun update(args: AutomationUpdateArgsData): ActionResult {
+        if (args.id <= 0L) return fail("An automation id is required.")
+        val current = store.get(args.id)
+            ?: return fail("No automation has id ${args.id}.")
+        val now = System.currentTimeMillis()
+        var updated = current
+
+        args.title?.let { raw ->
+            val title = AutomationValidation.title(raw)
+                ?: return fail("A title of 1 to ${AutomationValidation.MAX_TITLE} characters is required.")
+            updated = updated.copy(title = title)
+        }
+        args.enabled?.let { enabled ->
+            updated = updated.copy(
+                enabled = enabled,
+                consecutiveFailures = if (enabled) 0 else updated.consecutiveFailures,
+            )
+        }
+        if (args.trigger != null) {
+            // A supplied trigger replaces the whole one: the caller must resend every field it needs.
+            val trigger = AutomationValidation.trigger(
+                kind = args.trigger,
+                at = args.at.orEmpty(),
+                repeat = args.repeat.orEmpty(),
+                hour = args.hour ?: -1,
+                minute = args.minute ?: -1,
+                days = args.days.orEmpty(),
+                packageName = args.packageName.orEmpty(),
+                text = args.text.orEmpty(),
+                plugged = args.plugged,
+                percentAtMost = args.batteryAtMost,
+                ssid = args.ssid.orEmpty(),
+                connected = args.connected,
+                now = now,
+                zone = zone,
+            ).getOrElse { return fail(it.message ?: "Invalid trigger.") }
+            updated = updated.copy(trigger = trigger, consecutiveFailures = 0)
+        }
+        if (args.action != null) {
+            val action = AutomationValidation.action(
+                kind = args.action,
+                title = args.notificationTitle.orEmpty(),
+                body = args.notificationBody.orEmpty(),
+                prompt = args.prompt.orEmpty(),
+                phoneTool = args.phoneTool.orEmpty(),
+                phoneArgs = args.phoneArgs?.toString().orEmpty(),
+            ).getOrElse { return fail(it.message ?: "Invalid action.") }
+            updated = updated.copy(action = action, consecutiveFailures = 0)
+        }
+        if (updated == current) return fail("Nothing to update.")
+        AutomationValidation.validate(updated, now)
+            .getOrElse { return fail(it.message ?: "Invalid automation.") }
+
+        store.update(updated)
+        applyScheduling(updated)
+        EventLog.add("Automation \"${updated.title}\" updated")
+        return ActionResult(
+            true,
+            "Updated \"${updated.title}\": ${AutomationText.summary(updated, now, zone)}.",
+            change(updated),
+        )
+    }
+
+    fun pause(args: AutomationPauseArgsData): ActionResult {
+        if (args.id <= 0L) return fail("An automation id is required.")
+        val current = store.get(args.id)
+            ?: return fail("No automation has id ${args.id}.")
+        val enabled = !args.paused
+        val updated = current.copy(
+            enabled = enabled,
+            consecutiveFailures = if (enabled) 0 else current.consecutiveFailures,
+        )
+        store.update(updated)
+        applyScheduling(updated)
+        val verb = if (enabled) "Resumed" else "Paused"
+        EventLog.add("$verb automation \"${updated.title}\"")
+        return ActionResult(true, "$verb \"${updated.title}\".", change(updated))
+    }
+
+    fun delete(args: AutomationDeleteArgsData): ActionResult {
+        if (args.id <= 0L) return fail("An automation id is required.")
+        val current = store.get(args.id)
+            ?: return fail("No automation has id ${args.id}.")
+        scheduler.cancel(current.id)
+        store.remove(current.id)
+        AutomationWatcher.sync(app)
+        EventLog.add("Automation \"${current.title}\" deleted")
+        return ActionResult(true, "Deleted \"${current.title}\".", change(current.copy(enabled = false)))
+    }
+
+    /** Arms the time alarm, or clears it for a non-time or paused automation, then syncs watchers. */
+    private fun applyScheduling(automation: Automation) {
+        if (automation.enabled && automation.trigger is AutomationTrigger.Time) {
+            scheduler.schedule(automation)
+        } else {
+            scheduler.cancel(automation.id)
+        }
+        AutomationWatcher.sync(app)
+    }
+
+    private fun item(automation: Automation): AutomationItemData {
+        val now = System.currentTimeMillis()
+        return AutomationItemData(
+            id = automation.id,
+            title = automation.title,
+            enabled = automation.enabled,
+            trigger = AutomationText.trigger(automation.trigger, now, zone),
+            action = AutomationText.action(automation.action),
+            lastRunAt = automation.lastRunAt,
+            lastStatus = AutomationText.status(automation),
+        )
+    }
+
+    private fun change(automation: Automation): AutomationChangeResultData {
+        val current = item(automation)
+        return AutomationChangeResultData(
+            id = current.id,
+            title = current.title,
+            enabled = current.enabled,
+            trigger = current.trigger,
+            action = current.action,
+            lastRunAt = current.lastRunAt,
+            lastStatus = current.lastStatus,
+        )
+    }
+
+    private fun fail(message: String): ActionResult = ActionResult(false, message)
+
+    private companion object {
+        const val DEFAULT_LIST_LIMIT = 50
+        const val MAX_LIST = 100
+    }
+}

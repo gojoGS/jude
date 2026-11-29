@@ -31,6 +31,7 @@ class JudeNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
+        forwardToAutomations(sbn)
         if (!isSmsPackage(sbn.packageName)) return
         val messages = smsMessages(sbn)
         if (messages.isEmpty()) return
@@ -40,6 +41,22 @@ class JudeNotificationListener : NotificationListenerService() {
             messages,
             collapseReposts = collapseRepostsFor(sbn.packageName),
         )
+    }
+
+    /**
+     * Hands the post to the automation engine. The engine ignores Jude's own package, so an
+     * automation's notification can never match its own trigger. The listener is the only place
+     * that sees every app's posts, so notification triggers work with the backend down.
+     */
+    private fun forwardToAutomations(sbn: StatusBarNotification) {
+        if (sbn.packageName == packageName) return
+        val extras = sbn.notification?.extras ?: return
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val body = (
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+            )?.toString().orEmpty()
+        AutomationEngine(this).onNotification(sbn.packageName, title, body)
     }
 
     /** Copies what is on screen now, so a fresh install does not start with an empty inbox. */

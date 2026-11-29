@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Reading the current SSID for a Wi-Fi automation trigger. Normal permission, no dialog. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
@@ -186,6 +188,11 @@
             android:exported="false"
             android:launchMode="singleTask" />
 
+        <activity
+            android:name=".AutomationsActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
         <!-- OAuth redirect for Spotify Authorization Code + PKCE. -->
         <activity
             android:name=".SpotifyCallbackActivity"
@@ -246,6 +253,11 @@
             android:name=".BriefingReceiver"
             android:exported="false" />
 
+        <!-- Fires one time-triggered automation; the engine re-arms before running. -->
+        <receiver
+            android:name=".AutomationReceiver"
+            android:exported="false" />
+
         <!-- Runs one briefing: a chat turn plus an optional opt-in readback. Exact alarms may
              start it from the background; the type states that it is the user's own request. -->
         <service
@@ -255,6 +267,17 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-scheduled briefing: one chat turn to the user's own assistant backend" />
+        </service>
+
+        <!-- Watches charging and Wi-Fi for user-enabled automations and runs one prompt firing.
+             The watcher notification is low importance and only exists while one is enabled. -->
+        <service
+            android:name=".AutomationService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled automation watchers and one prompt turn to the user's own backend" />
         </service>
 
         <!-- Home-screen widget: name plus a mic button into the voice entry. -->

@@ -13,6 +13,7 @@ class DeviceActions(context: Context) {
 
     private val context = context.applicationContext
     private val reminders = ReminderTools(this.context)
+    private val automations = AutomationTools(this.context)
     private val system = SystemActions(this.context)
     private val media = MediaActions(this.context)
     private val notifications = NotificationActions(this.context)
@@ -49,6 +50,16 @@ class DeviceActions(context: Context) {
                 reminders.updateReminder(typed as? ReminderUpdateArgsData ?: ReminderUpdateArgsData())
             PhoneAction.REMINDER_DONE ->
                 reminders.doneReminder(typed as? ReminderDoneArgsData ?: ReminderDoneArgsData())
+            PhoneAction.AUTOMATION_CREATE ->
+                automations.create(typed as? AutomationCreateArgsData ?: AutomationCreateArgsData())
+            PhoneAction.AUTOMATION_LIST ->
+                automations.list(typed as? AutomationListArgsData ?: AutomationListArgsData())
+            PhoneAction.AUTOMATION_UPDATE ->
+                automations.update(typed as? AutomationUpdateArgsData ?: AutomationUpdateArgsData())
+            PhoneAction.AUTOMATION_PAUSE ->
+                automations.pause(typed as? AutomationPauseArgsData ?: AutomationPauseArgsData())
+            PhoneAction.AUTOMATION_DELETE ->
+                automations.delete(typed as? AutomationDeleteArgsData ?: AutomationDeleteArgsData())
             PhoneAction.CONTROL_TORCH -> system.controlTorch(typed as? TorchArgsData ?: TorchArgsData())
             PhoneAction.SET_VOLUME -> system.setVolume(typed as? VolumeArgsData ?: VolumeArgsData())
             PhoneAction.OPEN_APP -> apps.openApp(typed as? OpenAppArgsData ?: OpenAppArgsData())

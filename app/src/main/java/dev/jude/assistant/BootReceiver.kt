@@ -17,6 +17,9 @@ class BootReceiver : BroadcastReceiver() {
             -> {
                 ReminderScheduler(context).rescheduleAll()
                 BriefingScheduler(context).rescheduleAll()
+                // Time alarms re-arm, a missed firing runs once, and event watchers come back.
+                AutomationEngine(context).restore()
+                AutomationWatcher.sync(context)
                 if (ActionSettings.backgroundEnabled(context) &&
                     ActionSettings.actionsEnabled(context) &&
                     BackendConfig(context).isConfigured
