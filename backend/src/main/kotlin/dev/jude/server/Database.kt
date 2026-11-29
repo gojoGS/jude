@@ -1,8 +1,18 @@
 package dev.jude.server
 
 import dev.jude.contracts.AttachmentInfo
+import dev.jude.contracts.BackupConversation
+import dev.jude.contracts.BackupList
+import dev.jude.contracts.BackupListItem
+import dev.jude.contracts.BackupMemory
+import dev.jude.contracts.BackupMemorySuggestion
+import dev.jude.contracts.BackupNote
+import dev.jude.contracts.BackupPayload
+import dev.jude.contracts.BackupRestoreResponse
+import dev.jude.contracts.BackupSettings
 import dev.jude.contracts.ChatMessage
 import dev.jude.contracts.Conversation
+import dev.jude.contracts.ConversationSnapshot
 import dev.jude.contracts.ConversationTools
 import dev.jude.contracts.JudeJson
 import dev.jude.contracts.MemoryTools
@@ -808,6 +818,265 @@ class Database private constructor(private val connection: Connection) : AutoClo
             }
             // An imported transcript must be searchable without waiting for the next snapshot push.
             if (inserted > 0) indexConversation(conn, id, title, parseMessages(messagesJson))
+        }
+    }
+
+    // ------------------------------------------------------------------ backup
+
+    /**
+     * Everything a backup carries. Only the user's own rows: devices, tokens, attachment bytes,
+     * Spotify, SMS, the event log, and self-test state never reach this payload.
+     */
+    suspend fun backupPayload(settings: BackupSettings): BackupPayload = BackupPayload(
+        conversations = listConversations().map { conversation ->
+            BackupConversation(
+                id = conversation.id,
+                title = conversation.title.orEmpty(),
+                updatedAt = conversation.updatedAt,
+                messages = conversation.messages,
+            )
+        },
+        memories = memories().map { entry ->
+            BackupMemory(key = entry.key, value = entry.value, updatedAt = entry.updatedAt)
+        },
+        suggestions = memorySuggestions().map { suggestion ->
+            BackupMemorySuggestion(
+                key = suggestion.key,
+                value = suggestion.value,
+                createdAt = suggestion.createdAt,
+            )
+        },
+        notes = notes(null, NotesTools.MAX_NOTES).map { note ->
+            BackupNote(title = note.title, body = note.body)
+        },
+        lists = listSummaries().map { summary ->
+            BackupList(
+                name = summary.name,
+                items = listItems(summary.name).map { item ->
+                    BackupListItem(text = item.text, done = item.done)
+                },
+            )
+        },
+        settings = settings,
+    )
+
+    /**
+     * Applies one `backend.json` in a single transaction, so a rejected entry leaves every table at
+     * its previous state. Replace wipes a kind before writing; merge keeps what is already stored
+     * and only adds missing ids, keys, titles, and list items. Conversations always go through the
+     * snapshot normalizer and the transcript indexer, exactly like `PUT /conversations/{id}`.
+     */
+    suspend fun restoreBackup(payload: BackupPayload, replace: Boolean): BackupRestoreResponse =
+        read { conn ->
+            inTransaction(conn) {
+                if (replace) wipeBackupTables(conn)
+                val now = java.time.Instant.now().toString()
+                var conversations = 0
+                var memories = 0
+                var suggestions = 0
+                var notes = 0
+                var lists = 0
+                var listItems = 0
+
+                for (restored in payload.conversations) {
+                    val id = restored.id.trim()
+                    require(validConversationId(id)) {
+                        "invalid conversation id \"${restored.id.take(40)}\""
+                    }
+                    if (conversationExists(conn, id)) continue
+                    val snapshot = normalizeSnapshot(
+                        ConversationSnapshot(
+                            title = restored.title,
+                            updatedAt = restored.updatedAt,
+                            messages = restored.messages,
+                        ),
+                    )
+                    conn.prepareStatement(
+                        """
+                        INSERT INTO conversations (id, session_id, title, updated_at, messages, created_at)
+                        VALUES (?, NULL, ?, ?, ?, ?)
+                        ON CONFLICT(id) DO UPDATE SET title = excluded.title,
+                                                      updated_at = excluded.updated_at,
+                                                      messages = excluded.messages
+                        """.trimIndent(),
+                    ).use { st ->
+                        st.setString(1, id)
+                        st.setString(2, snapshot.title)
+                        st.setLong(3, snapshot.updatedAt)
+                        st.setString(4, JudeJson.encodeToString(snapshot.messages))
+                        st.setString(5, now)
+                        st.executeUpdate()
+                    }
+                    indexConversation(conn, id, snapshot.title, snapshot.messages)
+                    conversations++
+                }
+
+                for (restored in payload.memories) {
+                    val key = cleanMemoryKey(restored.key)
+                    val value = cleanMemoryValue(restored.value)
+                    if (memoryExists(conn, key)) continue
+                    val count = conn.createStatement().use { st ->
+                        st.executeQuery("SELECT COUNT(*) FROM memories").use { rs ->
+                            if (rs.next()) rs.getInt(1) else 0
+                        }
+                    }
+                    require(count < MemoryTools.MAX_ENTRIES) {
+                        "memory is full (${MemoryTools.MAX_ENTRIES} entries); delete one before restoring"
+                    }
+                    val stamp = restored.updatedAt.trim().ifEmpty { now }
+                    conn.prepareStatement(
+                        "INSERT INTO memories (key, value, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                    ).use { st ->
+                        st.setString(1, key)
+                        st.setString(2, value)
+                        st.setString(3, stamp)
+                        st.setString(4, stamp)
+                        st.executeUpdate()
+                    }
+                    memories++
+                }
+
+                for (restored in payload.suggestions) {
+                    val key = cleanMemoryKey(restored.key)
+                    val value = cleanMemoryValue(restored.value)
+                    // A tombstone already means "never suggest this key again"; merge keeps it.
+                    if (suggestionRowExists(conn, key)) continue
+                    conn.prepareStatement(
+                        """
+                        INSERT INTO memory_suggestions (key, value, conversation_id, created_at)
+                        VALUES (?, ?, NULL, ?)
+                        """.trimIndent(),
+                    ).use { st ->
+                        st.setString(1, key)
+                        st.setString(2, value)
+                        st.setString(3, restored.createdAt.trim().ifEmpty { now })
+                        st.executeUpdate()
+                    }
+                    suggestions++
+                }
+
+                for (restored in payload.notes) {
+                    val title = restored.title.trim()
+                    val body = restored.body.trim()
+                    require(title.isNotEmpty()) { "note title must not be blank" }
+                    require(body.isNotEmpty()) { "note body must not be blank" }
+                    require(title.length <= NotesTools.MAX_TITLE_LENGTH) {
+                        "note title must be at most ${NotesTools.MAX_TITLE_LENGTH} characters"
+                    }
+                    require(body.length <= NotesTools.MAX_BODY_LENGTH) {
+                        "note body must be at most ${NotesTools.MAX_BODY_LENGTH} characters"
+                    }
+                    if (noteExists(conn, title)) continue
+                    val count = conn.createStatement().use { st ->
+                        st.executeQuery("SELECT COUNT(*) FROM notes").use { rs ->
+                            if (rs.next()) rs.getInt(1) else 0
+                        }
+                    }
+                    require(count < NotesTools.MAX_NOTES) {
+                        "notes are full (${NotesTools.MAX_NOTES} notes); delete one before restoring"
+                    }
+                    conn.prepareStatement(
+                        "INSERT INTO notes (title, body, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                    ).use { st ->
+                        st.setString(1, title)
+                        st.setString(2, body)
+                        st.setString(3, now)
+                        st.setString(4, now)
+                        st.executeUpdate()
+                    }
+                    notes++
+                }
+
+                for (restored in payload.lists) {
+                    val name = cleanListName(restored.name)
+                    val storedName = conn.prepareStatement(
+                        "SELECT list_name FROM list_items WHERE list_name = ? COLLATE NOCASE LIMIT 1",
+                    ).use { st ->
+                        st.setString(1, name)
+                        st.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else name }
+                    }
+                    val items = queryListItems(conn, storedName).toMutableList()
+                    var wroteItem = false
+                    for (restoredItem in restored.items) {
+                        val text = cleanItemText(restoredItem.text)
+                        if (items.any { it.text.equals(text, ignoreCase = true) }) continue
+                        require(items.size < NotesTools.MAX_ITEMS_PER_LIST) {
+                            "list \"$storedName\" is full (${NotesTools.MAX_ITEMS_PER_LIST} items); " +
+                                "remove or clear items before restoring"
+                        }
+                        conn.prepareStatement(
+                            """
+                            INSERT INTO list_items (list_name, text, done, created_at, updated_at)
+                            VALUES (?, ?, ?, ?, ?)
+                            """.trimIndent(),
+                        ).use { st ->
+                            st.setString(1, storedName)
+                            st.setString(2, text)
+                            st.setInt(3, if (restoredItem.done) 1 else 0)
+                            st.setString(4, now)
+                            st.setString(5, now)
+                            st.executeUpdate()
+                        }
+                        items += ListItem(
+                            id = 0,
+                            listName = storedName,
+                            text = text,
+                            done = restoredItem.done,
+                            createdAt = now,
+                            updatedAt = now,
+                        )
+                        listItems++
+                        wroteItem = true
+                    }
+                    if (wroteItem) lists++
+                }
+
+                BackupRestoreResponse(
+                    mode = if (replace) {
+                        dev.jude.contracts.BackupRestoreModes.REPLACE
+                    } else {
+                        dev.jude.contracts.BackupRestoreModes.MERGE
+                    },
+                    conversations = conversations,
+                    memories = memories,
+                    suggestions = suggestions,
+                    notes = notes,
+                    lists = lists,
+                    listItems = listItems,
+                )
+            }
+        }
+
+    private fun conversationExists(conn: Connection, id: String): Boolean =
+        conn.prepareStatement("SELECT 1 FROM conversations WHERE id = ?").use { st ->
+            st.setString(1, id)
+            st.executeQuery().use { rs -> rs.next() }
+        }
+
+    private fun suggestionRowExists(conn: Connection, key: String): Boolean =
+        conn.prepareStatement("SELECT 1 FROM memory_suggestions WHERE key = ?").use { st ->
+            st.setString(1, key)
+            st.executeQuery().use { rs -> rs.next() }
+        }
+
+    private fun noteExists(conn: Connection, title: String): Boolean =
+        conn.prepareStatement("SELECT 1 FROM notes WHERE title = ?").use { st ->
+            st.setString(1, title)
+            st.executeQuery().use { rs -> rs.next() }
+        }
+
+    /** Replace mode: every restorable kind is emptied before the payload is written. */
+    private fun wipeBackupTables(conn: Connection) {
+        if (ftsTableExists(conn)) {
+            conn.createStatement().use { st -> st.executeUpdate("DELETE FROM conversation_messages_fts") }
+        }
+        conn.createStatement().use { st ->
+            // conversation_messages follows through ON DELETE CASCADE with foreign_keys=ON.
+            st.executeUpdate("DELETE FROM conversations")
+            st.executeUpdate("DELETE FROM memories")
+            st.executeUpdate("DELETE FROM memory_suggestions")
+            st.executeUpdate("DELETE FROM notes")
+            st.executeUpdate("DELETE FROM list_items")
         }
     }
 

@@ -1,13 +1,16 @@
 package dev.jude.server
 
 import dev.jude.contracts.AssistantSettings
+import dev.jude.contracts.BackupSettings
 import dev.jude.contracts.JudeJson
 import dev.jude.contracts.ModelSelection
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.nio.file.AtomicMoveNotSupportedException
@@ -58,6 +61,60 @@ class AssistantSettingsService(
 
     /** Read by the chat route before every prompt; empty adds no block. */
     fun instructions(): String = savedInstructions
+
+    /** The saved step limit; null when the agent's own default applies. */
+    fun steps(): Int? = readSteps()
+
+    /** Rejects an imported settings block before any database row is touched. */
+    fun validateBackup(settings: BackupSettings) {
+        val steps = settings.steps
+        if (steps != null) {
+            require(steps in MIN_STEPS..MAX_STEPS) {
+                "steps must be between $MIN_STEPS and $MAX_STEPS"
+            }
+        }
+        require(sanitizeInstructions(settings.instructions).length <= MAX_INSTRUCTIONS_CHARS) {
+            "instructions must be at most $MAX_INSTRUCTIONS_CHARS characters"
+        }
+    }
+
+    /**
+     * Writes an imported settings block. Replace clears every knob first; merge only fills one that
+     * is currently empty, so a choice already on this laptop is never overwritten by an old backup.
+     */
+    fun applyBackup(settings: BackupSettings, replace: Boolean) {
+        validateBackup(settings)
+        val root = readJsonObject(file) ?: JsonObject(emptyMap())
+        var updated = root
+        var stepsWritten = false
+
+        if (replace || selectedModel == null) {
+            updated = withModel(updated, settings.model)
+        }
+        val currentSteps = readSteps()
+        if (replace || currentSteps == null) {
+            updated = withSteps(updated, settings.steps)
+            // The generated agent config carries the step limit; rewrite it even when the key is
+            // removed so a replaced backup cannot leave the old limit in place.
+            stepsWritten = true
+        }
+        if (replace || savedInstructions.isEmpty()) {
+            updated = withInstructions(updated, sanitizeInstructions(settings.instructions))
+        }
+        if (updated == root) return
+
+        atomicWrite(file, pretty.encodeToString(JsonObject.serializer(), updated) + "\n")
+        selectedModel = readModel(file)
+        savedInstructions = readInstructions(file)
+        // The generated agent config carries the step limit; instructions and model apply per turn.
+        if (stepsWritten) Workspace.write(config, log)
+        log.info(
+            "assistant settings restored (model={}, steps={}, instructions={} chars)",
+            selectedModel != null,
+            readSteps() != null,
+            savedInstructions.length,
+        )
+    }
 
     suspend fun current(): AssistantSettings {
         val models = bridge.models()
@@ -123,9 +180,8 @@ class AssistantSettingsService(
 
     // ----------------------------------------------------------------- config
 
-    private fun writeModel(selection: ModelSelection?) {
-        val root = readJsonObject(file) ?: JsonObject(emptyMap())
-        val updated = if (selection == null) {
+    private fun withModel(root: JsonObject, selection: ModelSelection?): JsonObject =
+        if (selection == null) {
             JsonObject(root - "model")
         } else {
             val model = kotlinx.serialization.json.buildJsonObject {
@@ -135,6 +191,20 @@ class AssistantSettingsService(
             }
             JsonObject(root + ("model" to model))
         }
+
+    private fun withSteps(root: JsonObject, steps: Int?): JsonObject =
+        if (steps == null) JsonObject(root - "steps") else JsonObject(root + ("steps" to JsonPrimitive(steps)))
+
+    private fun withInstructions(root: JsonObject, instructions: String): JsonObject =
+        if (instructions.isEmpty()) {
+            JsonObject(root - "instructions")
+        } else {
+            JsonObject(root + ("instructions" to JsonPrimitive(instructions)))
+        }
+
+    private fun writeModel(selection: ModelSelection?) {
+        val root = readJsonObject(file) ?: JsonObject(emptyMap())
+        val updated = withModel(root, selection)
         atomicWrite(file, pretty.encodeToString(JsonObject.serializer(), updated) + "\n")
     }
 
@@ -147,11 +217,7 @@ class AssistantSettingsService(
 
     private fun writeInstructions(instructions: String) {
         val root = readJsonObject(file) ?: JsonObject(emptyMap())
-        val updated = if (instructions.isEmpty()) {
-            JsonObject(root - "instructions")
-        } else {
-            JsonObject(root + ("instructions" to JsonPrimitive(instructions)))
-        }
+        val updated = withInstructions(root, instructions)
         atomicWrite(file, pretty.encodeToString(JsonObject.serializer(), updated) + "\n")
     }
 
