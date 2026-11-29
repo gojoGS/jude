@@ -12,8 +12,12 @@ WORKDIR /home/gradle/src
 COPY --chown=gradle:gradle gradle.properties build.gradle.kts settings.gradle.kts ./
 COPY --chown=gradle:gradle contracts ./contracts
 COPY --chown=gradle:gradle backend ./backend
+# Detekt reads its config and baseline from here even though :server:installDist never runs it.
+COPY --chown=gradle:gradle config ./config
 # The Android module needs the SDK and is not part of this image; drop it before configuration.
+# :patterns is a build-time analyzer for the app only, so its module is dropped with it.
 RUN sed -i '/include(":app")/d' settings.gradle.kts \
+ && sed -i '/include(":patterns")/d' settings.gradle.kts \
  && sed -i '/com.android.application/d' build.gradle.kts \
  && gradle --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=512m" :server:installDist
 

@@ -6,7 +6,7 @@
 app
 build
 design-demos
-/config
+/config/config.example.json
 **/build
 local.properties
 *.apk

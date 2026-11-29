@@ -1,6 +1,7 @@
 plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("io.gitlab.arturbosch.detekt")
     application
 }
 
@@ -46,4 +47,19 @@ application {
     mainClass.set("dev.jude.server.MainKt")
     // The HTTP layer is small; the OpenCode child process is where memory goes.
     applicationDefaultJvmArgs = listOf("-Xmx256m", "-XX:+UseG1GC")
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    source.setFrom(files("src/main/kotlin"))
+    parallel = true
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+    jvmTarget = "21"
+    reports {
+        html.required.set(true)
+        sarif.required.set(true)
+    }
 }
