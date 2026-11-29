@@ -13,10 +13,12 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.View
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.ViewModelProvider
 import dev.jude.assistant.databinding.ActivityConversationBinding
 import java.io.File
@@ -181,6 +183,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         binding.attachOrb.setOnClickListener { chooseAttachment() }
         binding.attachComposer.setOnClickListener { chooseAttachment() }
         binding.removeAttachment.setOnClickListener { holder.clearAttachment() }
+        binding.readScreen.setOnClickListener { onReadScreenTap() }
+        binding.screenAttachmentStop.setOnClickListener { holder.clearScreen() }
+        refreshReadScreenAction()
         binding.burger.setOnClickListener {
             startActivity(Intent(this, ConversationListActivity::class.java))
         }
@@ -370,6 +375,85 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 holder.pauseListening()
             else -> Unit
         }
+    }
+
+    // ------------------------------------------------------------ screen text
+
+    /** The action exists only while the feature is opted in and the accessibility service is live. */
+    private fun refreshReadScreenAction() {
+        val available = ScreenSettings.enabled(this) && ScreenReaderService.connected()
+        binding.readScreen.visibility = if (available) View.VISIBLE else View.GONE
+        if (!ScreenSettings.enabled(this) && holder.state.screenLabel != null) holder.clearScreen()
+    }
+
+    /**
+     * Reads the app behind Jude on the user's tap. With "ask every time" on (the default), a short
+     * confirmation names the scope before anything is read; the capture itself never runs on its
+     * own and its text is held by the holder for one turn only.
+     */
+    private fun onReadScreenTap() {
+        if (!ScreenSettings.enabled(this) || !ScreenReaderService.connected()) {
+            binding.hint.text = getString(R.string.screen_awareness_settings_summary_off)
+            refreshReadScreenAction()
+            return
+        }
+        if (holder.busy) {
+            Toast.makeText(
+                this,
+                getString(R.string.conversation_screen_busy),
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        if (!ScreenSettings.askEveryTime(this)) {
+            captureScreen()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.conversation_screen_confirm_title)
+            .setMessage(R.string.conversation_screen_confirm_message)
+            .setPositiveButton(R.string.conversation_screen_confirm_read) { _, _ ->
+                captureScreen()
+            }
+            .setNegativeButton(R.string.confirmation_cancel, null)
+            .show()
+            .also { judeSkin.applyDialog(it) }
+    }
+
+    /** Accessibility traversal can block briefly; keep it off the main thread and post one result. */
+    private fun captureScreen() {
+        binding.hint.text = getString(R.string.conversation_screen_reading)
+        Thread {
+            val result = ScreenReaderService.captureCurrent()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                when (result.status) {
+                    ScreenCaptureStatus.CAPTURED ->
+                        if (holder.attachScreen(result)) {
+                            binding.hint.text = getString(
+                                R.string.conversation_screen_attached,
+                                result.appLabel,
+                            )
+                        } else {
+                            binding.hint.text = getString(R.string.conversation_screen_busy)
+                        }
+                    ScreenCaptureStatus.BLOCKED -> binding.hint.text = getString(
+                        R.string.conversation_screen_blocked,
+                        result.appLabel.ifBlank { result.packageName },
+                    )
+                    ScreenCaptureStatus.OWN_APP ->
+                        binding.hint.text = getString(R.string.conversation_screen_own_app)
+                    ScreenCaptureStatus.EMPTY ->
+                        binding.hint.text = getString(R.string.conversation_screen_empty)
+                }
+            }
+        }.start()
+    }
+
+    private fun showScreenBanner(appLabel: String) {
+        binding.screenAttachmentText.text =
+            getString(R.string.conversation_screen_attached, appLabel)
+        binding.screenAttachmentBar.visibility = View.VISIBLE
     }
 
     // ---------------------------------------------------------- attachments
@@ -652,6 +736,9 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 status.updateAttachmentUi()
                 status.updateSendState()
             }
+            is ConversationUiEvent.ScreenAttached -> showScreenBanner(event.appLabel)
+            ConversationUiEvent.ScreenCleared ->
+                binding.screenAttachmentBar.visibility = View.GONE
             is ConversationUiEvent.Level -> {
                 if (state == AssistantState.ARMED ||
                     state == AssistantState.CONNECTING ||
@@ -711,6 +798,8 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             transcript.load(holder.conversation())
         }
         AppVisibility.conversationId = holder.state.activeConversationId
+        // A grant or the opt-in changed in Settings while this screen was paused.
+        refreshReadScreenAction()
         // Reachability drives the idle hint: probe now and keep it fresh while visible.
         mainHandler.removeCallbacks(backendProbe)
         mainHandler.post(backendProbe)

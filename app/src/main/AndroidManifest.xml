@@ -152,6 +152,11 @@
             android:launchMode="singleTask" />
 
         <activity
+            android:name=".ScreenAwarenessActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
+        <activity
             android:name=".DiagnosticsActivity"
             android:exported="false"
             android:launchMode="singleTask" />
@@ -366,6 +371,21 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- On-demand screen text only. Connected as a grant, but no capture happens without a
+             user tap in the conversation; no events are handled and nothing is stored. -->
+        <service
+            android:name=".ScreenReaderService"
+            android:exported="true"
+            android:label="@string/screen_awareness_title"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/screen_accessibility_service" />
+        </service>
 
         <!-- User-enabled notification access: notification list/dismiss and media transport. -->
         <service
