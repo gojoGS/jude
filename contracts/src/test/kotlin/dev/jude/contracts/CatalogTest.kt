@@ -240,6 +240,12 @@ class CatalogTest {
         assertTrue(createProperties.containsKey("trigger"))
         assertTrue(createProperties.containsKey("action"))
         assertTrue(createProperties.containsKey("phone_args"))
+        val triggers = ((createProperties["trigger"] as JsonObject)["enum"] as JsonArray)
+            .map { (it as JsonPrimitive).content }
+        assertTrue(triggers.contains("calendar"))
+        val lead = createProperties["leadMinutes"] as JsonObject
+        assertEquals(AutomationLimits.CALENDAR_LEAD_MIN, (lead["minimum"] as JsonPrimitive).int)
+        assertEquals(AutomationLimits.CALENDAR_LEAD_MAX, (lead["maximum"] as JsonPrimitive).int)
         assertEquals(
             listOf("title", "trigger", "action"),
             (tools.getValue("automation_create").inputSchema["required"] as JsonArray)

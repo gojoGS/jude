@@ -51,4 +51,15 @@ object AutomationMatch {
             previousSsid.equals(trigger.ssid, ignoreCase = true) &&
             !previousSsid.equals(currentSsid, ignoreCase = true)
     }
+
+    /** Timed only; canceled events never match, and an empty filter matches any title. */
+    fun calendar(
+        trigger: AutomationTrigger.CalendarEvent,
+        event: CalendarAutomationEvent,
+    ): Boolean {
+        if (event.allDay || event.canceled) return false
+        val needle = trigger.text.trim()
+        if (needle.isEmpty()) return true
+        return event.title.contains(needle, ignoreCase = true)
+    }
 }

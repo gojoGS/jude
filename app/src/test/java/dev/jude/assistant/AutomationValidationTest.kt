@@ -150,7 +150,33 @@ class AutomationValidationTest {
             AutomationTrigger.Manual,
             AutomationValidation.trigger(kind = "manual").getOrThrow(),
         )
+
+        assertEquals(
+            AutomationTrigger.CalendarEvent(leadMinutes = 10, text = "Dentist"),
+            AutomationValidation.trigger(
+                kind = "calendar",
+                leadMinutes = 10,
+                text = " Dentist ",
+            ).getOrThrow(),
+        )
+        assertEquals(
+            AutomationTrigger.CalendarEvent(leadMinutes = 5),
+            AutomationValidation.trigger(kind = "calendar", leadMinutes = 5).getOrThrow(),
+        )
         assertTrue(AutomationValidation.trigger(kind = "calendar").isFailure)
+        assertTrue(
+            AutomationValidation.trigger(kind = "calendar", leadMinutes = 0).isFailure,
+        )
+        assertTrue(
+            AutomationValidation.trigger(kind = "calendar", leadMinutes = 1441).isFailure,
+        )
+        assertTrue(
+            AutomationValidation.trigger(
+                kind = "calendar",
+                leadMinutes = 10,
+                text = "x".repeat(AutomationValidation.MAX_TEXT_MATCH + 1),
+            ).isFailure,
+        )
     }
 
     @Test
@@ -229,6 +255,22 @@ class AutomationValidationTest {
             AutomationValidation.validate(good.copy(action = AutomationAction.Phone("nope")), now)
                 .isFailure,
         )
+        assertTrue(
+            AutomationValidation.validate(good.copy(trigger = AutomationTrigger.CalendarEvent(0)), now)
+                .isFailure,
+        )
+        assertTrue(
+            AutomationValidation.validate(
+                good.copy(trigger = AutomationTrigger.CalendarEvent(1441)),
+                now,
+            ).isFailure,
+        )
+        assertTrue(
+            AutomationValidation.validate(
+                good.copy(trigger = AutomationTrigger.CalendarEvent(10, "Dentist")),
+                now,
+            ).isSuccess,
+        )
     }
 
     @Test
@@ -267,6 +309,15 @@ class AutomationValidationTest {
         assertEquals("open_app", phone.phoneTool)
         assertEquals("Spotify", phone.phoneArgs?.optString("name"))
 
+        val calendar = ToolPayloads.args(
+            "automation_create",
+            JSONObject(
+                """{"title":"Dentist","trigger":"calendar","leadMinutes":2,"text":"Dentist","action":"notify","notification_title":"Go"}""",
+            ),
+        ) as AutomationCreateArgsData
+        assertEquals(2, calendar.leadMinutes)
+        assertEquals("Dentist", calendar.text)
+
         val update = ToolPayloads.args(
             "automation_update",
             JSONObject("""{"id": 4, "enabled": false}"""),
@@ -275,6 +326,13 @@ class AutomationValidationTest {
         assertFalse(update.enabled!!)
         assertNull(update.title)
         assertNull(update.trigger)
+
+        val calendarUpdate = ToolPayloads.args(
+            "automation_update",
+            JSONObject("""{"id": 4, "trigger": "calendar", "leadMinutes": 15}"""),
+        ) as AutomationUpdateArgsData
+        assertEquals(15, calendarUpdate.leadMinutes)
+        assertEquals("calendar", calendarUpdate.trigger)
 
         val pause = ToolPayloads.args(
             "automation_pause",

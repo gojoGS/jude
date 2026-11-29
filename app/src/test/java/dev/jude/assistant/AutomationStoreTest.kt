@@ -70,6 +70,13 @@ class AutomationStoreTest {
             action = AutomationAction.Prompt("Anything"),
             createdAt = 1_695_000_000_000L,
         ),
+        Automation(
+            id = 7L,
+            title = "Dentist",
+            trigger = AutomationTrigger.CalendarEvent(leadMinutes = 10, text = "Dentist"),
+            action = AutomationAction.Notify("Leave soon", "Dentist in 10 minutes"),
+            createdAt = 1_696_000_000_000L,
+        ),
     )
 
     @Test
@@ -102,6 +109,33 @@ class AutomationStoreTest {
 
         assertEquals(AutomationTrigger.Manual, loaded.trigger)
         assertEquals(AutomationAction.Notify("Hi", ""), loaded.action)
+    }
+
+    @Test
+    fun `a calendar trigger without optional fields loads with the default lead`() {
+        val loaded = AutomationJson.decode(
+            """[{"id": 1, "title": "X", "trigger": {"kind": "calendar"}, "action": {"kind": "notify", "title": "Hi"}}]""",
+        ).single()
+
+        assertEquals(
+            AutomationTrigger.CalendarEvent(AutomationValidation.DEFAULT_LEAD_MINUTES),
+            loaded.trigger,
+        )
+    }
+
+    @Test
+    fun `an out-of-range calendar lead is clamped when loading`() {
+        val loaded = AutomationJson.decode(
+            """[{"id": 1, "title": "X", "trigger": {"kind": "calendar", "leadMinutes": 9999, "text": "Dentist"}}]""",
+        ).single()
+
+        assertEquals(
+            AutomationTrigger.CalendarEvent(
+                AutomationValidation.MAX_LEAD_MINUTES,
+                "Dentist",
+            ),
+            loaded.trigger,
+        )
     }
 
     @Test

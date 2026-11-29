@@ -17,14 +17,18 @@ class BootReceiver : BroadcastReceiver() {
             -> {
                 ReminderScheduler(context).rescheduleAll()
                 BriefingScheduler(context).rescheduleAll()
-                // Time alarms re-arm, a missed firing runs once, and event watchers come back.
-                AutomationEngine(context).restore()
-                AutomationWatcher.sync(context)
-                if (ActionSettings.backgroundEnabled(context) &&
-                    ActionSettings.actionsEnabled(context) &&
-                    BackendConfig(context).isConfigured
-                ) {
-                    DeviceBridgeService.start(context)
+                // Time alarms re-arm, a missed firing runs once, calendar alarms re-arm from the
+                // provider (a blocking read off-thread), and event watchers come back.
+                val pending = goAsync()
+                AutomationEngine(context).restore {
+                    AutomationWatcher.sync(context)
+                    if (ActionSettings.backgroundEnabled(context) &&
+                        ActionSettings.actionsEnabled(context) &&
+                        BackendConfig(context).isConfigured
+                    ) {
+                        DeviceBridgeService.start(context)
+                    }
+                    pending.finish()
                 }
             }
         }
