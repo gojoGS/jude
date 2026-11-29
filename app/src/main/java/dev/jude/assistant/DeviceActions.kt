@@ -77,6 +77,14 @@ class DeviceActions(context: Context) {
             PhoneAction.READ_SMS -> notifications.readSms(typed as? ReadSmsArgsData ?: ReadSmsArgsData())
             PhoneAction.CALENDAR_EVENTS ->
                 calendar.calendarEvents(typed as? CalendarArgsData ?: CalendarArgsData())
+            PhoneAction.CREATE_EVENT ->
+                calendar.createEvent(typed as? CalendarCreateArgsData ?: CalendarCreateArgsData())
+            PhoneAction.UPDATE_EVENT ->
+                calendar.updateEvent(typed as? CalendarUpdateArgsData ?: CalendarUpdateArgsData())
+            PhoneAction.DELETE_EVENT ->
+                calendar.deleteEvent(typed as? CalendarDeleteArgsData ?: CalendarDeleteArgsData())
+            PhoneAction.UNDO_EVENT_DELETE ->
+                calendar.undoDelete(typed as? CalendarUndoArgsData ?: CalendarUndoArgsData())
             PhoneAction.DISMISS_NOTIFICATION ->
                 notifications.dismissNotification(typed as? DismissNotificationArgsData ?: DismissNotificationArgsData())
             PhoneAction.REPLY_NOTIFICATION ->
