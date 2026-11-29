@@ -24,6 +24,7 @@ object AutomationText {
                 (if (trigger.connected) "connects" else "disconnects")
         is AutomationTrigger.CalendarEvent -> calendarTrigger(trigger)
         AutomationTrigger.Manual -> "When run manually"
+        AutomationTrigger.Webhook -> "When a webhook fires"
     }
 
     fun action(action: AutomationAction): String = when (action) {

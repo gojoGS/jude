@@ -77,6 +77,13 @@ class AutomationStoreTest {
             action = AutomationAction.Notify("Leave soon", "Dentist in 10 minutes"),
             createdAt = 1_696_000_000_000L,
         ),
+        Automation(
+            id = 8L,
+            title = "Build finished",
+            trigger = AutomationTrigger.Webhook,
+            action = AutomationAction.Prompt("Summarize the build log"),
+            createdAt = 1_697_000_000_000L,
+        ),
     )
 
     @Test
@@ -135,6 +142,19 @@ class AutomationStoreTest {
                 "Dentist",
             ),
             loaded.trigger,
+        )
+    }
+
+    @Test
+    fun `a webhook trigger reads from its kind with every field defaulted`() {
+        val loaded = AutomationJson.decode(
+            """[{"id": 1, "title": "Hook", "trigger": {"kind": "webhook"}, "action": {"kind": "notify", "title": "Hi"}}]""",
+        ).single()
+
+        assertEquals(AutomationTrigger.Webhook, loaded.trigger)
+        assertEquals(
+            """{"kind":"webhook"}""",
+            JSONArray(AutomationJson.encode(listOf(loaded))).getJSONObject(0).getJSONObject("trigger").toString(),
         )
     }
 

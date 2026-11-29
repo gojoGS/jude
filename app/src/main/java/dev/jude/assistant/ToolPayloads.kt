@@ -529,6 +529,19 @@ data class AutomationChangeResultData(
     val lastStatus: String,
 ) : ToolResult
 
+/** One webhook firing; the args and result shapes are pinned to contracts' AutomationHook*. */
+data class AutomationHookArgsData(
+    val id: Long = -1L,
+    val text: String = "",
+) : ToolArgs
+
+data class AutomationHookResultData(
+    val accepted: Boolean = false,
+    val code: String = "",
+    val status: String = "",
+    val message: String = "",
+) : ToolResult
+
 /** The single tool-JSON codec. Every `optString`/`optInt`/`has` over tool JSON lives here. */
 object ToolPayloads {
 
@@ -694,6 +707,10 @@ object ToolPayloads {
             phoneArgs = json.optJSONObject("phone_args"),
         )
         "automation_list" -> AutomationListArgsData(limit = optionalInt(json, "limit"))
+        AutomationHook.TOOL -> AutomationHookArgsData(
+            id = long(json, "id", -1L),
+            text = text(json, "text"),
+        )
         "automation_pause" -> AutomationPauseArgsData(
             id = long(json, "id", -1L),
             paused = bool(json, "paused", true),
@@ -933,6 +950,12 @@ object ToolPayloads {
                     lastStatus = text(json, "lastStatus"),
                 )
             "automation_list" -> AutomationListResultData(automations(json))
+            AutomationHook.TOOL -> AutomationHookResultData(
+                accepted = bool(json, "accepted", false),
+                code = text(json, "code"),
+                status = text(json, "status"),
+                message = text(json, "message"),
+            )
             else -> null
         }
     }
@@ -1071,6 +1094,9 @@ object ToolPayloads {
             .put("id", args.id)
             .put("paused", args.paused)
         is AutomationDeleteArgsData -> JSONObject().put("id", args.id)
+        is AutomationHookArgsData -> JSONObject()
+            .put("id", args.id)
+            .put("text", args.text)
     }
 
     fun encodeResult(result: ToolResult): JSONObject = when (result) {
@@ -1329,6 +1355,11 @@ object ToolPayloads {
                 lastStatus = result.lastStatus,
             ),
         )
+        is AutomationHookResultData -> JSONObject()
+            .put("accepted", result.accepted)
+            .put("code", result.code)
+            .put("status", result.status)
+            .put("message", result.message)
     }
 
     // ------------------------------------------------------------ decode helpers

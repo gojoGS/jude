@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.AutomationHook as SharedHook
 import dev.jude.contracts.AutomationLimits
 import dev.jude.contracts.ConfirmLimits
 import dev.jude.contracts.PhoneTools
@@ -100,11 +101,21 @@ class ContractLinkTest {
         assertEquals(AutomationLimits.SSID_MAX, AutomationValidation.MAX_SSID)
         assertEquals(AutomationLimits.PHONE_ARGS_MAX, AutomationValidation.MAX_PHONE_ARGS)
         assertEquals(AutomationLimits.LIST_LIMIT_MAX, AutomationValidation.MAX_LIST)
+        assertEquals(AutomationLimits.HOOK_TEXT_MAX, AutomationValidation.MAX_HOOK_TEXT)
         assertEquals(AutomationLimits.CALENDAR_LEAD_MIN, AutomationValidation.MIN_LEAD_MINUTES)
         assertEquals(AutomationLimits.CALENDAR_LEAD_MAX, AutomationValidation.MAX_LEAD_MINUTES)
         assertEquals(
             AutomationLimits.CALENDAR_LEAD_DEFAULT,
             AutomationValidation.DEFAULT_LEAD_MINUTES,
         )
+    }
+
+    @Test
+    fun `the webhook hook wire mirrors the shared contract`() {
+        assertEquals(SharedHook.TOOL, AutomationHook.TOOL)
+        assertEquals(SharedHook.ACCEPTED, AutomationHook.ACCEPTED)
+        assertEquals(SharedHook.UNKNOWN, AutomationHook.UNKNOWN)
+        assertEquals(SharedHook.DISABLED, AutomationHook.DISABLED)
+        assertEquals(SharedHook.TEXT_TOO_LONG, AutomationHook.TEXT_TOO_LONG)
     }
 }
