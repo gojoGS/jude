@@ -36,6 +36,18 @@ object CapabilityState {
     fun fineLocationGranted(context: Context): Boolean =
         granted(context, Manifest.permission.ACCESS_FINE_LOCATION)
 
+    /**
+     * Android 10+ needs the "Allow all the time" grant before a location callback or proximity
+     * alert is delivered while the app is in the background. It is a separate runtime grant, and
+     * the system only offers it from app settings on Android 11+.
+     */
+    fun backgroundLocationGranted(context: Context): Boolean =
+        granted(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+
+    /** A location trigger needs a precise fix and delivery in the background. */
+    fun geofenceGranted(context: Context): Boolean =
+        fineLocationGranted(context) && backgroundLocationGranted(context)
+
     /** Either grant is enough for a last-known fix; precise location is needed for a GPS fix. */
     fun locationGranted(context: Context): Boolean =
         coarseLocationGranted(context) || fineLocationGranted(context)
