@@ -59,7 +59,26 @@ class AutomationsActivity : JudeActivity() {
 
     override fun onResume() {
         super.onResume()
+        armStaleCalendar()
         buildContent()
+    }
+
+    /**
+     * A calendar automation saved while the grant was missing has no alarm, and the grant is given
+     * in Settings, not here. Re-arm those rows when this screen returns, and redraw once the engine
+     * has cleared the status.
+     */
+    private fun armStaleCalendar() {
+        if (!CapabilityState.calendarGranted(this)) return
+        val engine by lazy { AutomationEngine(this) }
+        for (automation in store.all()) {
+            if (automation.enabled &&
+                automation.trigger is AutomationTrigger.CalendarEvent &&
+                automation.lastStatus == AutomationPolicy.STATUS_CALENDAR_OFF
+            ) {
+                engine.armCalendar(automation) { runOnUiThread { buildContent() } }
+            }
+        }
     }
 
     private fun buildContent() {
