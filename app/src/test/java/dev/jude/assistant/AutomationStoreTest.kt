@@ -233,7 +233,20 @@ class AutomationStoreTest {
     }
 
     @Test
-    fun `a corrupt file is rejected so the store can fall back to empty`() {
-        assertTrue(runCatching { AutomationJson.decode("not json") }.isFailure)
+    fun `one unreadable row does not lose the rest`() {
+        val loaded = AutomationJson.decode(
+            """[
+              {"id": 1, "title": "Good", "trigger": {"kind": "manual"}, "action": {"kind": "notify"}},
+              {"id": 2, "title": 7, "trigger": {"kind": "manual"}}
+            ]""",
+        )
+
+        assertEquals(1, loaded.size)
+        assertEquals("Good", loaded.single().title)
+    }
+
+    @Test
+    fun `a corrupt file is an empty store`() {
+        assertEquals(emptyList<Automation>(), AutomationJson.decode("not json"))
     }
 }

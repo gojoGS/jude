@@ -4,10 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import dev.jude.contracts.JudeJson
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.Executors
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 
 /**
@@ -575,9 +577,9 @@ class AutomationEngine(context: Context) {
         EventLog.add("Automation \"${automation.title}\" is waiting for location access")
     }
 
-    private fun parseArgs(raw: String): JSONObject? {
-        if (raw.isBlank()) return JSONObject()
-        return runCatching { JSONObject(raw) }.getOrNull()
+    private fun parseArgs(raw: String): JsonObject? {
+        if (raw.isBlank()) return JsonObject(emptyMap())
+        return runCatching { JudeJson.parseToJsonElement(raw).jsonObject }.getOrNull()
     }
 
     /** The sticky battery broadcast; null when the platform reports no level. */

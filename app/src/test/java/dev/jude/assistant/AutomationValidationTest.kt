@@ -9,8 +9,10 @@ import dev.jude.contracts.AutomationListResult
 import dev.jude.contracts.AutomationPauseArgs
 import dev.jude.contracts.AutomationUpdateArgs
 import java.time.OffsetDateTime
+import dev.jude.contracts.JudeJson
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,6 +25,8 @@ import org.junit.Test
  * automation tools. A bad argument must fail here, before it can reach the engine.
  */
 class AutomationValidationTest {
+
+    private fun json(raw: String): JsonObject = JudeJson.parseToJsonElement(raw).jsonObject
 
     private val now = OffsetDateTime.parse("2026-11-29T10:00:00+01:00").toInstant().toEpochMilli()
 
@@ -395,7 +399,7 @@ class AutomationValidationTest {
     fun `the wire payload decodes every automation argument`() {
         val create = ToolPayloads.args(
             "automation_create",
-            JSONObject(
+            json(
                 """
                 {
                   "title": "Morning",
@@ -420,7 +424,7 @@ class AutomationValidationTest {
 
         val phone = ToolPayloads.args(
             "automation_create",
-            JSONObject(
+            json(
                 """{"title":"X","trigger":"manual","action":"phone","phone_tool":"open_app","phone_args":{"name":"Spotify"}}""",
             ),
         ) as AutomationCreateArgs
@@ -429,7 +433,7 @@ class AutomationValidationTest {
 
         val calendar = ToolPayloads.args(
             "automation_create",
-            JSONObject(
+            json(
                 """{"title":"Dentist","trigger":"calendar","leadMinutes":2,"text":"Dentist","action":"notify","notification_title":"Go"}""",
             ),
         ) as AutomationCreateArgs
@@ -438,7 +442,7 @@ class AutomationValidationTest {
 
         val geofence = ToolPayloads.args(
             "automation_create",
-            JSONObject(
+            json(
                 """{"title":"Gym","trigger":"geofence","latitude":52.52,"longitude":13.405,"radiusMeters":300,"enter":false,"label":"Gym","action":"notify","notification_title":"Go"}""",
             ),
         ) as AutomationCreateArgs
@@ -450,7 +454,7 @@ class AutomationValidationTest {
 
         val update = ToolPayloads.args(
             "automation_update",
-            JSONObject("""{"id": 4, "enabled": false}"""),
+            json("""{"id": 4, "enabled": false}"""),
         ) as AutomationUpdateArgs
         assertEquals(4L, update.id)
         assertFalse(update.enabled!!)
@@ -459,14 +463,14 @@ class AutomationValidationTest {
 
         val calendarUpdate = ToolPayloads.args(
             "automation_update",
-            JSONObject("""{"id": 4, "trigger": "calendar", "leadMinutes": 15}"""),
+            json("""{"id": 4, "trigger": "calendar", "leadMinutes": 15}"""),
         ) as AutomationUpdateArgs
         assertEquals(15, calendarUpdate.leadMinutes)
         assertEquals("calendar", calendarUpdate.trigger)
 
         val geofenceUpdate = ToolPayloads.args(
             "automation_update",
-            JSONObject(
+            json(
                 """{"id": 4, "trigger": "geofence", "latitude": 52.52, "longitude": 13.405, "radiusMeters": 300, "enter": false, "label": "Gym"}""",
             ),
         ) as AutomationUpdateArgs
@@ -479,16 +483,16 @@ class AutomationValidationTest {
 
         val pause = ToolPayloads.args(
             "automation_pause",
-            JSONObject("""{"id": 4, "paused": true}"""),
+            json("""{"id": 4, "paused": true}"""),
         ) as AutomationPauseArgs
         assertEquals(4L, pause.id)
         assertTrue(pause.paused)
 
-        val delete = ToolPayloads.args("automation_delete", JSONObject("""{"id": 4}"""))
+        val delete = ToolPayloads.args("automation_delete", json("""{"id": 4}"""))
             as AutomationDeleteArgs
         assertEquals(4L, delete.id)
 
-        val list = ToolPayloads.args("automation_list", JSONObject("""{"limit": 5}"""))
+        val list = ToolPayloads.args("automation_list", json("""{"limit": 5}"""))
             as AutomationListArgs
         assertEquals(5, list.limit)
     }

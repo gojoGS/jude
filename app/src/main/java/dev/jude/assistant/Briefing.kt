@@ -3,8 +3,9 @@ package dev.jude.assistant
 import android.content.Context
 import android.content.Intent
 import kotlin.random.Random
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 
 
 /** Same-process ping so an open Briefings screen redraws after a run finishes. */
@@ -14,12 +15,13 @@ const val BRIEFING_RUN_ACTION = "dev.jude.assistant.action.BRIEFING_RUN"
  * A scheduled briefing: a prompt Jude runs on its own and delivers as a quiet notification.
  * [days] are ISO weekday numbers (1 = Monday … 7 = Sunday). Nothing runs while the list is empty.
  */
+@Serializable
 data class Briefing(
-    val id: Long,
-    val name: String,
-    val prompt: String,
-    val hour: Int,
-    val minute: Int,
+    val id: Long = 0L,
+    val name: String = "",
+    val prompt: String = "",
+    val hour: Int = 7,
+    val minute: Int = 0,
     val days: List<Int> = listOf(1, 2, 3, 4, 5),
     val enabled: Boolean = true,
     val speak: Boolean = false,
@@ -29,9 +31,10 @@ data class Briefing(
 )
 
 /** The outcome of one firing, kept only for the status line on the settings screen. */
+@Serializable
 data class BriefingRun(
-    val at: Long,
-    val outcome: String,
+    val at: Long = 0L,
+    val outcome: String = "",
     val detail: String = "",
 ) {
     companion object {
@@ -39,6 +42,30 @@ data class BriefingRun(
         const val FAILED = "failed"
         const val SKIPPED = "skipped"
     }
+}
+
+/**
+ * The `jude_briefings` file. Each row is one [Briefing]; defaults make an older row load without
+ * the fields added later, and the store records the shape it wrote.
+ */
+internal object BriefingJson {
+
+    const val PREFS = "jude_briefings"
+
+    /** Bump when the stored row changes shape; the store stamps it once. */
+    const val SCHEMA_VERSION = 1
+
+    fun encode(briefings: List<Briefing>): String =
+        LocalJson.encodeEach(Briefing.serializer(), briefings)
+
+    fun decode(raw: String?): List<Briefing> =
+        LocalJson.decodeEach(raw, Briefing.serializer()).map { briefing ->
+            briefing.copy(
+                hour = briefing.hour.coerceIn(0, 23),
+                minute = briefing.minute.coerceIn(0, 59),
+                days = briefing.days.filter { it in 1..7 },
+            )
+        }
 }
 
 /**
@@ -51,20 +78,13 @@ class BriefingStore(context: Context) {
 
     private val appContext = context.applicationContext
     private val prefs = appContext
-        .getSharedPreferences("jude_briefings", Context.MODE_PRIVATE)
+        .getSharedPreferences(BriefingJson.PREFS, Context.MODE_PRIVATE)
+        .also { LocalJson.ensureVersion(it, BriefingJson.PREFS, BriefingJson.SCHEMA_VERSION) }
 
     @Synchronized
-    fun all(): List<Briefing> {
-        val raw = prefs.getString(KEY_BRIEFINGS, null) ?: return emptyList()
-        return try {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
-                array.optJSONObject(index)?.let(::fromJson)
-            }.sortedWith(compareBy({ it.hour }, { it.minute }, { it.name }))
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
+    fun all(): List<Briefing> =
+        BriefingJson.decode(prefs.getString(KEY_BRIEFINGS, null))
+            .sortedWith(compareBy({ it.hour }, { it.minute }, { it.name }))
 
     @Synchronized
     fun get(id: Long): Briefing? = all().firstOrNull { it.id == id }
@@ -129,85 +149,18 @@ class BriefingStore(context: Context) {
     }
 
     private fun save(briefings: List<Briefing>) {
-        val array = JSONArray()
-        briefings.forEach { array.put(toJson(it)) }
-        prefs.edit().putString(KEY_BRIEFINGS, array.toString()).apply()
+        prefs.edit().putString(KEY_BRIEFINGS, BriefingJson.encode(briefings)).apply()
         // The home-screen widget shows the next briefing time.
         JudeWidgetProvider.requestUpdate(appContext)
     }
 
     private fun readRuns(): Map<String, BriefingRun> {
         val raw = prefs.getString(KEY_RUNS, null) ?: return emptyMap()
-        return try {
-            val json = JSONObject(raw)
-            buildMap {
-                val keys = json.keys()
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    val item = json.optJSONObject(key) ?: continue
-                    put(
-                        key,
-                        BriefingRun(
-                            at = item.optLong("at", 0L),
-                            outcome = item.optString("outcome"),
-                            detail = item.optString("detail"),
-                        ),
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            emptyMap()
-        }
+        return LocalJson.decode(raw, RUNS_SERIALIZER, emptyMap())
     }
 
     private fun writeRuns(runs: Map<String, BriefingRun>) {
-        val json = JSONObject()
-        for ((id, run) in runs) {
-            json.put(
-                id,
-                JSONObject()
-                    .put("at", run.at)
-                    .put("outcome", run.outcome)
-                    .put("detail", run.detail),
-            )
-        }
-        prefs.edit().putString(KEY_RUNS, json.toString()).apply()
-    }
-
-    private fun toJson(briefing: Briefing): JSONObject = JSONObject()
-        .put("id", briefing.id)
-        .put("name", briefing.name)
-        .put("prompt", briefing.prompt)
-        .put("hour", briefing.hour)
-        .put("minute", briefing.minute)
-        .put("days", JSONArray(briefing.days))
-        .put("enabled", briefing.enabled)
-        .put("speak", briefing.speak)
-        .put("interrupt", briefing.interrupt)
-        .put("createdAt", briefing.createdAt)
-
-    private fun fromJson(json: JSONObject): Briefing {
-        val daysJson = json.optJSONArray("days")
-        val days = buildList {
-            if (daysJson != null) {
-                for (i in 0 until daysJson.length()) {
-                    val day = daysJson.optInt(i)
-                    if (day in 1..7) add(day)
-                }
-            }
-        }
-        return Briefing(
-            id = json.optLong("id"),
-            name = json.optString("name"),
-            prompt = json.optString("prompt"),
-            hour = json.optInt("hour", 7).coerceIn(0, 23),
-            minute = json.optInt("minute", 0).coerceIn(0, 59),
-            days = days,
-            enabled = json.optBoolean("enabled", true),
-            speak = json.optBoolean("speak", false),
-            interrupt = json.optBoolean("interrupt", false),
-            createdAt = json.optLong("createdAt"),
-        )
+        prefs.edit().putString(KEY_RUNS, LocalJson.encode(RUNS_SERIALIZER, runs)).apply()
     }
 
     private companion object {
@@ -218,5 +171,7 @@ class BriefingStore(context: Context) {
         const val KEY_QUIET_END = "quiet_end"
         const val DEFAULT_QUIET_START = 22 * 60
         const val DEFAULT_QUIET_END = 7 * 60
+
+        val RUNS_SERIALIZER = MapSerializer(String.serializer(), BriefingRun.serializer())
     }
 }

@@ -2,8 +2,9 @@ package dev.jude.assistant
 
 import dev.jude.contracts.AutomationHookArgs
 import dev.jude.contracts.AutomationHookResult
+import dev.jude.contracts.JudeJson
 import java.time.ZoneId
-import org.json.JSONObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -81,7 +82,7 @@ class AutomationHookTest {
     fun `the app codec reads the hook args and writes the result`() {
         val args = ToolPayloads.args(
             AutomationHook.TOOL,
-            JSONObject("""{"id":42,"text":"Build 7 failed"}"""),
+            JudeJson.parseToJsonElement("""{"id":42,"text":"Build 7 failed"}""").jsonObject,
         ) as AutomationHookArgs
         assertEquals(42L, args.id)
         assertEquals("Build 7 failed", args.text)

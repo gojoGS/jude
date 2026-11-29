@@ -97,7 +97,7 @@ class ReminderStoreTest {
     }
 
     @Test
-    fun `a corrupt file is rejected so the store can fall back`() {
-        assertTrue(runCatching { ReminderJson.decode("not json") }.isFailure)
+    fun `a corrupt file is an empty store`() {
+        assertEquals(emptyList<Reminder>(), ReminderJson.decode("not json"))
     }
 }

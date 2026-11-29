@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlinx.serialization.Serializable
 
 
 
@@ -15,6 +16,7 @@ import java.util.Locale
  * edit so a new start can keep the old length. It never carries attendee rows: a normal app cannot
  * re-invite people, so restoring puts the event back and leaves invitations alone.
  */
+@Serializable
 data class CalendarEventSnapshot(
     val eventId: Long = 0L,
     val calendarId: Long = 0L,

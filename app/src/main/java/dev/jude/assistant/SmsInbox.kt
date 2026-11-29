@@ -2,13 +2,15 @@ package dev.jude.assistant
 
 import java.text.Normalizer
 import java.util.Locale
+import kotlinx.serialization.Serializable
 
 
 /** One text captured from an SMS notification. */
+@Serializable
 data class SmsMessage(
-    val from: String,
-    val text: String,
-    val at: Long,
+    val from: String = "",
+    val text: String = "",
+    val at: Long = 0L,
 )
 
 /** One sender's summary row, newest messages first. */

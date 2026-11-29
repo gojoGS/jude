@@ -37,7 +37,7 @@ import dev.jude.contracts.SpotifyPlayArgs
 import dev.jude.contracts.SpotifySearchArgs
 import dev.jude.contracts.UndoEventDeleteArgs
 import dev.jude.contracts.UpdateEventArgs
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
 
 
 
@@ -62,10 +62,10 @@ class DeviceActions(context: Context) {
     private val calendar = CalendarActions(this.context)
     private val confirmation = ConfirmationActions(this.context)
 
-    fun execute(tool: String, args: JSONObject): ActionResult =
+    fun execute(tool: String, args: JsonObject): ActionResult =
         ActionFailure.wrap(tool, BuildConfig.DEBUG) { executeUnchecked(tool, args) }
 
-    private fun executeUnchecked(tool: String, args: JSONObject): ActionResult {
+    private fun executeUnchecked(tool: String, args: JsonObject): ActionResult {
         if (!ActionSettings.actionsEnabled(context)) {
             return ActionResult(false, "Actions are turned off in Jude settings.")
         }
@@ -158,7 +158,7 @@ class DeviceActions(context: Context) {
      * Show the Allow / Cancel sheet and wait for the user. The MCP result is always
      * `{ allowed }`; a timeout or an unavailable screen reports `allowed:false`.
      */
-    fun requestConfirmation(args: JSONObject, done: (ActionResult) -> Unit) {
+    fun requestConfirmation(args: JsonObject, done: (ActionResult) -> Unit) {
         ActionFailure.guard(
             tool = "request_confirmation",
             debug = BuildConfig.DEBUG,

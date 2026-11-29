@@ -6,16 +6,17 @@ import android.os.Looper
 import dev.jude.contracts.AutomationHookArgs
 import dev.jude.contracts.AutomationHookResult
 import dev.jude.contracts.DeviceCallFrame
+import dev.jude.contracts.DeviceResult
 import dev.jude.contracts.JudeJson
 import java.io.IOException
 import java.util.concurrent.Executors
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import org.json.JSONObject
 
 
 /**
@@ -150,7 +151,7 @@ class DeviceActionClient(
         val callId = call.callId
         if (callId.isEmpty()) return
         val tool = call.tool
-        val args = JSONObject(call.args.toString())
+        val args = call.args
 
         main.post {
             when {
@@ -169,7 +170,7 @@ class DeviceActionClient(
     }
 
     /** Runs one inbound webhook on the action worker and answers the backend with the outcome. */
-    private fun handleHook(callId: String, tool: String, args: JSONObject) {
+    private fun handleHook(callId: String, tool: String, args: JsonObject) {
         val hook = ToolPayloads.args(tool, args) as? AutomationHookArgs
         if (hook == null) {
             finishHook(
@@ -215,7 +216,7 @@ class DeviceActionClient(
     }
 
     /** A `confirm: true` tool shows Allow / Cancel before the executor sees it. */
-    private fun askThenExecute(callId: String, tool: String, args: JSONObject) {
+    private fun askThenExecute(callId: String, tool: String, args: JsonObject) {
         val request = ActionCopy.confirmation(tool, args)
         val shown = ConfirmationGate.request(request) { allowed ->
             if (allowed) {
@@ -233,7 +234,7 @@ class DeviceActionClient(
         }
     }
 
-    private fun executeAndFinish(callId: String, tool: String, args: JSONObject) {
+    private fun executeAndFinish(callId: String, tool: String, args: JsonObject) {
         try {
             worker.execute {
                 val result = actions.execute(tool, args)
@@ -251,17 +252,18 @@ class DeviceActionClient(
         postResult(callId, result, data)
     }
 
-    private fun postResult(callId: String, result: ActionResult, data: JSONObject?) {
+    private fun postResult(callId: String, result: ActionResult, data: JsonObject?) {
         if (!running) return
-        val payload = JSONObject()
-            .put("callId", callId)
-            .put("ok", result.ok)
-            .put("message", result.message)
-        if (data != null) payload.put("data", data)
+        val payload = DeviceResult(
+            callId = callId,
+            ok = result.ok,
+            message = result.message,
+            data = data,
+        )
         val request = Request.Builder()
             .url("${baseUrl.trimEnd('/')}/device/result")
             .header("Authorization", "Bearer $token")
-            .post(payload.toString().toRequestBody(JSON))
+            .post(JudeJson.encodeToString(DeviceResult.serializer(), payload).toRequestBody(JSON))
             .build()
         client.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
