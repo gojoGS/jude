@@ -49,6 +49,9 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
     /** Assistant bubble being rewritten by regenerate; consumed by the next turn start. */
     private var replaceMessageId: Long? = null
 
+    /** Card for the reply in flight, persisted with its text and cleared on the next turn. */
+    private var replyCard: TranscriptCard? = null
+
     private val speech: SpeechQueue = SpeechQueue(
         context,
         tokens = { tokens },
@@ -131,6 +134,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
             override fun onTurnStarted(language: String) {
                 speech.replyLanguage = language
                 speech.resetBuffer()
+                replyCard = null
                 state.beginReply(replaceMessageId)
                 replaceMessageId = null
             }
@@ -140,6 +144,11 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
             override fun onDelta(delta: String, text: String) {
                 speech.appendReply(delta)
                 state.appendReply(text)
+            }
+
+            override fun onCard(card: TranscriptCard) {
+                replyCard = card
+                state.emit(ConversationUiEvent.TranscriptCardEvent(card))
             }
 
             override fun onFinished(text: String) = finishReply(text)
@@ -219,7 +228,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
                 text: String,
                 usage: TurnUsage?,
             ): Conversation? =
-                ConversationStore.upsertAssistant(context, conversationId, text, usage)
+                ConversationStore.upsertAssistant(context, conversationId, text, usage, replyCard)
 
             override fun push(conversation: Conversation?) =
                 this@ConversationHolder.push(conversation)
@@ -695,6 +704,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
     private fun finishReply(text: String) {
         speech.finishReply()
         val usage = reply.reportedUsage
+        val card = replyCard
         state.finishReply(text, usage)
         // One write per turn: streaming deltas only touch the UI. Regenerate rewrites the turn
         // that was long-pressed instead of appending a second assistant reply.
@@ -706,11 +716,13 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
                 ordinal,
                 text,
                 usage,
+                card,
             )
             push(ConversationStore.snapshot(context, reply.conversationId))
         } else {
-            push(ConversationStore.upsertAssistant(context, reply.conversationId, text, usage))
+            push(ConversationStore.upsertAssistant(context, reply.conversationId, text, usage, card))
         }
+        replyCard = null
         reply.clearReplacement()
         if (!speech.active && !speech.hasPending && state.assistantState != AssistantState.LISTENING) {
             applyState(AssistantState.IDLE)

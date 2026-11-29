@@ -18,6 +18,7 @@ internal class TranscriptView(
     onOpenConversation: (String) -> Unit = {},
     onOutboxRetry: (String) -> Unit = {},
     onOutboxCancel: (String) -> Unit = {},
+    onCancelTimer: (Long) -> Unit = {},
 ) {
 
     private val adapter = ConversationAdapter(skin)
@@ -31,6 +32,7 @@ internal class TranscriptView(
         adapter.onOpenConversation = onOpenConversation
         adapter.onOutboxRetry = onOutboxRetry
         adapter.onOutboxCancel = onOutboxCancel
+        adapter.onCancelTimer = onCancelTimer
         binding.messages.layoutManager = LinearLayoutManager(context).apply { stackFromEnd = true }
         binding.messages.adapter = adapter
         binding.messages.itemAnimator = DefaultItemAnimator().apply {
@@ -56,6 +58,7 @@ internal class TranscriptView(
                     delivery = stored.delivery,
                     deliveryError = stored.deliveryError,
                     requestId = stored.requestId,
+                    card = stored.card,
                 ),
             )
         }
@@ -71,6 +74,7 @@ internal class TranscriptView(
         attachment: AttachmentMeta? = null,
         usage: TurnUsage? = null,
         requestId: String? = null,
+        card: TranscriptCard? = null,
     ): Long {
         val message = Message(
             nextMessageId++,
@@ -80,6 +84,7 @@ internal class TranscriptView(
             attachment,
             usage,
             requestId = requestId,
+            card = card,
         )
         messages.add(message)
         submit()
@@ -120,12 +125,28 @@ internal class TranscriptView(
         streamingMessageId = null
     }
 
+    /**
+     * Attaches a card to the streaming reply, opening an empty bubble when the card arrives before
+     * the first delta so the card always sits above the answer.
+     */
+    fun card(card: TranscriptCard): Long {
+        val bubble = streamingMessageId ?: add(fromUser = false, text = "").also {
+            streamingMessageId = it
+        }
+        val index = messages.indexOfFirst { it.id == bubble }
+        if (index >= 0) {
+            messages[index] = messages[index].copy(card = card)
+            submit()
+        }
+        return bubble
+    }
+
     /** Regenerate: the next deltas overwrite this existing assistant bubble. */
     fun beginReplacement(id: Long) {
         streamingMessageId = id
         val index = messages.indexOfFirst { it.id == id }
         if (index < 0) return
-        messages[index] = messages[index].copy(text = "", usage = null)
+        messages[index] = messages[index].copy(text = "", usage = null, card = null)
         submit()
     }
 

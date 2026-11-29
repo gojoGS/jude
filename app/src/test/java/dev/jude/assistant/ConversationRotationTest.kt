@@ -102,6 +102,8 @@ class ConversationRotationTest {
                 override fun onDelta(delta: String, text: String) =
                     this@ReplyWiring.state.appendReply(text)
 
+                override fun onCard(card: TranscriptCard) = Unit
+
                 override fun onFinished(text: String) = finish(text)
 
                 override fun onCancelled(text: String) = finish(text)

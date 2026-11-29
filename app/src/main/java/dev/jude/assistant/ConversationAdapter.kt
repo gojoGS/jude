@@ -4,18 +4,23 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Paint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import dev.jude.assistant.databinding.ItemActionChipBinding
+import dev.jude.assistant.databinding.ItemCardRowBinding
 import dev.jude.assistant.databinding.ItemMessageAssistantBinding
 import dev.jude.assistant.databinding.ItemMessageUserBinding
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) {
@@ -40,6 +45,9 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
 
     /** Set by the Activity: removes a waiting or failed queued turn. */
     var onOutboxCancel: ((String) -> Unit)? = null
+
+    /** Set by the Activity: cancels a running phone timer named by a card. */
+    var onCancelTimer: ((Long) -> Unit)? = null
 
     override fun getItemViewType(position: Int): Int {
         val message = getItem(position)
@@ -113,6 +121,8 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
                 holder.binding.text.typeface = skin.type.body
                 holder.binding.text.setTextColor(skin.palette.textPrimary)
                 holder.binding.text.background = skin.bubbleAssistant()
+                holder.binding.text.visibility = if (message.text.isBlank()) View.GONE else View.VISIBLE
+                bindCard(holder, message)
             }
             is ActionHolder -> {
                 val chip = message.chip ?: return
@@ -340,6 +350,136 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
             .coerceAtMost(binding.root.width.coerceAtLeast(binding.chip.width))
     }
 
+    // ------------------------------------------------------------------ cards
+
+    /**
+     * Draws a card above the reply text. Presentation only: nothing here changes what is spoken.
+     * A running timer ticks in place until it ends or the row is recycled.
+     */
+    private fun bindCard(holder: AssistantHolder, message: Message) {
+        val card = message.card
+        val binding = holder.binding
+        holder.stopTicker()
+        if (card == null || card.items.isEmpty()) {
+            binding.card.visibility = View.GONE
+            return
+        }
+        val context = binding.root.context
+        binding.card.visibility = View.VISIBLE
+        binding.card.background = skin.card()
+        binding.cardTitle.typeface = skin.type.ui
+        binding.cardTitle.setTextColor(skin.palette.textSecondary)
+        binding.cardTitle.text = cardHeading(context, card)
+        binding.cardCancel.typeface = skin.type.ui
+        binding.cardCancel.setTextColor(skin.palette.accentAlt)
+
+        binding.cardRows.removeAllViews()
+        val inflater = LayoutInflater.from(context)
+        var timerMeta: TextView? = null
+        for (item in card.items) {
+            val row = ItemCardRowBinding.inflate(inflater, binding.cardRows, false)
+            row.rowTitle.typeface = skin.type.body
+            row.rowTitle.setTextColor(skin.palette.textPrimary)
+            row.rowTitle.text = if (card.kind == TranscriptCard.WEATHER) {
+                shortDate(item.title).ifEmpty { item.title }
+            } else {
+                item.title.ifEmpty { defaultRowTitle(context, card.kind) }
+            }
+            if (item.done) {
+                row.rowTitle.paintFlags = row.rowTitle.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                row.rowTitle.setTextColor(skin.palette.textMuted)
+            }
+            row.rowMeta.typeface = skin.type.ui
+            row.rowMeta.setTextColor(skin.palette.textSecondary)
+            row.rowMeta.text = item.meta.ifEmpty { rowTime(card.kind, item) }
+            row.rowDetail.typeface = skin.type.body
+            row.rowDetail.setTextColor(skin.palette.textSecondary)
+            val detail = item.detail
+            row.rowDetail.text = detail
+            row.rowDetail.visibility = if (detail.isEmpty()) View.GONE else View.VISIBLE
+            binding.cardRows.addView(row.root)
+            if (card.kind == TranscriptCard.TIMER && timerMeta == null) timerMeta = row.rowMeta
+        }
+        binding.cardNote.typeface = skin.type.body
+        binding.cardNote.setTextColor(skin.palette.textMuted)
+        binding.cardNote.text = card.note
+        binding.cardNote.visibility = if (card.note.isBlank()) View.GONE else View.VISIBLE
+
+        val timerEnd = card.items.firstOrNull()?.endsAt ?: 0L
+        val running = card.kind == TranscriptCard.TIMER &&
+            timerEnd > System.currentTimeMillis() &&
+            timerMeta != null
+        binding.cardCancel.visibility = if (running && card.refId > 0) View.VISIBLE else View.GONE
+        binding.cardCancel.setOnClickListener {
+            holder.stopTicker()
+            binding.cardCancel.visibility = View.GONE
+            onCancelTimer?.invoke(card.refId)
+        }
+        if (running) holder.startTicker(timerEnd, timerMeta ?: return, binding.cardCancel)
+    }
+
+    private fun cardHeading(context: Context, card: TranscriptCard): String = when (card.kind) {
+        TranscriptCard.TIMER -> context.getString(R.string.card_timer)
+        TranscriptCard.ALARM -> context.getString(R.string.card_alarm)
+        TranscriptCard.REMINDERS -> context.getString(R.string.card_reminders)
+        TranscriptCard.EVENTS -> context.getString(R.string.card_calendar)
+        TranscriptCard.LIST -> card.title.ifEmpty { context.getString(R.string.card_list) }
+        TranscriptCard.WEATHER -> card.title.ifEmpty { context.getString(R.string.card_weather) }
+            .let { place ->
+                if (place == context.getString(R.string.card_weather)) {
+                    place
+                } else {
+                    context.getString(R.string.card_weather_place, place)
+                }
+            }
+        else -> card.title
+    }
+
+    private fun defaultRowTitle(context: Context, kind: String): String = when (kind) {
+        TranscriptCard.TIMER -> context.getString(R.string.card_timer)
+        TranscriptCard.ALARM -> context.getString(R.string.card_alarm)
+        else -> ""
+    }
+
+    /** Phone-formatted time; the backend sends epoch millis and never a local clock string. */
+    private fun rowTime(kind: String, item: TranscriptCardItem): String {
+        val start = item.startsAt
+        val end = item.endsAt
+        return when (kind) {
+            TranscriptCard.EVENTS -> when {
+                start > 0L && end > start -> "${clock(start)}–${clock(end)}"
+                start > 0L -> clock(start)
+                else -> ""
+            }
+            TranscriptCard.ALARM -> if (start > 0L) clock(start) else ""
+            else -> ""
+        }
+    }
+
+    private fun clock(epochMillis: Long): String =
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(epochMillis))
+
+    /** `2026-11-29` from the forecast becomes a short localized weekday and date. */
+    private fun shortDate(iso: String): String = runCatching {
+        val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso) ?: return@runCatching ""
+        SimpleDateFormat("EEE d", Locale.getDefault()).format(parsed)
+    }.getOrDefault("")
+
+    private fun remaining(ms: Long): String {
+        val seconds = ((ms + 999L) / 1000L).coerceAtLeast(0L)
+        return if (seconds >= 3600L) {
+            String.format(
+                Locale.getDefault(),
+                "%d:%02d:%02d",
+                seconds / 3600L,
+                (seconds % 3600L) / 60L,
+                seconds % 60L,
+            )
+        } else {
+            String.format(Locale.getDefault(), "%d:%02d", seconds / 60L, seconds % 60L)
+        }
+    }
+
     private inner class UserHolder(val binding: ItemMessageUserBinding) :
         RecyclerView.ViewHolder(binding.root) {
         init {
@@ -381,6 +521,38 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
 
     private inner class AssistantHolder(val binding: ItemMessageAssistantBinding) :
         RecyclerView.ViewHolder(binding.root) {
+
+        private var ticker: Runnable? = null
+
+        fun stopTicker() {
+            ticker?.let(binding.root::removeCallbacks)
+            ticker = null
+        }
+
+        /** One countdown tick per second while the card is bound and the timer still runs. */
+        fun startTicker(
+            endAt: Long,
+            meta: TextView,
+            cancel: TextView,
+        ) {
+            val context = binding.root.context
+            val tick = object : Runnable {
+                override fun run() {
+                    val left = endAt - System.currentTimeMillis()
+                    if (left <= 0L) {
+                        meta.text = context.getString(R.string.card_timer_done)
+                        cancel.visibility = View.GONE
+                        stopTicker()
+                    } else {
+                        meta.text = context.getString(R.string.card_timer_left, remaining(left))
+                        binding.root.postDelayed(this, 1000L)
+                    }
+                }
+            }
+            ticker = tick
+            binding.root.post(tick)
+        }
+
         init {
             MessageCopy.install(binding.text) {
                 val position = bindingAdapterPosition
@@ -412,6 +584,7 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
                 it.cancel()
             }
         }
+        if (holder is AssistantHolder) holder.stopTicker()
         super.onViewRecycled(holder)
     }
 

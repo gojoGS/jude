@@ -66,6 +66,19 @@
     <string name="conversation_error_dictation_offline">Laptop offline — dictation needs the backend</string>
     <string name="conversation_error_mic_required">Microphone permission is required.</string>
 
+    <!-- Structured cards -->
+    <string name="card_timer">Timer</string>
+    <string name="card_alarm">Alarm</string>
+    <string name="card_reminders">Reminders</string>
+    <string name="card_calendar">Calendar</string>
+    <string name="card_list">List</string>
+    <string name="card_weather">Weather</string>
+    <string name="card_weather_place">Weather · %1$s</string>
+    <string name="card_cancel">Cancel</string>
+    <string name="card_timer_left">%1$s left</string>
+    <string name="card_timer_done">Time\'s up</string>
+    <string name="card_timer_cancelled">Timer cancelled.</string>
+
     <!-- Attachments -->
     <string name="attachment_badge">Attached · %1$s</string>
     <string name="attachment_fact_file">File · %1$s</string>
