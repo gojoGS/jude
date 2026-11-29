@@ -97,6 +97,8 @@ data class ReadSmsArgsData(
 
 data class DismissNotificationArgsData(val key: String = "") : ToolArgs
 
+data class ReplyNotificationArgsData(val key: String = "", val text: String = "") : ToolArgs
+
 data class MediaControlArgsData(val action: String = "") : ToolArgs
 
 data class SetDndArgsData(val mode: String = "") : ToolArgs
@@ -306,6 +308,12 @@ data class NotificationsResultData(
 ) : ToolResult
 
 data class DismissedResultData(
+    val key: String = "",
+    val packageName: String = "",
+    val app: String = "",
+) : ToolResult
+
+data class ReplyNotificationResultData(
     val key: String = "",
     val packageName: String = "",
     val app: String = "",
@@ -626,6 +634,10 @@ object ToolPayloads {
             limit = optionalInt(json, "limit"),
         )
         "dismiss_notification" -> DismissNotificationArgsData(key = text(json, "key"))
+        "reply_notification" -> ReplyNotificationArgsData(
+            key = text(json, "key"),
+            text = text(json, "text"),
+        )
         "media_control" -> MediaControlArgsData(action = text(json, "action"))
         "set_dnd" -> SetDndArgsData(mode = text(json, "mode"))
         "search_contacts" -> SearchContactsArgsData(
@@ -839,6 +851,11 @@ object ToolPayloads {
                 packageName = text(json, "package"),
                 app = text(json, "app"),
             )
+            "reply_notification" -> ReplyNotificationResultData(
+                key = text(json, "key"),
+                packageName = text(json, "package"),
+                app = text(json, "app"),
+            )
             "media_status" -> MediaStatusResultData(
                 packageName = optionalText(json, "package"),
                 app = optionalText(json, "app"),
@@ -1031,6 +1048,9 @@ object ToolPayloads {
             .put("query", args.query)
             .putOptional("limit", args.limit)
         is DismissNotificationArgsData -> JSONObject().put("key", args.key)
+        is ReplyNotificationArgsData -> JSONObject()
+            .put("key", args.key)
+            .put("text", args.text)
         is MediaControlArgsData -> JSONObject().put("action", args.action)
         is SetDndArgsData -> JSONObject().put("mode", args.mode)
         is SearchContactsArgsData -> JSONObject()
@@ -1232,6 +1252,10 @@ object ToolPayloads {
             .put("notifications", JSONArray(result.notifications.map { notificationJson(it) }))
             .putOptional("total", result.total)
         is DismissedResultData -> JSONObject()
+            .put("key", result.key)
+            .put("package", result.packageName)
+            .put("app", result.app)
+        is ReplyNotificationResultData -> JSONObject()
             .put("key", result.key)
             .put("package", result.packageName)
             .put("app", result.app)

@@ -125,6 +125,9 @@ object ActionCopy {
             PhoneAction.SCREENSHOT -> "Screen capture requested"
             PhoneAction.CANCEL_REMINDER -> "Reminder cancelled"
             PhoneAction.DISMISS_NOTIFICATION -> "Notification dismissed"
+            PhoneAction.REPLY_NOTIFICATION -> (payload as? ReplyNotificationResultData)?.app.orEmpty().let {
+                if (it.isEmpty()) "Reply sent" else "Reply sent · $it"
+            }
             PhoneAction.MEDIA_CONTROL -> {
                 val verb = (payload as? MediaControlResultData)?.action.orEmpty()
                 when (verb) {
@@ -333,6 +336,16 @@ object ActionCopy {
                     kind = kind,
                     fields = fields("Mode" to modeLabel),
                     allowLabel = if (mode == "off") "Turn off" else "Turn on",
+                )
+            }
+            PhoneAction.REPLY_NOTIFICATION -> {
+                val typed = payload as? ReplyNotificationArgsData ?: ReplyNotificationArgsData()
+                ConfirmationRequest(
+                    title = "Send a quick reply",
+                    summary = "The reply goes through the notification's own reply action.",
+                    kind = "Message",
+                    fields = fields("Message" to typed.text),
+                    allowLabel = "Send reply",
                 )
             }
             PhoneAction.CALL_CONTACT -> {

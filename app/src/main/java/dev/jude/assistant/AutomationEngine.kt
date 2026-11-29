@@ -269,13 +269,40 @@ class AutomationEngine(context: Context) {
             fromJude = packageName == app.packageName,
         )
         if (event.fromJude) return
+        val ruleMode = NotificationRules(app).mode(packageName, title)
+        // A muted package or sender never fires anything, even an automation that would prompt.
+        if (ruleMode == NotificationRuleMode.MUTE) {
+            EventLog.add("Notification from ${AppLabel.of(app, packageName)} ignored by a rule")
+            return
+        }
+        val briefingStore = BriefingStore(app)
+        val quiet = BriefingSchedule.inQuietHours(
+            BriefingSchedule.minuteOfDay(now, zone),
+            briefingStore.quietStartMinutes(),
+            briefingStore.quietEndMinutes(),
+        )
+        val interrupt = ruleMode == NotificationRuleMode.INTERRUPT
         for (automation in store.all()) {
             if (!automation.enabled) continue
             val trigger = automation.trigger as? AutomationTrigger.NotificationMatch ?: continue
             if (!AutomationMatch.notification(trigger, event)) continue
+            if (quiet && !interrupt && automation.action.interrupts()) {
+                store.setOutcome(automation.id, AutomationPolicy.STATUS_SKIPPED_QUIET, at = now)
+                EventLog.add(
+                    "Automation \"${automation.title}\" skipped: quiet hours",
+                )
+                continue
+            }
             attempt(automation.id, now)
         }
     }
+
+    /**
+     * A notification-led action can make noise or touch the phone. Quiet hours hold those two
+     * kinds back unless the matched rule says interrupt; prompt automations only write a thread.
+     */
+    private fun AutomationAction.interrupts(): Boolean =
+        this is AutomationAction.Notify || this is AutomationAction.Phone
 
     fun onPower(plugged: Boolean, now: Long = System.currentTimeMillis()) {
         val percent = batteryPercent()

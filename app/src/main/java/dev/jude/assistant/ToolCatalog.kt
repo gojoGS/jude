@@ -84,6 +84,7 @@ enum class PhoneAction(
     READ_SMS("read_sms", "Read texts", "Texts", "Read the SMS inbox (needs SMS access) or texts captured from notifications. Never sends.", readOnly = true),
     CALENDAR_EVENTS("calendar_events", "Read calendar", "Calendar", "Read the phone calendar. Read-only; never creates or changes events.", readOnly = true),
     DISMISS_NOTIFICATION("dismiss_notification", "Dismiss notifications", "Dismiss notification", "Dismiss a clearable notification. Needs notification access."),
+    REPLY_NOTIFICATION("reply_notification", "Quick replies", "Quick reply", "Send one short reply through a notification's own reply action. Asks before sending."),
     MEDIA_STATUS("media_status", "Now playing", "Now playing", "See what is playing and which controls it offers.", readOnly = true),
     MEDIA_CONTROL("media_control", "Media controls", "Media", "Play, pause, skip, or stop the current media session."),
     SET_DND("set_dnd", "Do Not Disturb", "Do Not Disturb", "Change Do Not Disturb. Asks before changing it."),

@@ -119,6 +119,10 @@ class ToolPayloadsTest {
             ToolPayloads.args("dismiss_notification", json("""{"key":"k"}""")),
         )
         assertEquals(
+            ReplyNotificationArgsData(key = "k", text = "running late"),
+            ToolPayloads.args("reply_notification", json("""{"key":"k","text":"running late"}""")),
+        )
+        assertEquals(
             MediaControlArgsData(action = "next"),
             ToolPayloads.args("media_control", json("""{"action":"next"}""")),
         )
@@ -192,6 +196,7 @@ class ToolPayloadsTest {
         assertEquals(ListNotificationsArgsData(), ToolPayloads.args("list_notifications", json("{}")))
         assertEquals(ReadSmsArgsData(), ToolPayloads.args("read_sms", json("{}")))
         assertEquals(DismissNotificationArgsData(), ToolPayloads.args("dismiss_notification", json("{}")))
+        assertEquals(ReplyNotificationArgsData(), ToolPayloads.args("reply_notification", json("{}")))
         assertEquals(MediaControlArgsData(), ToolPayloads.args("media_control", json("{}")))
         assertEquals(SetDndArgsData(), ToolPayloads.args("set_dnd", json("{}")))
         assertEquals(SearchContactsArgsData(), ToolPayloads.args("search_contacts", json("{}")))
@@ -265,6 +270,7 @@ class ToolPayloadsTest {
             "list_notifications" to ListNotificationsArgsData(5),
             "read_sms" to ReadSmsArgsData("Anna", "train", 3),
             "dismiss_notification" to DismissNotificationArgsData("k"),
+            "reply_notification" to ReplyNotificationArgsData("k", "running late"),
             "media_control" to MediaControlArgsData("next"),
             "set_dnd" to SetDndArgsData("priority"),
             "search_contacts" to SearchContactsArgsData("Anna", 4),
@@ -406,6 +412,13 @@ class ToolPayloadsTest {
             DismissedResultData("k", "com.example", "Example"),
             ToolPayloads.result(
                 "dismiss_notification",
+                json("""{"key":"k","package":"com.example","app":"Example"}"""),
+            ),
+        )
+        assertEquals(
+            ReplyNotificationResultData("k", "com.example", "Example"),
+            ToolPayloads.result(
+                "reply_notification",
                 json("""{"key":"k","package":"com.example","app":"Example"}"""),
             ),
         )

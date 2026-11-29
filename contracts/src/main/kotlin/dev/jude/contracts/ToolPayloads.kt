@@ -119,6 +119,9 @@ data class ReadSmsArgs(
 data class DismissNotificationArgs(val key: String = "") : ToolArgs
 
 @Serializable
+data class ReplyNotificationArgs(val key: String = "", val text: String = "") : ToolArgs
+
+@Serializable
 data class MediaControlArgs(val action: String = "") : ToolArgs
 
 @Serializable
@@ -365,6 +368,13 @@ data class NotificationsResult(
 
 @Serializable
 data class DismissNotificationResult(
+    val key: String = "",
+    @SerialName("package") val packageName: String = "",
+    val app: String = "",
+) : ToolResult
+
+@Serializable
+data class ReplyNotificationResult(
     val key: String = "",
     @SerialName("package") val packageName: String = "",
     val app: String = "",
@@ -701,6 +711,7 @@ object ToolWire {
         "list_notifications" to ListNotificationsArgs.serializer(),
         "read_sms" to ReadSmsArgs.serializer(),
         "dismiss_notification" to DismissNotificationArgs.serializer(),
+        "reply_notification" to ReplyNotificationArgs.serializer(),
         "media_status" to NoArgs.serializer(),
         "media_control" to MediaControlArgs.serializer(),
         "set_dnd" to SetDndArgs.serializer(),
@@ -744,6 +755,7 @@ object ToolWire {
         "calendar_events" to CalendarEventsResult.serializer(),
         "list_notifications" to NotificationsResult.serializer(),
         "dismiss_notification" to DismissNotificationResult.serializer(),
+        "reply_notification" to ReplyNotificationResult.serializer(),
         "media_status" to MediaStatusResult.serializer(),
         "media_control" to MediaControlResult.serializer(),
         "set_dnd" to DndResult.serializer(),
@@ -805,6 +817,7 @@ object ToolWire {
         is ListNotificationsArgs -> encode(ListNotificationsArgs.serializer(), value)
         is ReadSmsArgs -> encode(ReadSmsArgs.serializer(), value)
         is DismissNotificationArgs -> encode(DismissNotificationArgs.serializer(), value)
+        is ReplyNotificationArgs -> encode(ReplyNotificationArgs.serializer(), value)
         is MediaControlArgs -> encode(MediaControlArgs.serializer(), value)
         is SetDndArgs -> encode(SetDndArgs.serializer(), value)
         is SearchContactsArgs -> encode(SearchContactsArgs.serializer(), value)
@@ -840,6 +853,7 @@ object ToolWire {
         is CalendarEventsResult -> encode(CalendarEventsResult.serializer(), value)
         is NotificationsResult -> encode(NotificationsResult.serializer(), value)
         is DismissNotificationResult -> encode(DismissNotificationResult.serializer(), value)
+        is ReplyNotificationResult -> encode(ReplyNotificationResult.serializer(), value)
         is MediaStatusResult -> encode(MediaStatusResult.serializer(), value)
         is MediaControlResult -> encode(MediaControlResult.serializer(), value)
         is DndResult -> encode(DndResult.serializer(), value)

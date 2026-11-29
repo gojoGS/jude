@@ -1,7 +1,10 @@
 package dev.jude.assistant
 
 import android.app.Notification
+import android.app.RemoteInput
 import android.content.Context
+import android.content.Intent
+import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -31,19 +34,24 @@ class NotificationActions(context: Context) {
         }
         val active = JudeNotificationListener.activeNotifications()
             ?: return ActionResult(false, listenerNotConnectedMessage)
-        if (active.isEmpty()) {
+        // Muted apps and senders are omitted entirely; they never reach the model.
+        val rules = NotificationRules(context).all()
+        val visible = active.filterNot { notification ->
+            NotificationRuleMatch.isMuted(rules, notification.packageName, notificationSender(notification))
+        }
+        if (visible.isEmpty()) {
             return ActionResult(
                 true,
                 "No notifications are active.",
                 NotificationsResultData(notifications = emptyList()),
             )
         }
-        val sorted = active.sortedByDescending { it.postTime }.take(limit)
+        val sorted = visible.sortedByDescending { it.postTime }.take(limit)
         val items = sorted.map { notificationJson(it) }
         return ActionResult(
             true,
-            "You have ${active.size} active notification${if (active.size == 1) "" else "s"}.",
-            NotificationsResultData(notifications = items, total = active.size),
+            "You have ${visible.size} active notification${if (visible.size == 1) "" else "s"}.",
+            NotificationsResultData(notifications = items, total = visible.size),
         )
     }
 
@@ -74,6 +82,56 @@ class NotificationActions(context: Context) {
             "Dismissed the $label notification.",
             DismissedResultData(key = key, packageName = target.packageName, app = label),
         )
+    }
+
+    /**
+     * One quick reply through the notification's own RemoteInput action, never a synthesized SMS.
+     * The confirmation sheet runs before this on the bridge, and the action history records only
+     * the app and the key: the reply text never enters a log.
+     */
+    fun replyNotification(args: ReplyNotificationArgsData): ActionResult {
+        val reply = when (val validation = NotificationReply.validate(args.key, args.text)) {
+            is NotificationReply.Validation.Invalid -> return ActionResult(false, validation.message)
+            is NotificationReply.Validation.Valid -> validation
+        }
+        if (!CapabilityState.notificationAccess(context)) {
+            return ActionResult(false, CapabilityState.notificationAccessHint())
+        }
+        if (!JudeNotificationListener.ensureConnected(context)) {
+            return ActionResult(false, listenerNotConnectedMessage)
+        }
+        val active = JudeNotificationListener.activeNotifications()
+            ?: return ActionResult(false, listenerNotConnectedMessage)
+        val target = active.firstOrNull { it.key == reply.key }
+            ?: return ActionResult(false, "No active notification has that key.")
+        val label = AppLabel.of(context, target.packageName)
+        if (NotificationRules(context).isMuted(target.packageName, notificationSender(target))) {
+            return ActionResult(false, "Notifications from $label are muted, so Jude will not reply.")
+        }
+        val action = target.notification.actions.orEmpty().firstOrNull { candidate ->
+            candidate.actionIntent != null &&
+                candidate.remoteInputs.orEmpty().any { it.allowFreeFormInput }
+        } ?: return ActionResult(false, "$label does not offer a quick reply.")
+        val remoteInput = action.remoteInputs.orEmpty()
+            .firstOrNull { it.allowFreeFormInput }
+            ?: return ActionResult(false, "$label does not offer a quick reply.")
+        val intent = Intent()
+        val results = Bundle().apply { putCharSequence(remoteInput.resultKey, reply.text) }
+        return try {
+            RemoteInput.addResultsToIntent(action.remoteInputs, intent, results)
+            action.actionIntent.send(context, 0, intent)
+            ActionResult(
+                true,
+                "Sent a reply to $label.",
+                ReplyNotificationResultData(
+                    key = reply.key,
+                    packageName = target.packageName,
+                    app = label,
+                ),
+            )
+        } catch (e: Exception) {
+            ActionResult(false, "Android did not send the reply to $label.")
+        }
     }
 
     /**
@@ -165,6 +223,13 @@ class NotificationActions(context: Context) {
         )
         return ActionResult(true, summary, payload)
     }
+
+    /** A notification's title doubles as its sender for sender rules and MessagingStyle posts. */
+    private fun notificationSender(notification: StatusBarNotification): String =
+        notification.notification.extras
+            ?.getCharSequence(Notification.EXTRA_TITLE)
+            ?.toString()
+            .orEmpty()
 
     private fun notificationJson(notification: StatusBarNotification): NotificationItemData {
         val extras = notification.notification.extras

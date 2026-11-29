@@ -54,6 +54,8 @@ object AutomationValidation {
         "set_dnd",
         "take_photo",
         "screenshot",
+        // A quick reply sends a message and has no person to approve it in an automation.
+        "reply_notification",
     )
 
     /** Trimmed title in 1..80 characters, otherwise null. */

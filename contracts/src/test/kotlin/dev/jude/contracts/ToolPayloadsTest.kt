@@ -44,6 +44,10 @@ class ToolPayloadsTest {
         "list_notifications" to ListNotificationsArgs(limit = 5),
         "read_sms" to ReadSmsArgs(contact = "Anna", query = "train", limit = 3),
         "dismiss_notification" to DismissNotificationArgs(key = "0|com.example|1|null|10"),
+        "reply_notification" to ReplyNotificationArgs(
+            key = "0|com.example|1|null|10",
+            text = "running late",
+        ),
         "media_status" to NoArgs,
         "media_control" to MediaControlArgs(action = "next"),
         "set_dnd" to SetDndArgs(mode = "priority"),
@@ -145,6 +149,11 @@ class ToolPayloadsTest {
             total = 1,
         ),
         "dismiss_notification" to DismissNotificationResult(
+            key = "0|com.example|1|null|10",
+            packageName = "com.example",
+            app = "Example",
+        ),
+        "reply_notification" to ReplyNotificationResult(
             key = "0|com.example|1|null|10",
             packageName = "com.example",
             app = "Example",
@@ -311,6 +320,13 @@ class ToolPayloadsTest {
         assertEquals(
             DismissNotificationArgs(key = "k"),
             ToolWire.decodeArgs("dismiss_notification", JudeJson.parseToJsonElement("""{"key":"k"}""")),
+        )
+        assertEquals(
+            ReplyNotificationArgs(key = "k", text = "running late"),
+            ToolWire.decodeArgs(
+                "reply_notification",
+                JudeJson.parseToJsonElement("""{"key":"k","text":"running late"}"""),
+            ),
         )
         assertEquals(
             MediaControlArgs(action = "next"),
@@ -556,6 +572,13 @@ class ToolPayloadsTest {
             DismissNotificationResult(key = "k", packageName = "com.example", app = "Example"),
             ToolWire.decodeResult(
                 "dismiss_notification",
+                JudeJson.parseToJsonElement("""{"key":"k","package":"com.example","app":"Example"}"""),
+            ),
+        )
+        assertEquals(
+            ReplyNotificationResult(key = "k", packageName = "com.example", app = "Example"),
+            ToolWire.decodeResult(
+                "reply_notification",
                 JudeJson.parseToJsonElement("""{"key":"k","package":"com.example","app":"Example"}"""),
             ),
         )
