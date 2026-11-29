@@ -1,7 +1,10 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.SnapshotLimits
 import org.json.JSONArray
 import org.json.JSONObject
+
+
 
 /**
  * Storage shape and size caps for local transcripts. Pure string-in/string-out so the unit tests
@@ -16,8 +19,8 @@ internal object ConversationCodec {
     const val INITIAL_TITLE = "New conversation"
     const val MAX_CONVERSATIONS = 50
     /** Mirrors `dev.jude.contracts.SnapshotLimits`; pinned by `ContractLinkTest`. */
-    const val MAX_MESSAGES = 200
-    const val MAX_TITLE_CHARS = 52
+    const val MAX_MESSAGES = SnapshotLimits.MAX_MESSAGES
+    const val MAX_TITLE_CHARS = SnapshotLimits.PHONE_TITLE_CHARS
 
     /** Legacy key: one JSON array with every conversation, split on first read. */
     const val KEY_LEGACY = "conversations"

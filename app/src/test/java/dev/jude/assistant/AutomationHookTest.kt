@@ -1,10 +1,13 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.AutomationHookArgs
+import dev.jude.contracts.AutomationHookResult
+import java.time.ZoneId
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.ZoneId
+
 
 /**
  * The webhook trigger's phone-side rules: which ids accept a hook, how the payload reaches a
@@ -79,11 +82,11 @@ class AutomationHookTest {
         val args = ToolPayloads.args(
             AutomationHook.TOOL,
             JSONObject("""{"id":42,"text":"Build 7 failed"}"""),
-        ) as AutomationHookArgsData
+        ) as AutomationHookArgs
         assertEquals(42L, args.id)
         assertEquals("Build 7 failed", args.text)
 
-        val result = AutomationHookResultData(
+        val result = AutomationHookResult(
             accepted = true,
             code = AutomationHook.ACCEPTED,
             status = "Ran",

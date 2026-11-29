@@ -75,4 +75,3 @@ class SpotifyCallbackActivity : JudeActivity() {
     }
 }
 
-

@@ -1,9 +1,9 @@
 package dev.jude.assistant
 
 import android.content.Context
+import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.random.Random
 
 /**
  * A timer, alarm, or task owned by Jude, so it survives the app being backgrounded or killed.

@@ -124,9 +124,11 @@ tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
 
 dependencies {
     patterns(project(":patterns"))
+    // The wire contract lives here: DTOs, tool payloads, and the shared JSON instance.
+    // Do not mirror its types in the app; importing them is cheaper than pinning copies by test.
+    implementation(project(":contracts"))
     // OkHttp 5.5.x requires compileSdk 37; pin the stable 4.x line until we move compileSdk.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")
@@ -138,6 +140,4 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Real org.json for JVM tests; the Android stub throws on every method.
     testImplementation("org.json:json:20240303")
-    // Test-only: pins the app's action catalog and SSE names to the shared contract.
-    testImplementation(project(":contracts"))
 }

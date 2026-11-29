@@ -6,8 +6,8 @@ package dev.jude.assistant
  */
 object AttachmentLimits {
 
-    /** Matches `Attachments.MAX_BYTES` on the backend. */
-    const val MAX_BYTES: Long = 8L * 1024 * 1024
+    /** Shared with the backend attachment store through `dev.jude.contracts.AttachmentLimits`. */
+    const val MAX_BYTES: Long = dev.jude.contracts.AttachmentLimits.MAX_BYTES
 
     /** A share can carry many images; only a few are worth reading into memory. */
     const val MAX_SHARE_IMAGES: Int = 5

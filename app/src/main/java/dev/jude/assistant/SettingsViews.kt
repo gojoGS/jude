@@ -200,4 +200,3 @@ class SettingsViews(
         content.addView(row)
     }
 }
-

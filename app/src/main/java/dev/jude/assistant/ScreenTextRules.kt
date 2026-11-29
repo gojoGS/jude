@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+
+import dev.jude.contracts.ScreenLimits
 import java.util.Locale
 
 /**
@@ -53,13 +55,13 @@ internal data class ScreenCaptureResult(
 internal object ScreenTextRules {
 
     /** Hard cap shared with the backend contract; a pathological page cannot crowd out the turn. */
-    const val MAX_CHARS = 4_000
+    const val MAX_CHARS = ScreenLimits.MAX_TEXT_CHARS
 
     /** Nodes inspected, not just emitted, so a huge tree still finishes quickly. */
     const val MAX_NODES = 400
 
-    const val MAX_LABEL_CHARS = 80
-    const val MAX_PACKAGE_CHARS = 200
+    const val MAX_LABEL_CHARS = ScreenLimits.MAX_LABEL_CHARS
+    const val MAX_PACKAGE_CHARS = ScreenLimits.MAX_PACKAGE_CHARS
     const val MAX_BLOCKED_APPS = 50
 
     /** Deep enough for real app hierarchies while bounding a malformed or looping tree. */

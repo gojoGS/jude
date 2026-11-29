@@ -1,12 +1,12 @@
 package dev.jude.assistant
 
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -18,11 +18,12 @@ import android.os.Looper
 import android.util.Base64
 import androidx.core.content.ContextCompat
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
+
 
 /** One conversation whose transcript changed because of the outbox; the screen reloads it. */
 object OutboxEvents {

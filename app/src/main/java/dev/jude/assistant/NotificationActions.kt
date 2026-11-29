@@ -6,9 +6,21 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
+import dev.jude.contracts.DismissNotificationArgs
+import dev.jude.contracts.DismissNotificationResult
+import dev.jude.contracts.ListNotificationsArgs
+import dev.jude.contracts.NotificationItem
+import dev.jude.contracts.NotificationsResult
+import dev.jude.contracts.ReadSmsArgs
+import dev.jude.contracts.ReplyNotificationArgs
+import dev.jude.contracts.ReplyNotificationResult
+import dev.jude.contracts.SmsConversationItem
+import dev.jude.contracts.SmsMessageItem
+import dev.jude.contracts.SmsResult
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
 
 /**
  * Reads and dismisses active notifications, and reads the texts the notification listener captured.
@@ -21,7 +33,7 @@ class NotificationActions(context: Context) {
     private val listenerNotConnectedMessage =
         "Notification access is enabled, but the listener is not connected yet. Open Jude once, then try again."
 
-    fun listNotifications(args: ListNotificationsArgsData): ActionResult {
+    fun listNotifications(args: ListNotificationsArgs): ActionResult {
         val limit = args.limit ?: 10
         if (limit !in 1..20) {
             return ActionResult(false, "Notification limit must be between 1 and 20.")
@@ -43,7 +55,7 @@ class NotificationActions(context: Context) {
             return ActionResult(
                 true,
                 "No notifications are active.",
-                NotificationsResultData(notifications = emptyList()),
+                NotificationsResult(notifications = emptyList()),
             )
         }
         val sorted = visible.sortedByDescending { it.postTime }.take(limit)
@@ -51,11 +63,11 @@ class NotificationActions(context: Context) {
         return ActionResult(
             true,
             "You have ${visible.size} active notification${if (visible.size == 1) "" else "s"}.",
-            NotificationsResultData(notifications = items, total = visible.size),
+            NotificationsResult(notifications = items, total = visible.size),
         )
     }
 
-    fun dismissNotification(args: DismissNotificationArgsData): ActionResult {
+    fun dismissNotification(args: DismissNotificationArgs): ActionResult {
         val key = args.key.trim()
         if (key.isEmpty() || key.length > 500) {
             return ActionResult(false, "A notification key is required.")
@@ -80,7 +92,7 @@ class NotificationActions(context: Context) {
         return ActionResult(
             true,
             "Dismissed the $label notification.",
-            DismissedResultData(key = key, packageName = target.packageName, app = label),
+            DismissNotificationResult(key = key, packageName = target.packageName, app = label),
         )
     }
 
@@ -89,7 +101,7 @@ class NotificationActions(context: Context) {
      * The confirmation sheet runs before this on the bridge, and the action history records only
      * the app and the key: the reply text never enters a log.
      */
-    fun replyNotification(args: ReplyNotificationArgsData): ActionResult {
+    fun replyNotification(args: ReplyNotificationArgs): ActionResult {
         val reply = when (val validation = NotificationReply.validate(args.key, args.text)) {
             is NotificationReply.Validation.Invalid -> return ActionResult(false, validation.message)
             is NotificationReply.Validation.Valid -> validation
@@ -123,7 +135,7 @@ class NotificationActions(context: Context) {
             ActionResult(
                 true,
                 "Sent a reply to $label.",
-                ReplyNotificationResultData(
+                ReplyNotificationResult(
                     key = reply.key,
                     packageName = target.packageName,
                     app = label,
@@ -139,7 +151,7 @@ class NotificationActions(context: Context) {
      * back to what the notification listener captured, so older history is invisible until access
      * is granted. OTP codes are kept: reading a one-time message is an explicit use case.
      */
-    fun readSms(args: ReadSmsArgsData): ActionResult {
+    fun readSms(args: ReadSmsArgs): ActionResult {
         val contact = args.contact.trim()
         val query = args.query.trim()
         val limit = args.limit ?: 10
@@ -160,14 +172,14 @@ class NotificationActions(context: Context) {
         val all = if (inboxAccess) SmsInboxReader.recent(context) else SmsMessageStore.all(context)
         val source = if (inboxAccess) "inbox" else "notifications"
         val conversations = SmsInbox.conversations(all).map { conversation ->
-            SmsConversationData(
+            SmsConversationItem(
                 from = conversation.from,
                 lastAt = conversation.lastAt,
                 time = smsTime(conversation.lastAt),
                 count = conversation.count,
             )
         }
-        var payload = SmsResultData(
+        var payload = SmsResult(
             messages = emptyList(),
             conversations = conversations,
             matched = 0,
@@ -192,7 +204,7 @@ class NotificationActions(context: Context) {
         }
         val matched = SmsInbox.filter(all, contact, query)
         val messages = matched.take(limit).map { message ->
-            SmsMessageData(
+            SmsMessageItem(
                 from = message.from,
                 text = message.text,
                 at = message.at,
@@ -231,12 +243,12 @@ class NotificationActions(context: Context) {
             ?.toString()
             .orEmpty()
 
-    private fun notificationJson(notification: StatusBarNotification): NotificationItemData {
+    private fun notificationJson(notification: StatusBarNotification): NotificationItem {
         val extras = notification.notification.extras
         val title = safeNotificationText(extras.getCharSequence(Notification.EXTRA_TITLE), 120)
         val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT)
-        return NotificationItemData(
+        return NotificationItem(
             key = notification.key,
             packageName = notification.packageName,
             app = AppLabel.of(context, notification.packageName),

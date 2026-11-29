@@ -1,11 +1,11 @@
 package dev.jude.assistant
 
 import android.content.Context
+import java.io.IOException
+import java.util.concurrent.Executors
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
-import java.util.concurrent.Executors
 
 /**
  * Parses `GET /devices` into [PairedDevice]. Only the fields the screen shows are read; a token

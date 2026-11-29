@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+
 /** A conversation prepared for the list: effective title, row subtitle, and pin state. */
 data class ConversationListEntry(
     val conversation: Conversation,

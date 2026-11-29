@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+
 /**
  * The pruning rule without a context: which conversations a "New conversation" stub is. The store
  * walk itself (preferences, meta, draft lookup, backend delete) needs Android and is not covered.

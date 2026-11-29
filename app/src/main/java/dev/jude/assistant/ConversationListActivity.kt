@@ -11,10 +11,10 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.inputmethod.InputMethodManager
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
-import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -22,12 +22,18 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.updatePadding
 import dev.jude.assistant.databinding.ActivityConversationListBinding
+import dev.jude.contracts.ListDto
+import dev.jude.contracts.ListItemDto
+import dev.jude.contracts.MemoryDto
+import dev.jude.contracts.MemorySuggestionDto
+import dev.jude.contracts.NoteDto
 import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+
 
 /**
  * Local conversation history. Rows are built in code so the screen keeps the settings grammar
@@ -212,28 +218,28 @@ class ConversationListActivity : JudeActivity() {
     }
 
     private val knowledgeListener = object : KnowledgeView.Listener {
-        override fun onAcceptSuggestion(suggestion: KnowledgeSuggestion) {
+        override fun onAcceptSuggestion(suggestion: MemorySuggestionDto) {
             knowledgeRequest { it.acceptSuggestion(suggestion.id, null) { result -> finishMutation(result) } }
         }
 
-        override fun onEditSuggestion(suggestion: KnowledgeSuggestion) = showSuggestionDialog(suggestion)
+        override fun onEditSuggestion(suggestion: MemorySuggestionDto) = showSuggestionDialog(suggestion)
 
-        override fun onDismissSuggestion(suggestion: KnowledgeSuggestion) {
+        override fun onDismissSuggestion(suggestion: MemorySuggestionDto) {
             knowledgeRequest { it.dismissSuggestion(suggestion.id) { result -> finishMutation(result) } }
         }
 
-        override fun onEditMemory(memory: KnowledgeMemory) = showMemoryDialog(memory)
+        override fun onEditMemory(memory: MemoryDto) = showMemoryDialog(memory)
 
-        override fun onDeleteMemory(memory: KnowledgeMemory) = confirmDestructive(
+        override fun onDeleteMemory(memory: MemoryDto) = confirmDestructive(
             "Delete memory?",
             "\"${memory.key}\" will no longer be remembered.",
         ) {
             knowledgeRequest { it.deleteMemory(memory.key) { result -> finishMutation(result) } }
         }
 
-        override fun onEditNote(note: KnowledgeNote) = showNoteDialog(note)
+        override fun onEditNote(note: NoteDto) = showNoteDialog(note)
 
-        override fun onDeleteNote(note: KnowledgeNote) = confirmDestructive(
+        override fun onDeleteNote(note: NoteDto) = confirmDestructive(
             "Delete note?",
             "\"${note.title}\" will be removed. This cannot be undone.",
         ) {
@@ -242,13 +248,13 @@ class ConversationListActivity : JudeActivity() {
 
         override fun onAddNote() = showNoteDialog(null)
 
-        override fun onAddListItem(list: KnowledgeList) = showAddItemDialog(list)
+        override fun onAddListItem(list: ListDto) = showAddItemDialog(list)
 
-        override fun onToggleItem(list: KnowledgeList, item: KnowledgeItem, done: Boolean) {
+        override fun onToggleItem(list: ListDto, item: ListItemDto, done: Boolean) {
             knowledgeRequest { it.setItemDone(list.name, item.id, done) { result -> finishMutation(result) } }
         }
 
-        override fun onDeleteItem(list: KnowledgeList, item: KnowledgeItem) {
+        override fun onDeleteItem(list: ListDto, item: ListItemDto) {
             knowledgeRequest { it.deleteItem(list.name, item.id) { result -> finishMutation(result) } }
         }
 
@@ -312,7 +318,7 @@ class ConversationListActivity : JudeActivity() {
         }
     }
 
-    private fun showMemoryDialog(memory: KnowledgeMemory) {
+    private fun showMemoryDialog(memory: MemoryDto) {
         val input = inputField(memory.value, "Value", multiline = true)
         dialogWithInput("Edit memory", memory.key, input) { value ->
             knowledgeRequest {
@@ -322,7 +328,7 @@ class ConversationListActivity : JudeActivity() {
     }
 
     /** The same prefilled value dialog, but saving accepts the suggestion with the edited text. */
-    private fun showSuggestionDialog(suggestion: KnowledgeSuggestion) {
+    private fun showSuggestionDialog(suggestion: MemorySuggestionDto) {
         val input = inputField(suggestion.value, "Value", multiline = true)
         dialogWithInput("Edit suggestion", suggestion.key, input) { value ->
             knowledgeRequest {
@@ -331,7 +337,7 @@ class ConversationListActivity : JudeActivity() {
         }
     }
 
-    private fun showNoteDialog(note: KnowledgeNote?) {
+    private fun showNoteDialog(note: NoteDto?) {
         val title = inputField(note?.title.orEmpty(), "Title")
         val body = inputField(note?.body.orEmpty(), "Note", multiline = true)
         val fields = LinearLayout(this).apply {
@@ -385,7 +391,7 @@ class ConversationListActivity : JudeActivity() {
         title.requestFocus()
     }
 
-    private fun showAddItemDialog(list: KnowledgeList) {
+    private fun showAddItemDialog(list: ListDto) {
         val input = inputField("", "Item")
         dialogWithInput("Add to ${list.name}", null, input) { text ->
             knowledgeRequest {

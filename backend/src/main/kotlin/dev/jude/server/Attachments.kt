@@ -1,5 +1,6 @@
 package dev.jude.server
 
+import dev.jude.contracts.AttachmentLimits
 import dev.jude.contracts.AttachmentInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -100,8 +101,8 @@ class Attachments(
     }
 
     companion object {
-        const val MAX_BYTES = 8 * 1024 * 1024
-        const val MAX_ENCODED_CHARS = 12 * 1024 * 1024
+        val MAX_BYTES: Int = AttachmentLimits.MAX_BYTES.toInt()
+        val MAX_ENCODED_CHARS: Int = AttachmentLimits.MAX_ENCODED_CHARS
         private val BASE64 = Regex("^[A-Za-z0-9+/]*={0,2}$")
         val ID = Regex("^[a-f0-9]{64}$")
     }

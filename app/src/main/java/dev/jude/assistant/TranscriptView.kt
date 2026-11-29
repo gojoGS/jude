@@ -5,6 +5,7 @@ import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import dev.jude.assistant.databinding.ActivityConversationBinding
 
+
 /**
  * Owns the transcript list: the in-memory messages, the adapter, the streaming bubble, and the
  * scroll/follow rules. It never persists anything; the screen decides what to store.

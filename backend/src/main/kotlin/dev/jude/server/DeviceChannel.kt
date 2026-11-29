@@ -1,14 +1,14 @@
 package dev.jude.server
 
+import dev.jude.contracts.DeviceCallFrame
 import dev.jude.contracts.DeviceResult
+import dev.jude.contracts.JudeJson
 import dev.jude.contracts.PhoneTools
 import dev.jude.contracts.ToolOutcome
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.util.UUID
@@ -103,13 +103,9 @@ class DeviceChannel(
 
     private fun callFrame(callId: String, tool: String, args: JsonObject, confirm: Boolean): DeviceFrame =
         DeviceFrame.Payload(
-            buildJsonObject {
-                put("type", "call")
-                put("callId", callId)
-                put("tool", tool)
-                put("args", args)
-                put("confirm", confirm)
-            }.toString(),
+            JudeJson.encodeToString(
+                DeviceCallFrame(callId = callId, tool = tool, args = args, confirm = confirm),
+            ),
         )
 
     private fun failPending(reason: String) {

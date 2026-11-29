@@ -1,9 +1,14 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.CalendarWriteLimits
+import dev.jude.contracts.CreateEventArgs
+import dev.jude.contracts.UpdateEventArgs
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
+
+
 
 /**
  * One event row as the provider had it. Kept as the undo record for a delete, and read before an
@@ -46,15 +51,15 @@ data class CalendarOption(
  */
 object CalendarWrites {
 
-    const val MAX_TITLE = 200
-    const val MAX_LOCATION = 300
-    const val MAX_DESCRIPTION = 2_000
-    const val MAX_ATTENDEES = 500
-    const val MAX_CALENDAR_NAME = 120
-    const val MAX_DURATION_MINUTES = 10_080
-    const val DEFAULT_DURATION_MINUTES = 60
-    const val UNDO_WINDOW_MS = 24L * 60 * 60 * 1000
-    const val MAX_UNDO_RECORDS = 10
+    const val MAX_TITLE = CalendarWriteLimits.TITLE_MAX
+    const val MAX_LOCATION = CalendarWriteLimits.LOCATION_MAX
+    const val MAX_DESCRIPTION = CalendarWriteLimits.DESCRIPTION_MAX
+    const val MAX_ATTENDEES = CalendarWriteLimits.ATTENDEES_MAX
+    const val MAX_CALENDAR_NAME = CalendarWriteLimits.CALENDAR_NAME_MAX
+    const val MAX_DURATION_MINUTES = CalendarWriteLimits.DURATION_MAX_MINUTES
+    const val DEFAULT_DURATION_MINUTES = CalendarWriteLimits.DURATION_DEFAULT_MINUTES
+    const val UNDO_WINDOW_MS = CalendarWriteLimits.UNDO_WINDOW_MS
+    const val MAX_UNDO_RECORDS = CalendarWriteLimits.UNDO_MAX_RECORDS
 
     const val ACTION_CREATED = "created"
     const val ACTION_UPDATED = "updated"
@@ -113,7 +118,7 @@ object CalendarWrites {
         data class Invalid(val message: String) : CalendarChoice
     }
 
-    fun create(args: CalendarCreateArgsData, zone: ZoneId): DraftResult {
+    fun create(args: CreateEventArgs, zone: ZoneId): DraftResult {
         val title = args.title.trim()
         if (title.isEmpty()) return DraftResult.Invalid("A calendar event needs a title.")
         if (title.length > MAX_TITLE) {
@@ -214,7 +219,7 @@ object CalendarWrites {
      * Validates an edit against the event as it is now. A new start keeps the old duration unless
      * an end or a duration is also sent, so "move my 3pm to 4" does not silently shrink the event.
      */
-    fun update(args: CalendarUpdateArgsData, current: CalendarEventSnapshot, zone: ZoneId): UpdateResult {
+    fun update(args: UpdateEventArgs, current: CalendarEventSnapshot, zone: ZoneId): UpdateResult {
         val title = args.title?.trim()
         if (title != null) {
             if (title.isEmpty()) {

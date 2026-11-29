@@ -3,17 +3,17 @@ package dev.jude.assistant
 /**
  * The webhook trigger's phone-side rules.
  *
- * [TOOL] and the code strings mirror `dev.jude.contracts.AutomationHook`. The app does not carry
- * the serialization runtime, so `ContractLinkTest` pins the two copies instead of the compiler.
+ * The tool id and code strings are the shared contract, so the phone cannot answer with a code
+ * the backend route does not recognise.
  */
 object AutomationHook {
     /** The device-action call the backend's `POST /automations/hooks` route sends. */
-    const val TOOL = "automation_webhook"
+    const val TOOL = dev.jude.contracts.AutomationHook.TOOL
 
-    const val ACCEPTED = "accepted"
-    const val UNKNOWN = "unknown"
-    const val DISABLED = "disabled"
-    const val TEXT_TOO_LONG = "text_too_long"
+    const val ACCEPTED = dev.jude.contracts.AutomationHook.ACCEPTED
+    const val UNKNOWN = dev.jude.contracts.AutomationHook.UNKNOWN
+    const val DISABLED = dev.jude.contracts.AutomationHook.DISABLED
+    const val TEXT_TOO_LONG = dev.jude.contracts.AutomationHook.TEXT_TOO_LONG
 
     /**
      * Null when [automation] may fire from a hook; otherwise the code the backend turns into a

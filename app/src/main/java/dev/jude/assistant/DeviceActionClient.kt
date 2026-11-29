@@ -3,6 +3,12 @@ package dev.jude.assistant
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import dev.jude.contracts.AutomationHookArgs
+import dev.jude.contracts.AutomationHookResult
+import dev.jude.contracts.DeviceCallFrame
+import dev.jude.contracts.JudeJson
+import java.io.IOException
+import java.util.concurrent.Executors
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -10,8 +16,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
-import java.io.IOException
-import java.util.concurrent.Executors
+
 
 /**
  * Keeps `GET /device/stream` open while the conversation screen is visible, executes the calls the
@@ -111,11 +116,15 @@ class DeviceActionClient(
                                 if (!line.startsWith("data:")) continue
                                 val raw = line.substring(5).trim()
                                 if (raw.isEmpty()) continue
-                                val event = runCatching { JSONObject(raw) }.getOrNull() ?: continue
-                                val call = ToolPayloads.call(event)
-                                when (call.type) {
-                                    "call" -> handleCall(call)
-                                    "hello" -> Unit
+                                val frame = runCatching {
+                                    JudeJson.decodeFromString(
+                                        DeviceCallFrame.serializer(),
+                                        raw,
+                                    )
+                                }.getOrNull() ?: continue
+                                when (frame.type) {
+                                    DeviceCallFrame.CALL -> handleCall(frame)
+                                    DeviceCallFrame.HELLO -> Unit
                                 }
                             }
                         } catch (e: IOException) {
@@ -137,11 +146,11 @@ class DeviceActionClient(
         backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
     }
 
-    private fun handleCall(call: ToolCall) {
+    private fun handleCall(call: DeviceCallFrame) {
         val callId = call.callId
         if (callId.isEmpty()) return
         val tool = call.tool
-        val args = call.args
+        val args = JSONObject(call.args.toString())
 
         main.post {
             when {
@@ -161,7 +170,7 @@ class DeviceActionClient(
 
     /** Runs one inbound webhook on the action worker and answers the backend with the outcome. */
     private fun handleHook(callId: String, tool: String, args: JSONObject) {
-        val hook = ToolPayloads.args(tool, args) as? AutomationHookArgsData
+        val hook = ToolPayloads.args(tool, args) as? AutomationHookArgs
         if (hook == null) {
             finishHook(
                 callId,
@@ -194,7 +203,7 @@ class DeviceActionClient(
 
     private fun finishHook(callId: String, run: AutomationHookRun) {
         val data = ToolPayloads.encodeResult(
-            AutomationHookResultData(
+            AutomationHookResult(
                 accepted = run.accepted,
                 code = run.code,
                 status = run.status,

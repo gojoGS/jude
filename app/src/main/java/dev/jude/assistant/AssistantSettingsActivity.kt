@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import dev.jude.assistant.databinding.ActivitySettingsBinding
 
+
 /**
  * Model and tool-step settings backed by the Jude backend. The model is applied to each live
  * session before its next prompt; the step limit is written to the workspace agent config and

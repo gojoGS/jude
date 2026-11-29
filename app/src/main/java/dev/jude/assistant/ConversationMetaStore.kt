@@ -3,6 +3,7 @@ package dev.jude.assistant
 import android.content.Context
 import org.json.JSONObject
 
+
 /** List metadata kept outside the transcript: local title overrides and pinned ids. */
 data class ConversationMeta(
     val titles: Map<String, String> = emptyMap(),

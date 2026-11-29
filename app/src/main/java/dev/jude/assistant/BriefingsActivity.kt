@@ -1,6 +1,5 @@
 package dev.jude.assistant
 
-import android.Manifest
 import android.app.AlarmManager
 import android.app.TimePickerDialog
 import android.content.BroadcastReceiver
@@ -9,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.Manifest
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -28,6 +28,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
 
 /**
  * Scheduled briefings: Jude starts a turn on its own at the times the user opts into and delivers

@@ -2,6 +2,8 @@ package dev.jude.assistant
 
 import android.content.Context
 import android.content.Intent
+import dev.jude.contracts.ToolResult
+
 
 /**
  * Starts the activity an action needs, or returns the one failure the user can act on.

@@ -1,7 +1,12 @@
 package dev.jude.assistant
 
 import android.content.Context
+import dev.jude.contracts.ConfirmationResult
+import dev.jude.contracts.ConfirmLimits
+import dev.jude.contracts.RequestConfirmationArgs
+import dev.jude.contracts.ToolField
 import org.json.JSONObject
+
 
 /**
  * `request_confirmation` is not a device action: it shows the Allow / Cancel sheet and reports what
@@ -19,57 +24,57 @@ class ConfirmationActions(context: Context) {
         if (!ActionSettings.isToolEnabled(context, "request_confirmation")) {
             return done(confirmationResult(false, "Confirmation prompts are turned off in Jude settings."))
         }
-        val confirmation = ToolPayloads.args("request_confirmation", args) as? ConfirmationArgsData
-            ?: ConfirmationArgsData()
+        val confirmation = ToolPayloads.args("request_confirmation", args) as? RequestConfirmationArgs
+            ?: RequestConfirmationArgs()
         val title = confirmation.title.trim()
         val message = confirmation.message.trim()
         val kind = confirmation.kind.trim()
         val note = confirmation.note.trim()
         val allowLabel = confirmation.allowLabel.trim()
-        if (title.length < ActionLimits.TITLE_MIN || title.length > ActionLimits.TITLE_MAX) {
+        if (title.length < ConfirmLimits.TITLE_MIN || title.length > ConfirmLimits.TITLE_MAX) {
             return done(
                 confirmationResult(
                     false,
-                    "Confirmation title must be ${ActionLimits.TITLE_MIN} to ${ActionLimits.TITLE_MAX} characters.",
+                    "Confirmation title must be ${ConfirmLimits.TITLE_MIN} to ${ConfirmLimits.TITLE_MAX} characters.",
                 ),
             )
         }
-        if (kind.length > ActionLimits.KIND_MAX) {
-            return done(confirmationResult(false, "Confirmation kind can be at most ${ActionLimits.KIND_MAX} characters."))
+        if (kind.length > ConfirmLimits.KIND_MAX) {
+            return done(confirmationResult(false, "Confirmation kind can be at most ${ConfirmLimits.KIND_MAX} characters."))
         }
-        if (message.length > ActionLimits.MESSAGE_MAX) {
-            return done(confirmationResult(false, "Confirmation message can be at most ${ActionLimits.MESSAGE_MAX} characters."))
+        if (message.length > ConfirmLimits.MESSAGE_MAX) {
+            return done(confirmationResult(false, "Confirmation message can be at most ${ConfirmLimits.MESSAGE_MAX} characters."))
         }
-        if (note.length > ActionLimits.NOTE_MAX) {
-            return done(confirmationResult(false, "Confirmation note can be at most ${ActionLimits.NOTE_MAX} characters."))
+        if (note.length > ConfirmLimits.NOTE_MAX) {
+            return done(confirmationResult(false, "Confirmation note can be at most ${ConfirmLimits.NOTE_MAX} characters."))
         }
-        if (allowLabel.length > ActionLimits.ALLOW_LABEL_MAX) {
+        if (allowLabel.length > ConfirmLimits.ALLOW_LABEL_MAX) {
             return done(
                 confirmationResult(
                     false,
-                    "Confirmation button label can be at most ${ActionLimits.ALLOW_LABEL_MAX} characters.",
+                    "Confirmation button label can be at most ${ConfirmLimits.ALLOW_LABEL_MAX} characters.",
                 ),
             )
         }
         val fields = ArrayList<DetailFact>()
-        if (confirmation.fields.size > ActionLimits.FIELDS_MAX) {
-            return done(confirmationResult(false, "A confirmation can show at most ${ActionLimits.FIELDS_MAX} fields."))
+        if (confirmation.fields.size > ConfirmLimits.FIELDS_MAX) {
+            return done(confirmationResult(false, "A confirmation can show at most ${ConfirmLimits.FIELDS_MAX} fields."))
         }
         for (field in confirmation.fields) {
             val label = field.label.trim()
             val value = field.value.trim()
             if (
-                label.length < ActionLimits.FIELD_LABEL_MIN ||
-                label.length > ActionLimits.FIELD_LABEL_MAX ||
-                value.length < ActionLimits.FIELD_VALUE_MIN ||
-                value.length > ActionLimits.FIELD_VALUE_MAX
+                label.length < ConfirmLimits.FIELD_LABEL_MIN ||
+                label.length > ConfirmLimits.FIELD_LABEL_MAX ||
+                value.length < ConfirmLimits.FIELD_VALUE_MIN ||
+                value.length > ConfirmLimits.FIELD_VALUE_MAX
             ) {
                 return done(
                     confirmationResult(
                         false,
-                        "A confirmation field needs a label of ${ActionLimits.FIELD_LABEL_MIN} to " +
-                            "${ActionLimits.FIELD_LABEL_MAX} and a value of ${ActionLimits.FIELD_VALUE_MIN} to " +
-                            "${ActionLimits.FIELD_VALUE_MAX} characters.",
+                        "A confirmation field needs a label of ${ConfirmLimits.FIELD_LABEL_MIN} to " +
+                            "${ConfirmLimits.FIELD_LABEL_MAX} and a value of ${ConfirmLimits.FIELD_VALUE_MIN} to " +
+                            "${ConfirmLimits.FIELD_VALUE_MAX} characters.",
                     ),
                 )
             }
@@ -96,7 +101,7 @@ class ConfirmationActions(context: Context) {
                     } else {
                         "The user declined \"$title\" or did not answer."
                     },
-                    ConfirmationResultData(
+                    ConfirmationResult(
                         allowed = allowed,
                         title = title,
                         message = message,
@@ -122,5 +127,5 @@ class ConfirmationActions(context: Context) {
     fun failure(message: String): ActionResult = confirmationResult(false, message)
 
     private fun confirmationResult(allowed: Boolean, message: String): ActionResult =
-        ActionResult(false, message, ConfirmationResultData(allowed = allowed))
+        ActionResult(false, message, ConfirmationResult(allowed = allowed))
 }

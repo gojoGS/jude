@@ -1,9 +1,9 @@
 package dev.jude.assistant
 
 import android.content.Context
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 
 /** What one rule does to a matching notification. */
 enum class NotificationRuleMode(val id: String) {

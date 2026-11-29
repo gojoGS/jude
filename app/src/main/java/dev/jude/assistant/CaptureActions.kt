@@ -2,6 +2,8 @@ package dev.jude.assistant
 
 import android.content.Context
 import android.content.Intent
+import dev.jude.contracts.CaptureResult
+
 
 /**
  * Opens the camera or the screen-capture consent step.
@@ -19,7 +21,7 @@ class CaptureActions(context: Context) {
         listOf(Intent(context, PhotoCaptureActivity::class.java)),
         "Opening the camera. The photo is not attached yet: take it and confirm, and Jude stages " +
             "it in the conversation composer. Nothing is sent automatically.",
-        { CaptureResultData(awaitingCapture = "photo") },
+        { CaptureResult(awaitingCapture = "photo") },
     )
 
     fun screenshot(): ActionResult = ActionLaunch.open(
@@ -27,6 +29,6 @@ class CaptureActions(context: Context) {
         listOf(Intent(context, ScreenCaptureActivity::class.java)),
         "Requesting screen capture permission. If the user allows it, Jude captures one frame and " +
             "stages it in the conversation composer. Nothing is sent automatically.",
-        { CaptureResultData(awaitingConsent = "screen") },
+        { CaptureResult(awaitingConsent = "screen") },
     )
 }

@@ -1,14 +1,14 @@
 package dev.jude.assistant
 
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.ZoneId
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZonedDateTime
-import java.util.Locale
 
 /** Relative last-seen wording, the current-phone marker, and the Settings summary numbers. */
 class DevicesViewTest {

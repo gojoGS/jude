@@ -2,10 +2,40 @@ package dev.jude.assistant
 
 import android.os.Handler
 import android.os.Looper
-import org.json.JSONObject
+import dev.jude.contracts.AlarmResult
+import dev.jude.contracts.AutomationChangeResult
+import dev.jude.contracts.CalendarWriteResult
+import dev.jude.contracts.CallContactArgs
+import dev.jude.contracts.CallResult
+import dev.jude.contracts.CancelReminderArgs
+import dev.jude.contracts.ConfirmationResult
+import dev.jude.contracts.ControlTorchArgs
+import dev.jude.contracts.DeleteEventArgs
+import dev.jude.contracts.DndResult
+import dev.jude.contracts.MapsResult
+import dev.jude.contracts.MediaControlResult
+import dev.jude.contracts.OpenAppArgs
+import dev.jude.contracts.OpenAppResult
+import dev.jude.contracts.OpenUrlArgs
+import dev.jude.contracts.ReminderChangeResult
+import dev.jude.contracts.ReplyNotificationArgs
+import dev.jude.contracts.ReplyNotificationResult
+import dev.jude.contracts.SetAlarmArgs
+import dev.jude.contracts.SetDndArgs
+import dev.jude.contracts.SetTimerArgs
+import dev.jude.contracts.SetVolumeArgs
+import dev.jude.contracts.SpotifyPlaybackResult
+import dev.jude.contracts.SpotifySearchResult
+import dev.jude.contracts.TimerResult
+import dev.jude.contracts.ToolResult
+import dev.jude.contracts.TorchResult
+import dev.jude.contracts.UpdateEventArgs
+import dev.jude.contracts.VolumeResult
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.json.JSONObject
+
 
 /** One executed phone action, emitted at execution time so the transcript can update immediately. */
 data class ActionEvent(
@@ -87,23 +117,23 @@ object ActionCopy {
         if (action.readOnly) return null
         val payload = ToolPayloads.result(event.tool, event.data)
         if (action == PhoneAction.REQUEST_CONFIRMATION) {
-            return confirmationChip(payload as? ConfirmationResultData)
+            return confirmationChip(payload as? ConfirmationResult)
         }
         val text = when (action) {
             PhoneAction.SET_TIMER ->
-                timeLabel("Timer set", (payload as? TimerResultData)?.triggerAt ?: 0L)
+                timeLabel("Timer set", (payload as? TimerResult)?.triggerAt ?: 0L)
             PhoneAction.SET_ALARM ->
-                timeLabel("Alarm set", (payload as? AlarmResultData)?.triggerAt ?: 0L)
+                timeLabel("Alarm set", (payload as? AlarmResult)?.triggerAt ?: 0L)
             PhoneAction.REMINDER_ADD -> {
-                val change = payload as? ReminderChangeResultData
+                val change = payload as? ReminderChangeResult
                 "Reminder added" + if (!change?.at.isNullOrBlank()) " · ${change.at}" else ""
             }
             PhoneAction.REMINDER_UPDATE -> {
-                val change = payload as? ReminderChangeResultData
+                val change = payload as? ReminderChangeResult
                 "Reminder updated" + if (!change?.at.isNullOrBlank()) " · ${change.at}" else ""
             }
             PhoneAction.REMINDER_DONE -> {
-                val change = payload as? ReminderChangeResultData
+                val change = payload as? ReminderChangeResult
                 when {
                     change == null -> "Reminder updated"
                     change.done -> "Reminder done"
@@ -111,15 +141,15 @@ object ActionCopy {
                 }
             }
             PhoneAction.CONTROL_TORCH ->
-                if ((payload as? TorchResultData)?.on == true) "Flashlight on" else "Flashlight off"
+                if ((payload as? TorchResult)?.on == true) "Flashlight on" else "Flashlight off"
             PhoneAction.SET_VOLUME -> {
-                val volume = payload as? VolumeResultData
+                val volume = payload as? VolumeResult
                 val stream = volume?.stream.orEmpty()
                 val percent = volume?.actualPercent ?: -1
                 val prefix = stream.replaceFirstChar { it.uppercase(Locale.US) }
                 if (percent >= 0 && prefix.isNotEmpty()) "$prefix volume · $percent%" else "Volume changed"
             }
-            PhoneAction.OPEN_APP -> (payload as? AppOpenedResultData)?.label.orEmpty().let {
+            PhoneAction.OPEN_APP -> (payload as? OpenAppResult)?.label.orEmpty().let {
                 if (it.isEmpty()) "App opened" else "Opened $it"
             }
 
@@ -128,11 +158,11 @@ object ActionCopy {
             PhoneAction.SCREENSHOT -> "Screen capture requested"
             PhoneAction.CANCEL_REMINDER -> "Reminder cancelled"
             PhoneAction.DISMISS_NOTIFICATION -> "Notification dismissed"
-            PhoneAction.REPLY_NOTIFICATION -> (payload as? ReplyNotificationResultData)?.app.orEmpty().let {
+            PhoneAction.REPLY_NOTIFICATION -> (payload as? ReplyNotificationResult)?.app.orEmpty().let {
                 if (it.isEmpty()) "Reply sent" else "Reply sent · $it"
             }
             PhoneAction.MEDIA_CONTROL -> {
-                val verb = (payload as? MediaControlResultData)?.action.orEmpty()
+                val verb = (payload as? MediaControlResult)?.action.orEmpty()
                 when (verb) {
                     "play" -> "Media playing"
                     "pause" -> "Media paused"
@@ -142,25 +172,25 @@ object ActionCopy {
                     else -> "Media changed"
                 }
             }
-            PhoneAction.SET_DND -> when ((payload as? DndResultData)?.actual.orEmpty()) {
+            PhoneAction.SET_DND -> when ((payload as? DndResult)?.actual.orEmpty()) {
                 "off" -> "Do Not Disturb off"
                 "priority" -> "DND · priority only"
                 "alarms" -> "DND · alarms only"
                 "none" -> "DND · total silence"
                 else -> "Do Not Disturb changed"
             }
-            PhoneAction.CALL_CONTACT -> (payload as? CallResultData)?.name.orEmpty().let {
+            PhoneAction.CALL_CONTACT -> (payload as? CallResult)?.name.orEmpty().let {
                 if (it.isEmpty()) "Call started" else "Calling $it"
             }
             PhoneAction.COMPOSE_SMS -> "Message ready"
             PhoneAction.COMPOSE_EMAIL -> "Email ready"
-            PhoneAction.OPEN_MAPS -> if ((payload as? MapsResultData)?.navigate == true) {
+            PhoneAction.OPEN_MAPS -> if ((payload as? MapsResult)?.navigate == true) {
                 "Navigation started"
             } else {
                 "Maps opened"
             }
             PhoneAction.SPOTIFY_SEARCH -> {
-                val search = payload as? SpotifySearchResultData
+                val search = payload as? SpotifySearchResult
                 if (search?.opened == true) {
                     "Spotify search opened"
                 } else {
@@ -169,7 +199,7 @@ object ActionCopy {
                 }
             }
             PhoneAction.SPOTIFY_PLAY -> {
-                val track = (payload as? SpotifyPlaybackResultData)?.track.orEmpty()
+                val track = (payload as? SpotifyPlaybackResult)?.track.orEmpty()
                 if (track.isEmpty()) "Spotify playing" else "Spotify · $track"
             }
             PhoneAction.SPOTIFY_PAUSE -> "Spotify paused"
@@ -179,7 +209,7 @@ object ActionCopy {
             PhoneAction.AUTOMATION_CREATE -> automationChip("Automation added", payload)
             PhoneAction.AUTOMATION_UPDATE -> automationChip("Automation updated", payload)
             PhoneAction.AUTOMATION_PAUSE -> {
-                val enabled = (payload as? AutomationChangeResultData)?.enabled == true
+                val enabled = (payload as? AutomationChangeResult)?.enabled == true
                 automationChip(if (enabled) "Automation resumed" else "Automation paused", payload)
             }
             PhoneAction.AUTOMATION_DELETE -> automationChip("Automation deleted", payload)
@@ -194,13 +224,13 @@ object ActionCopy {
 
     /** A create/update/pause/delete chip names the automation it touched. */
     private fun automationChip(prefix: String, payload: ToolResult?): String {
-        val title = (payload as? AutomationChangeResultData)?.title.orEmpty().trim()
+        val title = (payload as? AutomationChangeResult)?.title.orEmpty().trim()
         return if (title.isEmpty()) prefix else "$prefix · ${clip(title, 44)}"
     }
 
     /** A calendar write chip keeps the verb and then names the event it touched. */
     private fun calendarChip(prefix: String, payload: ToolResult?): String {
-        val change = payload as? CalendarWriteResultData ?: return prefix
+        val change = payload as? CalendarWriteResult ?: return prefix
         val title = change.title.trim()
         return if (title.isEmpty()) prefix else "$prefix · ${clip(title, 44)}"
     }
@@ -209,7 +239,7 @@ object ActionCopy {
      * Approval badges keep the summary in the collapsed state and the structured request behind
      * a tap, because "Allowed" alone says nothing about what the user actually approved.
      */
-    private fun confirmationChip(payload: ConfirmationResultData?): ActionChip {
+    private fun confirmationChip(payload: ConfirmationResult?): ActionChip {
         val allowed = payload?.allowed == true
         val title = payload?.title.orEmpty().trim()
         val status = if (allowed) "Allowed" else "Declined"
@@ -243,7 +273,7 @@ object ActionCopy {
         val payload = ToolPayloads.args(tool, args)
         return when (action) {
             PhoneAction.SET_TIMER -> {
-                val typed = payload as? TimerArgsData ?: TimerArgsData()
+                val typed = payload as? SetTimerArgs ?: SetTimerArgs()
                 val seconds = typed.seconds
                 ConfirmationRequest(
                     title = "Set a timer",
@@ -257,7 +287,7 @@ object ActionCopy {
                 )
             }
             PhoneAction.SET_ALARM -> {
-                val typed = payload as? AlarmArgsData ?: AlarmArgsData()
+                val typed = payload as? SetAlarmArgs ?: SetAlarmArgs()
                 val hour = typed.hour
                 val minute = typed.minute
                 val time = if (hour in 0..23 && minute in 0..59) {
@@ -277,7 +307,7 @@ object ActionCopy {
                 )
             }
             PhoneAction.CONTROL_TORCH -> {
-                val on = (payload as? TorchArgsData)?.on == true
+                val on = (payload as? ControlTorchArgs)?.on == true
                 ConfirmationRequest(
                     title = if (on) "Turn on the flashlight" else "Turn off the flashlight",
                     summary = if (on) {
@@ -291,7 +321,7 @@ object ActionCopy {
                 )
             }
             PhoneAction.SET_VOLUME -> {
-                val typed = payload as? VolumeArgsData ?: VolumeArgsData()
+                val typed = payload as? SetVolumeArgs ?: SetVolumeArgs()
                 val stream = typed.stream.trim()
                 val percent = typed.percent
                 ConfirmationRequest(
@@ -308,18 +338,18 @@ object ActionCopy {
                 title = "Open an app",
                 summary = "The app opens on this phone.",
                 kind = kind,
-                fields = fields("App" to (payload as? OpenAppArgsData)?.name),
+                fields = fields("App" to (payload as? OpenAppArgs)?.name),
                 allowLabel = "Open app",
             )
             PhoneAction.OPEN_URL -> ConfirmationRequest(
                 title = "Open a link",
                 summary = "The link opens in your browser.",
                 kind = kind,
-                fields = fields("Link" to (payload as? OpenUrlArgsData)?.url),
+                fields = fields("Link" to (payload as? OpenUrlArgs)?.url),
                 allowLabel = "Open link",
             )
             PhoneAction.CANCEL_REMINDER -> {
-                val id = (payload as? CancelReminderArgsData)?.id ?: -1L
+                val id = (payload as? CancelReminderArgs)?.id ?: -1L
                 ConfirmationRequest(
                     title = "Cancel a reminder",
                     summary = "The reminder is removed from this phone.",
@@ -329,7 +359,7 @@ object ActionCopy {
                 )
             }
             PhoneAction.SET_DND -> {
-                val mode = (payload as? SetDndArgsData)?.mode.orEmpty().lowercase(Locale.US)
+                val mode = (payload as? SetDndArgs)?.mode.orEmpty().lowercase(Locale.US)
                 val summary = when (mode) {
                     "off" -> "Do Not Disturb turns off, so notifications can sound again."
                     "priority" -> "Only priority notifications will be allowed through."
@@ -353,7 +383,7 @@ object ActionCopy {
                 )
             }
             PhoneAction.REPLY_NOTIFICATION -> {
-                val typed = payload as? ReplyNotificationArgsData ?: ReplyNotificationArgsData()
+                val typed = payload as? ReplyNotificationArgs ?: ReplyNotificationArgs()
                 ConfirmationRequest(
                     title = "Send a quick reply",
                     summary = "The reply goes through the notification's own reply action.",
@@ -363,7 +393,7 @@ object ActionCopy {
                 )
             }
             PhoneAction.CALL_CONTACT -> {
-                val typed = payload as? CallContactArgsData ?: CallContactArgsData()
+                val typed = payload as? CallContactArgs ?: CallContactArgs()
                 val name = typed.name.trim()
                 val number = typed.number.trim()
                 val who = name.ifEmpty { number }
@@ -379,7 +409,7 @@ object ActionCopy {
                 )
             }
             PhoneAction.UPDATE_EVENT -> {
-                val typed = payload as? CalendarUpdateArgsData ?: CalendarUpdateArgsData()
+                val typed = payload as? UpdateEventArgs ?: UpdateEventArgs()
                 val rows = buildList {
                     add("Event" to typed.title.orEmpty())
                     add("New start" to typed.start.orEmpty())
@@ -401,7 +431,7 @@ object ActionCopy {
                 )
             }
             PhoneAction.DELETE_EVENT -> {
-                val typed = payload as? CalendarDeleteArgsData ?: CalendarDeleteArgsData()
+                val typed = payload as? DeleteEventArgs ?: DeleteEventArgs()
                 val name = typed.title.trim()
                 ConfirmationRequest(
                     title = if (name.isEmpty()) "Delete a calendar event" else "Delete \"${clip(name, 44)}\"",

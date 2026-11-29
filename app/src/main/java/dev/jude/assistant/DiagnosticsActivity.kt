@@ -1,7 +1,7 @@
 package dev.jude.assistant
 
-import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ClipData
 import android.os.Bundle
 import android.view.WindowInsets
 import android.widget.Toast
@@ -10,6 +10,7 @@ import dev.jude.assistant.databinding.ActivityDiagnosticsBinding
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
 
 /**
  * Read-only snapshot of what usually needs adb to inspect: backend readiness, the model and step

@@ -5,6 +5,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
+
 /**
  * Plain-text transcript for Intent.ACTION_SEND. Every turn gets a role label, the conversation
  * timestamp is included when the store has one, and action badges become readable lines.

@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 
+
 /**
  * The one explicit voice-entry contract shared by the Quick Settings tile, the home-screen widget
  * and the launcher shortcut. Every entry lands in [ConversationActivity] with this action, so the

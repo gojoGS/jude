@@ -6,12 +6,15 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
-import java.util.Locale
+import dev.jude.contracts.LocationArgs
+import dev.jude.contracts.LocationResult
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
+import java.util.Locale
 import kotlin.math.roundToInt
+
 
 /**
  * Where the phone is: the freshest last-known fix, or one fresh fix when that is stale, plus a
@@ -22,14 +25,14 @@ class LocationActions(context: Context) {
 
     private val context = context.applicationContext
 
-    fun location(args: LocationArgsData): ActionResult {
+    fun location(args: LocationArgs): ActionResult {
         val highAccuracy = args.highAccuracy
         if (!CapabilityState.locationGranted(context)) return permissionMissing()
         val manager = context.getSystemService(LocationManager::class.java)
             ?: return ActionResult(
                 false,
                 "Location service is not available on this phone.",
-                LocationResultData(available = false),
+                LocationResult(available = false),
             )
         val enabled = try {
             manager.getProviders(true)
@@ -39,14 +42,14 @@ class LocationActions(context: Context) {
             return ActionResult(
                 false,
                 "Could not read the location providers: ${e.message}",
-                LocationResultData(available = false),
+                LocationResult(available = false),
             )
         }
         if (enabled.isEmpty()) {
             return ActionResult(
                 false,
                 "Location is turned off. Turn it on in Android settings, then try again.",
-                LocationResultData(available = false, locationEnabled = false),
+                LocationResult(available = false, locationEnabled = false),
             )
         }
         // Approximate permission cannot use GPS; network and passive providers still answer.
@@ -60,7 +63,7 @@ class LocationActions(context: Context) {
                 false,
                 "Precise location is not granted, and no approximate provider is enabled. " +
                     "Open Jude settings, Actions, Access, and allow precise location.",
-                LocationResultData(available = false, permission = true, precise = false),
+                LocationResult(available = false, permission = true, precise = false),
             )
         }
         val providers = LocationReport.orderedProviders(usable, highAccuracy)
@@ -101,7 +104,7 @@ class LocationActions(context: Context) {
             false,
             "Location is unavailable: no fix from ${providers.joinToString(", ")}. " +
                 "Move somewhere with a clearer view of the sky or check that Location is on, then try again.",
-            LocationResultData(
+            LocationResult(
                 available = false,
                 highAccuracy = highAccuracy,
                 providers = providers,
@@ -118,7 +121,7 @@ class LocationActions(context: Context) {
             ageMs = ageMs,
             address = address,
         )
-        val data = LocationResultData(
+        val data = LocationResult(
             available = true,
             latitude = LocationReport.roundedCoordinate(best.latitude),
             longitude = LocationReport.roundedCoordinate(best.longitude),
@@ -138,7 +141,7 @@ class LocationActions(context: Context) {
     private fun permissionMissing(): ActionResult = ActionResult(
         false,
         "Location permission is missing. Open Jude settings, Actions, Access, and grant Location.",
-        LocationResultData(available = false, permission = false),
+        LocationResult(available = false, permission = false),
     )
 
     private fun Location.toCandidate(fallbackProvider: String): LocationReport.Candidate =

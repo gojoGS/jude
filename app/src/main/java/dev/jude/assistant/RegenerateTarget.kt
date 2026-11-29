@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+
 /**
  * The user turn to resend when an assistant bubble is regenerated, plus the bubble's position
  * among assistant text turns counted from the end. The ordinal lets the store replace that exact

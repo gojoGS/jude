@@ -1,12 +1,22 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.AutomationChangeResult
+import dev.jude.contracts.AutomationCreateArgs
+import dev.jude.contracts.AutomationDeleteArgs
+import dev.jude.contracts.AutomationItem
+import dev.jude.contracts.AutomationListArgs
+import dev.jude.contracts.AutomationListResult
+import dev.jude.contracts.AutomationPauseArgs
+import dev.jude.contracts.AutomationUpdateArgs
+import java.time.OffsetDateTime
+import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.OffsetDateTime
+
 
 /**
  * The rules the editor and the agent tools share, plus the wire payload mapping for the five
@@ -399,7 +409,7 @@ class AutomationValidationTest {
                 }
                 """.trimIndent(),
             ),
-        ) as AutomationCreateArgsData
+        ) as AutomationCreateArgs
 
         assertEquals("Morning", create.title)
         assertEquals("time", create.trigger)
@@ -413,16 +423,16 @@ class AutomationValidationTest {
             JSONObject(
                 """{"title":"X","trigger":"manual","action":"phone","phone_tool":"open_app","phone_args":{"name":"Spotify"}}""",
             ),
-        ) as AutomationCreateArgsData
+        ) as AutomationCreateArgs
         assertEquals("open_app", phone.phoneTool)
-        assertEquals("Spotify", phone.phoneArgs?.optString("name"))
+        assertEquals("Spotify", phone.phoneArgs?.get("name")?.jsonPrimitive?.content)
 
         val calendar = ToolPayloads.args(
             "automation_create",
             JSONObject(
                 """{"title":"Dentist","trigger":"calendar","leadMinutes":2,"text":"Dentist","action":"notify","notification_title":"Go"}""",
             ),
-        ) as AutomationCreateArgsData
+        ) as AutomationCreateArgs
         assertEquals(2, calendar.leadMinutes)
         assertEquals("Dentist", calendar.text)
 
@@ -431,7 +441,7 @@ class AutomationValidationTest {
             JSONObject(
                 """{"title":"Gym","trigger":"geofence","latitude":52.52,"longitude":13.405,"radiusMeters":300,"enter":false,"label":"Gym","action":"notify","notification_title":"Go"}""",
             ),
-        ) as AutomationCreateArgsData
+        ) as AutomationCreateArgs
         assertEquals(52.52, geofence.latitude)
         assertEquals(13.405, geofence.longitude)
         assertEquals(300, geofence.radiusMeters)
@@ -441,7 +451,7 @@ class AutomationValidationTest {
         val update = ToolPayloads.args(
             "automation_update",
             JSONObject("""{"id": 4, "enabled": false}"""),
-        ) as AutomationUpdateArgsData
+        ) as AutomationUpdateArgs
         assertEquals(4L, update.id)
         assertFalse(update.enabled!!)
         assertNull(update.title)
@@ -450,7 +460,7 @@ class AutomationValidationTest {
         val calendarUpdate = ToolPayloads.args(
             "automation_update",
             JSONObject("""{"id": 4, "trigger": "calendar", "leadMinutes": 15}"""),
-        ) as AutomationUpdateArgsData
+        ) as AutomationUpdateArgs
         assertEquals(15, calendarUpdate.leadMinutes)
         assertEquals("calendar", calendarUpdate.trigger)
 
@@ -459,7 +469,7 @@ class AutomationValidationTest {
             JSONObject(
                 """{"id": 4, "trigger": "geofence", "latitude": 52.52, "longitude": 13.405, "radiusMeters": 300, "enter": false, "label": "Gym"}""",
             ),
-        ) as AutomationUpdateArgsData
+        ) as AutomationUpdateArgs
         assertEquals("geofence", geofenceUpdate.trigger)
         assertEquals(52.52, geofenceUpdate.latitude)
         assertEquals(13.405, geofenceUpdate.longitude)
@@ -470,22 +480,22 @@ class AutomationValidationTest {
         val pause = ToolPayloads.args(
             "automation_pause",
             JSONObject("""{"id": 4, "paused": true}"""),
-        ) as AutomationPauseArgsData
+        ) as AutomationPauseArgs
         assertEquals(4L, pause.id)
         assertTrue(pause.paused)
 
         val delete = ToolPayloads.args("automation_delete", JSONObject("""{"id": 4}"""))
-            as AutomationDeleteArgsData
+            as AutomationDeleteArgs
         assertEquals(4L, delete.id)
 
         val list = ToolPayloads.args("automation_list", JSONObject("""{"limit": 5}"""))
-            as AutomationListArgsData
+            as AutomationListArgs
         assertEquals(5, list.limit)
     }
 
     @Test
     fun `automation result payloads round-trip through the app codec`() {
-        val item = AutomationItemData(
+        val item = AutomationItem(
             id = 7L,
             title = "Home",
             enabled = true,
@@ -494,12 +504,12 @@ class AutomationValidationTest {
             lastRunAt = 123L,
             lastStatus = "Ran",
         )
-        val listJson = ToolPayloads.encodeResult(AutomationListResultData(listOf(item)))
-        val decoded = ToolPayloads.result("automation_list", listJson) as AutomationListResultData
+        val listJson = ToolPayloads.encodeResult(AutomationListResult(listOf(item)))
+        val decoded = ToolPayloads.result("automation_list", listJson) as AutomationListResult
         assertEquals(listOf(item), decoded.automations)
 
         val change = ToolPayloads.encodeResult(
-            AutomationChangeResultData(
+            AutomationChangeResult(
                 id = 7L,
                 title = "Home",
                 enabled = true,
@@ -510,7 +520,7 @@ class AutomationValidationTest {
             ),
         )
         val changeDecoded = ToolPayloads.result("automation_update", change)
-            as AutomationChangeResultData
+            as AutomationChangeResult
         assertEquals(7L, changeDecoded.id)
         assertEquals("Home", changeDecoded.title)
     }

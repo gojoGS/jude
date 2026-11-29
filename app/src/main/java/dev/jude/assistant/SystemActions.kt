@@ -12,11 +12,21 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import dev.jude.contracts.ControlTorchArgs
+import dev.jude.contracts.DeviceStatusResult
+import dev.jude.contracts.DndResult
+import dev.jude.contracts.NetworkInfo
+import dev.jude.contracts.SetDndArgs
+import dev.jude.contracts.SetVolumeArgs
+import dev.jude.contracts.TorchResult
+import dev.jude.contracts.VolumeLevels
+import dev.jude.contracts.VolumeResult
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToInt
+
 
 /** Device state and the system switches Jude is allowed to flip: flashlight, volume, DND. */
 class SystemActions(context: Context) {
@@ -24,7 +34,7 @@ class SystemActions(context: Context) {
     private val context = context.applicationContext
     private val reminders = ReminderStore(this.context)
 
-    fun controlTorch(args: TorchArgsData): ActionResult {
+    fun controlTorch(args: ControlTorchArgs): ActionResult {
         val on = args.on
         val manager = context.getSystemService(CameraManager::class.java)
             ?: return ActionResult(false, "Camera service is not available.")
@@ -37,11 +47,11 @@ class SystemActions(context: Context) {
         return ActionResult(
             true,
             if (on) "Flashlight on." else "Flashlight off.",
-            TorchResultData(on = on),
+            TorchResult(on = on),
         )
     }
 
-    fun setVolume(args: VolumeArgsData): ActionResult {
+    fun setVolume(args: SetVolumeArgs): ActionResult {
         val name = args.stream.lowercase(Locale.US)
         val stream = when (name) {
             "media" -> AudioManager.STREAM_MUSIC
@@ -68,7 +78,7 @@ class SystemActions(context: Context) {
             } else {
                 "Asked for $percent percent, but $name volume is now $actualPercent percent."
             },
-            VolumeResultData(
+            VolumeResult(
                 stream = name,
                 requestedPercent = percent,
                 actualPercent = actualPercent,
@@ -77,7 +87,7 @@ class SystemActions(context: Context) {
         )
     }
 
-    fun setDnd(args: SetDndArgsData): ActionResult {
+    fun setDnd(args: SetDndArgs): ActionResult {
         val mode = args.mode.lowercase(Locale.US)
         val filter = when (mode) {
             "off" -> NotificationManager.INTERRUPTION_FILTER_ALL
@@ -99,7 +109,7 @@ class SystemActions(context: Context) {
             return ActionResult(
                 true,
                 "Do Not Disturb is already ${describeDnd(current)}.",
-                DndResultData(requested = mode, actual = current, verified = true),
+                DndResult(requested = mode, actual = current, verified = true),
             )
         }
         manager.setInterruptionFilter(filter)
@@ -107,7 +117,7 @@ class SystemActions(context: Context) {
         return ActionResult(
             true,
             "Do Not Disturb is now ${describeDnd(actual)}.",
-            DndResultData(requested = mode, actual = actual, verified = actual == mode),
+            DndResult(requested = mode, actual = actual, verified = actual == mode),
         )
     }
 
@@ -138,13 +148,13 @@ class SystemActions(context: Context) {
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
                 else -> "other"
             }
-            NetworkData(
+            NetworkInfo(
                 transport = transport,
                 validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ?: false,
             )
         }
 
-        var volumes: VolumeLevelsData? = null
+        var volumes: VolumeLevels? = null
         var ringerMode: String? = null
         val audio = context.getSystemService(AudioManager::class.java)
         if (audio != null) {
@@ -158,7 +168,7 @@ class SystemActions(context: Context) {
                 val current = audio.getStreamVolume(stream)
                 name to if (max > 0) (current * 100f / max).roundToInt() else 0
             }
-            volumes = VolumeLevelsData(
+            volumes = VolumeLevels(
                 media = levels.getValue("media"),
                 ring = levels.getValue("ring"),
                 alarm = levels.getValue("alarm"),
@@ -183,7 +193,7 @@ class SystemActions(context: Context) {
         }
 
         val power = context.getSystemService(PowerManager::class.java)
-        val data = DeviceStatusResultData(
+        val data = DeviceStatusResult(
             time = time,
             timezone = timezone,
             batteryPercent = batteryPercent,

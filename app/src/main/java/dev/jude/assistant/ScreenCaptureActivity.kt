@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 
+
 /**
  * Shows Android's screen-capture consent dialog. The agent's `phone_screenshot` tool starts this
  * activity and returns before a person answers; consent starts [ScreenCaptureService], which

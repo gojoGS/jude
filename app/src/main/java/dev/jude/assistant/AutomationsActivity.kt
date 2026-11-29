@@ -1,11 +1,11 @@
 package dev.jude.assistant
 
-import android.Manifest
 import android.app.AlarmManager
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.Manifest
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -23,8 +23,8 @@ import dev.jude.assistant.databinding.ActivityAutomationsBinding
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.ZoneId
 
 /**
  * The Proactive → Automations screen. One row per automation with the enabled switch, the trigger

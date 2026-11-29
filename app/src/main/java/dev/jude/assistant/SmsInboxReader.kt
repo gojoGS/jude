@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.ContactsContract
 
+
 /**
  * Reads the device SMS inbox through the Telephony provider.
  *

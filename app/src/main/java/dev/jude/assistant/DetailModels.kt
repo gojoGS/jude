@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 
+
 /** One labelled fact rendered as a form row, shared by approval sheets and action badges. */
 data class DetailFact(val label: String, val value: String)
 

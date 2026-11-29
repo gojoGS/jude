@@ -5,7 +5,12 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import dev.jude.contracts.MediaControlArgs
+import dev.jude.contracts.MediaControlResult
+import dev.jude.contracts.MediaControls
+import dev.jude.contracts.MediaStatusResult
 import java.util.Locale
+
 
 /** Reads and controls the media session the notification listener can see. */
 class MediaActions(context: Context) {
@@ -22,7 +27,7 @@ class MediaActions(context: Context) {
             return ActionResult(
                 true,
                 "Nothing is playing.",
-                MediaStatusResultData(playing = false, controls = null),
+                MediaStatusResult(playing = false, controls = null),
             )
         }
         // Prefer the session that is actually playing; a paused session is still worth reporting.
@@ -44,7 +49,7 @@ class MediaActions(context: Context) {
         return ActionResult(
             true,
             message,
-            MediaStatusResultData(
+            MediaStatusResult(
                 packageName = controller.packageName,
                 app = label,
                 title = title,
@@ -56,7 +61,7 @@ class MediaActions(context: Context) {
         )
     }
 
-    fun mediaControl(args: MediaControlArgsData): ActionResult {
+    fun mediaControl(args: MediaControlArgs): ActionResult {
         val action = args.action.lowercase(Locale.US)
         val required = when (action) {
             "play" -> PlaybackState.ACTION_PLAY
@@ -100,7 +105,7 @@ class MediaActions(context: Context) {
         return ActionResult(
             true,
             message,
-            MediaControlResultData(
+            MediaControlResult(
                 action = action,
                 packageName = controller.packageName,
                 app = label,
@@ -118,9 +123,9 @@ class MediaActions(context: Context) {
         }
     }
 
-    private fun mediaControls(controller: MediaController): MediaControlsData {
+    private fun mediaControls(controller: MediaController): MediaControls {
         val actions = controller.playbackState?.actions ?: 0L
-        return MediaControlsData(
+        return MediaControls(
             play = actions and PlaybackState.ACTION_PLAY != 0L,
             pause = actions and PlaybackState.ACTION_PAUSE != 0L,
             next = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,

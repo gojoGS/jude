@@ -2,12 +2,27 @@ package dev.jude.assistant
 
 import android.app.NotificationManager
 import android.content.Context
+import dev.jude.contracts.AlarmResult
+import dev.jude.contracts.CancelReminderArgs
+import dev.jude.contracts.ReminderAddArgs
+import dev.jude.contracts.ReminderChangeResult
+import dev.jude.contracts.ReminderDoneArgs
+import dev.jude.contracts.ReminderItem
+import dev.jude.contracts.ReminderListArgs
+import dev.jude.contracts.ReminderListResult
+import dev.jude.contracts.RemindersResult
+import dev.jude.contracts.ReminderTaskItem
+import dev.jude.contracts.ReminderUpdateArgs
+import dev.jude.contracts.SetAlarmArgs
+import dev.jude.contracts.SetTimerArgs
+import dev.jude.contracts.TimerResult
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
 
 /**
  * Timers, alarms, and tasks owned by Jude (AlarmManager + reminder store), so they work with the
@@ -21,7 +36,7 @@ class ReminderTools(context: Context) {
 
     private val zone: ZoneId get() = ZoneId.systemDefault()
 
-    fun setTimer(args: TimerArgsData): ActionResult {
+    fun setTimer(args: SetTimerArgs): ActionResult {
         val seconds = args.seconds
         if (seconds <= 0) return ActionResult(false, "Timer length must be at least one second.")
         if (seconds > 86400) return ActionResult(false, "Timers can run for at most 24 hours.")
@@ -50,7 +65,7 @@ class ReminderTools(context: Context) {
         return ActionResult(
             true,
             "Timer set for ${duration(seconds.toLong())}.$warning",
-            TimerResultData(
+            TimerResult(
                 id = reminder.id,
                 kind = "timer",
                 triggerAt = reminder.triggerAt,
@@ -60,7 +75,7 @@ class ReminderTools(context: Context) {
         )
     }
 
-    fun setAlarm(args: AlarmArgsData): ActionResult {
+    fun setAlarm(args: SetAlarmArgs): ActionResult {
         val hour = args.hour
         val minute = args.minute
         if (hour !in 0..23 || minute !in 0..59) {
@@ -102,7 +117,7 @@ class ReminderTools(context: Context) {
         return ActionResult(
             true,
             "Alarm set for $time.$repeat$warning",
-            AlarmResultData(
+            AlarmResult(
                 id = reminder.id,
                 kind = "alarm",
                 triggerAt = reminder.triggerAt,
@@ -117,10 +132,10 @@ class ReminderTools(context: Context) {
 
     /**
      * Adds a reminder or task with a note and an optional repeat. The due time is exact when
-     * [ReminderAddArgsData.dueAt] carries an offset, otherwise [ReminderAddArgsData.inMinutes]
+     * [ReminderAddArgs.dueAt] carries an offset, otherwise [ReminderAddArgs.inMinutes]
      * counts forward from now in the phone's own timezone.
      */
-    fun addReminder(args: ReminderAddArgsData): ActionResult {
+    fun addReminder(args: ReminderAddArgs): ActionResult {
         val text = ReminderLogic.normalizeText(args.text)
             ?: return ActionResult(false, "A reminder needs 1 to ${ReminderLogic.MAX_TEXT} characters.")
         if (args.note.length > ReminderLogic.MAX_NOTE) {
@@ -165,10 +180,10 @@ class ReminderTools(context: Context) {
     }
 
     /**
-     * Lists reminders and tasks (timers stay in `list_reminders`). [ReminderListArgsData.filter]
+     * Lists reminders and tasks (timers stay in `list_reminders`). [ReminderListArgs.filter]
      * is today, upcoming, overdue, done, or all, in the same grouping the Knowledge tab uses.
      */
-    fun listTasks(args: ReminderListArgsData): ActionResult {
+    fun listTasks(args: ReminderListArgs): ActionResult {
         val filter = args.filter.trim().lowercase(Locale.US).ifEmpty { FILTER_ALL }
         val bucket = when (filter) {
             FILTER_TODAY -> ReminderLogic.Bucket.TODAY
@@ -188,7 +203,7 @@ class ReminderTools(context: Context) {
         val selected = bucket?.let(grouped::bucket) ?: tagged.sortedBy { it.triggerAt }
         val shown = selected.take(limit)
         val items = shown.map { reminder ->
-            ReminderTaskData(
+            ReminderTaskItem(
                 id = reminder.id,
                 text = reminder.label,
                 note = reminder.note,
@@ -204,11 +219,11 @@ class ReminderTools(context: Context) {
             "You have ${selected.size} reminder${if (selected.size == 1) "" else "s"} or task" +
                 "${if (selected.size == 1) "" else "s"}."
         }
-        return ActionResult(true, message, ReminderListResultData(items))
+        return ActionResult(true, message, ReminderListResult(items))
     }
 
     /** Edits text, note, due time, repeat days, or the done state of one stored reminder. */
-    fun updateReminder(args: ReminderUpdateArgsData): ActionResult {
+    fun updateReminder(args: ReminderUpdateArgs): ActionResult {
         if (args.id <= 0L) return ActionResult(false, "A reminder id is required.")
         val current = reminders.get(args.id)
             ?: return ActionResult(false, "No reminder has id ${args.id}.")
@@ -273,7 +288,7 @@ class ReminderTools(context: Context) {
     }
 
     /** Sets the done state explicitly; done reminders stay stored under Done and are not armed. */
-    fun doneReminder(args: ReminderDoneArgsData): ActionResult {
+    fun doneReminder(args: ReminderDoneArgs): ActionResult {
         if (args.id <= 0L) return ActionResult(false, "A reminder id is required.")
         val current = reminders.get(args.id)
             ?: return ActionResult(false, "No reminder has id ${args.id}.")
@@ -299,7 +314,7 @@ class ReminderTools(context: Context) {
         }
         if (all.isEmpty()) return ActionResult(true, "There are no timers or alarms.")
         val items = all.map { reminder ->
-            ReminderItemData(
+            ReminderItem(
                 id = reminder.id,
                 kind = reminder.kind,
                 triggerAt = reminder.triggerAt,
@@ -311,11 +326,11 @@ class ReminderTools(context: Context) {
         return ActionResult(
             true,
             "You have ${all.size} reminder${if (all.size == 1) "" else "s"}.",
-            RemindersResultData(items),
+            RemindersResult(items),
         )
     }
 
-    fun cancelReminder(args: CancelReminderArgsData): ActionResult {
+    fun cancelReminder(args: CancelReminderArgs): ActionResult {
         val id = args.id
         if (id <= 0) return ActionResult(false, "A reminder id is required.")
         val reminder = reminders.get(id) ?: return ActionResult(false, "No reminder has id $id.")
@@ -350,8 +365,8 @@ class ReminderTools(context: Context) {
         return reminder.copy(triggerAt = next)
     }
 
-    private fun changeResult(reminder: Reminder, now: Long): ReminderChangeResultData =
-        ReminderChangeResultData(
+    private fun changeResult(reminder: Reminder, now: Long): ReminderChangeResult =
+        ReminderChangeResult(
             id = reminder.id,
             text = reminder.label,
             note = reminder.note,

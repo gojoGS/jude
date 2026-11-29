@@ -4,8 +4,10 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import dev.jude.contracts.ToolResult
 import java.io.IOException
 import java.net.SocketTimeoutException
+
 
 /**
  * The one translation point from a thrown action exception to the [ActionResult] the tool returns.

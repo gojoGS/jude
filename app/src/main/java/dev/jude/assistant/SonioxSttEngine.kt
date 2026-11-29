@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -8,8 +10,6 @@ import okhttp3.WebSocketListener
 import okio.ByteString.Companion.toByteString
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 
 /**
  * Soniox real-time STT over WebSocket.

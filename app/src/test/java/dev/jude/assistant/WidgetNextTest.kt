@@ -1,10 +1,10 @@
 package dev.jude.assistant
 
+import java.time.ZonedDateTime
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 /**
  * Which item the widget names next, across the reminder store and the briefing store. Uses a

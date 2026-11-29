@@ -1,15 +1,19 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.ListDto
+import dev.jude.contracts.MemoryDto
+import dev.jude.contracts.MemorySuggestionDto
+import dev.jude.contracts.NoteDto
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
-import java.io.IOException
-import java.net.URLEncoder
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Authenticated reads and writes for the Knowledge tab. Uses [BackendHttp] like the rest of the
@@ -35,10 +39,10 @@ class KnowledgeApi(connection: BackendConnection?) {
             callback(Result.failure(IllegalStateException("Not paired.")))
             return
         }
-        val memories = AtomicReference<List<KnowledgeMemory>>(emptyList())
-        val suggestions = AtomicReference<List<KnowledgeSuggestion>>(emptyList())
-        val notes = AtomicReference<List<KnowledgeNote>>(emptyList())
-        val lists = AtomicReference<List<KnowledgeList>>(emptyList())
+        val memories = AtomicReference<List<MemoryDto>>(emptyList())
+        val suggestions = AtomicReference<List<MemorySuggestionDto>>(emptyList())
+        val notes = AtomicReference<List<NoteDto>>(emptyList())
+        val lists = AtomicReference<List<ListDto>>(emptyList())
         val failure = AtomicReference<Throwable?>(null)
         val remaining = AtomicInteger(4)
 

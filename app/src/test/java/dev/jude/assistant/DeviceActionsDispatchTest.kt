@@ -1,10 +1,10 @@
 package dev.jude.assistant
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * `DeviceActions` needs a real `Context`, so the dispatch cannot run on the JVM. What the compiler

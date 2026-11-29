@@ -12,6 +12,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+
 sealed interface BackendSaveResult {
     data class Saved(val connection: BackendConnection) : BackendSaveResult
 

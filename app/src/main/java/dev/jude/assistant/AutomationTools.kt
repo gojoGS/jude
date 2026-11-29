@@ -1,7 +1,16 @@
 package dev.jude.assistant
 
 import android.content.Context
+import dev.jude.contracts.AutomationChangeResult
+import dev.jude.contracts.AutomationCreateArgs
+import dev.jude.contracts.AutomationDeleteArgs
+import dev.jude.contracts.AutomationItem
+import dev.jude.contracts.AutomationListArgs
+import dev.jude.contracts.AutomationListResult
+import dev.jude.contracts.AutomationPauseArgs
+import dev.jude.contracts.AutomationUpdateArgs
 import java.time.ZoneId
+
 
 /**
  * The five automation tools the agent can call. All validation goes through [AutomationValidation]
@@ -15,7 +24,7 @@ class AutomationTools(context: Context) {
     private val scheduler = AutomationScheduler(app)
     private val zone: ZoneId get() = ZoneId.systemDefault()
 
-    fun create(args: AutomationCreateArgsData): ActionResult {
+    fun create(args: AutomationCreateArgs): ActionResult {
         val now = System.currentTimeMillis()
         val title = AutomationValidation.title(args.title)
             ?: return fail("A title of 1 to ${AutomationValidation.MAX_TITLE} characters is required.")
@@ -75,21 +84,21 @@ class AutomationTools(context: Context) {
         )
     }
 
-    fun list(args: AutomationListArgsData): ActionResult {
+    fun list(args: AutomationListArgs): ActionResult {
         val limit = (args.limit ?: DEFAULT_LIST_LIMIT).coerceIn(1, AutomationValidation.MAX_LIST)
         val all = store.all()
         if (all.isEmpty()) {
-            return ActionResult(true, "No automations yet.", AutomationListResultData(emptyList()))
+            return ActionResult(true, "No automations yet.", AutomationListResult(emptyList()))
         }
         val shown = all.take(limit)
         return ActionResult(
             true,
             "You have ${all.size} automation${if (all.size == 1) "" else "s"}.",
-            AutomationListResultData(shown.map(::item)),
+            AutomationListResult(shown.map(::item)),
         )
     }
 
-    fun update(args: AutomationUpdateArgsData): ActionResult {
+    fun update(args: AutomationUpdateArgs): ActionResult {
         if (args.id <= 0L) return fail("An automation id is required.")
         val current = store.get(args.id)
             ?: return fail("No automation has id ${args.id}.")
@@ -107,10 +116,11 @@ class AutomationTools(context: Context) {
                 consecutiveFailures = if (enabled) 0 else updated.consecutiveFailures,
             )
         }
-        if (args.trigger != null) {
+        val triggerKind = args.trigger
+        if (triggerKind != null) {
             // A supplied trigger replaces the whole one: the caller must resend every field it needs.
             val trigger = AutomationValidation.trigger(
-                kind = args.trigger,
+                kind = triggerKind,
                 at = args.at.orEmpty(),
                 repeat = args.repeat.orEmpty(),
                 hour = args.hour ?: -1,
@@ -133,9 +143,10 @@ class AutomationTools(context: Context) {
             ).getOrElse { return fail(it.message ?: "Invalid trigger.") }
             updated = updated.copy(trigger = trigger, consecutiveFailures = 0)
         }
-        if (args.action != null) {
+        val actionKind = args.action
+        if (actionKind != null) {
             val action = AutomationValidation.action(
-                kind = args.action,
+                kind = actionKind,
                 title = args.notificationTitle.orEmpty(),
                 body = args.notificationBody.orEmpty(),
                 prompt = args.prompt.orEmpty(),
@@ -158,7 +169,7 @@ class AutomationTools(context: Context) {
         )
     }
 
-    fun pause(args: AutomationPauseArgsData): ActionResult {
+    fun pause(args: AutomationPauseArgs): ActionResult {
         if (args.id <= 0L) return fail("An automation id is required.")
         val current = store.get(args.id)
             ?: return fail("No automation has id ${args.id}.")
@@ -174,7 +185,7 @@ class AutomationTools(context: Context) {
         return ActionResult(true, "$verb \"${updated.title}\".", change(updated))
     }
 
-    fun delete(args: AutomationDeleteArgsData): ActionResult {
+    fun delete(args: AutomationDeleteArgs): ActionResult {
         if (args.id <= 0L) return fail("An automation id is required.")
         val current = store.get(args.id)
             ?: return fail("No automation has id ${args.id}.")
@@ -207,9 +218,9 @@ class AutomationTools(context: Context) {
         AutomationWatcher.sync(app)
     }
 
-    private fun item(automation: Automation): AutomationItemData {
+    private fun item(automation: Automation): AutomationItem {
         val now = System.currentTimeMillis()
-        return AutomationItemData(
+        return AutomationItem(
             id = automation.id,
             title = automation.title,
             enabled = automation.enabled,
@@ -220,9 +231,9 @@ class AutomationTools(context: Context) {
         )
     }
 
-    private fun change(automation: Automation): AutomationChangeResultData {
+    private fun change(automation: Automation): AutomationChangeResult {
         val current = item(automation)
-        return AutomationChangeResultData(
+        return AutomationChangeResult(
             id = current.id,
             title = current.title,
             enabled = current.enabled,

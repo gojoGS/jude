@@ -139,4 +139,3 @@ class IntegrationsActivity : JudeActivity() {
         else -> getString(R.string.backend_summary_none)
     }
 }
-

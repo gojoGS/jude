@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+
 /** Conversation lifecycle, shared by the screen and the orb so the two cannot drift. */
 enum class AssistantState {
     IDLE,

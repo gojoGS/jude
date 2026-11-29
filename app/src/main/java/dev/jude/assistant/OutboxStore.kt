@@ -2,9 +2,9 @@ package dev.jude.assistant
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 /** Attachment bytes copied into `filesDir/outbox/<id>` so a queued turn survives a restart. */
 data class OutboxAttachment(

@@ -1,11 +1,11 @@
 package dev.jude.assistant
 
-import android.Manifest
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.Manifest
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -21,7 +21,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.ViewModelProvider
 import dev.jude.assistant.databinding.ActivityConversationBinding
+import dev.jude.contracts.CancelReminderArgs
 import java.io.File
+
 
 /**
  * The assistant surface: transcript, animated orb, push-to-talk, streaming replies.
@@ -502,7 +504,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
      */
     /** The card's Cancel target: stop the phone-owned timer the reply started. */
     private fun cancelTimer(id: Long) {
-        val result = ReminderTools(this).cancelReminder(CancelReminderArgsData(id))
+        val result = ReminderTools(this).cancelReminder(CancelReminderArgs(id))
         binding.hint.text = if (result.ok) {
             getString(R.string.card_timer_cancelled)
         } else {

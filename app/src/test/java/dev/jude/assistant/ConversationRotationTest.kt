@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+
 /**
  * The holder's reply wiring without Android: a real [ReplyTurn] and [ConversationState] driven by
  * a fake transport, forwarded exactly as [ConversationHolder] forwards them. Detaching and
