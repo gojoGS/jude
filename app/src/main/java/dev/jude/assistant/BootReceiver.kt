@@ -18,6 +18,8 @@ class BootReceiver : BroadcastReceiver() {
                 ReminderScheduler(context).rescheduleAll()
                 BriefingScheduler(context).rescheduleAll()
                 BackupScheduler(context).reschedule()
+                // Alarms do not survive a reboot; the queue itself does.
+                OutboxScheduler(context).armNext()
                 // Time alarms re-arm, a missed firing runs once, calendar alarms re-arm from the
                 // provider (a blocking read off-thread), and event watchers come back.
                 val pending = goAsync()

@@ -64,6 +64,17 @@ internal class ReplyTurn(
             usage: TurnUsage? = null,
         ): Conversation?
 
+        /**
+         * The request never reached an HTTP response. Returns true when the caller took ownership
+         * (queued the turn or showed its own error), so no generic error is drawn.
+         */
+        fun onUnreachable(
+            requestId: String?,
+            userText: String,
+            language: String,
+            attachment: ChatAttachment?,
+        ): Boolean = false
+
         fun push(conversation: Conversation?)
     }
 
@@ -102,10 +113,11 @@ internal class ReplyTurn(
         language: String,
         attachment: ChatAttachment? = null,
         replaceOrdinal: Int? = null,
+        requestId: String? = null,
     ) {
         callbacks.onTurnStarted(language)
         if (attachment == null || !attachment.id.isNullOrBlank()) {
-            startNow(userText, language, attachment, replaceOrdinal)
+            startNow(userText, language, attachment, replaceOrdinal, requestId)
             return
         }
         // Store the file on the backend before the turn, so the transcript only needs its id.
@@ -124,11 +136,17 @@ internal class ReplyTurn(
                     val stored = attachment.copy(id = id)
                     callbacks.push(callbacks.storeAttachmentId(conversationId, id))
                     callbacks.onAttachmentUploaded(stored, conversationId)
-                    startNow(userText, language, stored, replaceOrdinal)
+                    startNow(userText, language, stored, replaceOrdinal, requestId)
                 }.onFailure { e ->
                     awaiting = false
                     complete = true
                     EventLog.add("Attachment upload failed: ${e.message}")
+                    if (e is BackendUnreachableException &&
+                        callbacks.onUnreachable(requestId, userText, language, attachment)
+                    ) {
+                        callbacks.onState(AssistantState.IDLE)
+                        return@onFailure
+                    }
                     callbacks.onError("Could not upload attachment: ${e.message}")
                     callbacks.onState(AssistantState.IDLE)
                 }
@@ -141,6 +159,7 @@ internal class ReplyTurn(
         language: String,
         attachment: ChatAttachment?,
         replaceOrdinal: Int? = null,
+        requestId: String? = null,
     ) {
         val turn = ++generation
         conversationId = callbacks.conversationId()
@@ -217,7 +236,22 @@ internal class ReplyTurn(
                     EventLog.add("Chat error: $message")
                     callbacks.onError("Could not reach the assistant: $message")
                 } }
+
+                override fun onUnreachable(message: String) { post {
+                    if (disposed || turn != generation) return@post
+                    awaiting = false
+                    complete = true
+                    EventLog.add("Chat unreachable: $message")
+                    if (requestId != null &&
+                        callbacks.onUnreachable(requestId, userText, language, attachment)
+                    ) {
+                        callbacks.onState(AssistantState.IDLE)
+                    } else {
+                        callbacks.onError("Could not reach the assistant: $message")
+                    }
+                } }
             },
+            requestId = requestId,
         )
     }
 

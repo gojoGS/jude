@@ -22,6 +22,12 @@ data class StoredMessage(
     val chip: StoredChip? = null,
     /** Usage OpenCode reported for this reply, when it was known. */
     val usage: TurnUsage? = null,
+    /** Set while a queued send is waiting, failed, or was cancelled. */
+    val delivery: MessageDelivery? = null,
+    /** Why the queued send failed; only meaningful with [MessageDelivery.FAILED]. */
+    val deliveryError: String? = null,
+    /** Outbox request id, so the transcript row can be found after a restart. */
+    val requestId: String? = null,
 )
 
 /** A conversation's metadata and its text transcript. */
@@ -219,6 +225,7 @@ object ConversationStore {
         conversationId: String,
         text: String,
         attachment: AttachmentMeta? = null,
+        requestId: String? = null,
     ): Conversation? {
         val trimmed = text.trim()
         if (trimmed.isEmpty() && attachment == null) return null
@@ -234,8 +241,77 @@ object ConversationStore {
             val updated = conversation.copy(
                 title = title,
                 updatedAt = System.currentTimeMillis(),
-                messages = (conversation.messages + StoredMessage(true, trimmed, attachment))
-                    .takeLast(MAX_MESSAGES),
+                messages = (conversation.messages + StoredMessage(
+                    fromUser = true,
+                    text = trimmed,
+                    attachment = attachment,
+                    requestId = requestId?.takeIf { it.isNotBlank() },
+                )).takeLast(MAX_MESSAGES),
+            )
+            writeConversation(prefs, updated)
+            updated
+        }
+    }
+
+    /**
+     * Stores the assistant text for a queued turn directly after its user turn. The outbox can
+     * deliver several turns from one conversation in a single pass, and each answer belongs next
+     * to the question it answered rather than at the end of the transcript.
+     */
+    fun insertAssistantAfter(
+        context: Context,
+        conversationId: String,
+        requestId: String,
+        text: String,
+        usage: TurnUsage? = null,
+    ): Conversation? {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || requestId.isBlank()) return null
+        return synchronized(lock) {
+            val prefs = storage(context)
+            val conversation = readConversation(prefs, conversationId) ?: return null
+            val messages = conversation.messages.toMutableList()
+            val userIndex = messages.indexOfLast { it.fromUser && it.requestId == requestId }
+            val reply = StoredMessage(false, trimmed, usage = usage)
+            if (userIndex < 0) {
+                messages.add(reply)
+            } else {
+                messages.add(userIndex + 1, reply)
+            }
+            val updated = conversation.copy(
+                updatedAt = System.currentTimeMillis(),
+                messages = messages.takeLast(MAX_MESSAGES),
+            )
+            writeConversation(prefs, updated)
+            updated
+        }
+    }
+
+    /**
+     * Sets (or clears) the delivery state of the queued user turn with [requestId]. Returns the
+     * changed conversation, or null when the turn is gone or nothing changed.
+     */
+    fun setMessageDelivery(
+        context: Context,
+        conversationId: String,
+        requestId: String,
+        delivery: MessageDelivery?,
+        error: String? = null,
+    ): Conversation? {
+        if (requestId.isBlank()) return null
+        return synchronized(lock) {
+            val prefs = storage(context)
+            val conversation = readConversation(prefs, conversationId) ?: return null
+            val messages = conversation.messages.toMutableList()
+            val index = messages.indexOfLast { it.fromUser && it.requestId == requestId }
+            if (index < 0) return null
+            val message = messages[index]
+            val cleanError = error?.takeIf { it.isNotBlank() }
+            if (message.delivery == delivery && message.deliveryError == cleanError) return null
+            messages[index] = message.copy(delivery = delivery, deliveryError = cleanError)
+            val updated = conversation.copy(
+                updatedAt = System.currentTimeMillis(),
+                messages = messages,
             )
             writeConversation(prefs, updated)
             updated
