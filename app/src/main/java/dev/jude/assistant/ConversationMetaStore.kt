@@ -1,7 +1,8 @@
 package dev.jude.assistant
 
 import android.content.Context
-import org.json.JSONObject
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 
 
 /** List metadata kept outside the transcript: local title overrides and pinned ids. */
@@ -21,6 +22,11 @@ object ConversationMetaStore {
     private const val PREFS = "jude_conversation_meta"
     private const val KEY_TITLES = "titles"
     private const val KEY_PINNED = "pinned"
+
+    /** Bump when the stored value changes shape; the store stamps it once. */
+    private const val SCHEMA_VERSION = 1
+
+    private val TITLES = MapSerializer(String.serializer(), String.serializer())
 
     private val lock = Any()
 
@@ -65,21 +71,18 @@ object ConversationMetaStore {
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .also { LocalJson.ensureVersion(it, PREFS, SCHEMA_VERSION) }
 
     private fun read(context: Context): ConversationMeta {
         val prefs = prefs(context)
-        val titles = runCatching {
-            val raw = prefs.getString(KEY_TITLES, null) ?: return@runCatching emptyMap()
-            val json = JSONObject(raw)
-            buildMap {
-                val keys = json.keys()
-                while (keys.hasNext()) {
-                    val id = keys.next()
-                    val title = json.optString(id).trim()
-                    if (id.isNotBlank() && title.isNotEmpty()) put(id, title)
-                }
-            }
-        }.getOrDefault(emptyMap())
+        val titles = LocalJson.decode(
+            prefs.getString(KEY_TITLES, null),
+            TITLES,
+            emptyMap(),
+        ).mapNotNull { (id, title) ->
+            val clean = title.trim()
+            if (id.isBlank() || clean.isEmpty()) null else id to clean
+        }.toMap()
         val pinned = prefs.getStringSet(KEY_PINNED, null)
             ?.filter { it.isNotBlank() }
             ?.toSet()
@@ -88,10 +91,8 @@ object ConversationMetaStore {
     }
 
     private fun write(context: Context, meta: ConversationMeta) {
-        val titles = JSONObject()
-        for ((id, title) in meta.titles) titles.put(id, title)
         prefs(context).edit()
-            .putString(KEY_TITLES, titles.toString())
+            .putString(KEY_TITLES, LocalJson.encode(TITLES, meta.titles))
             .putStringSet(KEY_PINNED, meta.pinned)
             .apply()
     }

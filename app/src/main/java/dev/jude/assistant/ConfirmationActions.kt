@@ -5,7 +5,7 @@ import dev.jude.contracts.ConfirmationResult
 import dev.jude.contracts.ConfirmLimits
 import dev.jude.contracts.RequestConfirmationArgs
 import dev.jude.contracts.ToolField
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
 
 
 /**
@@ -17,7 +17,7 @@ class ConfirmationActions(context: Context) {
 
     private val context = context.applicationContext
 
-    fun request(args: JSONObject, done: (ActionResult) -> Unit) {
+    fun request(args: JsonObject, done: (ActionResult) -> Unit) {
         if (!ActionSettings.actionsEnabled(context)) {
             return done(confirmationResult(false, "Actions are turned off in Jude settings."))
         }

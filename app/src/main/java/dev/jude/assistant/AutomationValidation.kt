@@ -2,16 +2,18 @@ package dev.jude.assistant
 
 
 import dev.jude.contracts.AutomationLimits
+import dev.jude.contracts.JudeJson
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.Locale
-import org.json.JSONException
-import org.json.JSONObject
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Validation and normalization for automations, shared by the editor and the agent tools so a tool
  * call and a hand-typed form go through the same rules. Pure Kotlin: the phone's [PhoneAction]
- * catalog is a plain enum, and JSON is org.json, so every branch runs as a JVM test.
+ * catalog is a plain enum, and JSON goes through the shared kotlinx serializers, so every branch
+ * runs as a JVM test.
  */
 object AutomationValidation {
 
@@ -216,9 +218,11 @@ object AutomationValidation {
             return failure("Phone action arguments can be at most $MAX_PHONE_ARGS characters.")
         }
         return try {
-            // JSONObject rejects arrays and scalars, which is what the bridge expects.
-            Result.success(JSONObject(clean).toString())
-        } catch (e: JSONException) {
+            // Arrays and scalars are rejected, which is what the bridge expects.
+            val element = JudeJson.parseToJsonElement(clean) as? JsonObject
+                ?: return failure("Phone action arguments must be a JSON object, e.g. {\"name\":\"Spotify\"}.")
+            Result.success(element.toString())
+        } catch (e: SerializationException) {
             failure("Phone action arguments must be a JSON object, e.g. {\"name\":\"Spotify\"}.")
         }
     }

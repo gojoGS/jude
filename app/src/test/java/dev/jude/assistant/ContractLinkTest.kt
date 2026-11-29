@@ -3,7 +3,7 @@ package dev.jude.assistant
 import dev.jude.contracts.AutomationHook as SharedHook
 import dev.jude.contracts.PhoneTools
 import dev.jude.contracts.ToolWire
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -36,7 +36,7 @@ class ContractLinkTest {
     fun `every action has a typed args payload on both sides`() {
         for (action in PhoneAction.entries) {
             assertNotNull(action.id, ToolWire.argsSerializer(action.id))
-            assertNotNull(action.id, ToolPayloads.args(action.id, JSONObject()))
+            assertNotNull(action.id, ToolPayloads.args(action.id, JsonObject(emptyMap())))
         }
     }
 

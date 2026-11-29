@@ -2,21 +2,22 @@ package dev.jude.assistant
 
 import android.content.Context
 import android.util.Log
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
 
 /** One persisted action-history record. Only what the history screen shows is stored. */
+@Serializable
 data class ActionLogEntry(
-    val at: Long,
-    val tool: String,
-    val ok: Boolean,
-    val summary: String,
+    val at: Long = 0L,
+    val tool: String = "",
+    val ok: Boolean = false,
+    val summary: String = "",
 )
 
 /** One persisted event line: a timestamp and the same message that reaches logcat. */
+@Serializable
 data class EventLogEntry(
-    val at: Long,
-    val message: String,
+    val at: Long = 0L,
+    val message: String = "",
 )
 
 /**
@@ -33,6 +34,7 @@ object EventLog {
     private const val PREFS = "jude_event_log"
     private const val KEY_ACTIONS = "action_history"
     private const val KEY_EVENTS = "events"
+    private const val SCHEMA_VERSION = 1
     private const val MAX_ACTIONS = 50
     private const val MAX_EVENTS = 100
     private const val MAX_EVENT_CHARS = 200
@@ -107,64 +109,23 @@ object EventLog {
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .also { LocalJson.ensureVersion(it, PREFS, SCHEMA_VERSION) }
 
-    private fun readActions(context: Context): List<ActionLogEntry> {
-        val raw = prefs(context).getString(KEY_ACTIONS, null) ?: return emptyList()
-        return try {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                ActionLogEntry(
-                    at = item.optLong("at", 0L),
-                    tool = item.optString("tool"),
-                    ok = item.optBoolean("ok", false),
-                    summary = item.optString("summary"),
-                )
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
+    private fun readActions(context: Context): List<ActionLogEntry> =
+        LocalJson.decodeEach(prefs(context).getString(KEY_ACTIONS, null), ActionLogEntry.serializer())
 
     private fun writeActions(context: Context, entries: List<ActionLogEntry>) {
-        val array = JSONArray()
-        for (entry in entries) {
-            array.put(
-                JSONObject()
-                    .put("at", entry.at)
-                    .put("tool", entry.tool)
-                    .put("ok", entry.ok)
-                    .put("summary", entry.summary),
-            )
-        }
-        prefs(context).edit().putString(KEY_ACTIONS, array.toString()).apply()
+        prefs(context).edit()
+            .putString(KEY_ACTIONS, LocalJson.encodeEach(ActionLogEntry.serializer(), entries))
+            .apply()
     }
 
-    private fun readEvents(context: Context): List<EventLogEntry> {
-        val raw = prefs(context).getString(KEY_EVENTS, null) ?: return emptyList()
-        return try {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                EventLogEntry(
-                    at = item.optLong("at", 0L),
-                    message = item.optString("message"),
-                )
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
+    private fun readEvents(context: Context): List<EventLogEntry> =
+        LocalJson.decodeEach(prefs(context).getString(KEY_EVENTS, null), EventLogEntry.serializer())
 
     private fun writeEvents(context: Context, entries: List<EventLogEntry>) {
-        val array = JSONArray()
-        for (entry in entries) {
-            array.put(
-                JSONObject()
-                    .put("at", entry.at)
-                    .put("message", entry.message),
-            )
-        }
-        prefs(context).edit().putString(KEY_EVENTS, array.toString()).apply()
+        prefs(context).edit()
+            .putString(KEY_EVENTS, LocalJson.encodeEach(EventLogEntry.serializer(), entries))
+            .apply()
     }
 }

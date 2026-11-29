@@ -3,29 +3,30 @@ package dev.jude.assistant
 import android.content.Context
 import android.content.SharedPreferences
 import java.io.File
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
 
 /** Attachment bytes copied into `filesDir/outbox/<id>` so a queued turn survives a restart. */
+@Serializable
 data class OutboxAttachment(
-    val name: String,
-    val mime: String,
-    val size: Long,
+    val name: String = "attachment",
+    val mime: String = "application/octet-stream",
+    val size: Long = 0L,
     /** Absolute path of the stored copy; removed when the entry is delivered or cancelled. */
-    val path: String,
+    val path: String = "",
 )
 
 /**
  * One turn the phone could not hand to the backend. [id] is the client-generated request id sent
  * as `requestId` on every attempt, so the backend can recognise a repeated send.
  */
+@Serializable
 data class OutboxEntry(
-    val id: String,
-    val conversationId: String,
-    val text: String,
+    val id: String = "",
+    val conversationId: String = "",
+    val text: String = "",
     val language: String? = null,
     val attachment: OutboxAttachment? = null,
-    val createdAt: Long,
+    val createdAt: Long = 0L,
     /** Attempts so far; the live send counts as the first one. */
     val attempts: Int = 0,
     val nextAttemptAt: Long = 0L,
@@ -185,77 +186,36 @@ internal object OutboxFiles {
 
 /** JSON shape of the persisted queue; string-in/string-out so it round-trips in a plain test. */
 internal object OutboxCodec {
-    fun encode(entries: List<OutboxEntry>): String {
-        val array = JSONArray()
-        for (entry in entries) {
-            array.put(
-                JSONObject()
-                    .put("id", entry.id)
-                    .put("conversationId", entry.conversationId)
-                    .put("text", entry.text)
-                    .put("createdAt", entry.createdAt)
-                    .put("attempts", entry.attempts)
-                    .put("nextAttemptAt", entry.nextAttemptAt)
-                    .put("manualRetry", entry.manualRetry)
-                    .apply {
-                        entry.language?.takeIf { it.isNotBlank() }?.let { put("language", it) }
-                        entry.lastError?.takeIf { it.isNotBlank() }?.let { put("lastError", it) }
-                        entry.attachment?.let { attachment ->
-                            put(
-                                "attachment",
-                                JSONObject()
-                                    .put("name", attachment.name)
-                                    .put("mime", attachment.mime)
-                                    .put("size", attachment.size)
-                                    .put("path", attachment.path),
-                            )
-                        }
-                    },
-            )
-        }
-        return array.toString()
-    }
 
-    fun decode(raw: String?): List<OutboxEntry> {
-        if (raw.isNullOrBlank()) return emptyList()
-        return try {
-            val array = JSONArray(raw)
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.optJSONObject(index) ?: continue
-                    val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
-                    val conversationId = item.optString("conversationId")
-                        .takeIf { it.isNotBlank() } ?: continue
-                    val text = item.optString("text")
-                    val attachment = item.optJSONObject("attachment")?.let { json ->
-                        val path = json.optString("path").takeIf { it.isNotBlank() }
-                            ?: return@let null
-                        OutboxAttachment(
-                            name = json.optString("name").ifBlank { "attachment" },
-                            mime = json.optString("mime").ifBlank { "application/octet-stream" },
-                            size = json.optLong("size", 0L).coerceAtLeast(0L),
-                            path = path,
-                        )
-                    }
-                    add(
-                        OutboxEntry(
-                            id = id,
-                            conversationId = conversationId,
-                            text = text,
-                            language = item.optString("language").takeIf { it.isNotBlank() },
-                            attachment = attachment,
-                            createdAt = item.optLong("createdAt", 0L),
-                            attempts = item.optInt("attempts", 0).coerceAtLeast(0),
-                            nextAttemptAt = item.optLong("nextAttemptAt", 0L),
-                            lastError = item.optString("lastError").takeIf { it.isNotBlank() },
-                            manualRetry = item.optBoolean("manualRetry", false),
-                        ),
-                    )
-                }
+    const val PREFS = "jude_outbox"
+
+    /** Bump when the stored row changes shape; the store stamps it once. */
+    const val SCHEMA_VERSION = 1
+
+    fun encode(entries: List<OutboxEntry>): String =
+        LocalJson.encodeEach(OutboxEntry.serializer(), entries.mapNotNull(::sanitized))
+
+    fun decode(raw: String?): List<OutboxEntry> =
+        LocalJson.decodeEach(raw, OutboxEntry.serializer()).mapNotNull(::sanitized)
+
+    /** Drops a row that lost its identity and normalizes the optional, capped fields. */
+    private fun sanitized(entry: OutboxEntry): OutboxEntry? {
+        if (entry.id.isBlank() || entry.conversationId.isBlank()) return null
+        val attachment = entry.attachment
+            ?.takeIf { it.path.isNotBlank() }
+            ?.let { attachment ->
+                attachment.copy(
+                    name = attachment.name.ifBlank { "attachment" },
+                    mime = attachment.mime.ifBlank { "application/octet-stream" },
+                    size = attachment.size.coerceAtLeast(0L),
+                )
             }
-        } catch (e: Exception) {
-            emptyList()
-        }
+        return entry.copy(
+            language = entry.language?.takeIf { it.isNotBlank() },
+            attachment = attachment,
+            attempts = entry.attempts.coerceAtLeast(0),
+            lastError = entry.lastError?.takeIf { it.isNotBlank() },
+        )
     }
 }
 
@@ -277,7 +237,6 @@ sealed interface OutboxQueueResult {
  */
 object OutboxStore {
 
-    private const val PREFS = "jude_outbox"
     private const val KEY_ENTRIES = "entries"
 
     private val lock = Any()
@@ -359,7 +318,10 @@ object OutboxStore {
         OutboxFiles.file(context.filesDir, id)
 
     private fun prefs(context: Context): SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(OutboxCodec.PREFS, Context.MODE_PRIVATE)
+            .also {
+                LocalJson.ensureVersion(it, OutboxCodec.PREFS, OutboxCodec.SCHEMA_VERSION)
+            }
 
     private fun read(context: Context): List<OutboxEntry> =
         OutboxCodec.decode(prefs(context).getString(KEY_ENTRIES, null))

@@ -34,7 +34,7 @@ import dev.jude.contracts.VolumeResult
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
 
 
 /** One executed phone action, emitted at execution time so the transcript can update immediately. */
@@ -42,7 +42,7 @@ data class ActionEvent(
     val tool: String,
     val ok: Boolean,
     val message: String,
-    val data: JSONObject? = null,
+    val data: JsonObject? = null,
 )
 
 /**
@@ -267,7 +267,7 @@ object ActionCopy {
      * Structured content for the Allow / Cancel sheet before a `confirm: true` tool runs. Each
      * fact becomes its own row, so the user reads a form instead of a sentence.
      */
-    fun confirmation(tool: String, args: JSONObject): ConfirmationRequest {
+    fun confirmation(tool: String, args: JsonObject): ConfirmationRequest {
         val kind = "Phone action"
         val action = PhoneAction.fromId(tool)
         val payload = ToolPayloads.args(tool, args)

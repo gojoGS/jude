@@ -2,10 +2,17 @@ package dev.jude.assistant
 
 import android.content.Context
 import java.util.Locale
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /** What one rule does to a matching notification. */
+@Serializable(with = NotificationRuleModeSerializer::class)
 enum class NotificationRuleMode(val id: String) {
     ALLOW("allow"),
     MUTE("mute"),
@@ -19,12 +26,26 @@ enum class NotificationRuleMode(val id: String) {
     }
 }
 
+/** Stores the mode by its stable id; an unknown id loads as [NotificationRuleMode.ALLOW]. */
+internal object NotificationRuleModeSerializer : KSerializer<NotificationRuleMode> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("dev.jude.assistant.NotificationRuleMode", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: NotificationRuleMode) {
+        encoder.encodeString(value.id)
+    }
+
+    override fun deserialize(decoder: Decoder): NotificationRuleMode =
+        NotificationRuleMode.fromId(decoder.decodeString())
+}
+
 /**
  * One per-app or per-sender rule. A blank [sender] means every notification from the package;
  * otherwise [sender] must appear in the notification title, ignoring case.
  */
+@Serializable
 data class NotificationRule(
-    val packageName: String,
+    @SerialName("package") val packageName: String = "",
     val sender: String = "",
     val mode: NotificationRuleMode = NotificationRuleMode.ALLOW,
     val note: String = "",
@@ -39,39 +60,15 @@ internal object NotificationRulesJson {
 
     const val KEY = "rules"
 
-    fun encode(rules: List<NotificationRule>): String {
-        val array = JSONArray()
-        rules.forEach { rule ->
-            array.put(
-                JSONObject()
-                    .put("package", rule.packageName)
-                    .put("sender", rule.senderFilter)
-                    .put("mode", rule.mode.id)
-                    .put("note", rule.note.trim()),
-            )
-        }
-        return array.toString()
-    }
+    /** Bump when the stored row changes shape; the store stamps it once. */
+    const val SCHEMA_VERSION = 1
 
-    fun decode(raw: String?): List<NotificationRule> {
-        if (raw.isNullOrBlank()) return emptyList()
-        return try {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val packageName = item.optString("package").trim()
-                if (packageName.isEmpty()) return@mapNotNull null
-                NotificationRule(
-                    packageName = packageName,
-                    sender = item.optString("sender").trim(),
-                    mode = NotificationRuleMode.fromId(item.optString("mode")),
-                    note = item.optString("note").trim(),
-                )
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
+    fun encode(rules: List<NotificationRule>): String =
+        LocalJson.encodeEach(NotificationRule.serializer(), rules.mapNotNull(NotificationRuleMatch::normalize))
+
+    fun decode(raw: String?): List<NotificationRule> =
+        LocalJson.decodeEach(raw, NotificationRule.serializer())
+            .mapNotNull(NotificationRuleMatch::normalize)
 }
 
 /**
@@ -166,6 +163,7 @@ class NotificationRules(context: Context) {
 
     private val prefs = context.applicationContext
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .also { LocalJson.ensureVersion(it, PREFS, NotificationRulesJson.SCHEMA_VERSION) }
 
     @Synchronized
     fun all(): List<NotificationRule> =

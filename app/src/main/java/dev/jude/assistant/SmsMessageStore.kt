@@ -1,8 +1,6 @@
 package dev.jude.assistant
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
 
 /**
  * Captured texts in SharedPreferences (file `jude_sms`), newest first. SharedPreferences keeps the
@@ -15,6 +13,9 @@ object SmsMessageStore {
 
     private const val PREFS = "jude_sms"
     private const val KEY_MESSAGES = "messages"
+
+    /** Bump when the stored row changes shape; the store stamps it once. */
+    private const val SCHEMA_VERSION = 1
 
     private val lock = Any()
 
@@ -55,39 +56,18 @@ object SmsMessageStore {
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .also { LocalJson.ensureVersion(it, PREFS, SCHEMA_VERSION) }
 
     private fun read(context: Context): String? = prefs(context).getString(KEY_MESSAGES, null)
 
-    /** Malformed JSON is an empty store, never a crash. */
-    private fun parse(raw: String?): List<SmsMessage> {
-        if (raw.isNullOrBlank()) return emptyList()
-        return try {
-            val array = JSONArray(raw)
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.optJSONObject(index) ?: continue
-                    SmsInbox.message(
-                        from = item.optString("from"),
-                        text = item.optString("text"),
-                        at = item.optLong("at", 0L),
-                    )?.let { add(it) }
-                }
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
+    /** Malformed JSON is an empty store; one bad row only drops that row. */
+    private fun parse(raw: String?): List<SmsMessage> =
+        LocalJson.decodeEach(raw, SmsMessage.serializer())
+            .mapNotNull { SmsInbox.message(it.from, it.text, it.at) }
 
     private fun write(context: Context, messages: List<SmsMessage>) {
-        val array = JSONArray()
-        for (message in messages) {
-            array.put(
-                JSONObject()
-                    .put("from", message.from)
-                    .put("text", message.text)
-                    .put("at", message.at),
-            )
-        }
-        prefs(context).edit().putString(KEY_MESSAGES, array.toString()).apply()
+        prefs(context).edit()
+            .putString(KEY_MESSAGES, LocalJson.encodeEach(SmsMessage.serializer(), messages))
+            .apply()
     }
 }
