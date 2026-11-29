@@ -32,6 +32,9 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
     /** Set by the Activity: resends the user turn that produced this assistant bubble. */
     var onRegenerate: ((Long) -> Unit)? = null
 
+    /** Set by the Activity: opens an earlier conversation linked from a chip. */
+    var onOpenConversation: ((String) -> Unit)? = null
+
     override fun getItemViewType(position: Int): Int {
         val message = getItem(position)
         return when {
@@ -113,7 +116,9 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
                 holder.binding.expand.animate().cancel()
                 val context = holder.binding.root.context
                 val detail = chip.detail?.takeIf { !it.isEmpty() }
-                val expanded = detail != null && message.id in expandedChips
+                val link = chip.conversationId?.takeIf { it.isNotBlank() }
+                val expandable = detail != null && link == null
+                val expanded = expandable && message.id in expandedChips
                 holder.binding.text.text = chip.text
                 holder.binding.text.typeface = skin.type.body
                 holder.binding.text.setTextColor(
@@ -130,13 +135,17 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
                 holder.binding.detailSummary.setTextColor(skin.palette.textSecondary)
                 holder.binding.detailNoteText.typeface = skin.type.body
                 holder.binding.detailNoteText.setTextColor(skin.palette.textMuted)
-                holder.binding.expand.visibility = if (detail == null) View.GONE else View.VISIBLE
+                holder.binding.expand.visibility = if (expandable) View.VISIBLE else View.GONE
                 holder.binding.expand.rotation = if (expanded) 180f else 0f
                 if (expanded && detail != null) bindDetail(holder, detail)
                 applyChipState(holder, expanded)
-                holder.binding.chip.isClickable = detail != null
-                holder.binding.chip.isFocusable = detail != null
+                holder.binding.chip.isClickable = expandable || link != null
+                holder.binding.chip.isFocusable = expandable || link != null
                 holder.binding.chip.setOnClickListener {
+                    if (link != null) {
+                        onOpenConversation?.invoke(link)
+                        return@setOnClickListener
+                    }
                     if (detail == null) return@setOnClickListener
                     toggleChip(holder, message.id, detail)
                 }

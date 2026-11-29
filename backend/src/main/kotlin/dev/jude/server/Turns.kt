@@ -89,6 +89,18 @@ class Turn(
         }
     }
 
+    /** One chip for an earlier conversation the agent recalled; never spoken. */
+    suspend fun recall(hit: Database.ConversationHit) {
+        send(
+            TurnEvent.Recall(
+                conversationId = hit.conversationId,
+                title = hit.title,
+                updatedAt = hit.updatedAt,
+                snippet = hit.snippet,
+            ),
+        )
+    }
+
     suspend fun text(): String = mutex.withLock { textBuilder.toString() }
 
     /**
@@ -118,7 +130,14 @@ class TurnRegistry(private val log: Logger = LoggerFactory.getLogger(TurnRegistr
 
     val count: Int get() = turns.size
 
-    fun find(conversationId: String): Turn? = turns[conversationId]
+    fun find(conversationId: String): Turn? = turns.get(conversationId)
+
+    /**
+     * The turn a tool call belongs to, when there is exactly one. MCP tool calls carry no
+     * conversation id, so with zero or several turns in flight the origin is unknown and callers
+     * fall back to the unattributed path.
+     */
+    fun soleTurn(): Turn? = turns.values.singleOrNull()
 
     fun register(turn: Turn): Boolean = turns.putIfAbsent(turn.conversationId, turn) == null
 

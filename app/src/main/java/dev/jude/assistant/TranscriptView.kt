@@ -15,6 +15,7 @@ internal class TranscriptView(
     skin: JudeSkin,
     onOpenAttachment: (AttachmentMeta) -> Unit,
     onRegenerate: (Long) -> Unit = {},
+    onOpenConversation: (String) -> Unit = {},
 ) {
 
     private val adapter = ConversationAdapter(skin)
@@ -25,6 +26,7 @@ internal class TranscriptView(
     init {
         adapter.onOpenAttachment = onOpenAttachment
         adapter.onRegenerate = onRegenerate
+        adapter.onOpenConversation = onOpenConversation
         binding.messages.layoutManager = LinearLayoutManager(context).apply { stackFromEnd = true }
         binding.messages.adapter = adapter
         binding.messages.itemAnimator = DefaultItemAnimator().apply {
@@ -44,7 +46,7 @@ internal class TranscriptView(
                     id = nextMessageId++,
                     fromUser = stored.fromUser,
                     text = stored.text,
-                    chip = stored.chip?.let { ActionChip(it.text, it.ok, it.detail) },
+                    chip = stored.chip?.let { ActionChip(it.text, it.ok, it.detail, it.conversationId) },
                     attachment = stored.attachment,
                     usage = stored.usage,
                 ),

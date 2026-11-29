@@ -23,6 +23,8 @@ data class ActionChip(
     val text: String,
     val ok: Boolean,
     val detail: ActionDetail? = null,
+    /** Set when tapping the chip opens this earlier conversation instead of expanding detail. */
+    val conversationId: String? = null,
 )
 
 /**
@@ -58,6 +60,20 @@ object ActionCopy {
 
 
     fun label(tool: String): String = PhoneAction.fromId(tool)?.chipLabel ?: "Action"
+
+    /**
+     * Chip for a conversation the agent recalled with `conversation_search`. It carries the target
+     * id so the transcript can open that thread on tap; the snippet stays in the reply text.
+     */
+    fun recallChip(conversationId: String, title: String, updatedAt: Long): ActionChip {
+        val name = clip(title.ifBlank { "Earlier conversation" }, 44)
+        val date = if (updatedAt > 0L) {
+            " \u00b7 " + SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(updatedAt))
+        } else {
+            ""
+        }
+        return ActionChip("From \u201c$name\u201d$date", ok = true, conversationId = conversationId)
+    }
 
     /** Transcript chip text, or null when a successful pure read adds no value. */
     fun chip(event: ActionEvent): ActionChip? {

@@ -17,8 +17,17 @@ import java.time.ZoneOffset
 /**
  * Executes the conversation catalog. The store owns ranking and limits; this layer validates the
  * arguments and shapes a short, model-readable result. Whole transcripts never leave the database.
+ *
+ * Tool calls arrive over the loopback MCP port without a conversation id, so [currentConversation]
+ * names the thread doing the asking when exactly one turn is in flight; that thread is left out of
+ * its own results. [onHits] lets the turn stream one chip per hit; a hit list that cannot be
+ * attributed to a turn is still returned to the model.
  */
-class ConversationService(private val database: Database) {
+class ConversationService(
+    private val database: Database,
+    private val currentConversation: () -> String? = { null },
+    private val onHits: suspend (List<Database.ConversationHit>) -> Unit = {},
+) {
     suspend fun call(name: String, args: JsonObject): ToolOutcome = when (name) {
         "conversation_search" -> search(args)
         else -> ToolOutcome(false, "unknown conversation tool: $name")
@@ -51,9 +60,14 @@ class ConversationService(private val database: Database) {
         }
 
         val hits = try {
-            database.searchConversations(query, limit, sinceMillis)
+            database.searchConversations(query, limit, sinceMillis, currentConversation())
         } catch (invalid: IllegalArgumentException) {
             return ToolOutcome(false, invalid.message ?: "invalid conversation search")
+        }
+
+        if (hits.isNotEmpty()) {
+            // A chip is a convenience; never turn a stream failure into a failed search.
+            runCatching { onHits(hits) }
         }
 
         return ToolOutcome(

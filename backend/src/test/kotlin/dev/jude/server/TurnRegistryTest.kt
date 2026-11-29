@@ -9,6 +9,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -294,6 +295,36 @@ class TurnRegistryTest {
         registry.onEvent("session.execution.succeeded", buildJsonObject { put("sessionID", "s1") })
 
         assertEquals(listOf<TurnEvent>(TurnEvent.Done("")), events)
+    }
+
+    @Test
+    fun `sole turn is reported only when exactly one is running`() = runTest {
+        val registry = TurnRegistry()
+        assertNull(registry.soleTurn())
+
+        val first = newTurn(conversationId = "c1", sessionId = "s1")
+        registry.register(first)
+        assertEquals(first, registry.soleTurn())
+
+        registry.register(newTurn(conversationId = "c2", sessionId = "s2"))
+        assertNull(registry.soleTurn())
+
+        registry.remove(first)
+        assertEquals("c2", registry.soleTurn()?.conversationId)
+    }
+
+    @Test
+    fun `recall event serializes with the recall wire type`() = runTest {
+        val encoded = JudeJson.encodeToString(
+            TurnEvent.serializer(),
+            TurnEvent.Recall("c1", "Kitchen", 1_700_000_000_000, "second quote"),
+        )
+
+        assertEquals(
+            """{"type":"recall","conversationId":"c1","title":"Kitchen",""" +
+                """"updatedAt":1700000000000,"snippet":"second quote"}""",
+            encoded,
+        )
     }
 
     @Test
