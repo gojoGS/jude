@@ -44,6 +44,10 @@ private fun sanitizeMessage(raw: ChatMessage): ChatMessage? {
                     if (label.isEmpty() || value.isEmpty()) null else field.copy(label = label, value = value)
                 },
                 note = candidate.note.take(ConfirmLimits.NOTE_MAX).trim(),
+                conversationId = candidate.conversationId
+                    ?.take(MAX_CONVERSATION_ID_CHARS)
+                    ?.trim()
+                    ?.ifEmpty { null },
             )
         }
     }

@@ -56,7 +56,13 @@ fun main(args: Array<String>) {
     val settings = AssistantSettingsService(config, bridge)
     val memories = MemoryService(database)
     val notes = NotesService(database)
-    val conversations = ConversationService(database)
+    val conversations = ConversationService(
+        database,
+        currentConversation = { turns.soleTurn()?.conversationId },
+        onHits = { hits ->
+            turns.soleTurn()?.let { turn -> hits.forEach { hit -> turn.recall(hit) } }
+        },
+    )
     val weather = WeatherService()
     val app = AppContext(
         config = config,

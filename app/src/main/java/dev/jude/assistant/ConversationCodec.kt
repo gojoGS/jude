@@ -144,7 +144,12 @@ internal object ConversationCodec {
                                 JSONObject()
                                     .put("text", chip.text)
                                     .put("ok", chip.ok)
-                                    .apply { putDetail(chip.detail) },
+                                    .apply {
+                                        chip.conversationId?.takeIf { it.isNotBlank() }?.let {
+                                            put("conversationId", it)
+                                        }
+                                        putDetail(chip.detail)
+                                    },
                             )
                         }
                         message.usage?.takeUnless { it.isEmpty() }?.let { usage ->
@@ -258,7 +263,12 @@ internal object ConversationCodec {
         if (item == null) return null
         val text = item.optString("text").trim()
         if (text.isEmpty()) return null
-        return StoredChip(text, item.optBoolean("ok", false), parseDetail(item))
+        return StoredChip(
+            text,
+            item.optBoolean("ok", false),
+            parseDetail(item),
+            item.optString("conversationId").takeIf { it.isNotBlank() },
+        )
     }
 
     /**

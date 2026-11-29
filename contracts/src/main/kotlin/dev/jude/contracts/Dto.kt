@@ -72,7 +72,7 @@ data class ChatRequest(
 
 /**
  * SSE `type` values. The phone mirrors them in `SseEvent`; a unit test pins the two together, so
- * the app does not carry the serialization runtime just to share six strings.
+ * the app does not carry the serialization runtime just to share the event names.
  */
 object WireEvents {
     const val START = "start"
@@ -83,8 +83,9 @@ object WireEvents {
     const val CANCELLED = "cancelled"
     const val RUNNING = "running"
     const val FINISHED = "finished"
+    const val RECALL = "recall"
 
-    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED)
+    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL)
 }
 
 /**
@@ -131,6 +132,20 @@ sealed interface TurnEvent {
     @Serializable
     @SerialName(WireEvents.CANCELLED)
     data class Cancelled(val text: String = "") : TurnEvent
+
+    /**
+     * One earlier conversation the agent recalled with `conversation_search`. The phone draws a
+     * chip that opens that thread; the event is never spoken and older clients ignore it.
+     */
+    @Serializable
+    @SerialName(WireEvents.RECALL)
+    data class Recall(
+        val conversationId: String,
+        val title: String,
+        /** Epoch millis of the hit's last update, so the phone can show its local date. */
+        val updatedAt: Long = 0,
+        val snippet: String = "",
+    ) : TurnEvent
 
     /**
      * Informational line for the transcript, such as a reset OpenCode session. It is never spoken
@@ -203,6 +218,8 @@ data class Chip(
     val summary: String = "",
     val fields: List<ChipField> = emptyList(),
     val note: String = "",
+    /** Set when the badge opens an earlier conversation instead of expanding a detail. */
+    val conversationId: String? = null,
 )
 
 /** Flat attachment fields mirror what the app already persists, so snapshots round-trip. */

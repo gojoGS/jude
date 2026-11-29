@@ -164,6 +164,26 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
                 push(ConversationStore.appendChip(context, reply.conversationId, text, true, null))
             }
 
+            override fun onRecall(
+                conversationId: String,
+                title: String,
+                updatedAt: Long,
+                snippet: String,
+            ) {
+                val chip = ActionCopy.recallChip(conversationId, title, updatedAt)
+                state.emit(ConversationUiEvent.TranscriptChip(chip))
+                push(
+                    ConversationStore.appendChip(
+                        context,
+                        reply.conversationId,
+                        chip.text,
+                        chip.ok,
+                        null,
+                        conversationId,
+                    ),
+                )
+            }
+
             override fun onError(message: String) = showError(message)
 
             override fun storeAttachmentId(conversationId: String, id: String): Conversation? =

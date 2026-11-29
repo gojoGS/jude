@@ -231,7 +231,12 @@ class Database private constructor(private val connection: Connection) : AutoClo
      * Lexical recall over transcript snippets, newest first only when FTS5 is unavailable. [query]
      * is always handed to FTS as one quoted phrase, so punctuation cannot become syntax.
      */
-    suspend fun searchConversations(query: String, limit: Int, sinceMillis: Long?): List<ConversationHit> = read { conn ->
+    suspend fun searchConversations(
+        query: String,
+        limit: Int,
+        sinceMillis: Long? = null,
+        excludeConversationId: String? = null,
+    ): List<ConversationHit> = read { conn ->
         val cleanQuery = query.trim()
         require(cleanQuery.isNotEmpty()) { "query must not be blank" }
         require(cleanQuery.length <= ConversationTools.MAX_QUERY_LENGTH) {
@@ -243,9 +248,9 @@ class Database private constructor(private val connection: Connection) : AutoClo
         // Nothing searchable in punctuation alone; an empty FTS phrase would be a syntax error.
         if (cleanQuery.none { it.isLetterOrDigit() }) return@read emptyList()
         if (ftsTableExists(conn)) {
-            searchWithFts(conn, cleanQuery, limit, sinceMillis)
+            searchWithFts(conn, cleanQuery, limit, sinceMillis, excludeConversationId)
         } else {
-            searchWithLike(conn, cleanQuery, limit, sinceMillis)
+            searchWithLike(conn, cleanQuery, limit, sinceMillis, excludeConversationId)
         }
     }
 
@@ -1136,6 +1141,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
             query: String,
             limit: Int,
             sinceMillis: Long?,
+            excludeConversationId: String?,
         ): List<ConversationHit> {
             // One quoted phrase: FTS operators in the user's words stay literal text.
             val phrase = "\"" + query.replace("\"", "\"\"") + "\""
@@ -1149,12 +1155,16 @@ class Database private constructor(private val connection: Connection) : AutoClo
                         "WHERE conversation_messages_fts MATCH ?",
                 )
                 if (sinceMillis != null) append(" AND c.updated_at >= ?")
+                if (excludeConversationId != null) {
+                    append(" AND conversation_messages_fts.conversation_id <> ?")
+                }
                 append(" ORDER BY bm25(conversation_messages_fts), c.updated_at DESC LIMIT ?")
             }
             connection.prepareStatement(sql).use { st ->
                 st.setString(1, phrase)
                 var next = 2
                 if (sinceMillis != null) st.setLong(next++, sinceMillis)
+                if (excludeConversationId != null) st.setString(next++, excludeConversationId)
                 // A conversation can match on several messages; fetch extra rows before deduping.
                 st.setInt(next, limit * 5)
                 return collectHits(st.executeQuery(), limit)
@@ -1166,6 +1176,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
             query: String,
             limit: Int,
             sinceMillis: Long?,
+            excludeConversationId: String?,
         ): List<ConversationHit> {
             val pattern = "%${escapeLike(query)}%"
             val sql = buildString {
@@ -1176,6 +1187,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
                         "WHERE (m.text LIKE ? ESCAPE '\\' OR c.title LIKE ? ESCAPE '\\')",
                 )
                 if (sinceMillis != null) append(" AND c.updated_at >= ?")
+                if (excludeConversationId != null) append(" AND m.conversation_id <> ?")
                 append(" ORDER BY c.updated_at DESC, m.id DESC LIMIT ?")
             }
             connection.prepareStatement(sql).use { st ->
@@ -1183,6 +1195,7 @@ class Database private constructor(private val connection: Connection) : AutoClo
                 st.setString(2, pattern)
                 var next = 3
                 if (sinceMillis != null) st.setLong(next++, sinceMillis)
+                if (excludeConversationId != null) st.setString(next++, excludeConversationId)
                 st.setInt(next, limit * 5)
                 st.executeQuery().use { rs ->
                     val seen = HashSet<String>()

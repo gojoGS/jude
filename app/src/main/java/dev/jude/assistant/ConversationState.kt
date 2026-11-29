@@ -21,6 +21,9 @@ internal sealed interface ConversationUiEvent {
     /** A notice persisted as a transcript chip, such as "Session reset". */
     data class TranscriptNotice(val text: String) : ConversationUiEvent
 
+    /** A transcript chip with its own tap target, such as a recalled conversation. */
+    data class TranscriptChip(val chip: ActionChip) : ConversationUiEvent
+
     data class Failed(val message: String, val offline: Boolean) : ConversationUiEvent
 
     data object ReplyStarted : ConversationUiEvent
