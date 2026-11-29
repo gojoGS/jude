@@ -88,7 +88,8 @@ internal object ReminderJson {
 
 class ReminderStore(context: Context) {
 
-    private val prefs = context.applicationContext
+    private val appContext = context.applicationContext
+    private val prefs = appContext
         .getSharedPreferences("jude_reminders", Context.MODE_PRIVATE)
 
     @Synchronized
@@ -125,6 +126,9 @@ class ReminderStore(context: Context) {
     private fun save(reminders: List<Reminder>) {
         // The prefs file and key are unchanged: an older build still reads this array.
         prefs.edit().putString(KEY, ReminderJson.encode(reminders)).apply()
+        // The home-screen widget shows the next reminder, so a save from any path (agent tool,
+        // notification action, Knowledge edit, boot reschedule) must redraw it.
+        JudeWidgetProvider.requestUpdate(appContext)
     }
 
     private companion object {

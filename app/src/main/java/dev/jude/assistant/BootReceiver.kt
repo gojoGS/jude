@@ -17,6 +17,7 @@ class BootReceiver : BroadcastReceiver() {
             -> {
                 ReminderScheduler(context).rescheduleAll()
                 BriefingScheduler(context).rescheduleAll()
+                JudeWidgetProvider.requestUpdate(context)
                 BackupScheduler(context).reschedule()
                 // Alarms do not survive a reboot; the queue itself does.
                 OutboxScheduler(context).armNext()
