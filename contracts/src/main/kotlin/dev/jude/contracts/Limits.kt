@@ -55,4 +55,9 @@ object AutomationLimits {
     const val SSID_MAX = 64
     const val PHONE_ARGS_MAX = 2000
     const val LIST_LIMIT_MAX = 100
+
+    /** Calendar lead time in minutes: 1 to one day; the default is what the editor pre-fills. */
+    const val CALENDAR_LEAD_MIN = 1
+    const val CALENDAR_LEAD_MAX = 1440
+    const val CALENDAR_LEAD_DEFAULT = 10
 }

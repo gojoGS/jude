@@ -91,4 +91,37 @@ class AutomationMatchTest {
         assertTrue(AutomationMatch.wifi(disconnect, previousSsid = "Home", currentSsid = "Work"))
         assertFalse(AutomationMatch.wifi(disconnect, previousSsid = "Work", currentSsid = "Home"))
     }
+
+    private fun event(
+        title: String = "Dentist",
+        allDay: Boolean = false,
+        canceled: Boolean = false,
+    ) = CalendarAutomationEvent(
+        begin = 1_800_000_000_000L,
+        end = 1_800_003_600_000L,
+        allDay = allDay,
+        title = title,
+        canceled = canceled,
+    )
+
+    @Test
+    fun `a calendar text filter matches the title ignoring case`() {
+        val trigger = AutomationTrigger.CalendarEvent(leadMinutes = 10, text = "DENT")
+        assertTrue(AutomationMatch.calendar(trigger, event("Dentist")))
+        assertFalse(AutomationMatch.calendar(trigger, event("Dinner")))
+    }
+
+    @Test
+    fun `an empty calendar filter matches any timed event`() {
+        val trigger = AutomationTrigger.CalendarEvent(leadMinutes = 10)
+        assertTrue(AutomationMatch.calendar(trigger, event("Anything")))
+        assertFalse(AutomationMatch.calendar(trigger, event("Anything", allDay = true)))
+    }
+
+    @Test
+    fun `all-day and canceled events never match`() {
+        val trigger = AutomationTrigger.CalendarEvent(leadMinutes = 10)
+        assertFalse(AutomationMatch.calendar(trigger, event(allDay = true)))
+        assertFalse(AutomationMatch.calendar(trigger, event(canceled = true)))
+    }
 }

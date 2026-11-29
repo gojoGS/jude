@@ -7,6 +7,7 @@ import android.os.BatteryManager
 import org.json.JSONObject
 import java.time.ZoneId
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The automation engine: decides whether a delivered trigger may fire, enforces the caps, and
@@ -25,7 +26,10 @@ class AutomationEngine(context: Context) {
 
     // --------------------------------------------------------------- triggers
 
-    /** A time alarm fired. The next occurrence is armed first, so a crash cannot lose the series. */
+    /**
+     * An alarm fired. The next occurrence is armed first, so a crash cannot lose the series. Both
+     * alarm shapes share one pending intent, so the trigger decides which path runs.
+     */
     fun onTimeAlarm(
         id: Long,
         now: Long = System.currentTimeMillis(),
@@ -34,6 +38,10 @@ class AutomationEngine(context: Context) {
         val automation = store.get(id)
         if (automation == null) {
             onDone?.invoke()
+            return
+        }
+        if (automation.trigger is AutomationTrigger.CalendarEvent) {
+            onCalendarAlarm(id, now, onDone)
             return
         }
         if (!automation.enabled) {
@@ -50,25 +58,132 @@ class AutomationEngine(context: Context) {
     }
 
     /**
-     * Restores time alarms after boot or an app update and runs one missed firing once, never in a
-     * burst. Non-time automations are not armed here; the watcher covers the event triggers.
+     * A calendar lead alarm fired. The provider is read again, because the event may have moved or
+     * been canceled since it was armed; the next matching event is armed before the action runs.
      */
-    fun restore(now: Long = System.currentTimeMillis()) {
-        for (automation in store.all()) {
-            val time = automation.trigger as? AutomationTrigger.Time
-            if (!automation.enabled || time == null) {
-                scheduler.cancel(automation.id)
-                continue
-            }
-            val missed = AutomationSchedule.missed(automation, now, zone)
-            if (missed == null) {
-                scheduler.schedule(automation, now)
-                continue
-            }
-            EventLog.add("Automation \"${automation.title}\" missed a firing; running once late")
-            attempt(automation.id, now)
-            rearm(automation.id, now)
+    fun onCalendarAlarm(
+        id: Long,
+        now: Long = System.currentTimeMillis(),
+        onDone: (() -> Unit)? = null,
+    ) {
+        val automation = store.get(id)
+        if (automation == null) {
+            onDone?.invoke()
+            return
         }
+        val trigger = automation.trigger as? AutomationTrigger.CalendarEvent
+        if (!automation.enabled || trigger == null) {
+            scheduler.cancel(id)
+            onDone?.invoke()
+            return
+        }
+        if (!CapabilityState.calendarGranted(app)) {
+            scheduler.cancel(id)
+            markCalendarOff(automation)
+            onDone?.invoke()
+            return
+        }
+        CALENDAR_WORKER.execute {
+            var handedOff = false
+            try {
+                val events = calendarEvents(now - AutomationCalendar.PAST_GRACE_MS)
+                val due = AutomationCalendar.dueEvent(trigger, events, now)
+                // Arm the next event first, and with no grace: the window that just fired is
+                // already in the past and must not be armed again.
+                armNext(automation, trigger, events, now + 1_000L, graceMs = 0L)
+                if (due == null) {
+                    EventLog.add(
+                        "Automation \"${automation.title}\" skipped: its calendar event is gone",
+                    )
+                } else {
+                    EventLog.add(
+                        "Automation \"${automation.title}\" fired for " +
+                            "\"${due.title.ifBlank { "an event" }}\"",
+                    )
+                    handedOff = true
+                    attempt(id, now, onDone)
+                }
+            } catch (e: Exception) {
+                EventLog.add(
+                    "Automation \"${automation.title}\" calendar check failed: ${e.message}",
+                )
+            } finally {
+                if (!handedOff) onDone?.invoke()
+            }
+        }
+    }
+
+    /**
+     * Arms the next matching calendar event for [automation], or clears the alarm when none is
+     * known. The provider read is blocking IPC, so it runs on [CALENDAR_WORKER]; [onDone] reports
+     * when the arm attempt finished, which lets a boot receiver hold its broadcast open.
+     */
+    fun armCalendar(
+        automation: Automation,
+        from: Long = System.currentTimeMillis(),
+        onDone: (() -> Unit)? = null,
+    ) {
+        val trigger = automation.trigger as? AutomationTrigger.CalendarEvent
+        val current = store.get(automation.id) ?: automation
+        if (trigger == null || !current.enabled) {
+            scheduler.cancel(current.id)
+            onDone?.invoke()
+            return
+        }
+        if (!CapabilityState.calendarGranted(app)) {
+            scheduler.cancel(current.id)
+            markCalendarOff(current)
+            onDone?.invoke()
+            return
+        }
+        CALENDAR_WORKER.execute {
+            try {
+                armNext(current, trigger, calendarEvents(from), from)
+            } catch (e: Exception) {
+                EventLog.add(
+                    "Automation \"${current.title}\" could not read the calendar: ${e.message}",
+                )
+            } finally {
+                onDone?.invoke()
+            }
+        }
+    }
+
+    /**
+     * Restores alarms after boot or an app update and runs one missed time firing once, never in a
+     * burst. Time and calendar automations are armed; power, Wi-Fi, and notification ones are not,
+     * because their runtime watchers are separate.
+     */
+    fun restore(now: Long = System.currentTimeMillis(), onDone: (() -> Unit)? = null) {
+        val automations = store.all()
+        // The sentinel keeps onDone from firing before the synchronous pass has walked the list.
+        val pending = AtomicInteger(1)
+        val finish = {
+            if (pending.decrementAndGet() == 0) onDone?.invoke()
+        }
+        for (automation in automations) {
+            when {
+                !automation.enabled -> scheduler.cancel(automation.id)
+                automation.trigger is AutomationTrigger.Time -> {
+                    val missed = AutomationSchedule.missed(automation, now, zone)
+                    if (missed == null) {
+                        scheduler.schedule(automation, now)
+                    } else {
+                        EventLog.add(
+                            "Automation \"${automation.title}\" missed a firing; running once late",
+                        )
+                        attempt(automation.id, now)
+                        rearm(automation.id, now)
+                    }
+                }
+                automation.trigger is AutomationTrigger.CalendarEvent -> {
+                    pending.incrementAndGet()
+                    armCalendar(automation, now, finish)
+                }
+                else -> scheduler.cancel(automation.id)
+            }
+        }
+        finish()
     }
 
     /** One posted notification reached the listener. Jude's own posts are ignored. */
@@ -279,6 +394,34 @@ class AutomationEngine(context: Context) {
         if (next == null) scheduler.cancel(id) else scheduler.scheduleAt(current, next)
     }
 
+    /** The next matching window for [trigger], or no armed alarm. Clears a stale access status. */
+    private fun armNext(
+        automation: Automation,
+        trigger: AutomationTrigger.CalendarEvent,
+        events: List<CalendarAutomationEvent>,
+        from: Long,
+        graceMs: Long = AutomationCalendar.PAST_GRACE_MS,
+    ) {
+        val next = AutomationCalendar.nextFire(trigger, events, from, graceMs)
+        if (next == null) {
+            scheduler.cancel(automation.id)
+        } else {
+            scheduler.scheduleAt(automation, next)
+        }
+        if (store.get(automation.id)?.lastStatus == AutomationPolicy.STATUS_CALENDAR_OFF) {
+            store.setOutcome(automation.id, "")
+        }
+    }
+
+    private fun calendarEvents(from: Long): List<CalendarAutomationEvent> =
+        CalendarReader.automationEvents(app, from, from + AutomationCalendar.WINDOW_MS)
+
+    private fun markCalendarOff(automation: Automation) {
+        if (store.get(automation.id)?.lastStatus == AutomationPolicy.STATUS_CALENDAR_OFF) return
+        store.setOutcome(automation.id, AutomationPolicy.STATUS_CALENDAR_OFF)
+        EventLog.add("Automation \"${automation.title}\" is waiting for calendar access")
+    }
+
     private fun parseArgs(raw: String): JSONObject? {
         if (raw.isBlank()) return JSONObject()
         return runCatching { JSONObject(raw) }.getOrNull()
@@ -296,5 +439,8 @@ class AutomationEngine(context: Context) {
     private companion object {
         /** One action at a time, off the main thread; same idea as the device-action worker. */
         val WORKER = Executors.newSingleThreadExecutor()
+
+        /** Calendar provider reads are blocking IPC and stay off the main and action threads. */
+        val CALENDAR_WORKER = Executors.newSingleThreadExecutor()
     }
 }

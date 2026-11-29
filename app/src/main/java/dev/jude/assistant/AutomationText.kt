@@ -22,6 +22,7 @@ object AutomationText {
         is AutomationTrigger.Wifi ->
             "When Wi-Fi \"${trigger.ssid.trim()}\" " +
                 (if (trigger.connected) "connects" else "disconnects")
+        is AutomationTrigger.CalendarEvent -> calendarTrigger(trigger)
         AutomationTrigger.Manual -> "When run manually"
     }
 
@@ -72,6 +73,12 @@ object AutomationText {
         } else {
             base
         }
+    }
+
+    private fun calendarTrigger(trigger: AutomationTrigger.CalendarEvent): String {
+        val lead = "${trigger.leadMinutes} min before"
+        val text = trigger.text.trim()
+        return if (text.isEmpty()) "$lead your next event" else "$lead \"$text\""
     }
 
     fun daysLabel(days: List<Int>): String {

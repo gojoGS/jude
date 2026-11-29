@@ -100,5 +100,11 @@ class ContractLinkTest {
         assertEquals(AutomationLimits.SSID_MAX, AutomationValidation.MAX_SSID)
         assertEquals(AutomationLimits.PHONE_ARGS_MAX, AutomationValidation.MAX_PHONE_ARGS)
         assertEquals(AutomationLimits.LIST_LIMIT_MAX, AutomationValidation.MAX_LIST)
+        assertEquals(AutomationLimits.CALENDAR_LEAD_MIN, AutomationValidation.MIN_LEAD_MINUTES)
+        assertEquals(AutomationLimits.CALENDAR_LEAD_MAX, AutomationValidation.MAX_LEAD_MINUTES)
+        assertEquals(
+            AutomationLimits.CALENDAR_LEAD_DEFAULT,
+            AutomationValidation.DEFAULT_LEAD_MINUTES,
+        )
     }
 }

@@ -12,11 +12,12 @@ enum class AutomationRepeat { ONCE, DAILY, WEEKDAYS, WEEKLY }
 
 /**
  * What starts an automation. Every trigger is a device event, because the engine runs on the phone:
- * a clock time, a notification, a power change, a Wi-Fi network, or a manual/agent run.
+ * a clock time, a notification, a power change, a Wi-Fi network, a calendar event, or a
+ * manual/agent run.
  *
- * Calendar proximity, geofence, and inbound webhook are not triggers yet. [AutomationTrigger] stays
- * sealed so adding one is a compile-checked change; the engine asks [AutomationMatch] rather than
- * branching on a fixed list, so a new kind only adds one branch there.
+ * Geofence and inbound webhook are not triggers yet. [AutomationTrigger] stays sealed so adding one
+ * is a compile-checked change; the engine asks [AutomationMatch] rather than branching on a fixed
+ * list, so a new kind only adds one branch there.
  */
 sealed interface AutomationTrigger {
     /** [days] are 2=Monday … 7=Saturday, 1=Sunday (Calendar constants, like reminders). */
@@ -43,6 +44,16 @@ sealed interface AutomationTrigger {
     data class Wifi(
         val ssid: String,
         val connected: Boolean = true,
+    ) : AutomationTrigger
+
+    /**
+     * Fires [leadMinutes] before the next timed calendar event whose title contains [text],
+     * ignoring case. An empty [text] matches any timed event; all-day and canceled events never
+     * match. [leadMinutes] is 1..1440 so an event cannot be watched more than a day ahead.
+     */
+    data class CalendarEvent(
+        val leadMinutes: Int,
+        val text: String = "",
     ) : AutomationTrigger
 
     data object Manual : AutomationTrigger
@@ -131,6 +142,10 @@ internal object AutomationJson {
             .put("kind", KIND_WIFI)
             .put("ssid", trigger.ssid)
             .put("connected", trigger.connected)
+        is AutomationTrigger.CalendarEvent -> JSONObject()
+            .put("kind", KIND_CALENDAR)
+            .put("leadMinutes", trigger.leadMinutes)
+            .put("text", trigger.text)
         AutomationTrigger.Manual -> JSONObject().put("kind", KIND_MANUAL)
     }
 
@@ -186,6 +201,13 @@ internal object AutomationJson {
             ssid = json.optString("ssid"),
             connected = json.optBoolean("connected", true),
         )
+        KIND_CALENDAR -> AutomationTrigger.CalendarEvent(
+            // A calendar row written before this kind existed cannot exist, but every field still
+            // has a default so a hand-edited or truncated entry loads instead of failing the list.
+            leadMinutes = json.optInt("leadMinutes", AutomationValidation.DEFAULT_LEAD_MINUTES)
+                .coerceIn(AutomationValidation.MIN_LEAD_MINUTES, AutomationValidation.MAX_LEAD_MINUTES),
+            text = json.optString("text"),
+        )
         else -> AutomationTrigger.Manual
     }
 
@@ -214,6 +236,7 @@ internal object AutomationJson {
     const val KIND_NOTIFICATION = "notification"
     const val KIND_POWER = "power"
     const val KIND_WIFI = "wifi"
+    const val KIND_CALENDAR = "calendar"
     const val KIND_MANUAL = "manual"
 
     const val ACTION_NOTIFY = "notify"
