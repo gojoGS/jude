@@ -98,12 +98,7 @@ object ConversationStore {
         val prefs = storage(context)
         val conversation = newConversation()
         val existing = readConversations(prefs)
-        val excess = existing.size + 1 - MAX_CONVERSATIONS
-        val dropped = if (excess > 0) {
-            existing.sortedBy { it.updatedAt }.take(excess).map { it.id }
-        } else {
-            emptyList()
-        }
+        val dropped = evictedIds(existing)
         val editor = prefs.edit()
             .putString(
                 ConversationCodec.conversationKey(conversation.id),
@@ -113,6 +108,8 @@ object ConversationStore {
         for (id in dropped) {
             editor.remove(ConversationCodec.conversationKey(id))
             ConversationMetaStore.clear(context, id)
+            // A draft only means something inside a conversation that still exists.
+            ConversationDrafts.clear(context, id)
         }
         editor.apply()
         conversation
@@ -220,6 +217,16 @@ object ConversationStore {
         conversation.messages.isEmpty() &&
             conversation.title == INITIAL_TITLE &&
             !hasDraft
+
+    /**
+     * Ids that fall out of the conversation cap when one more is stored: the oldest by update
+     * time, as many as the cap is exceeded. Pure so the eviction order is pinned by a unit test.
+     */
+    internal fun evictedIds(existing: List<Conversation>): List<String> {
+        val excess = existing.size + 1 - MAX_CONVERSATIONS
+        if (excess <= 0) return emptyList()
+        return existing.sortedBy { it.updatedAt }.take(excess).map { it.id }
+    }
 
     /** Appends a user turn and titles the conversation from its first user message. */
     fun appendUser(
