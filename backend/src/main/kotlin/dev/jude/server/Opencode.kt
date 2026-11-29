@@ -50,6 +50,18 @@ interface OcGateway {
 
     /** Sums cost and tokens of the assistant messages created at or after [sinceMs]. */
     suspend fun usage(sessionId: String, sinceMs: Long): UsageStats?
+
+    /**
+     * MCP server name -> connection state from the running agent; empty when the catalog is
+     * unavailable. Best effort: the server manager falls back to "not connected", never an error.
+     */
+    suspend fun mcpServers(): Map<String, String> = emptyMap()
+
+    /**
+     * Restarts the agent so a changed MCP configuration is loaded. Default does nothing so a test
+     * fake does not have to own a process.
+     */
+    fun restart() {}
 }
 
 /**
@@ -252,6 +264,20 @@ class OpencodeBridge(
         val second = api.messages(sessionId)
         if (!second.ok) return null
         return assistantUsage(second.json, sinceMs)
+    }
+
+    override suspend fun mcpServers(): Map<String, String> =
+        runCatching { api.servers() }.getOrDefault(emptyMap())
+
+    /**
+     * Uses the same stop/start pair as the supervisor: [stop] kills the child and retires its
+     * generation, [start] spawns a fresh one. OpenCode keeps session ids, so stored conversations
+     * survive the restart; new MCP entries are read when it builds the workspace config.
+     */
+    override fun restart() {
+        log.info("restarting opencode to reload MCP servers")
+        stop()
+        start()
     }
 
     /**
