@@ -666,4 +666,53 @@
     <string name="outbox_active_title">Sending a waiting message</string>
     <string name="outbox_active_text">Jude will deliver the answer when it is ready.</string>
     <string name="outbox_notification_title">Jude answered</string>
+
+    <!-- Notification rules -->
+    <string name="notif_rules_section">NOTIFICATIONS</string>
+    <string name="notif_rules_title">Notification rules</string>
+    <string name="notif_rules_settings_summary_none">Mute an app, or let one interrupt quiet hours</string>
+    <string name="notif_rules_empty">No rules yet. Mute an app so Jude never lists it, or let one app interrupt quiet hours.</string>
+    <string name="notif_rules_add">Add rule</string>
+    <string name="notif_rules_add_summary">Choose an app, then allow, mute, or interrupt it</string>
+    <string name="notif_rules_add_title">Add rule</string>
+    <string name="notif_rules_edit_title">Edit rule</string>
+    <string name="notif_rules_row_all_senders">All senders</string>
+    <string name="notif_rules_row_sender">Sender contains \"%1$s\"</string>
+    <string name="notif_rules_mode_allow">Allow</string>
+    <string name="notif_rules_mode_mute">Mute</string>
+    <string name="notif_rules_mode_interrupt">Interrupt</string>
+    <string name="notif_rules_mode_allow_detail">Listed, and may fire automations and briefings</string>
+    <string name="notif_rules_mode_mute_detail">Hidden from lists, briefings, automations, and quick replies</string>
+    <string name="notif_rules_mode_interrupt_detail">Listed, and bypasses quiet hours for this app</string>
+    <string name="notif_rules_field_sender">Sender contains (optional)</string>
+    <string name="notif_rules_field_sender_hint">A name in the notification title</string>
+    <string name="notif_rules_field_note">Note (optional)</string>
+    <string name="notif_rules_field_note_hint">Why this rule exists</string>
+    <string name="notif_rules_mode">Mode</string>
+    <string name="notif_rules_pick_app">Choose an app</string>
+    <string name="notif_rules_pick_app_package">Enter a package name</string>
+    <string name="notif_rules_package_label">Package name</string>
+    <string name="notif_rules_package_hint">com.example.app</string>
+    <string name="notif_rules_save">Save</string>
+    <string name="notif_rules_cancel">Cancel</string>
+    <string name="notif_rules_delete">Delete</string>
+    <string name="notif_rules_delete_title">Delete rule?</string>
+    <string name="notif_rules_delete_message">This rule for %1$s will be removed from this phone.</string>
+    <string name="notif_rules_cap">This phone holds at most %1$d rules. Delete one first.</string>
+    <string name="notif_rules_app_required">Choose an app or enter its package name.</string>
+    <string name="notif_rules_sender_too_long">The sender filter can be at most %1$d characters.</string>
+    <string name="notif_rules_note_too_long">The note can be at most %1$d characters.</string>
+    <string name="notif_rules_edited">Rule saved</string>
+    <string name="notif_rules_deleted">Rule deleted</string>
+    <string name="notif_rules_quiet_hours">Quiet hours</string>
+    <string name="notif_rules_quiet_hours_section">QUIET HOURS</string>
+    <string name="notif_rules_quiet_hours_summary">%1$s–%2$s · briefings and notification-led automations wait unless a rule interrupts</string>
+    <string name="notif_rules_quiet_hours_off">Off · the start and end times are the same</string>
+    <string name="notif_rules_edit_quiet_hours">Edit quiet hours</string>
+    <string name="notif_rules_edit_quiet_hours_summary">Opens Briefings, where the window lives</string>
+    <string name="notif_rules_no_notification_access">Notification access is off. Rules still apply to what Jude can read, but an app picker from current notifications is empty.</string>
+    <plurals name="notif_rules_summary_count">
+        <item quantity="one">%1$d rule · mute, interrupt, or allow by app</item>
+        <item quantity="other">%1$d rules · mute, interrupt, or allow by app</item>
+    </plurals>
 </resources>

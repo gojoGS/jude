@@ -79,6 +79,8 @@ class DeviceActions(context: Context) {
                 calendar.calendarEvents(typed as? CalendarArgsData ?: CalendarArgsData())
             PhoneAction.DISMISS_NOTIFICATION ->
                 notifications.dismissNotification(typed as? DismissNotificationArgsData ?: DismissNotificationArgsData())
+            PhoneAction.REPLY_NOTIFICATION ->
+                notifications.replyNotification(typed as? ReplyNotificationArgsData ?: ReplyNotificationArgsData())
             PhoneAction.MEDIA_STATUS -> media.mediaStatus()
             PhoneAction.MEDIA_CONTROL ->
                 media.mediaControl(typed as? MediaControlArgsData ?: MediaControlArgsData())
