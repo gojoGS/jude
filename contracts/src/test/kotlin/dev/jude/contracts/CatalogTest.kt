@@ -68,7 +68,7 @@ class CatalogTest {
 
     @Test
     fun `catalog sizes match the phone action surface`() {
-        assertEquals(36, PhoneTools.all.size)
+        assertEquals(41, PhoneTools.all.size)
         assertEquals(listOf("file_issue"), FeedbackTools.all.map { it.name })
         assertEquals(
             listOf("memory_remember", "memory_forget", "memory_list", "memory_suggest"),
@@ -223,6 +223,34 @@ class CatalogTest {
             (tools.getValue("reminder_done").inputSchema["required"] as JsonArray)
                 .map { (it as JsonPrimitive).content },
         )
+    }
+
+    @Test
+    fun `automation tools are pinned in the phone catalog`() {
+        val tools = PhoneTools.all.associateBy { it.name }
+        val names = setOf(
+            "automation_create",
+            "automation_list",
+            "automation_update",
+            "automation_pause",
+            "automation_delete",
+        )
+        assertTrue(tools.keys.containsAll(names))
+        val createProperties = tools.getValue("automation_create").inputSchema["properties"] as JsonObject
+        assertTrue(createProperties.containsKey("trigger"))
+        assertTrue(createProperties.containsKey("action"))
+        assertTrue(createProperties.containsKey("phone_args"))
+        assertEquals(
+            listOf("title", "trigger", "action"),
+            (tools.getValue("automation_create").inputSchema["required"] as JsonArray)
+                .map { (it as JsonPrimitive).content },
+        )
+        assertEquals(
+            listOf("id", "paused"),
+            (tools.getValue("automation_pause").inputSchema["required"] as JsonArray)
+                .map { (it as JsonPrimitive).content },
+        )
+        assertEquals(AutomationLimits.DAILY_CAP, 10)
     }
 
     private fun JsonObject.limit(property: String, key: String): Int =

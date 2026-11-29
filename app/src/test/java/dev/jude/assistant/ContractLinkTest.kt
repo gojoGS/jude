@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.AutomationLimits
 import dev.jude.contracts.ConfirmLimits
 import dev.jude.contracts.PhoneTools
 import dev.jude.contracts.SnapshotLimits
@@ -81,5 +82,23 @@ class ContractLinkTest {
         assertEquals(ConfirmLimits.FIELD_LABEL_MAX, ActionLimits.FIELD_LABEL_MAX)
         assertEquals(ConfirmLimits.FIELD_VALUE_MIN, ActionLimits.FIELD_VALUE_MIN)
         assertEquals(ConfirmLimits.FIELD_VALUE_MAX, ActionLimits.FIELD_VALUE_MAX)
+    }
+
+    @Test
+    fun `automation caps mirror the shared constants`() {
+        assertEquals(AutomationLimits.DAILY_CAP, AutomationPolicy.DAILY_CAP)
+        assertEquals(AutomationLimits.COOLDOWN_MS, AutomationPolicy.COOLDOWN_MS)
+        assertEquals(
+            AutomationLimits.MAX_CONSECUTIVE_FAILURES,
+            AutomationPolicy.MAX_CONSECUTIVE_FAILURES,
+        )
+        assertEquals(AutomationLimits.TITLE_MAX, AutomationValidation.MAX_TITLE)
+        assertEquals(AutomationLimits.NOTIFY_BODY_MAX, AutomationValidation.MAX_NOTIFY_BODY)
+        assertEquals(AutomationLimits.PROMPT_MAX, AutomationValidation.MAX_PROMPT)
+        assertEquals(AutomationLimits.TEXT_MATCH_MAX, AutomationValidation.MAX_TEXT_MATCH)
+        assertEquals(AutomationLimits.PACKAGE_MAX, AutomationValidation.MAX_PACKAGE)
+        assertEquals(AutomationLimits.SSID_MAX, AutomationValidation.MAX_SSID)
+        assertEquals(AutomationLimits.PHONE_ARGS_MAX, AutomationValidation.MAX_PHONE_ARGS)
+        assertEquals(AutomationLimits.LIST_LIMIT_MAX, AutomationValidation.MAX_LIST)
     }
 }

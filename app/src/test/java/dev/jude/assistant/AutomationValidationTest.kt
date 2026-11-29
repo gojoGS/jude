@@ -1,0 +1,326 @@
+package dev.jude.assistant
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.OffsetDateTime
+
+/**
+ * The rules the editor and the agent tools share, plus the wire payload mapping for the five
+ * automation tools. A bad argument must fail here, before it can reach the engine.
+ */
+class AutomationValidationTest {
+
+    private val now = OffsetDateTime.parse("2026-11-29T10:00:00+01:00").toInstant().toEpochMilli()
+
+    @Test
+    fun `titles are trimmed and capped`() {
+        assertEquals("Morning", AutomationValidation.title("  Morning  "))
+        assertNull(AutomationValidation.title("   "))
+        assertNull(AutomationValidation.title("x".repeat(AutomationValidation.MAX_TITLE + 1)))
+    }
+
+    @Test
+    fun `a one-shot needs a future RFC3339 instant`() {
+        val trigger = AutomationValidation.trigger(
+            kind = "time",
+            at = "2026-11-29T18:00:00+01:00",
+            repeat = "once",
+            now = now,
+        ).getOrThrow()
+
+        assertTrue(trigger is AutomationTrigger.Time)
+        assertEquals(AutomationRepeat.ONCE, (trigger as AutomationTrigger.Time).repeat)
+        assertEquals(
+            OffsetDateTime.parse("2026-11-29T18:00:00+01:00").toInstant().toEpochMilli(),
+            trigger.at,
+        )
+
+        assertTrue(
+            AutomationValidation.trigger(
+                kind = "time",
+                at = "2026-11-29T09:00:00+01:00",
+                repeat = "once",
+                now = now,
+            ).isFailure,
+        )
+        assertTrue(
+            AutomationValidation.trigger(kind = "time", repeat = "once", now = now).isFailure,
+        )
+    }
+
+    @Test
+    fun `recurring time triggers validate their clock and days`() {
+        val daily = AutomationValidation.trigger(
+            kind = "time",
+            repeat = "daily",
+            hour = 7,
+            minute = 30,
+            now = now,
+        ).getOrThrow()
+        assertEquals(
+            AutomationTrigger.Time(AutomationRepeat.DAILY, hour = 7, minute = 30),
+            daily,
+        )
+
+        assertTrue(
+            AutomationValidation.trigger(
+                kind = "time",
+                repeat = "daily",
+                hour = 24,
+                minute = 0,
+                now = now,
+            ).isFailure,
+        )
+        assertTrue(
+            AutomationValidation.trigger(
+                kind = "time",
+                repeat = "weekly",
+                hour = 7,
+                minute = 0,
+                days = emptyList(),
+                now = now,
+            ).isFailure,
+        )
+        assertEquals(
+            AutomationTrigger.Time(
+                AutomationRepeat.WEEKLY,
+                hour = 7,
+                minute = 0,
+                days = listOf(2, 6),
+            ),
+            AutomationValidation.trigger(
+                kind = "time",
+                repeat = "weekly",
+                hour = 7,
+                minute = 0,
+                days = listOf(6, 2, 9),
+                now = now,
+            ).getOrThrow(),
+        )
+        assertTrue(
+            AutomationValidation.trigger(
+                kind = "time",
+                repeat = "monthly",
+                hour = 7,
+                minute = 0,
+                now = now,
+            ).isFailure,
+        )
+    }
+
+    @Test
+    fun `notification, power, wifi, and manual triggers validate`() {
+        assertEquals(
+            AutomationTrigger.NotificationMatch("com.bank.app", "over 500"),
+            AutomationValidation.trigger(
+                kind = "notification",
+                packageName = " com.bank.app ",
+                text = " over 500 ",
+            ).getOrThrow(),
+        )
+        assertTrue(
+            AutomationValidation.trigger(kind = "notification", packageName = " ").isFailure,
+        )
+
+        assertEquals(
+            AutomationTrigger.Power(plugged = false, percentAtMost = 20),
+            AutomationValidation.trigger(
+                kind = "power",
+                plugged = false,
+                percentAtMost = 20,
+            ).getOrThrow(),
+        )
+        assertTrue(
+            AutomationValidation.trigger(kind = "power", plugged = true, percentAtMost = 101)
+                .isFailure,
+        )
+
+        assertEquals(
+            AutomationTrigger.Wifi("Home", connected = false),
+            AutomationValidation.trigger(kind = "wifi", ssid = " Home ", connected = false)
+                .getOrThrow(),
+        )
+        assertTrue(AutomationValidation.trigger(kind = "wifi", ssid = "").isFailure)
+
+        assertEquals(
+            AutomationTrigger.Manual,
+            AutomationValidation.trigger(kind = "manual").getOrThrow(),
+        )
+        assertTrue(AutomationValidation.trigger(kind = "calendar").isFailure)
+    }
+
+    @Test
+    fun `actions validate and phone tools exclude automation and confirmation tools`() {
+        assertEquals(
+            AutomationAction.Notify("Hello", "Body"),
+            AutomationValidation.action(kind = "notify", title = " Hello ", body = " Body ")
+                .getOrThrow(),
+        )
+        assertTrue(AutomationValidation.action(kind = "notify", title = "").isFailure)
+
+        assertEquals(
+            AutomationAction.Prompt("What's the weather?"),
+            AutomationValidation.action(kind = "prompt", prompt = " What's the weather? ")
+                .getOrThrow(),
+        )
+        assertTrue(AutomationValidation.action(kind = "prompt", prompt = "").isFailure)
+
+        assertEquals(
+            AutomationAction.Phone("open_app", "{\"name\":\"Spotify\"}"),
+            AutomationValidation.action(
+                kind = "phone",
+                phoneTool = "open_app",
+                phoneArgs = "{\"name\":\"Spotify\"}",
+            ).getOrThrow(),
+        )
+        assertEquals(
+            AutomationAction.Phone("control_torch", ""),
+            AutomationValidation.action(kind = "phone", phoneTool = "control_torch")
+                .getOrThrow(),
+        )
+        assertTrue(
+            AutomationValidation.action(kind = "phone", phoneTool = "request_confirmation").isFailure,
+        )
+        assertTrue(
+            AutomationValidation.action(kind = "phone", phoneTool = "call_contact").isFailure,
+        )
+        assertTrue(
+            AutomationValidation.action(kind = "phone", phoneTool = "automation_create").isFailure,
+        )
+        assertTrue(
+            AutomationValidation.action(kind = "phone", phoneTool = "no_such_tool").isFailure,
+        )
+        assertTrue(
+            AutomationValidation.action(
+                kind = "phone",
+                phoneTool = "open_app",
+                phoneArgs = "[1,2]",
+            ).isFailure,
+        )
+    }
+
+    @Test
+    fun `a full record revalidates before it is stored`() {
+        val good = Automation(
+            id = 1L,
+            title = "Morning",
+            trigger = AutomationTrigger.Time(AutomationRepeat.DAILY, hour = 7, minute = 0),
+            action = AutomationAction.Notify("Hello"),
+            createdAt = now,
+        )
+        assertTrue(AutomationValidation.validate(good, now).isSuccess)
+
+        assertTrue(AutomationValidation.validate(good.copy(title = ""), now).isFailure)
+        assertTrue(
+            AutomationValidation.validate(good.copy(trigger = AutomationTrigger.Wifi("")), now)
+                .isFailure,
+        )
+        assertTrue(
+            AutomationValidation.validate(
+                good.copy(trigger = AutomationTrigger.Time(AutomationRepeat.WEEKLY, hour = 7, minute = 0)),
+                now,
+            ).isFailure,
+        )
+        assertTrue(
+            AutomationValidation.validate(good.copy(action = AutomationAction.Phone("nope")), now)
+                .isFailure,
+        )
+    }
+
+    @Test
+    fun `the wire payload decodes every automation argument`() {
+        val create = ToolPayloads.args(
+            "automation_create",
+            JSONObject(
+                """
+                {
+                  "title": "Morning",
+                  "trigger": "time",
+                  "repeat": "weekdays",
+                  "hour": 7,
+                  "minute": 0,
+                  "action": "notify",
+                  "notification_title": "Hi",
+                  "enabled": true
+                }
+                """.trimIndent(),
+            ),
+        ) as AutomationCreateArgsData
+
+        assertEquals("Morning", create.title)
+        assertEquals("time", create.trigger)
+        assertEquals(7, create.hour)
+        assertEquals(0, create.minute)
+        assertEquals("Hi", create.notificationTitle)
+        assertTrue(create.enabled)
+
+        val phone = ToolPayloads.args(
+            "automation_create",
+            JSONObject(
+                """{"title":"X","trigger":"manual","action":"phone","phone_tool":"open_app","phone_args":{"name":"Spotify"}}""",
+            ),
+        ) as AutomationCreateArgsData
+        assertEquals("open_app", phone.phoneTool)
+        assertEquals("Spotify", phone.phoneArgs?.optString("name"))
+
+        val update = ToolPayloads.args(
+            "automation_update",
+            JSONObject("""{"id": 4, "enabled": false}"""),
+        ) as AutomationUpdateArgsData
+        assertEquals(4L, update.id)
+        assertFalse(update.enabled!!)
+        assertNull(update.title)
+        assertNull(update.trigger)
+
+        val pause = ToolPayloads.args(
+            "automation_pause",
+            JSONObject("""{"id": 4, "paused": true}"""),
+        ) as AutomationPauseArgsData
+        assertEquals(4L, pause.id)
+        assertTrue(pause.paused)
+
+        val delete = ToolPayloads.args("automation_delete", JSONObject("""{"id": 4}"""))
+            as AutomationDeleteArgsData
+        assertEquals(4L, delete.id)
+
+        val list = ToolPayloads.args("automation_list", JSONObject("""{"limit": 5}"""))
+            as AutomationListArgsData
+        assertEquals(5, list.limit)
+    }
+
+    @Test
+    fun `automation result payloads round-trip through the app codec`() {
+        val item = AutomationItemData(
+            id = 7L,
+            title = "Home",
+            enabled = true,
+            trigger = "When Wi-Fi \"Home\" connects",
+            action = "Notify \"Hi\"",
+            lastRunAt = 123L,
+            lastStatus = "Ran",
+        )
+        val listJson = ToolPayloads.encodeResult(AutomationListResultData(listOf(item)))
+        val decoded = ToolPayloads.result("automation_list", listJson) as AutomationListResultData
+        assertEquals(listOf(item), decoded.automations)
+
+        val change = ToolPayloads.encodeResult(
+            AutomationChangeResultData(
+                id = 7L,
+                title = "Home",
+                enabled = true,
+                trigger = "Manual",
+                action = "Notify \"Hi\"",
+                lastRunAt = 0L,
+                lastStatus = "Never run",
+            ),
+        )
+        val changeDecoded = ToolPayloads.result("automation_update", change)
+            as AutomationChangeResultData
+        assertEquals(7L, changeDecoded.id)
+        assertEquals("Home", changeDecoded.title)
+    }
+}

@@ -174,6 +174,68 @@ data class RequestConfirmationArgs(
     val allowLabel: String = "",
 ) : ToolArgs
 
+// ----------------------------------------------------------------- automations
+
+/** One automation create call. Trigger and action are flat so the model can fill one schema. */
+@Serializable
+data class AutomationCreateArgs(
+    val title: String = "",
+    val trigger: String = "",
+    val at: String = "",
+    val repeat: String = "",
+    val hour: Int? = null,
+    val minute: Int? = null,
+    val days: List<Int> = emptyList(),
+    @SerialName("package") val packageName: String = "",
+    val text: String = "",
+    val plugged: Boolean? = null,
+    @SerialName("battery_at_most") val batteryAtMost: Int? = null,
+    val ssid: String = "",
+    val connected: Boolean? = null,
+    val action: String = "",
+    @SerialName("notification_title") val notificationTitle: String = "",
+    @SerialName("notification_body") val notificationBody: String = "",
+    val prompt: String = "",
+    @SerialName("phone_tool") val phoneTool: String = "",
+    @SerialName("phone_args") val phoneArgs: JsonObject? = null,
+    val enabled: Boolean = true,
+) : ToolArgs
+
+/** Only supplied fields change; a supplied trigger or action replaces that whole half. */
+@Serializable
+data class AutomationUpdateArgs(
+    val id: Long = -1L,
+    val title: String? = null,
+    val enabled: Boolean? = null,
+    val trigger: String? = null,
+    val at: String? = null,
+    val repeat: String? = null,
+    val hour: Int? = null,
+    val minute: Int? = null,
+    val days: List<Int>? = null,
+    @SerialName("package") val packageName: String? = null,
+    val text: String? = null,
+    val plugged: Boolean? = null,
+    @SerialName("battery_at_most") val batteryAtMost: Int? = null,
+    val ssid: String? = null,
+    val connected: Boolean? = null,
+    val action: String? = null,
+    @SerialName("notification_title") val notificationTitle: String? = null,
+    @SerialName("notification_body") val notificationBody: String? = null,
+    val prompt: String? = null,
+    @SerialName("phone_tool") val phoneTool: String? = null,
+    @SerialName("phone_args") val phoneArgs: JsonObject? = null,
+) : ToolArgs
+
+@Serializable
+data class AutomationListArgs(val limit: Int? = null) : ToolArgs
+
+@Serializable
+data class AutomationPauseArgs(val id: Long = -1L, val paused: Boolean = true) : ToolArgs
+
+@Serializable
+data class AutomationDeleteArgs(val id: Long = -1L) : ToolArgs
+
 // -------------------------------------------------------------------- results
 
 /** `fields`/`title`/... are absent on the early failure results, which only carry `allowed`. */
@@ -555,6 +617,35 @@ data class DeviceStatusResult(
     val reminders: Int = 0,
 ) : ToolResult
 
+/** One automation as the phone reports it; [trigger] and [action] are already human summaries. */
+@Serializable
+data class AutomationItem(
+    val id: Long = 0L,
+    val title: String = "",
+    val enabled: Boolean = false,
+    val trigger: String = "",
+    val action: String = "",
+    val lastRunAt: Long = 0L,
+    val lastStatus: String = "",
+)
+
+@Serializable
+data class AutomationListResult(
+    val automations: List<AutomationItem> = emptyList(),
+) : ToolResult
+
+/** create, update, pause, and delete answer with the stored row. */
+@Serializable
+data class AutomationChangeResult(
+    val id: Long = 0L,
+    val title: String = "",
+    val enabled: Boolean = false,
+    val trigger: String = "",
+    val action: String = "",
+    val lastRunAt: Long = 0L,
+    val lastStatus: String = "",
+) : ToolResult
+
 /**
  * The tool id is the discriminator. Both maps are explicit so an unknown tool (a newer backend,
  * an older phone) decodes to `null` instead of a guessed shape.
@@ -597,6 +688,11 @@ object ToolWire {
         "spotify_previous" to NoArgs.serializer(),
         "spotify_open" to SpotifyOpenArgs.serializer(),
         "request_confirmation" to RequestConfirmationArgs.serializer(),
+        "automation_create" to AutomationCreateArgs.serializer(),
+        "automation_list" to AutomationListArgs.serializer(),
+        "automation_update" to AutomationUpdateArgs.serializer(),
+        "automation_pause" to AutomationPauseArgs.serializer(),
+        "automation_delete" to AutomationDeleteArgs.serializer(),
     )
 
     private val resultsByTool: Map<String, KSerializer<out ToolResult>> = mapOf(
@@ -638,6 +734,11 @@ object ToolWire {
         // Ambiguous recipients are a failure branch of both tools.
         "call_contact_candidates" to RecipientCandidatesResult.serializer(),
         "compose_sms_candidates" to RecipientCandidatesResult.serializer(),
+        "automation_create" to AutomationChangeResult.serializer(),
+        "automation_list" to AutomationListResult.serializer(),
+        "automation_update" to AutomationChangeResult.serializer(),
+        "automation_pause" to AutomationChangeResult.serializer(),
+        "automation_delete" to AutomationChangeResult.serializer(),
     )
 
     fun argsSerializer(tool: String): KSerializer<out ToolArgs>? = argsByTool[tool]
@@ -684,6 +785,11 @@ object ToolWire {
         is SpotifyPlayArgs -> encode(SpotifyPlayArgs.serializer(), value)
         is SpotifyOpenArgs -> encode(SpotifyOpenArgs.serializer(), value)
         is RequestConfirmationArgs -> encode(RequestConfirmationArgs.serializer(), value)
+        is AutomationCreateArgs -> encode(AutomationCreateArgs.serializer(), value)
+        is AutomationUpdateArgs -> encode(AutomationUpdateArgs.serializer(), value)
+        is AutomationListArgs -> encode(AutomationListArgs.serializer(), value)
+        is AutomationPauseArgs -> encode(AutomationPauseArgs.serializer(), value)
+        is AutomationDeleteArgs -> encode(AutomationDeleteArgs.serializer(), value)
     }
 
     fun encodeResult(value: ToolResult): JsonObject = when (value) {
@@ -717,6 +823,8 @@ object ToolWire {
         is SpotifyPlaybackResult -> encode(SpotifyPlaybackResult.serializer(), value)
         is SmsResult -> encode(SmsResult.serializer(), value)
         is DeviceStatusResult -> encode(DeviceStatusResult.serializer(), value)
+        is AutomationListResult -> encode(AutomationListResult.serializer(), value)
+        is AutomationChangeResult -> encode(AutomationChangeResult.serializer(), value)
     }
 
     private fun <T> encode(serializer: KSerializer<T>, value: T): JsonObject =

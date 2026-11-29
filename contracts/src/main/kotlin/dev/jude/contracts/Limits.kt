@@ -32,3 +32,27 @@ object SnapshotLimits {
     /** Backend titles come from any client and are only bounded for storage, so they get 200. */
     const val BACKEND_TITLE_CHARS = 200
 }
+
+/**
+ * Caps for automations. The phone engine enforces them; the tool schemas advertise the same values
+ * and `ContractLinkTest` pins the phone's copy to this object.
+ */
+object AutomationLimits {
+    /** One action per firing, and at most this many firings per automation per local day. */
+    const val DAILY_CAP = 10
+
+    /** A second firing inside this window is skipped. */
+    const val COOLDOWN_MS = 5 * 60_000L
+
+    /** Prompt failures in a row that pause an automation. */
+    const val MAX_CONSECUTIVE_FAILURES = 3
+
+    const val TITLE_MAX = 80
+    const val NOTIFY_BODY_MAX = 500
+    const val PROMPT_MAX = 4000
+    const val TEXT_MATCH_MAX = 500
+    const val PACKAGE_MAX = 200
+    const val SSID_MAX = 64
+    const val PHONE_ARGS_MAX = 2000
+    const val LIST_LIMIT_MAX = 100
+}

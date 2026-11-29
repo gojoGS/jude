@@ -142,6 +142,60 @@ data class ConfirmationArgsData(
     val allowLabel: String = "",
 ) : ToolArgs
 
+data class AutomationCreateArgsData(
+    val title: String = "",
+    val trigger: String = "",
+    val at: String = "",
+    val repeat: String = "",
+    val hour: Int? = null,
+    val minute: Int? = null,
+    val days: List<Int> = emptyList(),
+    val packageName: String = "",
+    val text: String = "",
+    val plugged: Boolean? = null,
+    val batteryAtMost: Int? = null,
+    val ssid: String = "",
+    val connected: Boolean? = null,
+    val action: String = "",
+    val notificationTitle: String = "",
+    val notificationBody: String = "",
+    val prompt: String = "",
+    val phoneTool: String = "",
+    val phoneArgs: JSONObject? = null,
+    val enabled: Boolean = true,
+) : ToolArgs
+
+/** Null means the caller did not send the field, so the stored value is kept. */
+data class AutomationUpdateArgsData(
+    val id: Long = -1L,
+    val title: String? = null,
+    val enabled: Boolean? = null,
+    val trigger: String? = null,
+    val at: String? = null,
+    val repeat: String? = null,
+    val hour: Int? = null,
+    val minute: Int? = null,
+    val days: List<Int>? = null,
+    val packageName: String? = null,
+    val text: String? = null,
+    val plugged: Boolean? = null,
+    val batteryAtMost: Int? = null,
+    val ssid: String? = null,
+    val connected: Boolean? = null,
+    val action: String? = null,
+    val notificationTitle: String? = null,
+    val notificationBody: String? = null,
+    val prompt: String? = null,
+    val phoneTool: String? = null,
+    val phoneArgs: JSONObject? = null,
+) : ToolArgs
+
+data class AutomationListArgsData(val limit: Int? = null) : ToolArgs
+
+data class AutomationPauseArgsData(val id: Long = -1L, val paused: Boolean = true) : ToolArgs
+
+data class AutomationDeleteArgsData(val id: Long = -1L) : ToolArgs
+
 // -------------------------------------------------------------------- results
 
 data class ConfirmationResultData(
@@ -451,6 +505,28 @@ data class DeviceStatusResultData(
     val reminders: Int = 0,
 ) : ToolResult
 
+data class AutomationItemData(
+    val id: Long,
+    val title: String,
+    val enabled: Boolean,
+    val trigger: String,
+    val action: String,
+    val lastRunAt: Long,
+    val lastStatus: String,
+)
+
+data class AutomationListResultData(val automations: List<AutomationItemData>) : ToolResult
+
+data class AutomationChangeResultData(
+    val id: Long,
+    val title: String,
+    val enabled: Boolean,
+    val trigger: String,
+    val action: String,
+    val lastRunAt: Long,
+    val lastStatus: String,
+) : ToolResult
+
 /** The single tool-JSON codec. Every `optString`/`optInt`/`has` over tool JSON lives here. */
 object ToolPayloads {
 
@@ -568,6 +644,57 @@ object ToolPayloads {
             note = text(json, "note"),
             allowLabel = text(json, "allowLabel"),
         )
+        "automation_create" -> AutomationCreateArgsData(
+            title = text(json, "title"),
+            trigger = text(json, "trigger"),
+            at = text(json, "at"),
+            repeat = text(json, "repeat"),
+            hour = optionalInt(json, "hour"),
+            minute = optionalInt(json, "minute"),
+            days = intList(json, "days"),
+            packageName = text(json, "package"),
+            text = text(json, "text"),
+            plugged = optionalBool(json, "plugged"),
+            batteryAtMost = optionalInt(json, "battery_at_most"),
+            ssid = text(json, "ssid"),
+            connected = optionalBool(json, "connected"),
+            action = text(json, "action"),
+            notificationTitle = text(json, "notification_title"),
+            notificationBody = text(json, "notification_body"),
+            prompt = text(json, "prompt"),
+            phoneTool = text(json, "phone_tool"),
+            phoneArgs = json.optJSONObject("phone_args"),
+            enabled = bool(json, "enabled", true),
+        )
+        "automation_update" -> AutomationUpdateArgsData(
+            id = long(json, "id", -1L),
+            title = optionalText(json, "title"),
+            enabled = optionalBool(json, "enabled"),
+            trigger = optionalText(json, "trigger"),
+            at = optionalText(json, "at"),
+            repeat = optionalText(json, "repeat"),
+            hour = optionalInt(json, "hour"),
+            minute = optionalInt(json, "minute"),
+            days = if (has(json, "days")) intList(json, "days") else null,
+            packageName = optionalText(json, "package"),
+            text = optionalText(json, "text"),
+            plugged = optionalBool(json, "plugged"),
+            batteryAtMost = optionalInt(json, "battery_at_most"),
+            ssid = optionalText(json, "ssid"),
+            connected = optionalBool(json, "connected"),
+            action = optionalText(json, "action"),
+            notificationTitle = optionalText(json, "notification_title"),
+            notificationBody = optionalText(json, "notification_body"),
+            prompt = optionalText(json, "prompt"),
+            phoneTool = optionalText(json, "phone_tool"),
+            phoneArgs = json.optJSONObject("phone_args"),
+        )
+        "automation_list" -> AutomationListArgsData(limit = optionalInt(json, "limit"))
+        "automation_pause" -> AutomationPauseArgsData(
+            id = long(json, "id", -1L),
+            paused = bool(json, "paused", true),
+        )
+        "automation_delete" -> AutomationDeleteArgsData(id = long(json, "id", -1L))
         else -> null
     }
 
@@ -791,6 +918,17 @@ object ToolPayloads {
                 reminders = int(json, "reminders", 0),
             )
             // cancel_reminder has no data; unknown tools stay possible.
+            "automation_create", "automation_update", "automation_pause", "automation_delete" ->
+                AutomationChangeResultData(
+                    id = long(json, "id", 0L),
+                    title = text(json, "title"),
+                    enabled = bool(json, "enabled", false),
+                    trigger = text(json, "trigger"),
+                    action = text(json, "action"),
+                    lastRunAt = long(json, "lastRunAt", 0L),
+                    lastStatus = text(json, "lastStatus"),
+                )
+            "automation_list" -> AutomationListResultData(automations(json))
             else -> null
         }
     }
@@ -881,6 +1019,54 @@ object ToolPayloads {
             .put("fields", JSONArray(args.fields.map { JSONObject().put("label", it.label).put("value", it.value) }))
             .put("note", args.note)
             .put("allowLabel", args.allowLabel)
+        is AutomationCreateArgsData -> JSONObject()
+            .put("title", args.title)
+            .put("trigger", args.trigger)
+            .put("at", args.at)
+            .put("repeat", args.repeat)
+            .putOptional("hour", args.hour)
+            .putOptional("minute", args.minute)
+            .put("days", JSONArray(args.days))
+            .put("package", args.packageName)
+            .put("text", args.text)
+            .putOptional("plugged", args.plugged)
+            .putOptional("battery_at_most", args.batteryAtMost)
+            .put("ssid", args.ssid)
+            .putOptional("connected", args.connected)
+            .put("action", args.action)
+            .put("notification_title", args.notificationTitle)
+            .put("notification_body", args.notificationBody)
+            .put("prompt", args.prompt)
+            .put("phone_tool", args.phoneTool)
+            .putOptional("phone_args", args.phoneArgs)
+            .put("enabled", args.enabled)
+        is AutomationUpdateArgsData -> JSONObject()
+            .put("id", args.id)
+            .putOptional("title", args.title)
+            .putOptional("enabled", args.enabled)
+            .putOptional("trigger", args.trigger)
+            .putOptional("at", args.at)
+            .putOptional("repeat", args.repeat)
+            .putOptional("hour", args.hour)
+            .putOptional("minute", args.minute)
+            .putOptional("days", args.days?.let { JSONArray(it) })
+            .putOptional("package", args.packageName)
+            .putOptional("text", args.text)
+            .putOptional("plugged", args.plugged)
+            .putOptional("battery_at_most", args.batteryAtMost)
+            .putOptional("ssid", args.ssid)
+            .putOptional("connected", args.connected)
+            .putOptional("action", args.action)
+            .putOptional("notification_title", args.notificationTitle)
+            .putOptional("notification_body", args.notificationBody)
+            .putOptional("prompt", args.prompt)
+            .putOptional("phone_tool", args.phoneTool)
+            .putOptional("phone_args", args.phoneArgs)
+        is AutomationListArgsData -> JSONObject().putOptional("limit", args.limit)
+        is AutomationPauseArgsData -> JSONObject()
+            .put("id", args.id)
+            .put("paused", args.paused)
+        is AutomationDeleteArgsData -> JSONObject().put("id", args.id)
     }
 
     fun encodeResult(result: ToolResult): JSONObject = when (result) {
@@ -1124,6 +1310,21 @@ object ToolPayloads {
             .put("actionsEnabled", result.actionsEnabled)
             .put("backgroundBridge", result.backgroundBridge)
             .put("reminders", result.reminders)
+        is AutomationListResultData -> JSONObject().put(
+            "automations",
+            JSONArray(result.automations.map { automationJson(it) }),
+        )
+        is AutomationChangeResultData -> automationJson(
+            AutomationItemData(
+                id = result.id,
+                title = result.title,
+                enabled = result.enabled,
+                trigger = result.trigger,
+                action = result.action,
+                lastRunAt = result.lastRunAt,
+                lastStatus = result.lastStatus,
+            ),
+        )
     }
 
     // ------------------------------------------------------------ decode helpers
@@ -1361,6 +1562,22 @@ object ToolPayloads {
         validated = bool(json, "validated", false),
     )
 
+    private fun automations(json: JSONObject): List<AutomationItemData> {
+        val array = json.optJSONArray("automations") ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            AutomationItemData(
+                id = long(item, "id", 0L),
+                title = text(item, "title"),
+                enabled = bool(item, "enabled", false),
+                trigger = text(item, "trigger"),
+                action = text(item, "action"),
+                lastRunAt = long(item, "lastRunAt", 0L),
+                lastStatus = text(item, "lastStatus"),
+            )
+        }
+    }
+
     private fun volumes(json: JSONObject): VolumeLevelsData = VolumeLevelsData(
         media = int(json, "media", 0),
         ring = int(json, "ring", 0),
@@ -1417,6 +1634,15 @@ object ToolPayloads {
         .put("album", hit.album)
         .put("uri", hit.uri)
         .put("id", hit.id)
+
+    private fun automationJson(item: AutomationItemData): JSONObject = JSONObject()
+        .put("id", item.id)
+        .put("title", item.title)
+        .put("enabled", item.enabled)
+        .put("trigger", item.trigger)
+        .put("action", item.action)
+        .put("lastRunAt", item.lastRunAt)
+        .put("lastStatus", item.lastStatus)
 
     private fun JSONObject.putOptional(key: String, value: Any?): JSONObject {
         if (value != null) put(key, value)
