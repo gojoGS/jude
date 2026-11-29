@@ -77,6 +77,9 @@ class SettingsActivity : JudeActivity() {
         views.buttonRow(getString(R.string.briefings_title), briefingsSummary()) {
             open(BriefingsActivity::class.java)
         }
+        views.buttonRow(getString(R.string.automations_title), automationsSummary()) {
+            open(AutomationsActivity::class.java)
+        }
 
         views.section(getString(R.string.section_integrations))
         views.buttonRow(
@@ -175,6 +178,21 @@ class SettingsActivity : JudeActivity() {
             enabled == 1 -> "On · 1 briefing scheduled"
             else -> "On · $enabled briefings scheduled"
         }
+    }
+
+    private fun automationsSummary(): String {
+        val automations = AutomationStore(this).all()
+        if (automations.isEmpty()) {
+            return getString(R.string.automations_settings_summary_empty)
+        }
+        val enabled = automations.count { it.enabled }
+        val count = if (enabled == 0) automations.size else enabled
+        val plural = if (enabled == 0) {
+            R.plurals.automations_settings_summary_paused
+        } else {
+            R.plurals.automations_settings_summary_enabled
+        }
+        return resources.getQuantityString(plural, count, count)
     }
 
     private fun spotifySummary(): String = getString(
