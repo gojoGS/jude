@@ -84,6 +84,19 @@ class AutomationStoreTest {
             action = AutomationAction.Prompt("Summarize the build log"),
             createdAt = 1_697_000_000_000L,
         ),
+        Automation(
+            id = 9L,
+            title = "Gym",
+            trigger = AutomationTrigger.Geofence(
+                latitude = 52.52,
+                longitude = 13.405,
+                radiusMeters = 300,
+                enter = false,
+                label = "Gym",
+            ),
+            action = AutomationAction.Notify("Gym", "Left the gym"),
+            createdAt = 1_698_000_000_000L,
+        ),
     )
 
     @Test
@@ -111,11 +124,57 @@ class AutomationStoreTest {
     @Test
     fun `an unknown trigger kind falls back to manual`() {
         val loaded = AutomationJson.decode(
-            """[{"id": 1, "title": "X", "trigger": {"kind": "geofence", "lat": 1}, "action": {"kind": "notify", "title": "Hi"}}]""",
+            """[{"id": 1, "title": "X", "trigger": {"kind": "sms", "token": "abc"}, "action": {"kind": "notify", "title": "Hi"}}]""",
         ).single()
 
         assertEquals(AutomationTrigger.Manual, loaded.trigger)
         assertEquals(AutomationAction.Notify("Hi", ""), loaded.action)
+    }
+
+    @Test
+    fun `a geofence trigger without optional fields loads with defaults`() {
+        val loaded = AutomationJson.decode(
+            """[{"id": 1, "title": "X", "trigger": {"kind": "geofence", "latitude": 52.52, "longitude": 13.405}, "action": {"kind": "notify", "title": "Hi"}}]""",
+        ).single()
+
+        assertEquals(
+            AutomationTrigger.Geofence(
+                latitude = 52.52,
+                longitude = 13.405,
+                radiusMeters = AutomationValidation.DEFAULT_RADIUS_METERS,
+                enter = true,
+                label = "",
+            ),
+            loaded.trigger,
+        )
+    }
+
+    @Test
+    fun `an empty geofence entry still loads`() {
+        val loaded = AutomationJson.decode(
+            """[{"id": 1, "title": "X", "trigger": {"kind": "geofence"}, "action": {"kind": "notify", "title": "Hi"}}]""",
+        ).single()
+
+        val trigger = loaded.trigger as AutomationTrigger.Geofence
+
+        assertEquals(0.0, trigger.latitude, 0.0)
+        assertEquals(AutomationValidation.DEFAULT_RADIUS_METERS, trigger.radiusMeters)
+    }
+
+    @Test
+    fun `an out-of-range geofence radius and coordinate are clamped when loading`() {
+        val loaded = AutomationJson.decode(
+            """[{"id": 1, "title": "X", "trigger": {"kind": "geofence", "latitude": 120, "longitude": -13.405, "radiusMeters": 9999}, "action": {"kind": "notify", "title": "Hi"}}]""",
+        ).single()
+
+        assertEquals(
+            AutomationTrigger.Geofence(
+                latitude = AutomationValidation.MAX_LATITUDE,
+                longitude = -13.405,
+                radiusMeters = AutomationValidation.MAX_RADIUS_METERS,
+            ),
+            loaded.trigger,
+        )
     }
 
     @Test

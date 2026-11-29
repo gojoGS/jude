@@ -42,6 +42,11 @@ class AutomationsActivity : JudeActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { buildContent() }
 
+    /** The editor's location row: the same runtime request the Access screen makes. */
+    private val locationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { buildContent() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
@@ -60,6 +65,7 @@ class AutomationsActivity : JudeActivity() {
     override fun onResume() {
         super.onResume()
         armStaleCalendar()
+        armStaleGeofence()
         buildContent()
     }
 
@@ -77,6 +83,23 @@ class AutomationsActivity : JudeActivity() {
                 automation.lastStatus == AutomationPolicy.STATUS_CALENDAR_OFF
             ) {
                 engine.armCalendar(automation) { runOnUiThread { buildContent() } }
+            }
+        }
+    }
+
+    /**
+     * A location automation saved before the location grants existed has no fence. The grants are
+     * given in the system dialog or in Settings, so this screen is where the fence comes back.
+     */
+    private fun armStaleGeofence() {
+        if (!CapabilityState.geofenceGranted(this)) return
+        val engine by lazy { AutomationEngine(this) }
+        for (automation in store.all()) {
+            if (automation.enabled &&
+                automation.trigger is AutomationTrigger.Geofence &&
+                automation.lastStatus == AutomationPolicy.STATUS_LOCATION_OFF
+            ) {
+                engine.registerGeofence(automation) { runOnUiThread { buildContent() } }
             }
         }
     }
@@ -114,6 +137,14 @@ class AutomationsActivity : JudeActivity() {
             views.infoRow(
                 getString(R.string.automations_calendar_access_title),
                 getString(R.string.automations_calendar_access_off),
+            )
+        }
+        if (!CapabilityState.geofenceGranted(this) &&
+            store.all().any { it.trigger is AutomationTrigger.Geofence }
+        ) {
+            views.infoRow(
+                getString(R.string.automations_location_access_title),
+                getString(R.string.automations_location_access_off),
             )
         }
 
@@ -353,6 +384,7 @@ class AutomationsActivity : JudeActivity() {
             .setMessage(getString(R.string.automations_delete_message, automation.title))
             .setPositiveButton(R.string.automations_delete) { _, _ ->
                 AutomationScheduler(this).cancel(automation.id)
+                GeofenceAlerts.remove(this, automation.id)
                 store.remove(automation.id)
                 AutomationWatcher.sync(this)
                 buildContent()
@@ -376,6 +408,7 @@ class AutomationsActivity : JudeActivity() {
             getString(R.string.automations_trigger_wifi),
             getString(R.string.automations_trigger_calendar),
             getString(R.string.automations_trigger_manual),
+            getString(R.string.automations_trigger_location),
             getString(R.string.automations_trigger_webhook),
         )
         val checked = when (current) {
@@ -385,7 +418,8 @@ class AutomationsActivity : JudeActivity() {
             is AutomationTrigger.Wifi -> 3
             is AutomationTrigger.CalendarEvent -> 4
             AutomationTrigger.Manual -> 5
-            AutomationTrigger.Webhook -> 6
+            is AutomationTrigger.Geofence -> 6
+            AutomationTrigger.Webhook -> 7
         }
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.automations_pick_trigger)
@@ -400,8 +434,9 @@ class AutomationsActivity : JudeActivity() {
                     2 -> editPowerTrigger(current as? AutomationTrigger.Power, onPicked)
                     3 -> editWifiTrigger(current as? AutomationTrigger.Wifi, onPicked)
                     4 -> editCalendarTrigger(current as? AutomationTrigger.CalendarEvent, onPicked)
-                    6 -> editWebhookTrigger(id, onPicked)
-                    else -> onPicked(AutomationTrigger.Manual)
+                    5 -> onPicked(AutomationTrigger.Manual)
+                    6 -> editGeofenceTrigger(current as? AutomationTrigger.Geofence, onPicked)
+                    7 -> editWebhookTrigger(id, onPicked)
                 }
             }
             .setNegativeButton(R.string.automations_cancel, null)
@@ -743,6 +778,111 @@ class AutomationsActivity : JudeActivity() {
         }
     }
 
+    private fun editGeofenceTrigger(
+        current: AutomationTrigger.Geofence?,
+        onPicked: (AutomationTrigger) -> Unit,
+    ) {
+        var enter = current?.enter ?: true
+        val container = form()
+        val latitude = formField(
+            container,
+            getString(R.string.automations_geofence_latitude),
+            current?.latitude?.toString().orEmpty(),
+            getString(R.string.automations_geofence_latitude_hint),
+            multiline = false,
+        ).apply { inputType = DECIMAL_INPUT }
+        val longitude = formField(
+            container,
+            getString(R.string.automations_geofence_longitude),
+            current?.longitude?.toString().orEmpty(),
+            getString(R.string.automations_geofence_longitude_hint),
+            multiline = false,
+        ).apply { inputType = DECIMAL_INPUT }
+        val radius = formField(
+            container,
+            getString(R.string.automations_geofence_radius),
+            (current?.radiusMeters ?: AutomationValidation.DEFAULT_RADIUS_METERS).toString(),
+            getString(R.string.automations_geofence_radius_hint),
+            multiline = false,
+            numeric = true,
+        )
+        container.addView(
+            toggleRow(getString(R.string.automations_geofence_enter), enter) { enter = it },
+        )
+        val label = formField(
+            container,
+            getString(R.string.automations_geofence_label),
+            current?.label.orEmpty(),
+            getString(R.string.automations_geofence_label_hint),
+            multiline = false,
+        )
+        addLocationHint(container)
+        showForm(R.string.automations_trigger_location, container) {
+            val lat = latitude.text.toString().trim().toDoubleOrNull()
+            if (lat == null) {
+                toast(getString(R.string.automations_geofence_invalid_latitude))
+                return@showForm false
+            }
+            val lon = longitude.text.toString().trim().toDoubleOrNull()
+            if (lon == null) {
+                toast(getString(R.string.automations_geofence_invalid_longitude))
+                return@showForm false
+            }
+            val rawRadius = radius.text.toString().trim()
+            val meters = if (rawRadius.isEmpty()) null else rawRadius.toIntOrNull()
+            if (rawRadius.isNotEmpty() && meters == null) {
+                toast(getString(R.string.automations_geofence_invalid_radius))
+                return@showForm false
+            }
+            val result = AutomationValidation.trigger(
+                kind = AutomationJson.KIND_GEOFENCE,
+                latitude = lat,
+                longitude = lon,
+                radiusMeters = meters,
+                enter = enter,
+                label = label.text.toString(),
+            )
+            val trigger = result.getOrNull()
+            if (trigger == null) {
+                toast(result.exceptionOrNull()?.message.orEmpty())
+                false
+            } else {
+                onPicked(trigger)
+                true
+            }
+        }
+    }
+
+    /**
+     * Background location is a separate grant that Android 11+ only offers from app settings, so
+     * the form can ask for precise location in place and has to spell out the second step. This is
+     * the same runtime request the Access screen makes; the editor never opens Settings itself.
+     */
+    private fun addLocationHint(container: LinearLayout) {
+        val text = when {
+            !CapabilityState.fineLocationGranted(this) ->
+                getString(R.string.automations_geofence_permission)
+            !CapabilityState.backgroundLocationGranted(this) ->
+                getString(R.string.automations_geofence_background)
+            else -> return
+        }
+        container.addView(views.subtitleView(text))
+        if (!CapabilityState.fineLocationGranted(this)) {
+            container.addView(
+                actionRow(getString(R.string.automations_geofence_allow)).apply {
+                    setOnClickListener {
+                        locationPermission.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
     // ---------------------------------------------------------------- action
 
     private fun pickAction(current: AutomationAction, onPicked: (AutomationAction) -> Unit) {
@@ -889,12 +1029,21 @@ class AutomationsActivity : JudeActivity() {
     // ----------------------------------------------------------------- views
 
     private fun applyScheduling(automation: Automation) {
+        // A row that changed away from a location trigger must not keep its old circle.
+        if (automation.trigger !is AutomationTrigger.Geofence) {
+            GeofenceAlerts.remove(this, automation.id)
+        }
         when {
-            !automation.enabled -> AutomationScheduler(this).cancel(automation.id)
+            !automation.enabled -> {
+                AutomationScheduler(this).cancel(automation.id)
+                GeofenceAlerts.remove(this, automation.id)
+            }
             automation.trigger is AutomationTrigger.Time ->
                 AutomationScheduler(this).schedule(automation)
             automation.trigger is AutomationTrigger.CalendarEvent ->
                 AutomationEngine(this).armCalendar(automation)
+            automation.trigger is AutomationTrigger.Geofence ->
+                AutomationEngine(this).registerGeofence(automation)
             else -> AutomationScheduler(this).cancel(automation.id)
         }
         AutomationWatcher.sync(this)
@@ -1010,4 +1159,10 @@ class AutomationsActivity : JudeActivity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private companion object {
+        /** Latitude and longitude need a decimal point and a sign. */
+        const val DECIMAL_INPUT = InputType.TYPE_CLASS_NUMBER or
+            InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+    }
 }

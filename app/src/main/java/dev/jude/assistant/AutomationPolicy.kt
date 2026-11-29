@@ -33,6 +33,9 @@ object AutomationPolicy {
     /** Calendar triggers keep their row, but nothing is armed until the grant exists. */
     const val STATUS_CALENDAR_OFF = "Calendar access is off"
 
+    /** Location triggers keep their row, but no fence is registered until the grants exist. */
+    const val STATUS_LOCATION_OFF = "Location access is off"
+
     /** Why a firing is blocked before any work happens. Null means it may run. */
     enum class Block { FAILURE_PAUSE, DAILY_CAP, COOLDOWN }
 
@@ -103,6 +106,9 @@ object AutomationPolicy {
 
     /** Notification tap target for a prompt automation's conversation. */
     fun activityRequestCode(id: Long): Int = mixedCode(id) xor 0x17E2A64D
+
+    /** Proximity-alert PendingIntent, salted apart from the alarm and notification codes. */
+    fun geofenceRequestCode(id: Long): Int = mixedCode(id) xor 0x5C3B71A9
 
     /** Same 64-to-32-bit spread as [ReminderActions], salted per use so ids never collide. */
     private fun mixedCode(id: Long): Int {

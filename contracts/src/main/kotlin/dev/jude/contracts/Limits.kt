@@ -63,4 +63,14 @@ object AutomationLimits {
 
     /** Optional payload of one `POST /automations/hooks` call. */
     const val HOOK_TEXT_MAX = 2000
+
+    /** Location fence radius in metres, its editor default, and the optional place name. */
+    const val GEOFENCE_RADIUS_MIN = 50
+    const val GEOFENCE_RADIUS_MAX = 5000
+    const val GEOFENCE_RADIUS_DEFAULT = 200
+    const val GEOFENCE_LABEL_MAX = 80
+    const val GEOFENCE_LATITUDE_MIN = -90.0
+    const val GEOFENCE_LATITUDE_MAX = 90.0
+    const val GEOFENCE_LONGITUDE_MIN = -180.0
+    const val GEOFENCE_LONGITUDE_MAX = 180.0
 }

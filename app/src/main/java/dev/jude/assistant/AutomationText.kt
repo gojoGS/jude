@@ -23,6 +23,7 @@ object AutomationText {
             "When Wi-Fi \"${trigger.ssid.trim()}\" " +
                 (if (trigger.connected) "connects" else "disconnects")
         is AutomationTrigger.CalendarEvent -> calendarTrigger(trigger)
+        is AutomationTrigger.Geofence -> geofenceTrigger(trigger)
         AutomationTrigger.Manual -> "When run manually"
         AutomationTrigger.Webhook -> "When a webhook fires"
     }
@@ -81,6 +82,17 @@ object AutomationText {
         val text = trigger.text.trim()
         return if (text.isEmpty()) "$lead your next event" else "$lead \"$text\""
     }
+
+    /** A named fence reads as the place; an unnamed one falls back to its 4-decimal coordinates. */
+    private fun geofenceTrigger(trigger: AutomationTrigger.Geofence): String {
+        val label = trigger.label.trim()
+        val where = label.ifEmpty { coordinates(trigger.latitude, trigger.longitude) }
+        val place = if (label.isEmpty()) where else "\"$where\""
+        return if (trigger.enter) "When I arrive at $place" else "When I leave $place"
+    }
+
+    private fun coordinates(latitude: Double, longitude: Double): String =
+        String.format(Locale.US, "%.4f, %.4f", latitude, longitude)
 
     fun daysLabel(days: List<Int>): String {
         val valid = days.filter { it in 1..7 }.distinct().sorted()

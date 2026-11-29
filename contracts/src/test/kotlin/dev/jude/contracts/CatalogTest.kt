@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -243,10 +244,23 @@ class CatalogTest {
         val triggers = ((createProperties["trigger"] as JsonObject)["enum"] as JsonArray)
             .map { (it as JsonPrimitive).content }
         assertTrue(triggers.contains("calendar"))
+        assertTrue(triggers.contains("geofence"))
         assertTrue(triggers.contains("webhook"))
         val lead = createProperties["leadMinutes"] as JsonObject
         assertEquals(AutomationLimits.CALENDAR_LEAD_MIN, (lead["minimum"] as JsonPrimitive).int)
         assertEquals(AutomationLimits.CALENDAR_LEAD_MAX, (lead["maximum"] as JsonPrimitive).int)
+
+        val latitude = createProperties["latitude"] as JsonObject
+        val longitude = createProperties["longitude"] as JsonObject
+        val radius = createProperties["radiusMeters"] as JsonObject
+        assertEquals("number", (latitude["type"] as JsonPrimitive).content)
+        assertEquals(AutomationLimits.GEOFENCE_LATITUDE_MIN, (latitude["minimum"] as JsonPrimitive).double)
+        assertEquals(AutomationLimits.GEOFENCE_LATITUDE_MAX, (latitude["maximum"] as JsonPrimitive).double)
+        assertEquals(AutomationLimits.GEOFENCE_LONGITUDE_MIN, (longitude["minimum"] as JsonPrimitive).double)
+        assertEquals(AutomationLimits.GEOFENCE_LONGITUDE_MAX, (longitude["maximum"] as JsonPrimitive).double)
+        assertEquals(AutomationLimits.GEOFENCE_RADIUS_MIN, (radius["minimum"] as JsonPrimitive).int)
+        assertEquals(AutomationLimits.GEOFENCE_RADIUS_MAX, (radius["maximum"] as JsonPrimitive).int)
+        assertEquals(AutomationLimits.GEOFENCE_LABEL_MAX, createProperties.limit("label", "maxLength"))
         assertEquals(
             listOf("title", "trigger", "action"),
             (tools.getValue("automation_create").inputSchema["required"] as JsonArray)

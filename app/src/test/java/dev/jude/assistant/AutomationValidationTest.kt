@@ -230,6 +230,67 @@ class AutomationValidationTest {
     }
 
     @Test
+    fun `location triggers validate the circle and default the direction`() {
+        assertEquals(
+            AutomationTrigger.Geofence(
+                latitude = 52.52,
+                longitude = 13.405,
+                radiusMeters = 200,
+                enter = true,
+                label = "Gym",
+            ),
+            AutomationValidation.trigger(
+                kind = "geofence",
+                latitude = 52.52,
+                longitude = 13.405,
+                label = " Gym ",
+            ).getOrThrow(),
+        )
+        assertEquals(
+            AutomationTrigger.Geofence(52.52, 13.405, 300, enter = false),
+            AutomationValidation.trigger(
+                kind = "geofence",
+                latitude = 52.52,
+                longitude = 13.405,
+                radiusMeters = 300,
+                enter = false,
+            ).getOrThrow(),
+        )
+
+        for (radius in listOf(49, 5001)) {
+            assertTrue(
+                "radius $radius",
+                AutomationValidation.trigger(
+                    kind = "geofence",
+                    latitude = 52.52,
+                    longitude = 13.405,
+                    radiusMeters = radius,
+                ).isFailure,
+            )
+        }
+        for ((lat, lon) in listOf(90.1 to 13.4, -90.1 to 13.4, 52.5 to 180.1, 52.5 to -180.1)) {
+            assertTrue(
+                "lat $lat lon $lon",
+                AutomationValidation.trigger(
+                    kind = "geofence",
+                    latitude = lat,
+                    longitude = lon,
+                ).isFailure,
+            )
+        }
+        assertTrue(AutomationValidation.trigger(kind = "geofence").isFailure)
+        assertTrue(AutomationValidation.trigger(kind = "geofence", latitude = 52.5).isFailure)
+        assertTrue(
+            AutomationValidation.trigger(
+                kind = "geofence",
+                latitude = 52.5,
+                longitude = 13.4,
+                label = "x".repeat(AutomationValidation.MAX_GEOFENCE_LABEL + 1),
+            ).isFailure,
+        )
+    }
+
+    @Test
     fun `a full record revalidates before it is stored`() {
         val good = Automation(
             id = 1L,
@@ -270,6 +331,24 @@ class AutomationValidationTest {
                 good.copy(trigger = AutomationTrigger.CalendarEvent(10, "Dentist")),
                 now,
             ).isSuccess,
+        )
+        assertTrue(
+            AutomationValidation.validate(
+                good.copy(trigger = AutomationTrigger.Geofence(52.52, 13.405, 200)),
+                now,
+            ).isSuccess,
+        )
+        assertTrue(
+            AutomationValidation.validate(
+                good.copy(trigger = AutomationTrigger.Geofence(52.52, 13.405, 49)),
+                now,
+            ).isFailure,
+        )
+        assertTrue(
+            AutomationValidation.validate(
+                good.copy(trigger = AutomationTrigger.Geofence(91.0, 13.405, 200)),
+                now,
+            ).isFailure,
         )
     }
 
@@ -347,6 +426,18 @@ class AutomationValidationTest {
         assertEquals(2, calendar.leadMinutes)
         assertEquals("Dentist", calendar.text)
 
+        val geofence = ToolPayloads.args(
+            "automation_create",
+            JSONObject(
+                """{"title":"Gym","trigger":"geofence","latitude":52.52,"longitude":13.405,"radiusMeters":300,"enter":false,"label":"Gym","action":"notify","notification_title":"Go"}""",
+            ),
+        ) as AutomationCreateArgsData
+        assertEquals(52.52, geofence.latitude)
+        assertEquals(13.405, geofence.longitude)
+        assertEquals(300, geofence.radiusMeters)
+        assertFalse(geofence.enter!!)
+        assertEquals("Gym", geofence.label)
+
         val update = ToolPayloads.args(
             "automation_update",
             JSONObject("""{"id": 4, "enabled": false}"""),
@@ -362,6 +453,19 @@ class AutomationValidationTest {
         ) as AutomationUpdateArgsData
         assertEquals(15, calendarUpdate.leadMinutes)
         assertEquals("calendar", calendarUpdate.trigger)
+
+        val geofenceUpdate = ToolPayloads.args(
+            "automation_update",
+            JSONObject(
+                """{"id": 4, "trigger": "geofence", "latitude": 52.52, "longitude": 13.405, "radiusMeters": 300, "enter": false, "label": "Gym"}""",
+            ),
+        ) as AutomationUpdateArgsData
+        assertEquals("geofence", geofenceUpdate.trigger)
+        assertEquals(52.52, geofenceUpdate.latitude)
+        assertEquals(13.405, geofenceUpdate.longitude)
+        assertEquals(300, geofenceUpdate.radiusMeters)
+        assertFalse(geofenceUpdate.enter!!)
+        assertEquals("Gym", geofenceUpdate.label)
 
         val pause = ToolPayloads.args(
             "automation_pause",
