@@ -324,7 +324,7 @@ class ConversationListActivity : JudeActivity() {
     /** The same prefilled value dialog, but saving accepts the suggestion with the edited text. */
     private fun showSuggestionDialog(suggestion: KnowledgeSuggestion) {
         val input = inputField(suggestion.value, "Value", multiline = true)
-        dialogWithInput("Accept suggestion", suggestion.key, input) { value ->
+        dialogWithInput("Edit suggestion", suggestion.key, input) { value ->
             knowledgeRequest {
                 it.acceptSuggestion(suggestion.id, value) { result -> finishMutation(result) }
             }

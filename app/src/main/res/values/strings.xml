@@ -325,7 +325,7 @@
     <string name="settings_diagnostics_summary">Backend health, model, tool access, and the last events</string>
     <string name="settings_background_reliability_title">Background reliability</string>
     <string name="settings_background_reliability_summary">%1$s · battery, autostart, notifications, and exact alarms</string>
-    <string name="settings_background_reliability_ready">%1$d of 4 checks ready</string>
+    <string name="settings_background_reliability_ready">%1$d of 4 checks ready.</string>
 
     <!-- Diagnostics screen -->
     <string name="diagnostics_title">Diagnostics</string>
