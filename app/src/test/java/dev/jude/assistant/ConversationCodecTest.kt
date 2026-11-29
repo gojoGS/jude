@@ -34,6 +34,15 @@ class ConversationCodecTest {
                     ),
                 ),
                 StoredMessage(fromUser = false, text = "done"),
+                StoredMessage(
+                    fromUser = false,
+                    text = "",
+                    chip = StoredChip(
+                        text = "From \u201cKitchen\u201d \u00b7 14 Nov",
+                        ok = true,
+                        conversationId = "conv-c",
+                    ),
+                ),
             ),
         )
 

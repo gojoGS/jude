@@ -9,6 +9,8 @@ data class StoredChip(
     val text: String,
     val ok: Boolean,
     val detail: ActionDetail? = null,
+    /** Set when the badge opens an earlier conversation instead of expanding a detail. */
+    val conversationId: String? = null,
 )
 
 /** One stored transcript entry. Chips are action badges kept inline with the text turns. */
@@ -345,10 +347,12 @@ object ConversationStore {
         text: String,
         ok: Boolean,
         detail: ActionDetail? = null,
+        linkConversationId: String? = null,
     ): Conversation? {
         val cleanText = text.trim()
         if (cleanText.isEmpty()) return null
         val cleanDetail = detail?.takeIf { !it.isEmpty() }
+        val cleanLink = linkConversationId?.takeIf { it.isNotBlank() }
         return synchronized(lock) {
             val prefs = storage(context)
             val conversation = readConversation(prefs, conversationId) ?: return null
@@ -357,7 +361,7 @@ object ConversationStore {
                 messages = (conversation.messages + StoredMessage(
                     fromUser = false,
                     text = "",
-                    chip = StoredChip(cleanText, ok, cleanDetail),
+                    chip = StoredChip(cleanText, ok, cleanDetail, cleanLink),
                 )).takeLast(MAX_MESSAGES),
             )
             writeConversation(prefs, updated)
