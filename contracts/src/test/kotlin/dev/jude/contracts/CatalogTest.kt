@@ -243,6 +243,7 @@ class CatalogTest {
         val triggers = ((createProperties["trigger"] as JsonObject)["enum"] as JsonArray)
             .map { (it as JsonPrimitive).content }
         assertTrue(triggers.contains("calendar"))
+        assertTrue(triggers.contains("webhook"))
         val lead = createProperties["leadMinutes"] as JsonObject
         assertEquals(AutomationLimits.CALENDAR_LEAD_MIN, (lead["minimum"] as JsonPrimitive).int)
         assertEquals(AutomationLimits.CALENDAR_LEAD_MAX, (lead["maximum"] as JsonPrimitive).int)

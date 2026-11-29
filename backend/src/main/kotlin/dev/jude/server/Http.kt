@@ -1,6 +1,12 @@
 package dev.jude.server
 
 import dev.jude.contracts.AttachmentPayload
+import dev.jude.contracts.AutomationHook
+import dev.jude.contracts.AutomationHookArgs
+import dev.jude.contracts.AutomationHookRequest
+import dev.jude.contracts.AutomationHookResponse
+import dev.jude.contracts.AutomationHookResult
+import dev.jude.contracts.AutomationLimits
 import dev.jude.contracts.ChatRequest
 import dev.jude.contracts.ConversationRef
 import dev.jude.contracts.ConversationsResponse
@@ -37,6 +43,7 @@ import dev.jude.contracts.SnapshotAck
 import dev.jude.contracts.SonioxKeyRequest
 import dev.jude.contracts.StepsUpdate
 import dev.jude.contracts.TlsFingerprintResponse
+import dev.jude.contracts.ToolWire
 import dev.jude.contracts.TurnEvent
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -332,6 +339,87 @@ fun Application.module(app: AppContext) {
                     call.respond(HttpStatusCode.OK, OkBody(ok = true))
                 } else {
                     call.respond(HttpStatusCode.NotFound, ErrorBody("unknown callId"))
+                }
+            }
+
+            // One automation fired by a host script. The phone is the source of truth for which
+            // ids exist and which are enabled, so the route asks it instead of keeping a registry
+            // that every save, pause, delete, and boot would have to keep fresh.
+            post("/automations/hooks") {
+                val body = runCatching { call.receive<AutomationHookRequest>() }.getOrNull()
+                    ?: return@post call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorBody("a JSON body with an automation id is required"),
+                    )
+                if (body.id <= 0L) {
+                    return@post call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorBody("id must be a positive automation id"),
+                    )
+                }
+                if (body.text.length > AutomationLimits.HOOK_TEXT_MAX) {
+                    return@post call.respond(
+                        HttpStatusCode.PayloadTooLarge,
+                        ErrorBody(
+                            "text can be at most ${AutomationLimits.HOOK_TEXT_MAX} characters",
+                        ),
+                    )
+                }
+                if (!app.device.connected) {
+                    return@post call.respond(
+                        HttpStatusCode.Conflict,
+                        ErrorBody("phone is not connected"),
+                    )
+                }
+                val outcome = app.device.call(
+                    AutomationHook.TOOL,
+                    ToolWire.encodeArgs(AutomationHookArgs(id = body.id, text = body.text)),
+                )
+                val result = ToolWire.decodeResult(AutomationHook.TOOL, outcome.data)
+                    as? AutomationHookResult
+                if (outcome.ok) {
+                    return@post call.respond(
+                        HttpStatusCode.Accepted,
+                        AutomationHookResponse(
+                            automationId = body.id,
+                            status = result?.status.orEmpty(),
+                        ),
+                    )
+                }
+                val rejection = result?.message.orEmpty()
+                when (result?.code) {
+                    AutomationHook.UNKNOWN,
+                    AutomationHook.DISABLED,
+                    -> call.respond(
+                        HttpStatusCode.NotFound,
+                        ErrorBody(
+                            rejection.ifBlank {
+                                "no enabled webhook automation with id ${body.id}"
+                            },
+                        ),
+                    )
+
+                    AutomationHook.TEXT_TOO_LONG -> call.respond(
+                        HttpStatusCode.PayloadTooLarge,
+                        ErrorBody(rejection.ifBlank { "webhook text is too long" }),
+                    )
+
+                    else -> {
+                        // The stream can drop between the health read and the answer.
+                        if (!app.device.connected) {
+                            call.respond(
+                                HttpStatusCode.Conflict,
+                                ErrorBody("phone is not connected"),
+                            )
+                        } else {
+                            call.respond(
+                                HttpStatusCode.BadGateway,
+                                ErrorBody(
+                                    outcome.message.ifBlank { "the phone rejected the request" },
+                                ),
+                            )
+                        }
+                    }
                 }
             }
 

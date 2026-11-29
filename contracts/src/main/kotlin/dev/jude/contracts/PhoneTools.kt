@@ -152,10 +152,10 @@ object PhoneTools {
             name = "automation_create",
             description =
                 "Create an automation owned by the phone: one trigger (a time, a notification from one app, " +
-                    "charging/battery, a Wi-Fi network, a calendar event, or manual) runs one action (post a " +
-                    "notification, ask Jude a prompt, or run one phone tool). It runs with the laptop off " +
-                    "except the prompt action, which needs the backend. Each automation runs at most " +
-                    "${AutomationLimits.DAILY_CAP} times a day, at most once per " +
+                    "charging/battery, a Wi-Fi network, a calendar event, an inbound webhook, or manual) runs " +
+                    "one action (post a notification, ask Jude a prompt, or run one phone tool). It runs with " +
+                    "the laptop off except the prompt action, which needs the backend. Each automation runs " +
+                    "at most ${AutomationLimits.DAILY_CAP} times a day, at most once per " +
                     "${AutomationLimits.COOLDOWN_MS / 60_000} minutes, and never from the notification it " +
                     "posts itself. Time triggers use this phone's local clock. Returns the id.",
             inputSchema = Schemas.obj(
@@ -166,12 +166,14 @@ object PhoneTools {
                         maxLength = AutomationLimits.TITLE_MAX,
                     ),
                     "trigger" to Schemas.str(
-                        enum = listOf("time", "notification", "power", "wifi", "calendar", "manual"),
+                        enum = listOf("time", "notification", "power", "wifi", "calendar", "webhook", "manual"),
                         description =
                             "What starts it. time: use at, or repeat with hour/minute. notification: package " +
                                 "plus optional text. power: plugged plus an optional battery threshold. " +
                                 "wifi: ssid plus connected. calendar: leadMinutes before the next timed " +
-                                "event whose title contains text. manual: only the Run now row or a later call.",
+                                "event whose title contains text. webhook: a POST to the backend's " +
+                                "/automations/hooks with this id. manual: only the Run now row or a later " +
+                                "call.",
                     ),
                     "at" to Schemas.str(
                         description =
@@ -290,7 +292,7 @@ object PhoneTools {
                     ),
                     "enabled" to Schemas.bool(description = "Pause (false) or resume (true)."),
                     "trigger" to Schemas.str(
-                        enum = listOf("time", "notification", "power", "wifi", "calendar", "manual"),
+                        enum = listOf("time", "notification", "power", "wifi", "calendar", "webhook", "manual"),
                         description = "New trigger kind; include all its fields.",
                     ),
                     "at" to Schemas.str(

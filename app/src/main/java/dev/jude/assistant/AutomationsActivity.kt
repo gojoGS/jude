@@ -241,7 +241,7 @@ class AutomationsActivity : JudeActivity() {
         }
 
         triggerRow.setOnClickListener {
-            pickTrigger(trigger) { picked ->
+            pickTrigger(trigger, existing?.id) { picked ->
                 trigger = picked
                 render()
             }
@@ -364,7 +364,11 @@ class AutomationsActivity : JudeActivity() {
 
     // --------------------------------------------------------------- trigger
 
-    private fun pickTrigger(current: AutomationTrigger, onPicked: (AutomationTrigger) -> Unit) {
+    private fun pickTrigger(
+        current: AutomationTrigger,
+        id: Long?,
+        onPicked: (AutomationTrigger) -> Unit,
+    ) {
         val labels = arrayOf(
             getString(R.string.automations_trigger_time),
             getString(R.string.automations_trigger_notification),
@@ -372,6 +376,7 @@ class AutomationsActivity : JudeActivity() {
             getString(R.string.automations_trigger_wifi),
             getString(R.string.automations_trigger_calendar),
             getString(R.string.automations_trigger_manual),
+            getString(R.string.automations_trigger_webhook),
         )
         val checked = when (current) {
             is AutomationTrigger.Time -> 0
@@ -380,6 +385,7 @@ class AutomationsActivity : JudeActivity() {
             is AutomationTrigger.Wifi -> 3
             is AutomationTrigger.CalendarEvent -> 4
             AutomationTrigger.Manual -> 5
+            AutomationTrigger.Webhook -> 6
         }
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.automations_pick_trigger)
@@ -394,6 +400,7 @@ class AutomationsActivity : JudeActivity() {
                     2 -> editPowerTrigger(current as? AutomationTrigger.Power, onPicked)
                     3 -> editWifiTrigger(current as? AutomationTrigger.Wifi, onPicked)
                     4 -> editCalendarTrigger(current as? AutomationTrigger.CalendarEvent, onPicked)
+                    6 -> editWebhookTrigger(id, onPicked)
                     else -> onPicked(AutomationTrigger.Manual)
                 }
             }
@@ -401,6 +408,35 @@ class AutomationsActivity : JudeActivity() {
             .create()
         dialog.show()
         judeSkin.applyDialog(dialog)
+    }
+
+    /** The picker's explanation of the endpoint; there is nothing to configure, only to POST. */
+    private fun editWebhookTrigger(id: Long?, onPicked: (AutomationTrigger) -> Unit) {
+        val container = form()
+        container.addView(views.subtitleView(getString(R.string.automations_webhook_hint)))
+        val connection = BackendConfig(this).connection
+        val endpoint = if (!connection.isConfigured) {
+            getString(R.string.automations_webhook_no_backend)
+        } else {
+            getString(
+                R.string.automations_webhook_endpoint,
+                connection.url,
+                id?.toString() ?: getString(R.string.automations_webhook_id_placeholder),
+            )
+        }
+        container.addView(
+            views.subtitleView(endpoint).apply {
+                setPadding(0, dp(10), 0, 0)
+                setTextIsSelectable(true)
+            },
+        )
+        if (id == null && connection.isConfigured) {
+            container.addView(views.subtitleView(getString(R.string.automations_webhook_id_hint)))
+        }
+        showForm(R.string.automations_trigger_webhook, container) {
+            onPicked(AutomationTrigger.Webhook)
+            true
+        }
     }
 
     private fun pickTime(current: AutomationTrigger.Time?, onPicked: (AutomationTrigger) -> Unit) {

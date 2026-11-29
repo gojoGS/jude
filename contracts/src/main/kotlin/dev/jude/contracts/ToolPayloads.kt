@@ -647,6 +647,25 @@ data class AutomationChangeResult(
 ) : ToolResult
 
 /**
+ * One webhook firing. The tool id is [AutomationHook.TOOL], which is not a model-facing tool; only
+ * the backend's hook route sends it. [text] is optional turn context for a prompt action.
+ */
+@Serializable
+data class AutomationHookArgs(
+    val id: Long = -1L,
+    val text: String = "",
+) : ToolArgs
+
+/** [code] is one of the [AutomationHook] constants; [status] is the row's status after the firing. */
+@Serializable
+data class AutomationHookResult(
+    val accepted: Boolean = false,
+    val code: String = "",
+    val status: String = "",
+    val message: String = "",
+) : ToolResult
+
+/**
  * The tool id is the discriminator. Both maps are explicit so an unknown tool (a newer backend,
  * an older phone) decodes to `null` instead of a guessed shape.
  */
@@ -693,6 +712,7 @@ object ToolWire {
         "automation_update" to AutomationUpdateArgs.serializer(),
         "automation_pause" to AutomationPauseArgs.serializer(),
         "automation_delete" to AutomationDeleteArgs.serializer(),
+        AutomationHook.TOOL to AutomationHookArgs.serializer(),
     )
 
     private val resultsByTool: Map<String, KSerializer<out ToolResult>> = mapOf(
@@ -739,6 +759,7 @@ object ToolWire {
         "automation_update" to AutomationChangeResult.serializer(),
         "automation_pause" to AutomationChangeResult.serializer(),
         "automation_delete" to AutomationChangeResult.serializer(),
+        AutomationHook.TOOL to AutomationHookResult.serializer(),
     )
 
     fun argsSerializer(tool: String): KSerializer<out ToolArgs>? = argsByTool[tool]
@@ -790,6 +811,7 @@ object ToolWire {
         is AutomationListArgs -> encode(AutomationListArgs.serializer(), value)
         is AutomationPauseArgs -> encode(AutomationPauseArgs.serializer(), value)
         is AutomationDeleteArgs -> encode(AutomationDeleteArgs.serializer(), value)
+        is AutomationHookArgs -> encode(AutomationHookArgs.serializer(), value)
     }
 
     fun encodeResult(value: ToolResult): JsonObject = when (value) {
@@ -825,6 +847,7 @@ object ToolWire {
         is DeviceStatusResult -> encode(DeviceStatusResult.serializer(), value)
         is AutomationListResult -> encode(AutomationListResult.serializer(), value)
         is AutomationChangeResult -> encode(AutomationChangeResult.serializer(), value)
+        is AutomationHookResult -> encode(AutomationHookResult.serializer(), value)
     }
 
     private fun <T> encode(serializer: KSerializer<T>, value: T): JsonObject =
