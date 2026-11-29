@@ -58,6 +58,9 @@ object ActionEvents : ActionEventSink {
 /** Human wording for action results and confirmations. No raw tool names in UI. */
 object ActionCopy {
 
+    /** Category line shown above a calendar sheet, matching the Google tools' wording. */
+    private const val CALENDAR_KIND = "Calendar"
+
 
     fun label(tool: String): String = PhoneAction.fromId(tool)?.chipLabel ?: "Action"
 
@@ -180,6 +183,10 @@ object ActionCopy {
                 automationChip(if (enabled) "Automation resumed" else "Automation paused", payload)
             }
             PhoneAction.AUTOMATION_DELETE -> automationChip("Automation deleted", payload)
+            PhoneAction.CREATE_EVENT -> calendarChip("Event added", payload)
+            PhoneAction.UPDATE_EVENT -> calendarChip("Event changed", payload)
+            PhoneAction.DELETE_EVENT -> calendarChip("Event deleted", payload)
+            PhoneAction.UNDO_EVENT_DELETE -> calendarChip("Event restored", payload)
             else -> null
         } ?: return null
         return ActionChip(text, ok = true)
@@ -188,6 +195,13 @@ object ActionCopy {
     /** A create/update/pause/delete chip names the automation it touched. */
     private fun automationChip(prefix: String, payload: ToolResult?): String {
         val title = (payload as? AutomationChangeResultData)?.title.orEmpty().trim()
+        return if (title.isEmpty()) prefix else "$prefix · ${clip(title, 44)}"
+    }
+
+    /** A calendar write chip keeps the verb and then names the event it touched. */
+    private fun calendarChip(prefix: String, payload: ToolResult?): String {
+        val change = payload as? CalendarWriteResultData ?: return prefix
+        val title = change.title.trim()
         return if (title.isEmpty()) prefix else "$prefix · ${clip(title, 44)}"
     }
 
@@ -362,6 +376,43 @@ object ActionCopy {
                         "Number" to number,
                     ),
                     allowLabel = "Call",
+                )
+            }
+            PhoneAction.UPDATE_EVENT -> {
+                val typed = payload as? CalendarUpdateArgsData ?: CalendarUpdateArgsData()
+                val rows = buildList {
+                    add("Event" to typed.title.orEmpty())
+                    add("New start" to typed.start.orEmpty())
+                    add("New end" to typed.end.orEmpty())
+                    typed.durationMinutes?.let { add("Duration" to "$it minutes") }
+                    add("New place" to typed.location.orEmpty())
+                    add("New notes" to typed.description.orEmpty())
+                    if (typed.title.isNullOrBlank()) add("Event id" to "#${typed.id}")
+                }
+                ConfirmationRequest(
+                    title = "Change a calendar event",
+                    summary = "The event is changed on this phone's calendar for every occurrence.",
+                    kind = CALENDAR_KIND,
+                    fields = rows.mapNotNull { (label, value) ->
+                        val text = value.trim()
+                        if (text.isEmpty()) null else DetailFact(label, text)
+                    },
+                    allowLabel = "Save",
+                )
+            }
+            PhoneAction.DELETE_EVENT -> {
+                val typed = payload as? CalendarDeleteArgsData ?: CalendarDeleteArgsData()
+                val name = typed.title.trim()
+                ConfirmationRequest(
+                    title = if (name.isEmpty()) "Delete a calendar event" else "Delete \"${clip(name, 44)}\"",
+                    summary = "The event is removed from this phone's calendar.",
+                    kind = CALENDAR_KIND,
+                    fields = fields(
+                        "Event" to name,
+                        "Event id" to if (typed.id > 0L) "#${typed.id}" else "",
+                    ),
+                    note = "Delete is reversible for 24 hours: undo_event_delete puts it back.",
+                    allowLabel = "Delete",
                 )
             }
             else -> ConfirmationRequest(title = label(tool), kind = kind)

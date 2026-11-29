@@ -71,6 +71,25 @@ class ToolPayloadsTest {
             note = "This cannot be undone.",
             allowLabel = "Send",
         ),
+        "create_event" to CreateEventArgs(
+            title = "Vet appointment",
+            start = "2026-02-01T09:00:00+01:00",
+            end = "2026-02-01T09:30:00+01:00",
+            location = "Clinic",
+            description = "Bring the forms",
+            calendarId = 3L,
+            calendarName = "Personal",
+            attendees = "Anna",
+        ),
+        "update_event" to UpdateEventArgs(
+            id = 7L,
+            title = "Vet appointment",
+            start = "2026-02-01T16:00:00+01:00",
+            durationMinutes = 45,
+            location = "New clinic",
+        ),
+        "delete_event" to DeleteEventArgs(id = 7L, title = "Vet appointment", scope = "all"),
+        "undo_event_delete" to UndoEventDeleteArgs(id = 7L),
     )
 
     private val resultSamples: List<Pair<String, ToolResult>> = listOf(
@@ -254,6 +273,49 @@ class ToolPayloadsTest {
             backgroundBridge = false,
             reminders = 2,
         ),
+        "create_event" to CalendarWriteResult(
+            id = 12L,
+            title = "Vet appointment",
+            action = "created",
+            start = "2026-02-01T09:00:00+01:00",
+            end = "2026-02-01T09:30:00+01:00",
+            startAt = 1_769_936_400_000L,
+            endAt = 1_769_938_200_000L,
+            allDay = false,
+            calendar = "Personal",
+            calendarId = 3L,
+            invitesSent = false,
+            note = "No invitation was sent.",
+        ),
+        "update_event" to CalendarWriteResult(
+            id = 7L,
+            title = "Vet appointment",
+            action = "updated",
+            start = "2026-02-01T16:00:00+01:00",
+            end = "2026-02-01T16:45:00+01:00",
+            startAt = 1_769_961_600_000L,
+            endAt = 1_769_964_300_000L,
+            calendar = "Personal",
+            calendarId = 3L,
+        ),
+        "delete_event" to CalendarWriteResult(
+            id = 7L,
+            title = "Vet appointment",
+            action = "deleted",
+            allDay = true,
+            start = "2026-02-01",
+            end = "2026-02-02",
+            calendar = "Personal",
+            calendarId = 3L,
+            undoUntil = 1_769_961_600_000L,
+        ),
+        "undo_event_delete" to CalendarWriteResult(
+            id = 21L,
+            title = "Vet appointment",
+            action = "restored",
+            calendar = "Personal",
+            calendarId = 3L,
+        ),
     )
 
     @Test
@@ -400,6 +462,43 @@ class ToolPayloadsTest {
             ),
         )
         assertEquals(NoArgs, ToolWire.decodeArgs("device_status", JsonObject(emptyMap())))
+        assertEquals(
+            CreateEventArgs(
+                title = "Vet appointment",
+                start = "2026-02-01",
+                end = "2026-02-02",
+                location = "Clinic",
+                allDay = true,
+                calendarName = "Personal",
+                attendees = "Anna",
+            ),
+            ToolWire.decodeArgs(
+                "create_event",
+                JudeJson.parseToJsonElement(
+                    """{"title":"Vet appointment","start":"2026-02-01","end":"2026-02-02","all_day":true,"location":"Clinic","calendarName":"Personal","attendees":"Anna"}""",
+                ),
+            ),
+        )
+        assertEquals(
+            UpdateEventArgs(id = 7L, start = "2026-02-01T16:00:00+01:00", durationMinutes = 45),
+            ToolWire.decodeArgs(
+                "update_event",
+                JudeJson.parseToJsonElement(
+                    """{"id":7,"start":"2026-02-01T16:00:00+01:00","durationMinutes":45}""",
+                ),
+            ),
+        )
+        assertEquals(
+            DeleteEventArgs(id = 7L, scope = "single"),
+            ToolWire.decodeArgs(
+                "delete_event",
+                JudeJson.parseToJsonElement("""{"id":7,"scope":"single"}"""),
+            ),
+        )
+        assertEquals(
+            UndoEventDeleteArgs(id = 7L),
+            ToolWire.decodeArgs("undo_event_delete", JudeJson.parseToJsonElement("""{"id":7}""")),
+        )
     }
 
     @Test
