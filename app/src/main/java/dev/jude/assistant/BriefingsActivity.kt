@@ -152,7 +152,8 @@ class BriefingsActivity : JudeActivity() {
         val schedule = "${BriefingPolicy.timeLabel(briefing.hour, briefing.minute)} · " +
             "${BriefingPolicy.daysLabel(briefing.days.toSet())}"
         val state = if (briefing.enabled) "On" else "Off"
-        return "$schedule · $state · ${lastRun(briefing.id)}"
+        val interrupt = if (briefing.interrupt) " · interrupts quiet hours" else ""
+        return "$schedule · $state$interrupt · ${lastRun(briefing.id)}"
     }
 
     private fun lastRun(id: Long): String {
@@ -210,6 +211,7 @@ class BriefingsActivity : JudeActivity() {
         var minute = existing?.minute ?: 0
         var days = (existing?.days ?: listOf(1, 2, 3, 4, 5)).toSet()
         var speak = existing?.speak ?: false
+        var interrupt = existing?.interrupt ?: false
         var enabled = existing?.enabled ?: true
 
         val container = LinearLayout(this).apply {
@@ -269,6 +271,9 @@ class BriefingsActivity : JudeActivity() {
             toggleRow("Speak this briefing aloud", speak) { speak = it },
         )
         container.addView(
+            toggleRow("Interrupt quiet hours", interrupt) { interrupt = it },
+        )
+        container.addView(
             toggleRow("Scheduled", enabled) { enabled = it },
         )
 
@@ -298,7 +303,7 @@ class BriefingsActivity : JudeActivity() {
                         Toast.makeText(this, "Pick at least one day", Toast.LENGTH_SHORT).show()
                     }
                     else -> {
-                        save(existing, nameText, promptText, hour, minute, days, enabled, speak)
+                        save(existing, nameText, promptText, hour, minute, days, enabled, speak, interrupt)
                         dialog.dismiss()
                     }
                 }
@@ -327,6 +332,7 @@ class BriefingsActivity : JudeActivity() {
         days: Set<Int>,
         enabled: Boolean,
         speak: Boolean,
+        interrupt: Boolean,
     ) {
         // The first briefing turns the feature on; a later add respects the master switch.
         val firstBriefing = store.all().isEmpty()
@@ -339,6 +345,7 @@ class BriefingsActivity : JudeActivity() {
             days = days.sorted(),
             enabled = enabled,
             speak = speak,
+            interrupt = interrupt,
             createdAt = existing?.createdAt ?: System.currentTimeMillis(),
         )
         if (existing == null) store.add(briefing) else store.update(briefing)

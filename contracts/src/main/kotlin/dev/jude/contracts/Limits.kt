@@ -18,6 +18,15 @@ object ConfirmLimits {
     const val FIELD_VALUE_MAX = 160
 }
 
+/**
+ * Caps for one `reply_notification` call. A quick reply is one short message through the
+ * notification's own RemoteInput action, so both the key and the text are bounded.
+ */
+object ReplyLimits {
+    const val MAX_KEY = 500
+    const val MAX_TEXT = 500
+}
+
 /** Caps for conversation snapshots, shared by the phone store and the backend sanitizer. */
 object SnapshotLimits {
     /** Newest messages kept per transcript on the phone and accepted from a snapshot. */

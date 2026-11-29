@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
@@ -101,6 +102,29 @@ class BriefingService : Service() {
 
     // ------------------------------------------------------------- execution
 
+    /**
+     * What is on the phone right now, for the prompt summary and the interrupt bypass. A missing
+     * listener is not an error: the brief simply runs without a notification summary.
+     */
+    private fun activeNotifications(): List<BriefingNotificationItem> {
+        if (!CapabilityState.notificationAccess(this)) return emptyList()
+        val active = JudeNotificationListener.activeNotifications() ?: return emptyList()
+        return active.sortedByDescending { it.postTime }.map { notification ->
+            val extras = notification.notification.extras
+            val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            BriefingNotificationItem(
+                packageName = notification.packageName,
+                sender = title,
+                app = AppLabel.of(this, notification.packageName),
+                title = title,
+                text = (
+                    extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                        ?: extras?.getCharSequence(Notification.EXTRA_TEXT)
+                    )?.toString().orEmpty(),
+            )
+        }
+    }
+
     private fun execute(target: Briefing, store: BriefingStore) {
         val now = System.currentTimeMillis()
         val last = store.run(target.id)
@@ -110,12 +134,18 @@ class BriefingService : Service() {
             return
         }
 
+        val notifications = activeNotifications()
+        val rules = NotificationRules(this).all()
         val quiet = BriefingSchedule.inQuietHours(
             BriefingSchedule.minuteOfDay(now, ZoneId.systemDefault()),
             store.quietStartMinutes(),
             store.quietEndMinutes(),
         )
-        if (quiet) {
+        val interruptMatched = NotificationRuleMatch.interruptsAny(
+            rules,
+            notifications.map { it.packageName to it.sender },
+        )
+        if (NotificationRuleMatch.quietDeliveryBlocked(quiet, target.interrupt, interruptMatched)) {
             skip(target, store, now, "Quiet hours")
             return
         }
@@ -133,7 +163,12 @@ class BriefingService : Service() {
         if (ConversationMetaStore.titleOverride(this, conversationId) == null) {
             ConversationMetaStore.setTitleOverride(this, conversationId, title)
         }
-        ConversationStore.appendUser(this, conversationId, target.prompt)
+        // Muted apps are filtered before the model sees the notification summary.
+        val prompt = BriefingNotifications.prompt(
+            target.prompt,
+            BriefingNotifications.visible(notifications, rules),
+        )
+        ConversationStore.appendUser(this, conversationId, prompt)
         EventLog.add("Briefing ${target.name} started")
 
         val client = JudeBackend(connection) { TurnContextBuilder.build(this) }
@@ -141,7 +176,7 @@ class BriefingService : Service() {
         handler.postDelayed(timeout, TIMEOUT_MS)
         client.chat(
             conversationId,
-            target.prompt,
+            prompt,
             attachment = null,
             language = null,
             listener = object : JudeBackend.Listener {

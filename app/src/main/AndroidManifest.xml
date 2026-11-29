@@ -201,6 +201,11 @@
             android:launchMode="singleTask" />
 
         <activity
+            android:name=".NotificationRulesActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
+        <activity
             android:name=".AutomationsActivity"
             android:exported="false"
             android:launchMode="singleTask" />

@@ -94,6 +94,12 @@ class SettingsActivity : JudeActivity() {
             actionSummary(),
         ) { open(ActionPermissionsActivity::class.java) }
 
+        views.section(getString(R.string.notif_rules_section))
+        views.buttonRow(
+            getString(R.string.notif_rules_title),
+            notificationRulesSummary(),
+        ) { open(NotificationRulesActivity::class.java) }
+
         views.section(getString(R.string.section_history))
         views.buttonRow(getString(R.string.action_history_title), historySummary()) {
             open(ActionHistoryActivity::class.java)
@@ -260,6 +266,12 @@ class SettingsActivity : JudeActivity() {
             enabled,
         )
         return getString(R.string.settings_action_summary, access, tools)
+    }
+
+    private fun notificationRulesSummary(): String {
+        val count = NotificationRules(this).all().size
+        if (count == 0) return getString(R.string.notif_rules_settings_summary_none)
+        return resources.getQuantityString(R.plurals.notif_rules_summary_count, count, count)
     }
 
     private fun historySummary(): String {

@@ -17,7 +17,7 @@ import java.net.SocketTimeoutException
 object ActionFailure {
 
     private val contactsTools = setOf("search_contacts", "call_contact", "compose_sms")
-    private val notificationTools = setOf("list_notifications", "dismiss_notification")
+    private val notificationTools = setOf("list_notifications", "dismiss_notification", "reply_notification")
 
     /** Maps [error] to the failure result for [tool]. Pass [debug] from BuildConfig at the caller. */
     fun of(error: Exception, tool: String, debug: Boolean): ActionResult {
@@ -152,7 +152,7 @@ object ActionFailure {
         "open_url" -> "opening links"
         "device_status" -> "device status"
         "list_reminders", "cancel_reminder" -> "reminders"
-        "list_notifications", "dismiss_notification" -> "notifications"
+        "list_notifications", "dismiss_notification", "reply_notification" -> "notifications"
         "read_sms" -> "SMS"
         "media_status", "media_control" -> "media control"
         "set_dnd" -> "Do Not Disturb"

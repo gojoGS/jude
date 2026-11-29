@@ -64,12 +64,12 @@ class CatalogTest {
     @Test
     fun `confirmation tools keep their flag`() {
         val confirmed = PhoneTools.all.filter { it.confirm }.map { it.name }.toSet()
-        assertEquals(setOf("set_dnd", "call_contact"), confirmed)
+        assertEquals(setOf("set_dnd", "call_contact", "reply_notification"), confirmed)
     }
 
     @Test
     fun `catalog sizes match the phone action surface`() {
-        assertEquals(41, PhoneTools.all.size)
+        assertEquals(42, PhoneTools.all.size)
         assertEquals(listOf("file_issue"), FeedbackTools.all.map { it.name })
         assertEquals(
             listOf("memory_remember", "memory_forget", "memory_list", "memory_suggest"),
@@ -201,6 +201,25 @@ class CatalogTest {
         assertEquals(ConfirmLimits.FIELD_LABEL_MAX, fieldProperties.limit("label", "maxLength"))
         assertEquals(ConfirmLimits.FIELD_VALUE_MIN, fieldProperties.limit("value", "minLength"))
         assertEquals(ConfirmLimits.FIELD_VALUE_MAX, fieldProperties.limit("value", "maxLength"))
+    }
+
+    @Test
+    fun `reply notification schema keeps the quick reply limits`() {
+        val tool = PhoneTools.all.single { it.name == "reply_notification" }
+        val properties = tool.inputSchema["properties"] as JsonObject
+        assertEquals(1, properties.limit("key", "minLength"))
+        assertEquals(ReplyLimits.MAX_KEY, properties.limit("key", "maxLength"))
+        assertEquals(1, properties.limit("text", "minLength"))
+        assertEquals(ReplyLimits.MAX_TEXT, properties.limit("text", "maxLength"))
+        assertEquals(
+            listOf("key", "text"),
+            (tool.inputSchema["required"] as JsonArray).map { (it as JsonPrimitive).content },
+        )
+        assertTrue(tool.confirm)
+        assertTrue(tool.description.contains("${ReplyLimits.MAX_TEXT} characters"))
+        assertTrue(tool.description.contains("one reply per call"))
+        assertTrue(tool.description.contains("quiet hours", ignoreCase = true))
+        assertTrue(tool.description.contains("asked in the last turn"))
     }
 
     @Test

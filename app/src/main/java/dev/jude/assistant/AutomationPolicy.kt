@@ -27,6 +27,7 @@ object AutomationPolicy {
     const val STATUS_SKIPPED_CAP = "Skipped - daily cap"
     const val STATUS_SKIPPED_COOLDOWN = "Skipped - cooldown"
     const val STATUS_SKIPPED_BUSY = "Skipped - another turn is running"
+    const val STATUS_SKIPPED_QUIET = "Skipped - quiet hours"
     const val STATUS_WAITING = "Waiting for backend"
     const val STATUS_PAUSED = "Paused after 3 prompt failures"
 
