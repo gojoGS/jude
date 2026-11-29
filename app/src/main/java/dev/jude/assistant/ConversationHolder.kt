@@ -151,6 +151,11 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
                 state.emit(ConversationUiEvent.TranscriptCardEvent(card))
             }
 
+            override fun onActionLog(tool: String, summary: String, ok: Boolean) {
+                // A Google write never runs a phone tool, so this is its only audit trail.
+                EventLog.addAction(context, tool, ok, summary)
+            }
+
             override fun onFinished(text: String) = finishReply(text)
 
             override fun onCancelled(text: String) {

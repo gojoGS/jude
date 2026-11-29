@@ -35,6 +35,9 @@ internal class ReplyTurn(
         /** A structured card for this reply; drawn above the text, never spoken. */
         fun onCard(card: TranscriptCard)
 
+        /** A backend write for the user; recorded in the phone's action history. */
+        fun onActionLog(tool: String, summary: String, ok: Boolean)
+
         /** The reply finished; [text] is the full text, including a done-event fallback. */
         fun onFinished(text: String)
 
@@ -219,6 +222,11 @@ internal class ReplyTurn(
                 override fun onCard(card: TranscriptCard) { post {
                     if (disposed || turn != generation) return@post
                     callbacks.onCard(card)
+                } }
+
+                override fun onActionLog(tool: String, summary: String, ok: Boolean) { post {
+                    if (disposed || turn != generation) return@post
+                    callbacks.onActionLog(tool, summary, ok)
                 } }
 
                 override fun onDone(text: String) { post {

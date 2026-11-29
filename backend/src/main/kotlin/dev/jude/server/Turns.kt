@@ -27,8 +27,10 @@ class Turn(
     private val mutex = Mutex()
     private val textBuilder = StringBuilder()
 
-    /** Tool call id -> raw OpenCode tool name, for calls currently running in this turn. */
-    private val activeTools = LinkedHashMap<String, String>()
+    /** Tool call id -> the running call, for calls currently running in this turn. */
+    private val activeTools = LinkedHashMap<String, ActiveTool>()
+
+    private data class ActiveTool(val name: String, val input: JsonObject?)
 
     /** Completed by the terminal frame, or by the idle timeout in the route. */
     val done = CompletableDeferred<Unit>()
@@ -67,25 +69,34 @@ class Turn(
 
     /**
      * Announces a running tool by its raw OpenCode name. Tool events do not carry the name on
-     * completion, so the call id is remembered until [toolFinished].
+     * completion, so the call id is remembered until [toolSucceeded] or [toolFailed].
      */
-    suspend fun toolStarted(callId: String?, name: String) {
+    suspend fun toolStarted(callId: String?, name: String, input: JsonObject? = null) {
         mutex.withLock {
             if (closed) return@withLock
-            if (!callId.isNullOrBlank()) activeTools[callId] = name
+            if (!callId.isNullOrBlank()) activeTools[callId] = ActiveTool(name, input)
             sink(TurnEvent.Tool(name, TurnEvent.Tool.RUNNING))
         }
     }
 
     /**
-     * Drops one running tool. The phone only returns to "Thinking" after the last parallel call,
-     * otherwise a fast first result would hide a still-running second tool.
+     * A tool completed with an outcome. Google Workspace writes also become an action-history
+     * entry on the phone, because they change something without any phone tool running.
      */
-    suspend fun toolFinished(callId: String?) {
+    suspend fun toolFinished(callId: String?, ok: Boolean) {
         mutex.withLock {
             if (closed) return@withLock
-            val name = activeTools.remove(callId) ?: return@withLock
-            if (activeTools.isEmpty()) sink(TurnEvent.Tool(name, TurnEvent.Tool.FINISHED))
+            val tool = activeTools.remove(callId) ?: return@withLock
+            if (activeTools.isEmpty()) sink(TurnEvent.Tool(tool.name, TurnEvent.Tool.FINISHED))
+            if (GoogleWrites.isWrite(tool.name)) {
+                sink(
+                    TurnEvent.ActionLog(
+                        tool = tool.name,
+                        summary = GoogleWrites.summary(tool.name, tool.input, ok),
+                        ok = ok,
+                    ),
+                )
+            }
         }
     }
 
@@ -165,12 +176,19 @@ class TurnRegistry(private val log: Logger = LoggerFactory.getLogger(TurnRegistr
             "session.tool.input.started" -> {
                 val name = (data["name"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
                 if (name != null) {
-                    turn.toolStarted((data["id"] as? JsonPrimitive)?.content, name)
+                    turn.toolStarted(
+                        (data["id"] as? JsonPrimitive)?.content,
+                        name,
+                        data["input"] as? JsonObject,
+                    )
                 }
             }
 
-            "session.tool.success", "session.tool.failed" ->
-                turn.toolFinished((data["id"] as? JsonPrimitive)?.content)
+            "session.tool.success" ->
+                turn.toolFinished((data["id"] as? JsonPrimitive)?.content, ok = true)
+
+            "session.tool.failed" ->
+                turn.toolFinished((data["id"] as? JsonPrimitive)?.content, ok = false)
 
             "session.execution.succeeded" ->
                 turn.succeed()

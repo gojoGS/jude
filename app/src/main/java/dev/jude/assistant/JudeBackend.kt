@@ -42,8 +42,9 @@ internal object SseEvent {
     const val FINISHED = "finished"
     const val RECALL = "recall"
     const val CARD = "card"
+    const val ACTION_LOG = "action_log"
 
-    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL, CARD)
+    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL, CARD, ACTION_LOG)
 }
 
 /**
@@ -86,6 +87,9 @@ class JudeBackend(
 
         /** A structured card for the reply; drawn above the text and never spoken. */
         fun onCard(card: TranscriptCard) {}
+
+        /** A write the backend made for the user; appended to the phone's action history. */
+        fun onActionLog(tool: String, summary: String, ok: Boolean) {}
 
         fun onDone(text: String)
 
@@ -470,6 +474,16 @@ class JudeBackend(
                     SseEvent.CARD -> ConversationCodec
                         .parseCard(json.optJSONObject("card"))
                         ?.let(listener::onCard)
+                    SseEvent.ACTION_LOG -> {
+                        val tool = json.optString("tool")
+                        if (tool.isNotEmpty()) {
+                            listener.onActionLog(
+                                tool,
+                                json.optString("summary"),
+                                json.optBoolean("ok", true),
+                            )
+                        }
+                    }
                     "usage" -> listener.onUsage(
                         TurnUsage(
                             costUsd = json.optDouble("costUsd", 0.0)
