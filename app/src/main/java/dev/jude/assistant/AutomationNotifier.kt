@@ -27,10 +27,10 @@ object AutomationNotifier {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Automations",
+                context.getString(R.string.automations_channel),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = "Notifications posted by your automations"
+                description = context.getString(R.string.automations_channel_description)
                 setShowBadge(true)
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             },
@@ -42,7 +42,7 @@ object AutomationNotifier {
     }
 
     fun postPrompt(context: Context, automation: Automation, text: String) {
-        val preview = preview(text).ifBlank { "Your automation finished." }
+        val preview = preview(text).ifBlank { context.getString(R.string.automations_finished) }
         post(
             context,
             automation,
@@ -59,7 +59,7 @@ object AutomationNotifier {
             context,
             automation,
             automation.title,
-            "Jude could not reach your laptop.",
+            context.getString(R.string.automations_unreachable),
             talk = false,
         )
     }
@@ -100,7 +100,7 @@ object AutomationNotifier {
             builder.addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(context, R.drawable.ic_mic),
-                    "Talk",
+                    context.getString(R.string.automations_talk),
                     open,
                 ).build(),
             )

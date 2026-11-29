@@ -472,11 +472,17 @@
     <string name="automations_phone_args">Arguments (JSON, optional)</string>
     <string name="automations_phone_args_hint">{\"name\":\"Spotify\"}</string>
     <string name="automations_invalid_title">Give the automation a title.</string>
+    <string name="automations_limit_reached">This phone already holds 100 automations. Delete one first.</string>
     <string name="automations_running">Running an automation…</string>
     <string name="automations_watching">Watching charging and Wi-Fi for automations</string>
     <string name="automations_thinking">Asking Jude…</string>
     <string name="automations_active_channel">Automation watcher</string>
     <string name="automations_active_channel_description">Shown while an automation watches charging or Wi-Fi</string>
+    <string name="automations_channel">Automations</string>
+    <string name="automations_channel_description">Notifications posted by your automations</string>
+    <string name="automations_finished">Your automation finished.</string>
+    <string name="automations_unreachable">Jude could not reach your laptop.</string>
+    <string name="automations_talk">Talk</string>
     <string name="automations_settings_summary_empty">Off · add an automation to act without asking</string>
     <plurals name="automations_settings_summary_enabled">
         <item quantity="one">On · %1$d automation</item>

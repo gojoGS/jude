@@ -243,9 +243,16 @@ class AutomationStore(context: Context) {
     @Synchronized
     fun get(id: Long): Automation? = all().firstOrNull { it.id == id }
 
+    /**
+     * Appends one automation. False when the store already holds [AutomationValidation.MAX_LIST]:
+     * the cap keeps a scripted tool caller from filling the prefs file, and the caller reports it.
+     */
     @Synchronized
-    fun add(automation: Automation) {
-        save(all() + automation)
+    fun add(automation: Automation): Boolean {
+        val current = all()
+        if (current.size >= AutomationValidation.MAX_LIST) return false
+        save(current + automation)
+        return true
     }
 
     @Synchronized
