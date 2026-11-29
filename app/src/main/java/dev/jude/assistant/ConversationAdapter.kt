@@ -22,6 +22,8 @@ import dev.jude.assistant.databinding.ItemMessageUserBinding
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import dev.jude.contracts.Card
+import dev.jude.contracts.CardItem
 
 
 class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) {
@@ -381,7 +383,7 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
             val row = ItemCardRowBinding.inflate(inflater, binding.cardRows, false)
             row.rowTitle.typeface = skin.type.body
             row.rowTitle.setTextColor(skin.palette.textPrimary)
-            row.rowTitle.text = if (card.kind == TranscriptCard.WEATHER) {
+            row.rowTitle.text = if (card.kind == Card.WEATHER) {
                 shortDate(item.title).ifEmpty { item.title }
             } else {
                 item.title.ifEmpty { defaultRowTitle(context, card.kind) }
@@ -399,7 +401,7 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
             row.rowDetail.text = detail
             row.rowDetail.visibility = if (detail.isEmpty()) View.GONE else View.VISIBLE
             binding.cardRows.addView(row.root)
-            if (card.kind == TranscriptCard.TIMER && timerMeta == null) timerMeta = row.rowMeta
+            if (card.kind == Card.TIMER && timerMeta == null) timerMeta = row.rowMeta
         }
         binding.cardNote.typeface = skin.type.body
         binding.cardNote.setTextColor(skin.palette.textMuted)
@@ -407,7 +409,7 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
         binding.cardNote.visibility = if (card.note.isBlank()) View.GONE else View.VISIBLE
 
         val timerEnd = card.items.firstOrNull()?.endsAt ?: 0L
-        val running = card.kind == TranscriptCard.TIMER &&
+        val running = card.kind == Card.TIMER &&
             timerEnd > System.currentTimeMillis() &&
             timerMeta != null
         binding.cardCancel.visibility = if (running && card.refId > 0) View.VISIBLE else View.GONE
@@ -419,13 +421,13 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
         if (running) holder.startTicker(timerEnd, timerMeta ?: return, binding.cardCancel)
     }
 
-    private fun cardHeading(context: Context, card: TranscriptCard): String = when (card.kind) {
-        TranscriptCard.TIMER -> context.getString(R.string.card_timer)
-        TranscriptCard.ALARM -> context.getString(R.string.card_alarm)
-        TranscriptCard.REMINDERS -> context.getString(R.string.card_reminders)
-        TranscriptCard.EVENTS -> context.getString(R.string.card_calendar)
-        TranscriptCard.LIST -> card.title.ifEmpty { context.getString(R.string.card_list) }
-        TranscriptCard.WEATHER -> card.title.ifEmpty { context.getString(R.string.card_weather) }
+    private fun cardHeading(context: Context, card: Card): String = when (card.kind) {
+        Card.TIMER -> context.getString(R.string.card_timer)
+        Card.ALARM -> context.getString(R.string.card_alarm)
+        Card.REMINDERS -> context.getString(R.string.card_reminders)
+        Card.EVENTS -> context.getString(R.string.card_calendar)
+        Card.LIST -> card.title.ifEmpty { context.getString(R.string.card_list) }
+        Card.WEATHER -> card.title.ifEmpty { context.getString(R.string.card_weather) }
             .let { place ->
                 if (place == context.getString(R.string.card_weather)) {
                     place
@@ -437,22 +439,22 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
     }
 
     private fun defaultRowTitle(context: Context, kind: String): String = when (kind) {
-        TranscriptCard.TIMER -> context.getString(R.string.card_timer)
-        TranscriptCard.ALARM -> context.getString(R.string.card_alarm)
+        Card.TIMER -> context.getString(R.string.card_timer)
+        Card.ALARM -> context.getString(R.string.card_alarm)
         else -> ""
     }
 
     /** Phone-formatted time; the backend sends epoch millis and never a local clock string. */
-    private fun rowTime(kind: String, item: TranscriptCardItem): String {
+    private fun rowTime(kind: String, item: CardItem): String {
         val start = item.startsAt
         val end = item.endsAt
         return when (kind) {
-            TranscriptCard.EVENTS -> when {
+            Card.EVENTS -> when {
                 start > 0L && end > start -> "${clock(start)}–${clock(end)}"
                 start > 0L -> clock(start)
                 else -> ""
             }
-            TranscriptCard.ALARM -> if (start > 0L) clock(start) else ""
+            Card.ALARM -> if (start > 0L) clock(start) else ""
             else -> ""
         }
     }

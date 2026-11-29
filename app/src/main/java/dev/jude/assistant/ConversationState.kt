@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.Card
+
 
 /** One thing the attached screen must draw; every event is safe to receive at any time. */
 internal sealed interface ConversationUiEvent {
@@ -26,7 +28,7 @@ internal sealed interface ConversationUiEvent {
     data class TranscriptChip(val chip: ActionChip) : ConversationUiEvent
 
     /** A structured card for the reply in flight; attached above its streaming text. */
-    data class TranscriptCardEvent(val card: TranscriptCard) : ConversationUiEvent
+    data class TranscriptCardEvent(val card: Card) : ConversationUiEvent
 
     data class Failed(val message: String, val offline: Boolean) : ConversationUiEvent
 

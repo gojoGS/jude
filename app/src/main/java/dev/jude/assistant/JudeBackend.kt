@@ -13,6 +13,11 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
+import dev.jude.contracts.AttachmentInfo
+import dev.jude.contracts.AttachmentPayload
+import dev.jude.contracts.ChatRequest
+import dev.jude.contracts.ConversationsResponse
+import dev.jude.contracts.TurnContext
 
 
 /** A file queued with the next chat turn, already Base64 encoded for the backend. */
@@ -71,7 +76,7 @@ class JudeBackend(
         fun onRecall(conversationId: String, title: String, updatedAt: Long, snippet: String) {}
 
         /** A structured card for the reply; drawn above the text and never spoken. */
-        fun onCard(card: TranscriptCard) {}
+        fun onCard(card: Card) {}
 
         /** A write the backend made for the user; appended to the phone's action history. */
         fun onActionLog(tool: String, summary: String, ok: Boolean) {}
@@ -205,12 +210,12 @@ class JudeBackend(
             onResult(Result.failure(IllegalStateException("Not paired. Open Settings → Connection.")))
             return
         }
-        val payload = JSONObject()
-            .put("name", attachment.name)
-            .put("mime", attachment.mime)
-            .put("data", attachment.base64)
+        val payload = JudeJson.encodeToString(
+            AttachmentPayload.serializer(),
+            AttachmentPayload(name = attachment.name, mime = attachment.mime, data = attachment.base64),
+        )
         val request = authorized("/attachments")
-            .post(payload.toString().toRequestBody(JSON))
+            .post(payload.toRequestBody(JSON))
             .build()
         client.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
@@ -236,7 +241,9 @@ class JudeBackend(
                         )
                         return
                     }
-                    val id = runCatching { JSONObject(body).optString("id") }.getOrNull()
+                    val id = runCatching {
+                        JudeJson.decodeFromString(AttachmentInfo.serializer(), body).id
+                    }.getOrNull()
                     if (id.isNullOrBlank()) {
                         onResult(Result.failure(IOException("backend returned no attachment id")))
                     } else {
@@ -369,24 +376,33 @@ class JudeBackend(
         listener: Listener,
     ) {
         if (generation != chatGeneration) return
-        val payload = JSONObject()
-            .put("conversationId", conversationId)
-            .put("text", text)
-        if (!language.isNullOrBlank()) payload.put("language", language)
-        requestId?.takeIf { it.isNotBlank() }?.let { payload.put("requestId", it) }
-        context?.let { payload.put("context", it) }
-        if (attachment != null) {
-            val json = JSONObject()
-                .put("name", attachment.name)
-                .put("mime", attachment.mime)
-            if (!attachment.id.isNullOrBlank()) {
-                payload.put("attachmentId", attachment.id)
-            } else {
-                json.put("data", attachment.base64)
-                payload.put("attachment", json)
-            }
+        val contextPayload = context?.let { raw ->
+            runCatching {
+                JudeJson.decodeFromJsonElement(
+                    TurnContext.serializer(),
+                    JudeJson.parseToJsonElement(raw.toString()),
+                )
+            }.getOrNull()
         }
-        val body = payload.toString().toRequestBody(JSON)
+        val message = ChatRequest(
+            conversationId = conversationId,
+            text = text,
+            language = language?.takeIf { it.isNotBlank() },
+            requestId = requestId?.takeIf { it.isNotBlank() },
+            context = contextPayload,
+        )
+        val payload = when {
+            attachment == null -> message
+            !attachment.id.isNullOrBlank() -> message.copy(attachmentId = attachment.id)
+            else -> message.copy(
+                attachment = AttachmentPayload(
+                    name = attachment.name,
+                    mime = attachment.mime,
+                    data = attachment.base64,
+                ),
+            )
+        }
+        val body = JudeJson.encodeToString(ChatRequest.serializer(), payload).toRequestBody(JSON)
         val request = authorized("/chat")
             .post(body)
             .build()
@@ -445,7 +461,7 @@ class JudeBackend(
                         event.updatedAt,
                         event.snippet,
                     )
-                    is TurnEvent.CardEvent -> listener.onCard(event.card.toTranscriptCard())
+                    is TurnEvent.CardEvent -> listener.onCard(event.card)
                     is TurnEvent.ActionLog -> if (event.tool.isNotEmpty()) {
                         listener.onActionLog(event.tool, event.summary, event.ok)
                     }
@@ -533,13 +549,12 @@ class JudeBackend(
                     val map = buildMap {
                         val raw = runCatching { r.body?.string().orEmpty() }.getOrDefault("")
                         val conversations = runCatching {
-                            JSONObject(raw).optJSONArray("conversations")
+                            JudeJson.decodeFromString(ConversationsResponse.serializer(), raw)
                         }.getOrNull()
                         if (conversations != null) {
-                            for (i in 0 until conversations.length()) {
-                                val item = conversations.optJSONObject(i) ?: continue
-                                val id = item.optString("id")
-                                val title = item.optString("title").trim()
+                            for (item in conversations.conversations) {
+                                val id = item.id
+                                val title = item.title.orEmpty().trim()
                                 if (id.isNotEmpty() && title.isNotEmpty()) put(id, title)
                             }
                         }
