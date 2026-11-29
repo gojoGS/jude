@@ -256,4 +256,52 @@ class ConversationRecallTest {
             assertTrue(outcome.message.contains("limit"), outcome.message)
         }
     }
+
+    @Test
+    fun `the asking conversation is left out of its own results`() = withDatabase { database ->
+        database.putSnapshot(
+            "asking",
+            snapshot("Parcel collection hours", 3_000, user("what did we say about the parcel collection hours")),
+        )
+        database.putSnapshot(
+            "older",
+            snapshot("Parcel collection hours", 1_000, user("the parcel collection hours are nine to five")),
+        )
+        val service = ConversationService(database, currentConversation = { "asking" })
+
+        val outcome = service.call("conversation_search", args("query" to "parcel collection hours"))
+
+        assertTrue(outcome.ok, outcome.message)
+        assertEquals(
+            listOf("older"),
+            outcome.data!!.jsonArray.map { it.jsonObject["conversationId"]!!.jsonPrimitive.content },
+        )
+    }
+
+    @Test
+    fun `hits are announced for chips and still returned to the model`() = withDatabase { database ->
+        database.putSnapshot(
+            "c1",
+            snapshot("Kitchen", 1_700_000_000_000, user("we will take the second quote")),
+        )
+        val announced = mutableListOf<List<Database.ConversationHit>>()
+        val service = ConversationService(database, onHits = { announced += it })
+
+        val outcome = service.call("conversation_search", args("query" to "second quote"))
+
+        assertTrue(outcome.ok, outcome.message)
+        assertEquals(1, outcome.data!!.jsonArray.size)
+        assertEquals("c1", announced.single().single().conversationId)
+    }
+
+    @Test
+    fun `a search with no hits announces nothing`() = withDatabase { database ->
+        var announced = 0
+        val service = ConversationService(database, onHits = { announced++ })
+
+        val outcome = service.call("conversation_search", args("query" to "nothing here"))
+
+        assertTrue(outcome.ok, outcome.message)
+        assertEquals(0, announced)
+    }
 }

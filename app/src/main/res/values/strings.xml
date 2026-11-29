@@ -24,6 +24,7 @@
     <string name="conversation_greeting_afternoon">Good afternoon.</string>
     <string name="conversation_greeting_evening">Good evening.</string>
     <string name="conversation_empty_subtitle">Tap the orb, or swipe up to type.</string>
+    <string name="conversation_missing">That conversation is no longer on this phone.</string>
     <string name="conversation_status_thinking">Thinking</string>
     <string name="conversation_status_sending">Sending</string>
     <string name="conversation_status_transcribing">Transcribing</string>

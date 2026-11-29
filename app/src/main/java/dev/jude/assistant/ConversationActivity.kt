@@ -141,6 +141,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             judeSkin,
             onOpenAttachment = { attachment -> holder.openAttachment(this, attachment) },
             onRegenerate = { id -> regenerateReply(id) },
+            onOpenConversation = { id -> openConversation(id) },
         )
         createGestures()
 
@@ -520,6 +521,22 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
 
     // --------------------------------------------------------------- backend
 
+    /**
+     * Opens an earlier conversation from a recall chip. The thread already on screen is a no-op,
+     * so a chip tapped mid-reply cannot reload the transcript under the running turn.
+     */
+    private fun openConversation(id: String) {
+        if (id == holder.state.activeConversationId) return
+        if (ConversationStore.snapshot(this, id) == null) {
+            Toast.makeText(this, R.string.conversation_missing, Toast.LENGTH_SHORT).show()
+            return
+        }
+        startActivity(
+            Intent(this, ConversationActivity::class.java)
+                .putExtra(EXTRA_CONVERSATION_ID, id),
+        )
+    }
+
     private fun newConversation() {
         // The typed text belongs to the old id; save it before the holder can switch away.
         val previous = holder.state.activeConversationId
@@ -595,6 +612,8 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 transcript.settleStream(event.text, event.usage)
             is ConversationUiEvent.TranscriptNotice ->
                 transcript.add(fromUser = false, text = "", chip = ActionChip(event.text, true))
+            is ConversationUiEvent.TranscriptChip ->
+                transcript.add(fromUser = false, text = "", chip = event.chip)
             is ConversationUiEvent.UserTurn ->
                 transcript.add(fromUser = true, text = event.text, attachment = event.attachment)
             is ConversationUiEvent.AttachmentUploaded ->

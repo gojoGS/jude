@@ -33,8 +33,9 @@ internal object SseEvent {
     const val CANCELLED = "cancelled"
     const val RUNNING = "running"
     const val FINISHED = "finished"
+    const val RECALL = "recall"
 
-    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED)
+    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL)
 }
 
 /**
@@ -71,6 +72,9 @@ class JudeBackend(
 
         /** Informational transcript line, such as a reset session; never spoken. */
         fun onNotice(text: String) {}
+
+        /** One earlier conversation the agent recalled; drawn as a chip that opens it. */
+        fun onRecall(conversationId: String, title: String, updatedAt: Long, snippet: String) {}
 
         fun onDone(text: String)
 
@@ -405,6 +409,17 @@ class JudeBackend(
                     "notice" -> {
                         val notice = json.optString("text")
                         if (notice.isNotEmpty()) listener.onNotice(notice)
+                    }
+                    SseEvent.RECALL -> {
+                        val id = json.optString("conversationId")
+                        if (id.isNotEmpty()) {
+                            listener.onRecall(
+                                id,
+                                json.optString("title"),
+                                json.optLong("updatedAt", 0L),
+                                json.optString("snippet"),
+                            )
+                        }
                     }
                     "usage" -> listener.onUsage(
                         TurnUsage(

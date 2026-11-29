@@ -46,6 +46,9 @@ internal class ReplyTurn(
         /** Informational transcript line, such as a reset session; never spoken. */
         fun onNotice(text: String) {}
 
+        /** One earlier conversation the agent recalled; drawn as a chip that opens it. */
+        fun onRecall(conversationId: String, title: String, updatedAt: Long, snippet: String) {}
+
         fun onError(message: String)
 
         /** Persist the uploaded file id on the latest user message. */
@@ -173,6 +176,16 @@ internal class ReplyTurn(
                 override fun onNotice(text: String) { post {
                     if (disposed || turn != generation || !awaiting) return@post
                     callbacks.onNotice(text)
+                } }
+
+                override fun onRecall(
+                    conversationId: String,
+                    title: String,
+                    updatedAt: Long,
+                    snippet: String,
+                ) { post {
+                    if (disposed || turn != generation) return@post
+                    callbacks.onRecall(conversationId, title, updatedAt, snippet)
                 } }
 
                 override fun onDelta(delta: String) { post {

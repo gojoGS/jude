@@ -18,8 +18,9 @@ object ConversationTools {
                 "Search the user's earlier conversations by message text or conversation title. Use " +
                     "it when the user asks what was said or decided in an earlier conversation, when " +
                     "they ask when they last mentioned something, or when they want a summary across " +
-                    "threads. Returns at most $MAX_LIMIT conversations with a short snippet and the " +
-                    "date; it never returns whole transcripts. A blank query is rejected.",
+                    "threads. The conversation being asked in is never returned. Returns at most " +
+                    "$MAX_LIMIT conversations with a short snippet and the date; it never returns " +
+                    "whole transcripts. A blank query is rejected.",
             inputSchema = Schemas.obj(
                 properties = mapOf(
                     "query" to Schemas.str(
