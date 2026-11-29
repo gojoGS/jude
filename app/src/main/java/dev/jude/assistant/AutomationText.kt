@@ -26,7 +26,10 @@ object AutomationText {
     }
 
     fun action(action: AutomationAction): String = when (action) {
-        is AutomationAction.Notify -> "Notify \"${action.title.trim()}\""
+        is AutomationAction.Notify -> action.title.trim()
+            .takeIf { it.isNotEmpty() }
+            ?.let { "Notify \"$it\"" }
+            ?: "Post a notification"
         is AutomationAction.Prompt -> "Ask Jude: ${preview(action.prompt, 80)}"
         is AutomationAction.Phone -> "Run phone action ${action.tool}"
     }
