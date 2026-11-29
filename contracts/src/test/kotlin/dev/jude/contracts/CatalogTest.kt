@@ -9,6 +9,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -64,12 +65,15 @@ class CatalogTest {
     @Test
     fun `confirmation tools keep their flag`() {
         val confirmed = PhoneTools.all.filter { it.confirm }.map { it.name }.toSet()
-        assertEquals(setOf("set_dnd", "call_contact", "reply_notification"), confirmed)
+        assertEquals(
+            setOf("set_dnd", "call_contact", "reply_notification", "update_event", "delete_event"),
+            confirmed,
+        )
     }
 
     @Test
     fun `catalog sizes match the phone action surface`() {
-        assertEquals(42, PhoneTools.all.size)
+        assertEquals(46, PhoneTools.all.size)
         assertEquals(listOf("file_issue"), FeedbackTools.all.map { it.name })
         assertEquals(
             listOf("memory_remember", "memory_forget", "memory_list", "memory_suggest"),
@@ -291,6 +295,55 @@ class CatalogTest {
                 .map { (it as JsonPrimitive).content },
         )
         assertEquals(AutomationLimits.DAILY_CAP, 10)
+    }
+
+    @Test
+    fun `calendar write tools are pinned in the phone catalog`() {
+        val tools = PhoneTools.all.associateBy { it.name }
+        assertTrue(
+            tools.keys.containsAll(
+                setOf("create_event", "update_event", "delete_event", "undo_event_delete"),
+            ),
+        )
+        val create = tools.getValue("create_event")
+        val createProperties = create.inputSchema["properties"] as JsonObject
+        assertTrue(createProperties.containsKey("title"))
+        assertTrue(createProperties.containsKey("start"))
+        assertTrue(createProperties.containsKey("end"))
+        assertTrue(createProperties.containsKey("durationMinutes"))
+        assertTrue(createProperties.containsKey("all_day"))
+        assertTrue(createProperties.containsKey("calendarId"))
+        assertTrue(createProperties.containsKey("calendarName"))
+        assertTrue(createProperties.containsKey("attendees"))
+        assertEquals(
+            listOf("title", "start"),
+            (create.inputSchema["required"] as JsonArray).map { (it as JsonPrimitive).content },
+        )
+        assertEquals(CalendarWriteLimits.TITLE_MAX, createProperties.limit("title", "maxLength"))
+        assertEquals(
+            CalendarWriteLimits.DURATION_MAX_MINUTES,
+            createProperties.limit("durationMinutes", "maximum"),
+        )
+        assertTrue(create.description.contains("cannot send invitations"))
+        assertFalse(create.confirm)
+
+        // A destructive edit or delete always asks on the phone first.
+        assertTrue(tools.getValue("update_event").confirm)
+        assertTrue(tools.getValue("delete_event").confirm)
+        assertTrue(tools.getValue("delete_event").description.contains("reversible for 24 hours"))
+        assertFalse(tools.getValue("undo_event_delete").confirm)
+
+        val update = tools.getValue("update_event").inputSchema
+        assertEquals(
+            listOf("id"),
+            (update["required"] as JsonArray).map { (it as JsonPrimitive).content },
+        )
+        val scopes = ((tools.getValue("delete_event").inputSchema["properties"] as JsonObject)["scope"]
+            as JsonObject)["enum"] as JsonArray
+        assertEquals(
+            listOf("all", "single"),
+            scopes.map { (it as JsonPrimitive).content },
+        )
     }
 
     private fun JsonObject.limit(property: String, key: String): Int =

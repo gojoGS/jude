@@ -83,6 +83,39 @@ data class CalendarArgsData(
     val includeDeclined: Boolean = false,
 ) : ToolArgs
 
+/** `end` or `durationMinutes`, never both; an all-day event uses dates. */
+data class CalendarCreateArgsData(
+    val title: String = "",
+    val start: String = "",
+    val end: String = "",
+    val durationMinutes: Int? = null,
+    val location: String = "",
+    val description: String = "",
+    val allDay: Boolean = false,
+    val calendarId: Long? = null,
+    val calendarName: String = "",
+    val attendees: String = "",
+) : ToolArgs
+
+/** Null means the caller did not send the field, so the stored value is kept. */
+data class CalendarUpdateArgsData(
+    val id: Long = -1L,
+    val title: String? = null,
+    val start: String? = null,
+    val end: String? = null,
+    val durationMinutes: Int? = null,
+    val location: String? = null,
+    val description: String? = null,
+) : ToolArgs
+
+data class CalendarDeleteArgsData(
+    val id: Long = -1L,
+    val title: String = "",
+    val scope: String = "",
+) : ToolArgs
+
+data class CalendarUndoArgsData(val id: Long = -1L) : ToolArgs
+
 data object NoToolArgs : ToolArgs
 
 data class CancelReminderArgsData(val id: Long = -1L) : ToolArgs
@@ -485,6 +518,7 @@ data class CalendarEventItemData(
     val calendar: String,
     val organizer: String,
     val selfStatus: String,
+    val id: Long = 0L,
 )
 
 data class CalendarResultData(
@@ -498,6 +532,23 @@ data class CalendarResultData(
     val windowStartAt: Long = 0L,
     val windowEndAt: Long = 0L,
     val truncated: Boolean = false,
+) : ToolResult
+
+/** One calendar write; [action] is created, updated, deleted, or restored. */
+data class CalendarWriteResultData(
+    val id: Long = 0L,
+    val title: String = "",
+    val action: String = "",
+    val start: String = "",
+    val end: String = "",
+    val startAt: Long = 0L,
+    val endAt: Long = 0L,
+    val allDay: Boolean = false,
+    val calendar: String = "",
+    val calendarId: Long = 0L,
+    val undoUntil: Long? = null,
+    val invitesSent: Boolean = false,
+    val note: String = "",
 ) : ToolResult
 
 data class DeviceStatusResultData(
@@ -626,6 +677,33 @@ object ToolPayloads {
             limit = optionalInt(json, "limit"),
             includeDeclined = bool(json, "include_declined", false),
         )
+        "create_event" -> CalendarCreateArgsData(
+            title = text(json, "title"),
+            start = text(json, "start"),
+            end = text(json, "end"),
+            durationMinutes = optionalInt(json, "durationMinutes"),
+            location = text(json, "location"),
+            description = text(json, "description"),
+            allDay = bool(json, "all_day", false),
+            calendarId = optionalLong(json, "calendarId"),
+            calendarName = text(json, "calendarName"),
+            attendees = text(json, "attendees"),
+        )
+        "update_event" -> CalendarUpdateArgsData(
+            id = long(json, "id", -1L),
+            title = optionalText(json, "title"),
+            start = optionalText(json, "start"),
+            end = optionalText(json, "end"),
+            durationMinutes = optionalInt(json, "durationMinutes"),
+            location = optionalText(json, "location"),
+            description = optionalText(json, "description"),
+        )
+        "delete_event" -> CalendarDeleteArgsData(
+            id = long(json, "id", -1L),
+            title = text(json, "title"),
+            scope = text(json, "scope"),
+        )
+        "undo_event_delete" -> CalendarUndoArgsData(id = long(json, "id", -1L))
         "cancel_reminder" -> CancelReminderArgsData(id = long(json, "id", -1L))
         "list_notifications" -> ListNotificationsArgsData(limit = optionalInt(json, "limit"))
         "read_sms" -> ReadSmsArgsData(
@@ -842,6 +920,22 @@ object ToolPayloads {
                 windowEndAt = long(json, "windowEndAt", 0L),
                 truncated = bool(json, "truncated", false),
             )
+            "create_event", "update_event", "delete_event", "undo_event_delete" ->
+                CalendarWriteResultData(
+                    id = long(json, "id", 0L),
+                    title = text(json, "title"),
+                    action = text(json, "action"),
+                    start = text(json, "start"),
+                    end = text(json, "end"),
+                    startAt = long(json, "startAt", 0L),
+                    endAt = long(json, "endAt", 0L),
+                    allDay = bool(json, "allDay", false),
+                    calendar = text(json, "calendar"),
+                    calendarId = long(json, "calendarId", 0L),
+                    undoUntil = optionalLong(json, "undoUntil"),
+                    invitesSent = bool(json, "invitesSent", false),
+                    note = text(json, "note"),
+                )
             "list_notifications" -> NotificationsResultData(
                 notifications = notifications(json),
                 total = optionalInt(json, "total"),
@@ -1040,6 +1134,30 @@ object ToolPayloads {
             .put("query", args.query)
             .putOptional("limit", args.limit)
             .put("include_declined", args.includeDeclined)
+        is CalendarCreateArgsData -> JSONObject()
+            .put("title", args.title)
+            .put("start", args.start)
+            .put("end", args.end)
+            .putOptional("durationMinutes", args.durationMinutes)
+            .put("location", args.location)
+            .put("description", args.description)
+            .put("all_day", args.allDay)
+            .putOptional("calendarId", args.calendarId)
+            .put("calendarName", args.calendarName)
+            .put("attendees", args.attendees)
+        is CalendarUpdateArgsData -> JSONObject()
+            .put("id", args.id)
+            .putOptional("title", args.title)
+            .putOptional("start", args.start)
+            .putOptional("end", args.end)
+            .putOptional("durationMinutes", args.durationMinutes)
+            .putOptional("location", args.location)
+            .putOptional("description", args.description)
+        is CalendarDeleteArgsData -> JSONObject()
+            .put("id", args.id)
+            .put("title", args.title)
+            .put("scope", args.scope)
+        is CalendarUndoArgsData -> JSONObject().put("id", args.id)
         is NoToolArgs -> JSONObject()
         is CancelReminderArgsData -> JSONObject().put("id", args.id)
         is ListNotificationsArgsData -> JSONObject().putOptional("limit", args.limit)
@@ -1193,6 +1311,7 @@ object ToolPayloads {
                     .put("calendar", event.calendar)
                     .put("organizer", event.organizer)
                     .put("selfStatus", event.selfStatus)
+                    .put("id", event.id)
             }))
             .put("count", result.count)
             .put("matched", result.matched)
@@ -1203,6 +1322,20 @@ object ToolPayloads {
             .put("windowStartAt", result.windowStartAt)
             .put("windowEndAt", result.windowEndAt)
             .put("truncated", result.truncated)
+        is CalendarWriteResultData -> JSONObject()
+            .put("id", result.id)
+            .put("title", result.title)
+            .put("action", result.action)
+            .put("start", result.start)
+            .put("end", result.end)
+            .put("startAt", result.startAt)
+            .put("endAt", result.endAt)
+            .put("allDay", result.allDay)
+            .put("calendar", result.calendar)
+            .put("calendarId", result.calendarId)
+            .putOptional("undoUntil", result.undoUntil)
+            .put("invitesSent", result.invitesSent)
+            .put("note", result.note)
         is TimerResultData -> JSONObject()
             .put("id", result.id)
             .put("kind", result.kind)
@@ -1546,6 +1679,7 @@ object ToolPayloads {
                 calendar = text(item, "calendar"),
                 organizer = text(item, "organizer"),
                 selfStatus = text(item, "selfStatus"),
+                id = long(item, "id", 0L),
             )
         }
     }

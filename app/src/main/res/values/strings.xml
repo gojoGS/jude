@@ -258,6 +258,16 @@
     <string name="access_contacts_hint_granted">Jude can look up contacts and place calls after you approve.</string>
     <string name="access_contacts_hint_missing">Tap to allow contacts and phone calls.</string>
     <string name="access_contacts_summary">%1$s · %2$s. %3$s</string>
+    <string name="access_calendar_read_title">Calendar</string>
+    <string name="access_calendar_read_granted">Jude can read events from this phone\'s calendars.</string>
+    <string name="access_calendar_read_missing">Tap to allow calendar access, or allow Calendar in app settings.</string>
+    <string name="access_calendar_write_title">Calendar changes</string>
+    <string name="access_calendar_write_granted">Jude can add, change, and delete events on this phone. A deleted event can be put back for 24 hours, and no invitation is ever sent.</string>
+    <string name="access_calendar_write_missing">Tap to allow Jude to add, change, and delete calendar events. Reading keeps working without it.</string>
+    <string name="access_calendar_write_already_granted">Calendar changes are already allowed.</string>
+    <string name="access_calendar_write_help_title">Calendar changes</string>
+    <string name="access_calendar_write_help_message">Android did not grant calendar changes. Allow Calendar for Jude in app settings, then come back to this screen.</string>
+    <string name="access_calendar_app_settings">App settings</string>
     <string name="apps_blocked_title">Blocked apps</string>
     <string name="apps_blocked_none">No apps blocked. Blocked apps cannot be opened by Jude.</string>
     <plurals name="apps_blocked_count">

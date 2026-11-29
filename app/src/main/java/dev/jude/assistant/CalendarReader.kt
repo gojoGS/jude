@@ -8,8 +8,8 @@ import android.provider.CalendarContract
  * app syncs, with no laptop involved. `CalendarContract.Instances` is queried with an explicit
  * range so recurring events arrive already expanded; events are never read from `Events` directly.
  *
- * This path is read-only. It has no `WRITE_CALENDAR`, and Google Calendar writes stay on the
- * existing confirmed laptop-side MCP path.
+ * This path is read-only: it has no `WRITE_CALENDAR` and never inserts or changes a row. The write
+ * tools use [CalendarWriter] instead, so a write grant can never widen a read query.
  *
  * The query is blocking IPC, so it belongs on the bridge worker that runs [DeviceActions], never
  * the main thread. Every cursor is closed with `use`.
@@ -17,6 +17,7 @@ import android.provider.CalendarContract
 object CalendarReader {
 
     private val projection = arrayOf(
+        CalendarContract.Instances.EVENT_ID,
         CalendarContract.Instances.BEGIN,
         CalendarContract.Instances.END,
         CalendarContract.Instances.ALL_DAY,
@@ -53,6 +54,7 @@ object CalendarReader {
             .build()
         val rows = ArrayList<CalendarEvent>()
         context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_ID)
             val beginColumn = cursor.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
             val endColumn = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
             val allDayColumn = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
@@ -74,6 +76,7 @@ object CalendarReader {
                         calendar = cursor.getString(calendarColumn).orEmpty().trim(),
                         organizer = cursor.getString(organizerColumn).orEmpty().trim(),
                         selfStatus = cursor.getInt(statusColumn),
+                        id = cursor.getLong(idColumn),
                     ),
                 )
             }

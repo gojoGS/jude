@@ -27,6 +27,9 @@ class ActionPermissionsActivity : JudeActivity() {
     /** True while the runtime dialog was launched for the calendar row, so a denial can explain. */
     private var calendarRequest = false
 
+    /** True while the dialog was launched for the calendar-changes row. */
+    private var calendarWriteRequest = false
+
     private data class AppLabel(val label: String, val packageName: String)
 
     private val permissionsLauncher = registerForActivityResult(
@@ -34,9 +37,14 @@ class ActionPermissionsActivity : JudeActivity() {
     ) {
         // The rows read the real grant state, so a rebuild is enough.
         val deniedCalendar = calendarRequest
+        val deniedCalendarWrite = calendarWriteRequest
         calendarRequest = false
+        calendarWriteRequest = false
         buildContent()
         if (deniedCalendar && !CapabilityState.calendarGranted(this)) showCalendarSettingsHelp()
+        if (deniedCalendarWrite && !CapabilityState.calendarWriteGranted(this)) {
+            showCalendarWriteSettingsHelp()
+        }
     }
 
     /** Result of the Shizuku authorization dialog: only then can the grant command run. */
@@ -146,13 +154,21 @@ class ActionPermissionsActivity : JudeActivity() {
             locationSummary(),
         ) { openLocationAccess() }
         views.buttonRow(
-            "Calendar",
+            getString(R.string.access_calendar_read_title),
             accessSummary(
                 granted = CapabilityState.calendarGranted(this),
-                grantedText = "Jude can read events from this phone's calendars. It never changes them.",
-                missingText = "Tap to allow calendar access, or allow Calendar in app settings.",
+                grantedText = getString(R.string.access_calendar_read_granted),
+                missingText = getString(R.string.access_calendar_read_missing),
             ),
         ) { requestCalendarAccess() }
+        views.buttonRow(
+            getString(R.string.access_calendar_write_title),
+            accessSummary(
+                granted = CapabilityState.calendarWriteGranted(this),
+                grantedText = getString(R.string.access_calendar_write_granted),
+                missingText = getString(R.string.access_calendar_write_missing),
+            ),
+        ) { requestCalendarWriteAccess() }
         views.buttonRow(
             getString(R.string.access_sms_title),
             accessSummary(
@@ -355,6 +371,41 @@ class ActionPermissionsActivity : JudeActivity() {
                 openSystemSettings(CapabilityState.appSettingsIntent(this))
             }
             .setNegativeButton("Close", null)
+            .show()
+            .also { judeSkin.applyDialog(it) }
+    }
+
+    /**
+     * The write grant is separate and never requested silently: the row explains it, and only a
+     * tap opens the dialog. A read grant is asked for at the same time so one dialog covers both.
+     */
+    private fun requestCalendarWriteAccess() {
+        if (CapabilityState.calendarWriteGranted(this)) {
+            Toast.makeText(
+                this,
+                getString(R.string.access_calendar_write_already_granted),
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        val missing = buildList {
+            if (!CapabilityState.calendarGranted(this@ActionPermissionsActivity)) {
+                add(Manifest.permission.READ_CALENDAR)
+            }
+            add(Manifest.permission.WRITE_CALENDAR)
+        }
+        calendarWriteRequest = true
+        permissionsLauncher.launch(missing.toTypedArray())
+    }
+
+    private fun showCalendarWriteSettingsHelp() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.access_calendar_write_help_title)
+            .setMessage(R.string.access_calendar_write_help_message)
+            .setPositiveButton(R.string.access_calendar_app_settings) { _, _ ->
+                openSystemSettings(CapabilityState.appSettingsIntent(this))
+            }
+            .setNegativeButton(R.string.close, null)
             .show()
             .also { judeSkin.applyDialog(it) }
     }

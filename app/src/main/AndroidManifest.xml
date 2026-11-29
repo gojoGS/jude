@@ -24,6 +24,9 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Calendar writes are a separate grant the user turns on in Action permissions; reads keep
+         working without it. Used for create_event, update_event, delete_event, and undo. -->
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.READ_SMS" />
     <!-- Shizuku lets a sideloaded build grant restricted permissions without a PC. -->
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
