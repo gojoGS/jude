@@ -55,7 +55,11 @@ class AutomationTools(context: Context) {
         AutomationValidation.validate(automation, now)
             .getOrElse { return fail(it.message ?: "Invalid automation.") }
 
-        store.add(automation)
+        if (!store.add(automation)) {
+            return fail(
+                "This phone already holds ${AutomationValidation.MAX_LIST} automations; delete one first.",
+            )
+        }
         applyScheduling(automation)
         EventLog.add("Automation \"$title\" created (${AutomationText.summary(automation, now, zone)})")
         return ActionResult(

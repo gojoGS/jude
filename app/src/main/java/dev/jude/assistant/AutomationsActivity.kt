@@ -280,7 +280,15 @@ class AutomationsActivity : JudeActivity() {
                 }
 
                 val first = existing == null
-                if (first) store.add(record) else store.update(record)
+                if (first && !store.add(record)) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.automations_limit_reached),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@setOnClickListener
+                }
+                if (!first) store.update(record)
                 applyScheduling(record)
                 if (first && record.needsNotification()) askForNotificationPermission()
                 buildContent()
