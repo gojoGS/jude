@@ -577,6 +577,25 @@ class ToolPayloadsTest {
     }
 
     @Test
+    fun `the webhook hook payloads round-trip`() {
+        val args = AutomationHookArgs(id = 42L, text = "Build 7 failed")
+        assertEquals(args, ToolWire.decodeArgs(AutomationHook.TOOL, ToolWire.encodeArgs(args)))
+
+        val result = AutomationHookResult(
+            accepted = true,
+            code = AutomationHook.ACCEPTED,
+            status = "Ran",
+            message = "Ran it",
+        )
+        assertEquals(
+            result,
+            ToolWire.decodeResult(AutomationHook.TOOL, ToolWire.encodeResult(result)),
+        )
+        assertNotNull(ToolWire.argsSerializer(AutomationHook.TOOL))
+        assertNotNull(ToolWire.resultSerializer(AutomationHook.TOOL))
+    }
+
+    @Test
     fun `the catalog maps every advertised tool`() {
         val noArgs = setOf(
             "device_status",

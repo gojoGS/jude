@@ -12,11 +12,11 @@ enum class AutomationRepeat { ONCE, DAILY, WEEKDAYS, WEEKLY }
 
 /**
  * What starts an automation. Every trigger is a device event, because the engine runs on the phone:
- * a clock time, a notification, a power change, a Wi-Fi network, a calendar event, or a
- * manual/agent run.
+ * a clock time, a notification, a power change, a Wi-Fi network, a calendar event, an inbound
+ * webhook, or a manual/agent run.
  *
- * Geofence and inbound webhook are not triggers yet. [AutomationTrigger] stays sealed so adding one
- * is a compile-checked change; the engine asks [AutomationMatch] rather than branching on a fixed
+ * Geofence is not a trigger yet. [AutomationTrigger] stays sealed so adding one is a
+ * compile-checked change; the engine asks [AutomationMatch] rather than branching on a fixed
  * list, so a new kind only adds one branch there.
  */
 sealed interface AutomationTrigger {
@@ -57,6 +57,12 @@ sealed interface AutomationTrigger {
     ) : AutomationTrigger
 
     data object Manual : AutomationTrigger
+
+    /**
+     * Fires when a host script POSTs `/automations/hooks` with this automation's id. There is no
+     * filter: the id, the endpoint's bearer token, and the enabled switch are the whole guard.
+     */
+    data object Webhook : AutomationTrigger
 }
 
 /** What a firing does. Exactly one action runs per firing. */
@@ -147,6 +153,7 @@ internal object AutomationJson {
             .put("leadMinutes", trigger.leadMinutes)
             .put("text", trigger.text)
         AutomationTrigger.Manual -> JSONObject().put("kind", KIND_MANUAL)
+        AutomationTrigger.Webhook -> JSONObject().put("kind", KIND_WEBHOOK)
     }
 
     private fun actionJson(action: AutomationAction): JSONObject = when (action) {
@@ -208,6 +215,7 @@ internal object AutomationJson {
                 .coerceIn(AutomationValidation.MIN_LEAD_MINUTES, AutomationValidation.MAX_LEAD_MINUTES),
             text = json.optString("text"),
         )
+        KIND_WEBHOOK -> AutomationTrigger.Webhook
         else -> AutomationTrigger.Manual
     }
 
@@ -238,6 +246,7 @@ internal object AutomationJson {
     const val KIND_WIFI = "wifi"
     const val KIND_CALENDAR = "calendar"
     const val KIND_MANUAL = "manual"
+    const val KIND_WEBHOOK = "webhook"
 
     const val ACTION_NOTIFY = "notify"
     const val ACTION_PROMPT = "prompt"

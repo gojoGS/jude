@@ -73,7 +73,10 @@ class AutomationService : Service() {
             }
             ACTION_RUN -> {
                 startForeground(NOTIFICATION_ID, ongoing(getString(R.string.automations_running)))
-                runPrompt(intent.getLongExtra(EXTRA_ID, -1L))
+                runPrompt(
+                    intent.getLongExtra(EXTRA_ID, -1L),
+                    intent.getStringExtra(EXTRA_PROMPT),
+                )
                 return START_NOT_STICKY
             }
             else -> {
@@ -184,7 +187,8 @@ class AutomationService : Service() {
 
     // ---------------------------------------------------------------- prompt
 
-    private fun runPrompt(id: Long) {
+    /** [promptOverride] carries one hook's text; the stored prompt stays reusable. */
+    private fun runPrompt(id: Long, promptOverride: String? = null) {
         if (id <= 0L) {
             finishPrompt()
             return
@@ -224,12 +228,13 @@ class AutomationService : Service() {
             finishPrompt()
             return
         }
+        val effective = promptOverride ?: prompt
         val title = AutomationPolicy.conversationTitle(target.title, prompt)
         ConversationStore.ensureConversation(this, conversationId, title)
         if (ConversationMetaStore.titleOverride(this, conversationId) == null) {
             ConversationMetaStore.setTitleOverride(this, conversationId, title)
         }
-        ConversationStore.appendUser(this, conversationId, prompt)
+        ConversationStore.appendUser(this, conversationId, effective)
         EventLog.add("Automation \"${target.title}\" prompt started")
 
         val client = JudeBackend(connection) { TurnContextBuilder.build(this) }
@@ -238,7 +243,7 @@ class AutomationService : Service() {
         try {
             client.chat(
                 conversationId,
-                prompt,
+                effective,
                 attachment = null,
                 language = null,
                 listener = object : JudeBackend.Listener {
@@ -358,6 +363,7 @@ class AutomationService : Service() {
         const val ACTION_RUN = "dev.jude.assistant.action.RUN_AUTOMATION"
         const val ACTION_STOP = "dev.jude.assistant.action.STOP_AUTOMATIONS"
         const val EXTRA_ID = "automation_id"
+        const val EXTRA_PROMPT = "automation_prompt"
 
         private const val ACTIVE_CHANNEL_ID = "jude_automations_active"
         private const val NOTIFICATION_ID = 43
@@ -366,14 +372,13 @@ class AutomationService : Service() {
         /** Process-wide: one prompt automation turn at a time. */
         private val ACTIVE = AtomicBoolean(false)
 
-        /** Starts one prompt firing. Returns false when Android refuses a background start. */
-        fun startPrompt(context: Context, id: Long): Boolean = try {
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, AutomationService::class.java)
-                    .setAction(ACTION_RUN)
-                    .putExtra(EXTRA_ID, id),
-            )
+        /** Starts one prompt firing, optionally with a hook's text in place of the stored prompt. */
+        fun startPrompt(context: Context, id: Long, prompt: String? = null): Boolean = try {
+            val intent = Intent(context, AutomationService::class.java)
+                .setAction(ACTION_RUN)
+                .putExtra(EXTRA_ID, id)
+            if (prompt != null) intent.putExtra(EXTRA_PROMPT, prompt)
+            ContextCompat.startForegroundService(context, intent)
             true
         } catch (e: Exception) {
             EventLog.add(

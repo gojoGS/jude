@@ -60,4 +60,7 @@ object AutomationLimits {
     const val CALENDAR_LEAD_MIN = 1
     const val CALENDAR_LEAD_MAX = 1440
     const val CALENDAR_LEAD_DEFAULT = 10
+
+    /** Optional payload of one `POST /automations/hooks` call. */
+    const val HOOK_TEXT_MAX = 2000
 }

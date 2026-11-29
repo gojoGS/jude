@@ -274,6 +274,35 @@ class AutomationValidationTest {
     }
 
     @Test
+    fun `a webhook trigger needs nothing and a hook payload is capped`() {
+        assertEquals(
+            AutomationTrigger.Webhook,
+            AutomationValidation.trigger(kind = "webhook").getOrThrow(),
+        )
+        assertEquals(
+            AutomationTrigger.Webhook,
+            AutomationValidation.trigger(kind = " WEBHOOK ").getOrThrow(),
+        )
+
+        val record = Automation(
+            id = 3L,
+            title = "Build",
+            trigger = AutomationTrigger.Webhook,
+            action = AutomationAction.Notify("Done"),
+            createdAt = now,
+        )
+        assertTrue(AutomationValidation.validate(record, now).isSuccess)
+
+        assertEquals("Build 7", AutomationValidation.hookText("  Build 7  ").getOrThrow())
+        assertEquals("", AutomationValidation.hookText("   ").getOrThrow())
+        assertTrue(
+            AutomationValidation.hookText(
+                "x".repeat(AutomationValidation.MAX_HOOK_TEXT + 1),
+            ).isFailure,
+        )
+    }
+
+    @Test
     fun `the wire payload decodes every automation argument`() {
         val create = ToolPayloads.args(
             "automation_create",
