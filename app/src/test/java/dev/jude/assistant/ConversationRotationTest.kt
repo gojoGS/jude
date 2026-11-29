@@ -152,6 +152,7 @@ class ConversationRotationTest {
             attachment: ChatAttachment?,
             language: String?,
             listener: JudeBackend.Listener,
+            requestId: String?,
         ) {
             chatCalls++
             this.listener = listener

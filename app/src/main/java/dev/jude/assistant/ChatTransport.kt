@@ -16,6 +16,8 @@ internal interface ChatTransport {
         attachment: ChatAttachment? = null,
         language: String? = null,
         listener: JudeBackend.Listener,
+        /** Client-generated id, sent as `requestId` so a retry is not submitted twice. */
+        requestId: String? = null,
     )
 
     fun cancel(conversationId: String)

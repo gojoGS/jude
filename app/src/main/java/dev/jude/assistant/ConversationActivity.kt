@@ -63,6 +63,13 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
     /** Registered for exactly one resume/pause window, so a second collector is not overwritten. */
     private val actionListener: (ActionEvent) -> Unit = { event -> onActionEvent(event) }
 
+    /** The outbox finished a turn for some conversation; reload it when it is the one on screen. */
+    private val outboxListener: (String) -> Unit = { conversationId ->
+        if (conversationId == holder.state.activeConversationId && !holder.replyAwaiting) {
+            transcript.load(holder.conversation())
+        }
+    }
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val state: AssistantState get() = holder.state.assistantState
@@ -142,6 +149,8 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             onOpenAttachment = { attachment -> holder.openAttachment(this, attachment) },
             onRegenerate = { id -> regenerateReply(id) },
             onOpenConversation = { id -> openConversation(id) },
+            onOutboxRetry = { id -> holder.retryQueued(id) },
+            onOutboxCancel = { id -> holder.cancelQueued(id) },
         )
         createGestures()
 
@@ -253,6 +262,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             saveDraft(previous)
             ConversationStore.select(this, id)
             holder.setActiveConversationId(id)
+            AppVisibility.conversationId = id
             transcript.load(holder.conversation())
             showDraft(id)
             holder.setIdle()
@@ -542,6 +552,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         val previous = holder.state.activeConversationId
         saveDraft(previous)
         val conversation = holder.newConversation()
+        AppVisibility.conversationId = conversation.id
         // A reused thread keeps its composer text; a genuinely new one starts blank.
         if (conversation.id != previous) showDraft(conversation.id)
         transcript.load(conversation)
@@ -615,7 +626,14 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             is ConversationUiEvent.TranscriptChip ->
                 transcript.add(fromUser = false, text = "", chip = event.chip)
             is ConversationUiEvent.UserTurn ->
-                transcript.add(fromUser = true, text = event.text, attachment = event.attachment)
+                transcript.add(
+                    fromUser = true,
+                    text = event.text,
+                    attachment = event.attachment,
+                    requestId = event.requestId,
+                )
+            is ConversationUiEvent.PendingChanged ->
+                transcript.setDelivery(event.requestId, event.delivery, event.error)
             is ConversationUiEvent.AttachmentUploaded ->
                 transcript.replaceLastUserAttachment(event.attachment)
             ConversationUiEvent.PendingAttachmentChanged -> {
@@ -659,6 +677,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
         }
         ConfirmationGate.attach(this)
         ActionEvents.addListener(actionListener)
+        OutboxEvents.addListener(outboxListener)
         // Returning from settings with readback now off: stop the current sentence, settle.
         if (!spokenRepliesEnabled() && (holder.speaking || state == AssistantState.SPEAKING)) {
             holder.stopSpeech()
@@ -674,16 +693,21 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             showDraft(conversation.id)
             holder.setIdle()
         }
+        AppVisibility.conversationId = holder.state.activeConversationId
         // Reachability drives the idle hint: probe now and keep it fresh while visible.
         mainHandler.removeCallbacks(backendProbe)
         mainHandler.post(backendProbe)
+        // A resume is one of the outbox retry points; a due turn may already be waiting.
+        OutboxWorker.attemptNow(this, "screen resume")
     }
 
     override fun onPause() {
         AppVisibility.visible = false
+        AppVisibility.conversationId = null
         ConfirmationGate.detach(this)
         confirmation.dismiss()
         ActionEvents.removeListener(actionListener)
+        OutboxEvents.removeListener(outboxListener)
         mainHandler.removeCallbacks(backendProbe)
         holder.onPauseCapture()
         holder.cancelDictation()

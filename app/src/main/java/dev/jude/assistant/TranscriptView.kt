@@ -16,6 +16,8 @@ internal class TranscriptView(
     onOpenAttachment: (AttachmentMeta) -> Unit,
     onRegenerate: (Long) -> Unit = {},
     onOpenConversation: (String) -> Unit = {},
+    onOutboxRetry: (String) -> Unit = {},
+    onOutboxCancel: (String) -> Unit = {},
 ) {
 
     private val adapter = ConversationAdapter(skin)
@@ -27,6 +29,8 @@ internal class TranscriptView(
         adapter.onOpenAttachment = onOpenAttachment
         adapter.onRegenerate = onRegenerate
         adapter.onOpenConversation = onOpenConversation
+        adapter.onOutboxRetry = onOutboxRetry
+        adapter.onOutboxCancel = onOutboxCancel
         binding.messages.layoutManager = LinearLayoutManager(context).apply { stackFromEnd = true }
         binding.messages.adapter = adapter
         binding.messages.itemAnimator = DefaultItemAnimator().apply {
@@ -49,6 +53,9 @@ internal class TranscriptView(
                     chip = stored.chip?.let { ActionChip(it.text, it.ok, it.detail, it.conversationId) },
                     attachment = stored.attachment,
                     usage = stored.usage,
+                    delivery = stored.delivery,
+                    deliveryError = stored.deliveryError,
+                    requestId = stored.requestId,
                 ),
             )
         }
@@ -63,11 +70,31 @@ internal class TranscriptView(
         chip: ActionChip? = null,
         attachment: AttachmentMeta? = null,
         usage: TurnUsage? = null,
+        requestId: String? = null,
     ): Long {
-        val message = Message(nextMessageId++, fromUser, text, chip, attachment, usage)
+        val message = Message(
+            nextMessageId++,
+            fromUser,
+            text,
+            chip,
+            attachment,
+            usage,
+            requestId = requestId,
+        )
         messages.add(message)
         submit()
         return message.id
+    }
+
+    /** Updates the queued turn with [requestId] after a queue, failure, cancel, or retry. */
+    fun setDelivery(requestId: String?, delivery: MessageDelivery?, error: String?) {
+        if (requestId.isNullOrBlank()) return
+        val index = messages.indexOfLast { it.requestId == requestId }
+        if (index < 0) return
+        val message = messages[index]
+        if (message.delivery == delivery && message.deliveryError == error) return
+        messages[index] = message.copy(delivery = delivery, deliveryError = error)
+        submit()
     }
 
     fun update(id: Long, text: String, usage: TurnUsage? = null) {
