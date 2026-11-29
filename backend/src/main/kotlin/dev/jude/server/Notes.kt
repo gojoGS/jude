@@ -162,6 +162,20 @@ class NotesService(private val database: Database) {
                 put("list", list)
                 put("item", result.item.text)
                 put("added", result.added)
+                // The whole list lets the phone draw the card after a spoken multi-item add.
+                put(
+                    "items",
+                    buildJsonArray {
+                        for (item in listItems(list)) {
+                            add(
+                                buildJsonObject {
+                                    put("text", item.text)
+                                    put("done", item.done)
+                                },
+                            )
+                        }
+                    },
+                )
             },
         )
     } catch (invalid: IllegalArgumentException) {

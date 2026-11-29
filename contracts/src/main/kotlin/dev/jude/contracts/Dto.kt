@@ -84,8 +84,52 @@ object WireEvents {
     const val RUNNING = "running"
     const val FINISHED = "finished"
     const val RECALL = "recall"
+    const val CARD = "card"
 
-    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL)
+    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL, CARD)
+}
+
+/**
+ * One line of a compact transcript card. [title] is the primary text; [detail] and [meta] are
+ * secondary. [startsAt]/[endsAt] are epoch millis for rows the phone can count down, and [done]
+ * draws a crossed-off list item. The card is presentation only: the assistant's sentence stays the
+ * authoritative answer, and this shape is never spoken.
+ */
+@Serializable
+data class CardItem(
+    val title: String,
+    val detail: String = "",
+    val meta: String = "",
+    val done: Boolean = false,
+    val startsAt: Long = 0,
+    val endsAt: Long = 0,
+)
+
+/**
+ * A typed card for calendar, timers, lists, and weather, drawn above the reply it belongs to.
+ * [refId] is the phone-owned id behind the card (a timer or reminding row) so an action such as
+ * Cancel can name it.
+ */
+@Serializable
+data class Card(
+    val kind: String,
+    val title: String = "",
+    val items: List<CardItem> = emptyList(),
+    val note: String = "",
+    val refId: Long = 0,
+) {
+    companion object {
+        const val TIMER = "timer"
+        const val ALARM = "alarm"
+        const val REMINDERS = "reminders"
+        const val EVENTS = "events"
+        const val LIST = "list"
+        const val WEATHER = "weather"
+
+        /** Hard caps keep one tool result from becoming an unbounded frame. */
+        const val MAX_ITEMS = 8
+        const val MAX_TEXT = 120
+    }
 }
 
 /**
@@ -145,6 +189,16 @@ sealed interface TurnEvent {
         /** Epoch millis of the hit's last update, so the phone can show its local date. */
         val updatedAt: Long = 0,
         val snippet: String = "",
+    ) : TurnEvent
+
+    /**
+     * A structured card for the reply: a day of events, a running timer, a list, or a forecast.
+     * The phone draws it above the streaming text and never speaks it; older clients ignore it.
+     */
+    @Serializable
+    @SerialName(WireEvents.CARD)
+    data class CardEvent(
+        val card: Card,
     ) : TurnEvent
 
     /**
@@ -232,6 +286,8 @@ data class ChatMessage(
     val attachmentSize: Long? = null,
     val attachmentId: String? = null,
     val chip: Chip? = null,
+    /** Presentation card drawn above the assistant text; never part of the spoken answer. */
+    val card: Card? = null,
     /** Usage of the assistant reply, when known; null for user turns and old transcripts. */
     val usage: UsageStats? = null,
 )

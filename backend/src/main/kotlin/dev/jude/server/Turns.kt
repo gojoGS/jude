@@ -101,6 +101,14 @@ class Turn(
         )
     }
 
+    /**
+     * A structured card for the reply being composed. Never spoken; the text stream stays the
+     * answer. Sent as a non-terminal frame so it can arrive before, during, or after the deltas.
+     */
+    suspend fun card(card: dev.jude.contracts.Card) {
+        send(TurnEvent.CardEvent(card))
+    }
+
     suspend fun text(): String = mutex.withLock { textBuilder.toString() }
 
     /**

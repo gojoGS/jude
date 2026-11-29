@@ -32,6 +32,9 @@ internal class ReplyTurn(
         /** One streamed delta and the full accumulated text. */
         fun onDelta(delta: String, text: String)
 
+        /** A structured card for this reply; drawn above the text, never spoken. */
+        fun onCard(card: TranscriptCard)
+
         /** The reply finished; [text] is the full text, including a done-event fallback. */
         fun onFinished(text: String)
 
@@ -211,6 +214,11 @@ internal class ReplyTurn(
                     if (disposed || turn != generation || !awaiting) return@post
                     text.append(delta)
                     callbacks.onDelta(delta, text.toString())
+                } }
+
+                override fun onCard(card: TranscriptCard) { post {
+                    if (disposed || turn != generation) return@post
+                    callbacks.onCard(card)
                 } }
 
                 override fun onDone(text: String) { post {

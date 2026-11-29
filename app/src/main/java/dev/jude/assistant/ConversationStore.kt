@@ -28,6 +28,8 @@ data class StoredMessage(
     val deliveryError: String? = null,
     /** Outbox request id, so the transcript row can be found after a restart. */
     val requestId: String? = null,
+    /** Structured card shown above the reply; presentation only. */
+    val card: TranscriptCard? = null,
 )
 
 /** A conversation's metadata and its text transcript. */
@@ -328,6 +330,7 @@ object ConversationStore {
         conversationId: String,
         text: String,
         usage: TurnUsage? = null,
+        card: TranscriptCard? = null,
     ): Conversation? {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return null
@@ -337,7 +340,7 @@ object ConversationStore {
             val trailingChips = conversation.messages.takeLastWhile { it.chip != null }
             val before = conversation.messages.dropLast(trailingChips.size)
             val last = before.lastOrNull()
-            val reply = StoredMessage(false, trimmed, usage = usage)
+            val reply = StoredMessage(false, trimmed, usage = usage, card = card)
             val messages = if (last != null && !last.fromUser && last.chip == null) {
                 before.dropLast(1) + reply + trailingChips
             } else {
@@ -362,6 +365,7 @@ object ConversationStore {
         ordinalFromEnd: Int,
         text: String,
         usage: TurnUsage? = null,
+        card: TranscriptCard? = null,
     ) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || ordinalFromEnd <= 0) return
@@ -381,7 +385,7 @@ object ConversationStore {
                 }
             }
             if (target < 0) return
-            messages[target] = messages[target].copy(text = trimmed, usage = usage)
+            messages[target] = messages[target].copy(text = trimmed, usage = usage, card = card)
             val updated = conversation.copy(
                 updatedAt = System.currentTimeMillis(),
                 messages = messages,

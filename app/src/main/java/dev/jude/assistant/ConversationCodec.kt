@@ -165,6 +165,7 @@ internal object ConversationCodec {
                                     },
                             )
                         }
+                        message.card?.let { card -> put("card", cardJson(card)) }
                         message.usage?.takeUnless { it.isEmpty() }?.let { usage ->
                             put("usage", usage.toJson())
                         }
@@ -243,10 +244,11 @@ internal object ConversationCodec {
                             )
                         }
                     val chip = parseChip(item.optJSONObject("chip"))
+                    val card = parseCard(item.optJSONObject("card"))
                     val usage = parseUsage(item.optJSONObject("usage"))
                     val delivery = MessageDelivery.entries
                         .firstOrNull { it.name == item.optString("delivery") }
-                    if (chip == null && text.isEmpty() && attachment == null) continue
+                    if (chip == null && card == null && text.isEmpty() && attachment == null) continue
                     add(
                         StoredMessage(
                             fromUser = item.optBoolean("fromUser", false),
@@ -259,6 +261,7 @@ internal object ConversationCodec {
                                 .takeIf { it.isNotBlank() },
                             requestId = item.optString("requestId")
                                 .takeIf { it.isNotBlank() },
+                            card = card,
                         ),
                     )
                 }
@@ -289,6 +292,66 @@ internal object ConversationCodec {
             parseDetail(item),
             item.optString("conversationId").takeIf { it.isNotBlank() },
         )
+    }
+
+    /** A card is kept only when it has a kind and at least one row, so junk never draws. */
+    internal fun parseCard(item: JSONObject?): TranscriptCard? {
+        if (item == null) return null
+        val kind = item.optString("kind").trim()
+        if (kind.isEmpty()) return null
+        val rows = item.optJSONArray("items") ?: JSONArray()
+        val items = buildList {
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                val title = row.optString("title").trim()
+                val detail = row.optString("detail").trim()
+                val meta = row.optString("meta").trim()
+                if (title.isEmpty() && detail.isEmpty() && meta.isEmpty()) continue
+                add(
+                    TranscriptCardItem(
+                        title = title,
+                        detail = detail,
+                        meta = meta,
+                        done = row.optBoolean("done", false),
+                        startsAt = row.optLong("startsAt", 0L).coerceAtLeast(0L),
+                        endsAt = row.optLong("endsAt", 0L).coerceAtLeast(0L),
+                    ),
+                )
+            }
+        }
+        if (items.isEmpty()) return null
+        return TranscriptCard(
+            kind = kind,
+            title = item.optString("title").trim(),
+            items = items,
+            note = item.optString("note").trim(),
+            refId = item.optLong("refId", 0L).coerceAtLeast(0L),
+        )
+    }
+
+    internal fun cardJson(card: TranscriptCard): JSONObject {
+        val items = JSONArray()
+        for (item in card.items) {
+            items.put(
+                JSONObject()
+                    .put("title", item.title)
+                    .apply {
+                        if (item.detail.isNotEmpty()) put("detail", item.detail)
+                        if (item.meta.isNotEmpty()) put("meta", item.meta)
+                        if (item.done) put("done", true)
+                        if (item.startsAt > 0L) put("startsAt", item.startsAt)
+                        if (item.endsAt > 0L) put("endsAt", item.endsAt)
+                    },
+            )
+        }
+        return JSONObject()
+            .put("kind", card.kind)
+            .apply {
+                if (card.title.isNotEmpty()) put("title", card.title)
+                put("items", items)
+                if (card.note.isNotEmpty()) put("note", card.note)
+                if (card.refId > 0L) put("refId", card.refId)
+            }
     }
 
     /**

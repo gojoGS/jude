@@ -41,8 +41,9 @@ internal object SseEvent {
     const val RUNNING = "running"
     const val FINISHED = "finished"
     const val RECALL = "recall"
+    const val CARD = "card"
 
-    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL)
+    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL, CARD)
 }
 
 /**
@@ -82,6 +83,9 @@ class JudeBackend(
 
         /** One earlier conversation the agent recalled; drawn as a chip that opens it. */
         fun onRecall(conversationId: String, title: String, updatedAt: Long, snippet: String) {}
+
+        /** A structured card for the reply; drawn above the text and never spoken. */
+        fun onCard(card: TranscriptCard) {}
 
         fun onDone(text: String)
 
@@ -463,6 +467,9 @@ class JudeBackend(
                             )
                         }
                     }
+                    SseEvent.CARD -> ConversationCodec
+                        .parseCard(json.optJSONObject("card"))
+                        ?.let(listener::onCard)
                     "usage" -> listener.onUsage(
                         TurnUsage(
                             costUsd = json.optDouble("costUsd", 0.0)

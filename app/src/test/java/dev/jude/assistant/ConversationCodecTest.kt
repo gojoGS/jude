@@ -50,6 +50,48 @@ class ConversationCodecTest {
     }
 
     @Test
+    fun `round trip keeps a structured card with its rows`() {
+        val original = Conversation(
+            id = "conv-card",
+            title = "Today",
+            updatedAt = 1_700_000_000_000L,
+            messages = listOf(
+                StoredMessage(
+                    fromUser = false,
+                    text = "Two events today.",
+                    card = TranscriptCard(
+                        kind = TranscriptCard.EVENTS,
+                        items = listOf(
+                            TranscriptCardItem(
+                                title = "Dentist",
+                                detail = "Clinic",
+                                startsAt = 1_700_000_000_000L,
+                                endsAt = 1_700_000_360_000L,
+                            ),
+                            TranscriptCardItem(title = "Call", done = true),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        assertEquals(original, ConversationCodec.decode(ConversationCodec.encode(original)))
+    }
+
+    @Test
+    fun `a card without rows is dropped instead of drawing empty`() {
+        val raw = """
+            {"id":"conv-x","title":"x","updatedAt":1,"messages":[
+              {"fromUser":false,"text":"hi","card":{"kind":"timer","items":[]}}
+            ]}
+        """.trimIndent()
+
+        val decoded = ConversationCodec.decode(raw)!!
+        assertNull(decoded.messages.single().card)
+        assertEquals("hi", decoded.messages.single().text)
+    }
+
+    @Test
     fun `legacy array splits into one key per conversation`() {
         val legacy = """
             [

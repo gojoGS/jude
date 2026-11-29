@@ -21,6 +21,40 @@ enum class MessageDelivery {
     NOT_SENT,
 }
 
+/** One row of a structured transcript card; see [TranscriptCard]. */
+data class TranscriptCardItem(
+    val title: String,
+    val detail: String = "",
+    val meta: String = "",
+    val done: Boolean = false,
+    /** Epoch millis the phone formats locally; zero when the row has no time. */
+    val startsAt: Long = 0L,
+    val endsAt: Long = 0L,
+)
+
+/**
+ * A compact card drawn above the assistant's text: calendar, timer, list, weather, reminders.
+ * Presentation only — the reply sentence stays authoritative and is what gets spoken and exported.
+ * [title] is an optional subject (a list name or a place), never the card's own heading.
+ */
+data class TranscriptCard(
+    val kind: String,
+    val title: String = "",
+    val items: List<TranscriptCardItem> = emptyList(),
+    val note: String = "",
+    /** Phone-owned id behind the card, so Cancel can name the timer. */
+    val refId: Long = 0L,
+) {
+    companion object {
+        const val TIMER = "timer"
+        const val ALARM = "alarm"
+        const val REMINDERS = "reminders"
+        const val EVENTS = "events"
+        const val LIST = "list"
+        const val WEATHER = "weather"
+    }
+}
+
 /** One rendered conversational turn. Assistant text is replaced in place while it streams. */
 data class Message(
     val id: Long,
@@ -37,6 +71,8 @@ data class Message(
     val deliveryError: String? = null,
     /** Outbox request id; identifies the queued turn for cancel, retry, and delivery. */
     val requestId: String? = null,
+    /** Structured card above this assistant turn; null on user turns and plain replies. */
+    val card: TranscriptCard? = null,
 )
 
 /** Display metadata for a queued attachment; the bytes stay in the request. */

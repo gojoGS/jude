@@ -129,6 +129,7 @@ fun main(args: Array<String>) {
         notes = { name, args -> notes.call(name, args) },
         conversations = { name, args -> conversations.call(name, args) },
         weather = { name, args -> weather.call(name, args) },
+        onCard = { card -> turns.soleTurn()?.card(card) },
     )
     val phoneMcp = phoneToolServer { name, args -> tools.call(name, args) }.server
     val phoneEngine = embeddedServer(Netty, port = config.mcpPort, host = "127.0.0.1") {

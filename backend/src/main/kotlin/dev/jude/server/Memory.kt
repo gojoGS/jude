@@ -179,18 +179,26 @@ class AssistantToolRouter(
     private val weather: suspend (String, JsonObject) -> ToolOutcome = { _, _ ->
         ToolOutcome(false, "weather is not configured")
     },
+    /** One presentation card per successful tool result the phone knows how to draw. */
+    private val onCard: suspend (dev.jude.contracts.Card) -> Unit = {},
 ) {
     private val memoryNames = MemoryTools.all.mapTo(hashSetOf()) { it.name }
     private val notesNames = NotesTools.all.mapTo(hashSetOf()) { it.name }
     private val conversationNames = ConversationTools.all.mapTo(hashSetOf()) { it.name }
     private val weatherNames = WeatherTools.all.mapTo(hashSetOf()) { it.name }
 
-    suspend fun call(name: String, args: JsonObject): ToolOutcome = when {
-        name in notesNames -> notes(name, args)
-        name in memoryNames -> memory(name, args)
-        name in conversationNames -> conversations(name, args)
-        name in weatherNames -> weather(name, args)
-        else -> phone(name, args)
+    suspend fun call(name: String, args: JsonObject): ToolOutcome {
+        val outcome = when {
+            name in notesNames -> notes(name, args)
+            name in memoryNames -> memory(name, args)
+            name in conversationNames -> conversations(name, args)
+            name in weatherNames -> weather(name, args)
+            else -> phone(name, args)
+        }
+        Cards.forTool(name, args, outcome)?.let { card ->
+            runCatching { onCard(card) }
+        }
+        return outcome
     }
 }
 

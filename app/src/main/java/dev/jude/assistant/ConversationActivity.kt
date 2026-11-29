@@ -151,6 +151,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
             onOpenConversation = { id -> openConversation(id) },
             onOutboxRetry = { id -> holder.retryQueued(id) },
             onOutboxCancel = { id -> holder.cancelQueued(id) },
+            onCancelTimer = { id -> cancelTimer(id) },
         )
         createGestures()
 
@@ -415,6 +416,16 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
      * Long-press on an assistant bubble: resend the user turn that produced it and stream the
      * replacement into the same bubble.
      */
+    /** The card's Cancel target: stop the phone-owned timer the reply started. */
+    private fun cancelTimer(id: Long) {
+        val result = ReminderTools(this).cancelReminder(CancelReminderArgsData(id))
+        binding.hint.text = if (result.ok) {
+            getString(R.string.card_timer_cancelled)
+        } else {
+            result.message
+        }
+    }
+
     private fun regenerateReply(assistantId: Long) {
         if (holder.busy) {
             Toast.makeText(this, "Wait for the current turn to finish", Toast.LENGTH_SHORT).show()
@@ -625,6 +636,7 @@ class ConversationActivity : JudeActivity(), ConfirmationGate.Host {
                 transcript.add(fromUser = false, text = "", chip = ActionChip(event.text, true))
             is ConversationUiEvent.TranscriptChip ->
                 transcript.add(fromUser = false, text = "", chip = event.chip)
+            is ConversationUiEvent.TranscriptCardEvent -> transcript.card(event.card)
             is ConversationUiEvent.UserTurn ->
                 transcript.add(
                     fromUser = true,
