@@ -124,10 +124,13 @@ class AutomationEngine(context: Context) {
         if (!automation.enabled) return ActionResult(false, "That automation is paused.")
         attempt(id, System.currentTimeMillis())
         val after = store.get(id)
-        return ActionResult(
-            true,
-            "Ran \"${automation.title}\": ${after?.lastStatus.orEmpty().ifBlank { "done" }}.",
-        )
+        val status = after?.lastStatus.orEmpty().ifBlank { AutomationPolicy.STATUS_RAN }
+        val message = when (status) {
+            AutomationPolicy.STATUS_RAN -> "Ran \"${automation.title}\"."
+            AutomationPolicy.STATUS_RUNNING -> "Asked Jude for \"${automation.title}\"."
+            else -> "\"${automation.title}\" did not run: $status."
+        }
+        return ActionResult(true, message)
     }
 
     // -------------------------------------------------------------- outcomes
