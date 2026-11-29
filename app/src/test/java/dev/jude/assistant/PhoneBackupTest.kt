@@ -47,6 +47,9 @@ class PhoneBackupTest {
                 "actions_enabled" to true,
                 "blocked_packages" to setOf("com.bank.app"),
             ),
+            "jude_notification_rules" to mapOf(
+                "rules" to """[{"package":"com.discord","sender":"","mode":"mute","note":""}]""",
+            ),
         )
 
         val encoded = PhoneBackup.encode(files)
@@ -59,6 +62,7 @@ class PhoneBackupTest {
         assertTrue(prefs.has("jude_voice"))
         assertTrue(prefs.has("jude_appearance"))
         assertTrue(prefs.has("jude_actions"))
+        assertTrue(prefs.has("jude_notification_rules"))
 
         // Run counters, the last SSID, and briefing run lines are not preferences.
         val automations = prefs.getJSONObject("jude_automations")
@@ -115,6 +119,18 @@ class PhoneBackupTest {
         ) as Set<*>
         assertEquals(setOf("open_app", "phone_call"), union)
         assertNull(PhoneBackup.mergedValue("disabled_tools", setOf("open_app"), JSONArray(listOf("open_app"))))
+    }
+
+    @Test
+    fun `merge keeps stored notification rules`() {
+        val current = """[{"package":"com.discord","mode":"mute"}]"""
+        val incoming = """[{"package":"com.bank","mode":"interrupt"}]"""
+        // Rules have no id, so a merge never rewrites the phone's own list; replace restores it.
+        assertNull(PhoneBackup.mergedValue("rules", current, incoming))
+        assertEquals(
+            incoming,
+            PhoneBackup.restoreValue("rules", incoming) as String,
+        )
     }
 
     @Test
