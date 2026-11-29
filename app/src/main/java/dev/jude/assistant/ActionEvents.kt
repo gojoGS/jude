@@ -170,9 +170,22 @@ object ActionCopy {
             PhoneAction.SPOTIFY_NEXT -> "Next track"
             PhoneAction.SPOTIFY_PREVIOUS -> "Previous track"
             PhoneAction.SPOTIFY_OPEN -> "Spotify opened"
+            PhoneAction.AUTOMATION_CREATE -> automationChip("Automation added", payload)
+            PhoneAction.AUTOMATION_UPDATE -> automationChip("Automation updated", payload)
+            PhoneAction.AUTOMATION_PAUSE -> {
+                val enabled = (payload as? AutomationChangeResultData)?.enabled == true
+                automationChip(if (enabled) "Automation resumed" else "Automation paused", payload)
+            }
+            PhoneAction.AUTOMATION_DELETE -> automationChip("Automation deleted", payload)
             else -> null
         } ?: return null
         return ActionChip(text, ok = true)
+    }
+
+    /** A create/update/pause/delete chip names the automation it touched. */
+    private fun automationChip(prefix: String, payload: ToolResult?): String {
+        val title = (payload as? AutomationChangeResultData)?.title.orEmpty().trim()
+        return if (title.isEmpty()) prefix else "$prefix · ${clip(title, 44)}"
     }
 
     /**
