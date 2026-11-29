@@ -149,6 +149,217 @@ object PhoneTools {
             ),
         ),
         ToolDefinition(
+            name = "automation_create",
+            description =
+                "Create an automation owned by the phone: one trigger (a time, a notification from one app, " +
+                    "charging/battery, a Wi-Fi network, or manual) runs one action (post a notification, ask " +
+                    "Jude a prompt, or run one phone tool). It runs with the laptop off except the prompt " +
+                    "action, which needs the backend. Each automation runs at most " +
+                    "${AutomationLimits.DAILY_CAP} times a day, at most once per " +
+                    "${AutomationLimits.COOLDOWN_MS / 60_000} minutes, and never from the notification it " +
+                    "posts itself. Time triggers use this phone's local clock. Returns the id.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "title" to Schemas.str(
+                        description = "Short name shown in Automations, e.g. \"Morning brief\".",
+                        minLength = 1,
+                        maxLength = AutomationLimits.TITLE_MAX,
+                    ),
+                    "trigger" to Schemas.str(
+                        enum = listOf("time", "notification", "power", "wifi", "manual"),
+                        description =
+                            "What starts it. time: use at, or repeat with hour/minute. notification: package " +
+                                "plus optional text. power: plugged plus an optional battery threshold. " +
+                                "wifi: ssid plus connected. manual: only the Run now row or a later call.",
+                    ),
+                    "at" to Schemas.str(
+                        description =
+                            "One-time time trigger as RFC3339 with an offset, e.g. " +
+                                "2026-11-30T07:00:00+01:00. It must be in the future.",
+                        maxLength = 64,
+                    ),
+                    "repeat" to Schemas.str(
+                        enum = listOf("once", "daily", "weekdays", "weekly"),
+                        description = "Time trigger repeat. Omit with at for a one-shot; otherwise defaults to daily.",
+                    ),
+                    "hour" to Schemas.int(minimum = 0, maximum = 23),
+                    "minute" to Schemas.int(minimum = 0, maximum = 59),
+                    "days" to Schemas.intArray(
+                        description = "Weekly trigger days; 1=Sunday … 7=Saturday. Required for weekly.",
+                        minimum = 1,
+                        maximum = 7,
+                    ),
+                    "package" to Schemas.str(
+                        description = "Notification trigger: the posting app's package name, e.g. com.bank.app.",
+                        maxLength = AutomationLimits.PACKAGE_MAX,
+                    ),
+                    "text" to Schemas.str(
+                        description = "Notification trigger: match this text in the title or body, ignoring case.",
+                        maxLength = AutomationLimits.TEXT_MATCH_MAX,
+                    ),
+                    "plugged" to Schemas.bool(
+                        description = "Power trigger: true when charging starts, false when unplugged. Defaults true.",
+                    ),
+                    "battery_at_most" to Schemas.int(
+                        description = "Power trigger: also require battery at or below this percent.",
+                        minimum = 1,
+                        maximum = 100,
+                    ),
+                    "ssid" to Schemas.str(
+                        description = "Wi-Fi trigger: the network name. Matching is best effort.",
+                        maxLength = AutomationLimits.SSID_MAX,
+                    ),
+                    "connected" to Schemas.bool(
+                        description = "Wi-Fi trigger: true when it connects, false when it disconnects. Defaults true.",
+                    ),
+                    "action" to Schemas.str(
+                        enum = listOf("notify", "prompt", "phone"),
+                        description =
+                            "What it does. notify posts notification_title/notification_body. prompt sends " +
+                                "prompt to Jude as one turn (needs the backend). phone runs phone_tool with " +
+                                "phone_args, e.g. open_app {\"name\":\"Spotify\"}.",
+                    ),
+                    "notification_title" to Schemas.str(
+                        description = "notify action: notification title.",
+                        minLength = 1,
+                        maxLength = AutomationLimits.TITLE_MAX,
+                    ),
+                    "notification_body" to Schemas.str(
+                        description = "notify action: notification body.",
+                        maxLength = AutomationLimits.NOTIFY_BODY_MAX,
+                    ),
+                    "prompt" to Schemas.str(
+                        description = "prompt action: the words to send to Jude, using this phone's context.",
+                        minLength = 1,
+                        maxLength = AutomationLimits.PROMPT_MAX,
+                    ),
+                    "phone_tool" to Schemas.str(
+                        description =
+                            "phone action: a phone tool id from the catalog, e.g. open_app, set_timer, " +
+                                "control_torch. Automation tools, request_confirmation, calls, Do Not " +
+                                "Disturb, take_photo, and screenshot are not allowed.",
+                        maxLength = 64,
+                    ),
+                    "phone_args" to Schemas.obj(
+                        properties = emptyMap(),
+                        additional = true,
+                    ),
+                    "enabled" to Schemas.bool(description = "Start enabled (default true)."),
+                ),
+                required = listOf("title", "trigger", "action"),
+            ),
+        ),
+        ToolDefinition(
+            name = "automation_list",
+            description =
+                "List the automations on this phone with id, title, enabled, a one-line trigger and action, " +
+                    "and last run status. Use it before updating, pausing, or deleting one.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "limit" to Schemas.int(
+                        description = "Maximum automations to return (default 50).",
+                        minimum = 1,
+                        maximum = AutomationLimits.LIST_LIMIT_MAX.toLong(),
+                    ),
+                ),
+            ),
+        ),
+        ToolDefinition(
+            name = "automation_update",
+            description =
+                "Edit one automation by id: title, enabled, trigger, or action. Omitted fields keep their " +
+                    "value. A supplied trigger or action replaces the whole one and must include every field " +
+                    "its kind needs. Time triggers use this phone's local clock.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "id" to Schemas.int(description = "Automation id."),
+                    "title" to Schemas.str(
+                        description = "New name.",
+                        minLength = 1,
+                        maxLength = AutomationLimits.TITLE_MAX,
+                    ),
+                    "enabled" to Schemas.bool(description = "Pause (false) or resume (true)."),
+                    "trigger" to Schemas.str(
+                        enum = listOf("time", "notification", "power", "wifi", "manual"),
+                        description = "New trigger kind; include all its fields.",
+                    ),
+                    "at" to Schemas.str(
+                        description = "One-time time trigger as RFC3339 with an offset.",
+                        maxLength = 64,
+                    ),
+                    "repeat" to Schemas.str(enum = listOf("once", "daily", "weekdays", "weekly")),
+                    "hour" to Schemas.int(minimum = 0, maximum = 23),
+                    "minute" to Schemas.int(minimum = 0, maximum = 59),
+                    "days" to Schemas.intArray(
+                        description = "Weekly days; 1=Sunday … 7=Saturday.",
+                        minimum = 1,
+                        maximum = 7,
+                    ),
+                    "package" to Schemas.str(
+                        description = "Notification trigger package.",
+                        maxLength = AutomationLimits.PACKAGE_MAX,
+                    ),
+                    "text" to Schemas.str(
+                        description = "Notification text filter.",
+                        maxLength = AutomationLimits.TEXT_MATCH_MAX,
+                    ),
+                    "plugged" to Schemas.bool(description = "Power trigger: true when charging, false when unplugged."),
+                    "battery_at_most" to Schemas.int(
+                        description = "Power trigger battery threshold.",
+                        minimum = 1,
+                        maximum = 100,
+                    ),
+                    "ssid" to Schemas.str(
+                        description = "Wi-Fi trigger network name.",
+                        maxLength = AutomationLimits.SSID_MAX,
+                    ),
+                    "connected" to Schemas.bool(description = "Wi-Fi trigger: connect or disconnect."),
+                    "action" to Schemas.str(enum = listOf("notify", "prompt", "phone")),
+                    "notification_title" to Schemas.str(
+                        description = "notify action title.",
+                        minLength = 1,
+                        maxLength = AutomationLimits.TITLE_MAX,
+                    ),
+                    "notification_body" to Schemas.str(
+                        description = "notify action body.",
+                        maxLength = AutomationLimits.NOTIFY_BODY_MAX,
+                    ),
+                    "prompt" to Schemas.str(
+                        description = "prompt action text.",
+                        minLength = 1,
+                        maxLength = AutomationLimits.PROMPT_MAX,
+                    ),
+                    "phone_tool" to Schemas.str(
+                        description = "phone action tool id.",
+                        maxLength = 64,
+                    ),
+                    "phone_args" to Schemas.obj(properties = emptyMap(), additional = true),
+                ),
+                required = listOf("id"),
+            ),
+        ),
+        ToolDefinition(
+            name = "automation_pause",
+            description =
+                "Pause or resume one automation by id. Paused means the enabled switch is off: nothing " +
+                    "fires and no alarm stays armed. This is the same switch the Automations screen shows.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "id" to Schemas.int(description = "Automation id."),
+                    "paused" to Schemas.bool(description = "True to pause, false to resume."),
+                ),
+                required = listOf("id", "paused"),
+            ),
+        ),
+        ToolDefinition(
+            name = "automation_delete",
+            description = "Delete one automation by id and cancel its alarm. Its conversation stays.",
+            inputSchema = Schemas.obj(
+                properties = mapOf("id" to Schemas.int(description = "Automation id.")),
+                required = listOf("id"),
+            ),
+        ),
+        ToolDefinition(
             name = "control_torch",
             description = "Turn the phone flashlight on or off.",
             inputSchema = Schemas.obj(
@@ -625,5 +836,7 @@ object PhoneTools {
             "success when ok is true. Timers, alarms, app launches and URLs are accepted by the system " +
             "rather than verified; volume and device_status are read back. take_photo and screenshot " +
             "return before the person finishes the camera or consent step, so do not claim an image " +
-            "was attached or sent until the user confirms it."
+            "was attached or sent until the user confirms it. Automations are stored on the phone: " +
+            "call automation_list before saying one exists, and remember that a prompt automation " +
+            "needs the backend awake while notification and phone actions do not."
 }

@@ -1,0 +1,94 @@
+package dev.jude.assistant
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Trigger predicates: notification matching, battery thresholds, Wi-Fi connect/disconnect. */
+class AutomationMatchTest {
+
+    private fun notification(packageName: String = "com.bank.app", text: String = "") =
+        AutomationTrigger.NotificationMatch(packageName = packageName, text = text)
+
+    @Test
+    fun `a package with no text filter matches any notification from that app`() {
+        assertTrue(
+            AutomationMatch.notification(
+                notification(),
+                AutomationNotificationEvent("com.bank.app", "Payment", "500 EUR"),
+            ),
+        )
+    }
+
+    @Test
+    fun `the text filter is case-insensitive and checks title and body`() {
+        val trigger = notification(text = "OVER 500")
+        assertTrue(
+            AutomationMatch.notification(
+                trigger,
+                AutomationNotificationEvent("com.bank.app", "Card", "You spent over 500 today"),
+            ),
+        )
+        assertTrue(
+            AutomationMatch.notification(
+                trigger,
+                AutomationNotificationEvent("com.bank.app", "Over 500", "Card used"),
+            ),
+        )
+        assertFalse(
+            AutomationMatch.notification(
+                trigger,
+                AutomationNotificationEvent("com.bank.app", "Card", "You spent 20"),
+            ),
+        )
+    }
+
+    @Test
+    fun `another package never matches`() {
+        assertFalse(
+            AutomationMatch.notification(
+                notification(),
+                AutomationNotificationEvent("com.other.app", "Payment", "500"),
+            ),
+        )
+    }
+
+    @Test
+    fun `Jude's own notifications never match, so an automation cannot trigger itself`() {
+        assertFalse(
+            AutomationMatch.notification(
+                AutomationTrigger.NotificationMatch("dev.jude.assistant"),
+                AutomationNotificationEvent(
+                    "dev.jude.assistant",
+                    "Morning brief",
+                    "Anything",
+                    fromJude = true,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `power matches the plug direction and the optional threshold`() {
+        val charging = AutomationTrigger.Power(plugged = true)
+        assertTrue(AutomationMatch.power(charging, plugged = true, percent = 40))
+        assertFalse(AutomationMatch.power(charging, plugged = false, percent = 40))
+
+        val low = AutomationTrigger.Power(plugged = true, percentAtMost = 20)
+        assertTrue(AutomationMatch.power(low, plugged = true, percent = 20))
+        assertFalse(AutomationMatch.power(low, plugged = true, percent = 21))
+        assertFalse(AutomationMatch.power(low, plugged = true, percent = null))
+    }
+
+    @Test
+    fun `wifi connect matches the current network and disconnect matches the one left`() {
+        val connect = AutomationTrigger.Wifi(ssid = "Home", connected = true)
+        assertTrue(AutomationMatch.wifi(connect, previousSsid = "Work", currentSsid = "Home"))
+        assertFalse(AutomationMatch.wifi(connect, previousSsid = "Home", currentSsid = null))
+
+        val disconnect = AutomationTrigger.Wifi(ssid = "Home", connected = false)
+        assertTrue(AutomationMatch.wifi(disconnect, previousSsid = "Home", currentSsid = null))
+        assertTrue(AutomationMatch.wifi(disconnect, previousSsid = "Home", currentSsid = "Work"))
+        assertFalse(AutomationMatch.wifi(disconnect, previousSsid = "Work", currentSsid = "Home"))
+    }
+}
