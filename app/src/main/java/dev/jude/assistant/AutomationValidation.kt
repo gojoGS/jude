@@ -22,6 +22,11 @@ object AutomationValidation {
     const val MAX_PHONE_ARGS = 2000
     const val MAX_LIST = 100
 
+    /** Calendar lead time: 1 minute to one day, and the editor and the tool share this default. */
+    const val MIN_LEAD_MINUTES = 1
+    const val MAX_LEAD_MINUTES = 1440
+    const val DEFAULT_LEAD_MINUTES = 10
+
     /**
      * Phone tools an automation may not invoke: tools that normally show an Allow / Cancel sheet or
      * need a person in front of the phone, and the automation tools themselves (which would let an
@@ -52,6 +57,7 @@ object AutomationValidation {
         percentAtMost: Int? = null,
         ssid: String = "",
         connected: Boolean? = null,
+        leadMinutes: Int = 0,
         now: Long = System.currentTimeMillis(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): Result<AutomationTrigger> = when (kind.trim().lowercase(Locale.US)) {
@@ -90,8 +96,23 @@ object AutomationValidation {
             }
         }
         AutomationJson.KIND_MANUAL -> Result.success(AutomationTrigger.Manual)
+        AutomationJson.KIND_CALENDAR -> {
+            val clean = text.trim()
+            when {
+                leadMinutes !in MIN_LEAD_MINUTES..MAX_LEAD_MINUTES ->
+                    failure(
+                        "A calendar trigger needs a lead time from $MIN_LEAD_MINUTES to " +
+                            "$MAX_LEAD_MINUTES minutes.",
+                    )
+                clean.length > MAX_TEXT_MATCH ->
+                    failure("The calendar text filter can be at most $MAX_TEXT_MATCH characters.")
+                else -> Result.success(
+                    AutomationTrigger.CalendarEvent(leadMinutes = leadMinutes, text = clean),
+                )
+            }
+        }
         else -> failure(
-            "Trigger must be time, notification, power, wifi, or manual.",
+            "Trigger must be time, notification, power, wifi, calendar, or manual.",
         )
     }
 
@@ -189,6 +210,17 @@ object AutomationValidation {
             }
             is AutomationTrigger.Wifi -> {
                 if (trigger.ssid.isBlank()) return failure("A Wi-Fi trigger needs a network name.")
+            }
+            is AutomationTrigger.CalendarEvent -> {
+                if (trigger.leadMinutes !in MIN_LEAD_MINUTES..MAX_LEAD_MINUTES) {
+                    return failure(
+                        "A calendar lead time must be from $MIN_LEAD_MINUTES to " +
+                            "$MAX_LEAD_MINUTES minutes.",
+                    )
+                }
+                if (trigger.text.trim().length > MAX_TEXT_MATCH) {
+                    return failure("The calendar text filter can be at most $MAX_TEXT_MATCH characters.")
+                }
             }
             AutomationTrigger.Manual -> Unit
         }

@@ -32,6 +32,7 @@ class AutomationTools(context: Context) {
             percentAtMost = args.batteryAtMost,
             ssid = args.ssid,
             connected = args.connected,
+            leadMinutes = args.leadMinutes ?: AutomationValidation.DEFAULT_LEAD_MINUTES,
             now = now,
             zone = zone,
         ).getOrElse { return fail(it.message ?: "Invalid trigger.") }
@@ -116,6 +117,7 @@ class AutomationTools(context: Context) {
                 percentAtMost = args.batteryAtMost,
                 ssid = args.ssid.orEmpty(),
                 connected = args.connected,
+                leadMinutes = args.leadMinutes ?: AutomationValidation.DEFAULT_LEAD_MINUTES,
                 now = now,
                 zone = zone,
             ).getOrElse { return fail(it.message ?: "Invalid trigger.") }
@@ -173,12 +175,14 @@ class AutomationTools(context: Context) {
         return ActionResult(true, "Deleted \"${current.title}\".", change(current.copy(enabled = false)))
     }
 
-    /** Arms the time alarm, or clears it for a non-time or paused automation, then syncs watchers. */
+    /** Arms the trigger's alarm, or clears it for a paused or non-alarm automation. */
     private fun applyScheduling(automation: Automation) {
-        if (automation.enabled && automation.trigger is AutomationTrigger.Time) {
-            scheduler.schedule(automation)
-        } else {
-            scheduler.cancel(automation.id)
+        when {
+            !automation.enabled -> scheduler.cancel(automation.id)
+            automation.trigger is AutomationTrigger.Time -> scheduler.schedule(automation)
+            automation.trigger is AutomationTrigger.CalendarEvent ->
+                AutomationEngine(app).armCalendar(automation)
+            else -> scheduler.cancel(automation.id)
         }
         AutomationWatcher.sync(app)
     }
