@@ -47,6 +47,7 @@ class SettingsActivity : JudeActivity() {
             getString(R.string.settings_model_summary),
         ) { open(AssistantSettingsActivity::class.java) }
         connectionRow()
+        devicesRow()
 
         views.section(getString(R.string.section_appearance))
         // The base activity already resolved the theme for this instance: no second store read.
@@ -145,6 +146,33 @@ class SettingsActivity : JudeActivity() {
             "${pairing.serverName} · ${pairing.baseUrl}"
         }
         views.buttonRow("Connection", summary) { open(ConnectionActivity::class.java) }
+    }
+
+    /**
+     * The paired devices the backend last listed. The screen writes the cache after a successful
+     * `GET /devices`; this row never calls the network, so the hub stays instant.
+     */
+    private fun devicesRow() {
+        val pairing = BackendConfig(this).pairing
+        val summary = if (pairing == null) {
+            getString(R.string.settings_devices_not_paired)
+        } else {
+            devicesSummary()
+        }
+        views.buttonRow(getString(R.string.settings_devices_title), summary) {
+            open(DevicesActivity::class.java)
+        }
+    }
+
+    private fun devicesSummary(): String {
+        val cached = DevicesSummaryCache.read(this)
+            ?: return getString(R.string.settings_devices_unloaded)
+        val (count, lastSeen) = cached
+        val countText = resources.getQuantityString(R.plurals.settings_devices_count, count, count)
+        val seenText = DevicesView.lastSeenLabel(lastSeen, System.currentTimeMillis())
+            ?.let { getString(R.string.settings_devices_last_seen, it) }
+            ?: getString(R.string.settings_devices_never_seen)
+        return getString(R.string.settings_devices_summary, countText, seenText)
     }
 
     /**

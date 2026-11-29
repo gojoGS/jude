@@ -192,9 +192,31 @@ object ReminderLogic {
     }
 
     /** Short line for a chip or a spoken confirmation, e.g. "Call landlord · today 17:00". */
-    fun summary(reminder: Reminder, now: Long, zone: ZoneId): String {
-        val title = reminder.label.trim().ifEmpty { defaultTitle(reminder.kind) }
-        return "$title · ${dueDescription(reminder, now, zone)}"
+    fun summary(reminder: Reminder, now: Long, zone: ZoneId): String =
+        "${title(reminder)} · ${dueDescription(reminder, now, zone)}"
+
+    /** The label, or the kind's plain name when the user did not give one. */
+    fun title(reminder: Reminder): String =
+        reminder.label.trim().ifEmpty { defaultTitle(reminder.kind) }
+
+    /**
+     * A local timestamp in the same words as a reminder row: "today 17:00", "tomorrow 07:00",
+     * "Mon 07:00", or "Nov 30 07:00". The widget shares this so both surfaces name a time alike.
+     */
+    fun atDescription(at: Long, now: Long, zone: ZoneId): String {
+        val target = Instant.ofEpochMilli(at).atZone(zone)
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val date = target.toLocalDate()
+        val time = target.format(CLOCK)
+        return when (date) {
+            today -> "today $time"
+            today.plusDays(1) -> "tomorrow $time"
+            else -> if (date.isBefore(today.plusDays(7))) {
+                "${target.format(WEEKDAY)} $time"
+            } else {
+                "${target.format(MONTH_DAY)} $time"
+            }
+        }
     }
 
     /** The time half of [summary], reused as the row subtitle in the Knowledge section. */
@@ -203,7 +225,7 @@ object ReminderLogic {
         reminder.kind == KIND_TIMER -> countdown(reminder, now)
         isRepeating(reminder) -> "${repeatText(reminder.days)} at ${clock(reminder.hour, reminder.minute)}"
         reminder.triggerAt < now -> "overdue"
-        else -> relative(reminder.triggerAt, now, zone)
+        else -> atDescription(reminder.triggerAt, now, zone)
     }
 
     fun repeatText(days: List<Int>): String {
@@ -223,22 +245,6 @@ object ReminderLogic {
 
     private fun dueDate(reminder: Reminder, zone: ZoneId): LocalDate =
         Instant.ofEpochMilli(reminder.triggerAt).atZone(zone).toLocalDate()
-
-    private fun relative(at: Long, now: Long, zone: ZoneId): String {
-        val target = Instant.ofEpochMilli(at).atZone(zone)
-        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val date = target.toLocalDate()
-        val time = target.format(CLOCK)
-        return when (date) {
-            today -> "today $time"
-            today.plusDays(1) -> "tomorrow $time"
-            else -> if (date.isBefore(today.plusDays(7))) {
-                "${target.format(WEEKDAY)} $time"
-            } else {
-                "${target.format(MONTH_DAY)} $time"
-            }
-        }
-    }
 
     private fun countdown(reminder: Reminder, now: Long): String {
         val remaining = reminder.triggerAt - now

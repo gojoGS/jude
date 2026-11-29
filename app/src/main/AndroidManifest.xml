@@ -104,6 +104,11 @@
             android:launchMode="singleTask" />
 
         <activity
+            android:name=".DevicesActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
+        <activity
             android:name=".AssistantSettingsActivity"
             android:exported="false"
             android:launchMode="singleTask" />
