@@ -8,10 +8,11 @@ import android.content.Intent
 import java.time.ZoneId
 
 /**
- * Schedules time-triggered automations with AlarmManager, mirroring [ReminderScheduler]. One exact
- * alarm per automation; the receiver re-arms the next occurrence before running, so a crash or a
- * dead process never loses the series. Exact alarms are used only when the platform allows them;
- * otherwise the firing still happens, just possibly late.
+ * Schedules automations that need a clock alarm: a time trigger's next occurrence, or a calendar
+ * trigger's lead window, with AlarmManager mirroring [ReminderScheduler]. One exact alarm per
+ * automation; the receiver re-arms the next occurrence before running, so a crash or a dead process
+ * never loses the series. Exact alarms are used only when the platform allows them; otherwise the
+ * firing still happens, just possibly late.
  */
 class AutomationScheduler(context: Context) {
 

@@ -152,9 +152,9 @@ object PhoneTools {
             name = "automation_create",
             description =
                 "Create an automation owned by the phone: one trigger (a time, a notification from one app, " +
-                    "charging/battery, a Wi-Fi network, or manual) runs one action (post a notification, ask " +
-                    "Jude a prompt, or run one phone tool). It runs with the laptop off except the prompt " +
-                    "action, which needs the backend. Each automation runs at most " +
+                    "charging/battery, a Wi-Fi network, a calendar event, or manual) runs one action (post a " +
+                    "notification, ask Jude a prompt, or run one phone tool). It runs with the laptop off " +
+                    "except the prompt action, which needs the backend. Each automation runs at most " +
                     "${AutomationLimits.DAILY_CAP} times a day, at most once per " +
                     "${AutomationLimits.COOLDOWN_MS / 60_000} minutes, and never from the notification it " +
                     "posts itself. Time triggers use this phone's local clock. Returns the id.",
@@ -166,11 +166,12 @@ object PhoneTools {
                         maxLength = AutomationLimits.TITLE_MAX,
                     ),
                     "trigger" to Schemas.str(
-                        enum = listOf("time", "notification", "power", "wifi", "manual"),
+                        enum = listOf("time", "notification", "power", "wifi", "calendar", "manual"),
                         description =
                             "What starts it. time: use at, or repeat with hour/minute. notification: package " +
                                 "plus optional text. power: plugged plus an optional battery threshold. " +
-                                "wifi: ssid plus connected. manual: only the Run now row or a later call.",
+                                "wifi: ssid plus connected. calendar: leadMinutes before the next timed " +
+                                "event whose title contains text. manual: only the Run now row or a later call.",
                     ),
                     "at" to Schemas.str(
                         description =
@@ -194,7 +195,9 @@ object PhoneTools {
                         maxLength = AutomationLimits.PACKAGE_MAX,
                     ),
                     "text" to Schemas.str(
-                        description = "Notification trigger: match this text in the title or body, ignoring case.",
+                        description =
+                            "Notification trigger: match the title or body. Calendar trigger: match the " +
+                                "event title. Ignoring case.",
                         maxLength = AutomationLimits.TEXT_MATCH_MAX,
                     ),
                     "plugged" to Schemas.bool(
@@ -211,6 +214,13 @@ object PhoneTools {
                     ),
                     "connected" to Schemas.bool(
                         description = "Wi-Fi trigger: true when it connects, false when it disconnects. Defaults true.",
+                    ),
+                    "leadMinutes" to Schemas.int(
+                        description =
+                            "Calendar trigger: minutes before the event starts. Defaults " +
+                                "${AutomationLimits.CALENDAR_LEAD_DEFAULT}.",
+                        minimum = AutomationLimits.CALENDAR_LEAD_MIN.toLong(),
+                        maximum = AutomationLimits.CALENDAR_LEAD_MAX.toLong(),
                     ),
                     "action" to Schemas.str(
                         enum = listOf("notify", "prompt", "phone"),
@@ -280,7 +290,7 @@ object PhoneTools {
                     ),
                     "enabled" to Schemas.bool(description = "Pause (false) or resume (true)."),
                     "trigger" to Schemas.str(
-                        enum = listOf("time", "notification", "power", "wifi", "manual"),
+                        enum = listOf("time", "notification", "power", "wifi", "calendar", "manual"),
                         description = "New trigger kind; include all its fields.",
                     ),
                     "at" to Schemas.str(
@@ -314,6 +324,11 @@ object PhoneTools {
                         maxLength = AutomationLimits.SSID_MAX,
                     ),
                     "connected" to Schemas.bool(description = "Wi-Fi trigger: connect or disconnect."),
+                    "leadMinutes" to Schemas.int(
+                        description = "Calendar trigger: minutes before the event starts.",
+                        minimum = AutomationLimits.CALENDAR_LEAD_MIN.toLong(),
+                        maximum = AutomationLimits.CALENDAR_LEAD_MAX.toLong(),
+                    ),
                     "action" to Schemas.str(enum = listOf("notify", "prompt", "phone")),
                     "notification_title" to Schemas.str(
                         description = "notify action title.",

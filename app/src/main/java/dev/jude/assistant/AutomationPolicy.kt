@@ -30,6 +30,9 @@ object AutomationPolicy {
     const val STATUS_WAITING = "Waiting for backend"
     const val STATUS_PAUSED = "Paused after 3 prompt failures"
 
+    /** Calendar triggers keep their row, but nothing is armed until the grant exists. */
+    const val STATUS_CALENDAR_OFF = "Calendar access is off"
+
     /** Why a firing is blocked before any work happens. Null means it may run. */
     enum class Block { FAILURE_PAUSE, DAILY_CAP, COOLDOWN }
 

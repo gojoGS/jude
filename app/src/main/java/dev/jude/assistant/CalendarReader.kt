@@ -80,4 +80,55 @@ object CalendarReader {
         }
         return rows
     }
+
+    /**
+     * The rows an automation trigger can fire for: timed, not canceled, on a visible calendar,
+     * starting inside [start] until [end], ordered by start. The provider query is the same blocking
+     * IPC, so the engine calls this on its calendar worker rather than the main thread.
+     */
+    fun automationEvents(
+        context: Context,
+        start: Long,
+        end: Long,
+    ): List<CalendarAutomationEvent> {
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            .appendPath(start.toString())
+            .appendPath(end.toString())
+            .build()
+        val projection = arrayOf(
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.STATUS,
+        )
+        // A provider row written without a status is not canceled; only an explicit cancel is
+        // dropped. `!= ?` alone would also drop NULL, because SQL three-valued logic is unknown.
+        val selection = "${CalendarContract.Instances.VISIBLE} = 1 AND " +
+            "(${CalendarContract.Instances.STATUS} IS NULL OR " +
+            "${CalendarContract.Instances.STATUS} != ?)"
+        val args = arrayOf(CalendarContract.Events.STATUS_CANCELED.toString())
+        val order = "${CalendarContract.Instances.BEGIN} ASC"
+        val rows = ArrayList<CalendarAutomationEvent>()
+        context.contentResolver.query(uri, projection, selection, args, order)?.use { cursor ->
+            val beginColumn = cursor.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
+            val endColumn = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
+            val allDayColumn = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
+            val titleColumn = cursor.getColumnIndexOrThrow(CalendarContract.Instances.TITLE)
+            val statusColumn = cursor.getColumnIndexOrThrow(CalendarContract.Instances.STATUS)
+            while (cursor.moveToNext() && rows.size < CalendarEvents.MAX_ROWS) {
+                rows.add(
+                    CalendarAutomationEvent(
+                        begin = cursor.getLong(beginColumn),
+                        end = cursor.getLong(endColumn),
+                        allDay = cursor.getInt(allDayColumn) == 1,
+                        title = cursor.getString(titleColumn).orEmpty().trim(),
+                        canceled = cursor.getInt(statusColumn) ==
+                            CalendarContract.Events.STATUS_CANCELED,
+                    ),
+                )
+            }
+        }
+        return rows
+    }
 }

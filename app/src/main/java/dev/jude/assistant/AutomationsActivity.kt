@@ -89,6 +89,14 @@ class AutomationsActivity : JudeActivity() {
                 getString(R.string.automations_notification_access_off),
             )
         }
+        if (!CapabilityState.calendarGranted(this) &&
+            store.all().any { it.trigger is AutomationTrigger.CalendarEvent }
+        ) {
+            views.infoRow(
+                getString(R.string.automations_calendar_access_title),
+                getString(R.string.automations_calendar_access_off),
+            )
+        }
 
         val automations = store.all()
         if (automations.isEmpty()) {
@@ -343,6 +351,7 @@ class AutomationsActivity : JudeActivity() {
             getString(R.string.automations_trigger_notification),
             getString(R.string.automations_trigger_power),
             getString(R.string.automations_trigger_wifi),
+            getString(R.string.automations_trigger_calendar),
             getString(R.string.automations_trigger_manual),
         )
         val checked = when (current) {
@@ -350,7 +359,8 @@ class AutomationsActivity : JudeActivity() {
             is AutomationTrigger.NotificationMatch -> 1
             is AutomationTrigger.Power -> 2
             is AutomationTrigger.Wifi -> 3
-            AutomationTrigger.Manual -> 4
+            is AutomationTrigger.CalendarEvent -> 4
+            AutomationTrigger.Manual -> 5
         }
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.automations_pick_trigger)
@@ -364,6 +374,7 @@ class AutomationsActivity : JudeActivity() {
                     )
                     2 -> editPowerTrigger(current as? AutomationTrigger.Power, onPicked)
                     3 -> editWifiTrigger(current as? AutomationTrigger.Wifi, onPicked)
+                    4 -> editCalendarTrigger(current as? AutomationTrigger.CalendarEvent, onPicked)
                     else -> onPicked(AutomationTrigger.Manual)
                 }
             }
@@ -633,6 +644,50 @@ class AutomationsActivity : JudeActivity() {
         }
     }
 
+    private fun editCalendarTrigger(
+        current: AutomationTrigger.CalendarEvent?,
+        onPicked: (AutomationTrigger) -> Unit,
+    ) {
+        val container = form()
+        val lead = formField(
+            container,
+            getString(R.string.automations_calendar_lead),
+            (current?.leadMinutes ?: AutomationValidation.DEFAULT_LEAD_MINUTES).toString(),
+            getString(R.string.automations_calendar_lead_hint),
+            multiline = false,
+            numeric = true,
+        )
+        val text = formField(
+            container,
+            getString(R.string.automations_calendar_text),
+            current?.text.orEmpty(),
+            "",
+            multiline = false,
+        )
+        if (!CapabilityState.calendarGranted(this)) {
+            container.addView(
+                views.subtitleView(getString(R.string.automations_calendar_permission)).apply {
+                    setPadding(0, dp(10), 0, 0)
+                },
+            )
+        }
+        showForm(R.string.automations_trigger_calendar, container) {
+            val result = AutomationValidation.trigger(
+                kind = AutomationJson.KIND_CALENDAR,
+                leadMinutes = lead.text.toString().trim().toIntOrNull() ?: 0,
+                text = text.text.toString(),
+            )
+            val trigger = result.getOrNull()
+            if (trigger == null) {
+                toast(result.exceptionOrNull()?.message.orEmpty())
+                false
+            } else {
+                onPicked(trigger)
+                true
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- action
 
     private fun pickAction(current: AutomationAction, onPicked: (AutomationAction) -> Unit) {
@@ -779,10 +834,13 @@ class AutomationsActivity : JudeActivity() {
     // ----------------------------------------------------------------- views
 
     private fun applyScheduling(automation: Automation) {
-        if (automation.enabled && automation.trigger is AutomationTrigger.Time) {
-            AutomationScheduler(this).schedule(automation)
-        } else {
-            AutomationScheduler(this).cancel(automation.id)
+        when {
+            !automation.enabled -> AutomationScheduler(this).cancel(automation.id)
+            automation.trigger is AutomationTrigger.Time ->
+                AutomationScheduler(this).schedule(automation)
+            automation.trigger is AutomationTrigger.CalendarEvent ->
+                AutomationEngine(this).armCalendar(automation)
+            else -> AutomationScheduler(this).cancel(automation.id)
         }
         AutomationWatcher.sync(this)
     }
