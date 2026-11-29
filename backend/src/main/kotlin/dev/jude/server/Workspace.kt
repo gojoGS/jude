@@ -28,6 +28,9 @@ object Workspace {
     private const val TEMPLATE = "/agent/opencode.json"
     private const val MARKER = ".jude-workspace"
 
+    /** The template's own MCP servers; a user entry may never shadow one of these. */
+    private val BUILT_IN_SERVERS = setOf("phone", "feedback")
+
     private val pretty = Json {
         prettyPrint = true
         prettyPrintIndent = "  "
@@ -65,13 +68,57 @@ object Workspace {
      * Pure merge used by startup and tests: the template stays authoritative, and only a numeric
      * `steps` from settings overrides the agent's step limit. The model is deliberately not written
      * here; it is applied per session by `switchModel`.
+     *
+     * Enabled remote MCP servers are added under `mcp.servers`, beside the built-in `phone` and
+     * `feedback` entries, which are never replaced. Disabled servers are omitted so OpenCode does
+     * not connect to them at all.
      */
-    fun render(template: JsonObject, agent: String, settings: JsonObject): JsonObject {
+    fun render(
+        template: JsonObject,
+        agent: String,
+        settings: JsonObject,
+        mcpServers: List<RemoteMcpServer> = emptyList(),
+    ): JsonObject {
+        val withSteps = renderSteps(template, agent, settings)
+        return renderMcpServers(withSteps, mcpServers)
+    }
+
+    private fun renderSteps(template: JsonObject, agent: String, settings: JsonObject): JsonObject {
         val steps = (settings["steps"] as? JsonPrimitive)?.intOrNull ?: return template
         val agents = template["agents"] as? JsonObject ?: JsonObject(emptyMap())
         val existing = agents[agent] as? JsonObject ?: JsonObject(emptyMap())
         val updatedAgent = JsonObject(existing + ("steps" to JsonPrimitive(steps)))
         return JsonObject(template + ("agents" to JsonObject(agents + (agent to updatedAgent))))
+    }
+
+    private fun renderMcpServers(template: JsonObject, servers: List<RemoteMcpServer>): JsonObject {
+        val enabled = servers.filter { it.enabled }
+        if (enabled.isEmpty()) return template
+        val mcp = template["mcp"] as? JsonObject ?: JsonObject(emptyMap())
+        val builtIn = mcp["servers"] as? JsonObject ?: JsonObject(emptyMap())
+        val added = buildMap {
+            for (server in enabled) {
+                if (mcpNameKey(server.name) in BUILT_IN_SERVERS) continue
+                put(server.name, remoteServerConfig(server))
+            }
+        }
+        if (added.isEmpty()) return template
+        // The template's own entries win, so a hand-edited storage file cannot shadow a built-in.
+        val merged = JsonObject(added + builtIn)
+        return JsonObject(template + ("mcp" to JsonObject(mcp + ("servers" to merged))))
+    }
+
+    private fun remoteServerConfig(server: RemoteMcpServer): JsonObject = buildJsonObject {
+        put("type", "remote")
+        put("url", server.url)
+        val token = server.token
+        if (token != null) {
+            put("oauth", false)
+            put(
+                "headers",
+                buildJsonObject { put("Authorization", "Bearer $token") },
+            )
+        }
     }
 
     /** The checked-in template; a missing or malformed resource is a startup error. */
@@ -89,11 +136,15 @@ object Workspace {
 
     private fun writeConfig(config: ServerConfig, workspace: Path, log: Logger) {
         val settings = readSettings(config.settingsFile, log)
-        val merged = render(template(), config.agent, settings)
+        val servers = McpStore.read(config.mcpFile, log)
+        val merged = render(template(), config.agent, settings, servers)
+        val target = workspace.resolve("opencode.json")
         atomicReplace(
-            workspace.resolve("opencode.json"),
+            target,
             pretty.encodeToString(JsonObject.serializer(), merged) + "\n",
         )
+        // The generated config carries MCP bearer tokens; keep it as private as the pairing file.
+        restrictToOwner(target)
     }
 
     /** Reads the marker id, creating the marker when it is missing or unreadable. */
