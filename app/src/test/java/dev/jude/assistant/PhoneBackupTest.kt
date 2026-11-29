@@ -50,6 +50,11 @@ class PhoneBackupTest {
             "jude_notification_rules" to mapOf(
                 "rules" to """[{"package":"com.discord","sender":"","mode":"mute","note":""}]""",
             ),
+            "jude_screen" to mapOf(
+                "enabled" to true,
+                "ask_every_time" to true,
+                "blocked_packages" to setOf("com.bank.app"),
+            ),
         )
 
         val encoded = PhoneBackup.encode(files)
@@ -63,6 +68,18 @@ class PhoneBackupTest {
         assertTrue(prefs.has("jude_appearance"))
         assertTrue(prefs.has("jude_actions"))
         assertTrue(prefs.has("jude_notification_rules"))
+        assertTrue(prefs.has("jude_screen"))
+
+        // Screen awareness travels as switches and package names; no captured text is present.
+        val screen = prefs.getJSONObject("jude_screen")
+        assertEquals(
+            setOf("ask_every_time", "blocked_packages", "enabled"),
+            screen.keys().asSequence().toSet(),
+        )
+        assertEquals(
+            setOf("com.bank.app"),
+            PhoneBackup.restoreValue("blocked_packages", screen.get("blocked_packages")) as Set<*>,
+        )
 
         // Run counters, the last SSID, and briefing run lines are not preferences.
         val automations = prefs.getJSONObject("jude_automations")

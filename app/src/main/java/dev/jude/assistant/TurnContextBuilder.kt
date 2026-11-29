@@ -29,9 +29,19 @@ internal object TurnContextBuilder {
 
     private const val MAX_TITLE_CHARS = 200
 
+    /** Mirrors contracts' ScreenLimits; ContractLinkTest pins the two together. */
+    internal const val MAX_SCREEN_CHARS = 4_000
+    internal const val MAX_SCREEN_LABEL_CHARS = 80
+    internal const val MAX_SCREEN_PACKAGE_CHARS = 200
+
     private val WHITESPACE = Regex("\\s+")
 
-    fun build(context: Context): JSONObject {
+    /**
+     * [screen] is present only on the turn the user asked Jude to read a screen. It is read from
+     * memory here and never persisted, so the same call with no screen is byte-for-byte the old
+     * context.
+     */
+    fun build(context: Context, screen: ScreenValues? = null): JSONObject {
         val now = System.currentTimeMillis()
         val battery = battery(context)
         val location = cachedLocation(context)
@@ -46,6 +56,7 @@ internal object TurnContextBuilder {
             latitude = location?.first,
             longitude = location?.second,
             nextEvent = nextEvent(context, now),
+            screen = screen,
         )
     }
 
@@ -64,6 +75,7 @@ internal object TurnContextBuilder {
         latitude: Double?,
         longitude: Double?,
         nextEvent: NextEventValues?,
+        screen: ScreenValues? = null,
     ): JSONObject {
         val json = JSONObject().put("epochMillis", now)
         timeZoneId?.trim()?.takeIf { it.isNotEmpty() }?.let { json.put("timeZoneId", it) }
@@ -88,7 +100,38 @@ internal object TurnContextBuilder {
                     .put("allDay", event.allDay),
             )
         }
+        screen?.sanitized()?.let { captured ->
+            json.put(
+                "screen",
+                JSONObject()
+                    .put("appLabel", captured.appLabel)
+                    .put("packageName", captured.packageName)
+                    .put("text", captured.text),
+            )
+        }
         return json
+    }
+
+    /**
+     * One on-demand screen read. [text] is already collapsed and capped by capture; this only
+     * trims and enforces the shared bounds again before it reaches the wire.
+     */
+    data class ScreenValues(
+        val appLabel: String,
+        val packageName: String,
+        val text: String,
+    ) {
+        fun sanitized(): ScreenValues? {
+            val pkg = packageName.replace(WHITESPACE, " ").trim()
+                .take(MAX_SCREEN_PACKAGE_CHARS)
+            if (pkg.isEmpty()) return null
+            val label = appLabel.replace(WHITESPACE, " ").trim()
+                .take(MAX_SCREEN_LABEL_CHARS)
+                .ifEmpty { pkg.take(MAX_SCREEN_LABEL_CHARS) }
+            val body = text.trim().take(MAX_SCREEN_CHARS)
+            if (body.isEmpty()) return null
+            return ScreenValues(label, pkg, body)
+        }
     }
 
     /** One event reduced to what the turn needs; the title is already plain text. */

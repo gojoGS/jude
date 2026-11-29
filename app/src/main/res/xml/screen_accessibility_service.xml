@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    On-demand screen text only. The service handles no events itself; the flags exist so one
+    explicit Read screen tap can reach the topmost non-Jude window behind the conversation.
+    No packageNames filter: the per-app opt-out is a user list, not an Android allowlist, and a
+    missing entry there must not silently change which app is readable.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/screen_awareness_service_description"
+    android:notificationTimeout="100" />
