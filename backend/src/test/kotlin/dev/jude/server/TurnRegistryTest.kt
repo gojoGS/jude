@@ -4,6 +4,7 @@ import dev.jude.contracts.JudeJson
 import dev.jude.contracts.TurnEvent
 import dev.jude.contracts.UsageStats
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.test.Test
@@ -127,6 +128,64 @@ class TurnRegistryTest {
             ),
             events,
         )
+    }
+
+    @Test
+    fun `a google write becomes an action history entry`() = runTest {
+        val registry = TurnRegistry()
+        registry.register(newTurn())
+
+        registry.onEvent(
+            "session.tool.input.started",
+            buildJsonObject {
+                put("sessionID", "s1")
+                put("id", "call-1")
+                put("name", "google-workspace_modify_gmail_message_labels")
+                put(
+                    "input",
+                    buildJsonObject {
+                        put("message_id", "m1")
+                        put("add_label_ids", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("STARRED")) })
+                    },
+                )
+            },
+        )
+        registry.onEvent(
+            "session.tool.success",
+            buildJsonObject {
+                put("sessionID", "s1")
+                put("id", "call-1")
+            },
+        )
+
+        val log = events.filterIsInstance<TurnEvent.ActionLog>().single()
+        assertEquals("google-workspace_modify_gmail_message_labels", log.tool)
+        assertEquals("Mail +STARRED", log.summary)
+        assertTrue(log.ok)
+    }
+
+    @Test
+    fun `a google read stays out of the action history`() = runTest {
+        val registry = TurnRegistry()
+        registry.register(newTurn())
+
+        registry.onEvent(
+            "session.tool.input.started",
+            buildJsonObject {
+                put("sessionID", "s1")
+                put("id", "call-1")
+                put("name", "google-workspace_search_gmail_messages")
+            },
+        )
+        registry.onEvent(
+            "session.tool.success",
+            buildJsonObject {
+                put("sessionID", "s1")
+                put("id", "call-1")
+            },
+        )
+
+        assertTrue(events.none { it is TurnEvent.ActionLog })
     }
 
     @Test

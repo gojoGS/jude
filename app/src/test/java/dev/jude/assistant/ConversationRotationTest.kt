@@ -104,6 +104,8 @@ class ConversationRotationTest {
 
                 override fun onCard(card: TranscriptCard) = Unit
 
+                override fun onActionLog(tool: String, summary: String, ok: Boolean) = Unit
+
                 override fun onFinished(text: String) = finish(text)
 
                 override fun onCancelled(text: String) = finish(text)

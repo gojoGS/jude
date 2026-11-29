@@ -85,8 +85,9 @@ object WireEvents {
     const val FINISHED = "finished"
     const val RECALL = "recall"
     const val CARD = "card"
+    const val ACTION_LOG = "action_log"
 
-    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL, CARD)
+    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL, CARD, ACTION_LOG)
 }
 
 /**
@@ -199,6 +200,19 @@ sealed interface TurnEvent {
     @SerialName(WireEvents.CARD)
     data class CardEvent(
         val card: Card,
+    ) : TurnEvent
+
+    /**
+     * One write the backend made on the user's behalf (today: Google Workspace writes). The phone
+     * appends it to the action history so the audit trail covers actions that never touch the
+     * phone. It is never spoken and never drawn in the transcript.
+     */
+    @Serializable
+    @SerialName(WireEvents.ACTION_LOG)
+    data class ActionLog(
+        val tool: String,
+        val summary: String,
+        val ok: Boolean = true,
     ) : TurnEvent
 
     /**
