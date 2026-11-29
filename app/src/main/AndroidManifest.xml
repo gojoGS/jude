@@ -148,6 +148,11 @@
             android:exported="false"
             android:launchMode="singleTask" />
 
+        <activity
+            android:name=".BackupActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
         <!-- Invisible system-camera launcher for phone_take_photo; stages an unsent draft. -->
         <activity
             android:name=".PhotoCaptureActivity"
@@ -258,6 +263,11 @@
         <!-- Fires one time-triggered automation; the engine re-arms before running. -->
         <receiver
             android:name=".AutomationReceiver"
+            android:exported="false" />
+
+        <!-- Weekly backup; re-armed on boot and after the switch or folder changes. -->
+        <receiver
+            android:name=".BackupReceiver"
             android:exported="false" />
 
         <!-- One proximity transition from the system's location service. The fence itself belongs

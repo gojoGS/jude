@@ -7,6 +7,8 @@ import dev.jude.contracts.AutomationHookRequest
 import dev.jude.contracts.AutomationHookResponse
 import dev.jude.contracts.AutomationHookResult
 import dev.jude.contracts.AutomationLimits
+import dev.jude.contracts.BackupPayload
+import dev.jude.contracts.BackupRestoreModes
 import dev.jude.contracts.ChatRequest
 import dev.jude.contracts.ConversationRef
 import dev.jude.contracts.ConversationsResponse
@@ -128,6 +130,8 @@ class AppContext(
     /** Memory and notes are shared with the MCP tool server so both surfaces use one store. */
     val memory: MemoryService = MemoryService(database),
     val notes: NotesService = NotesService(database),
+    /** Export/restore of the zip's `backend.json`; uses the same stores as the knowledge routes. */
+    val backup: BackupService = BackupService(database, settings),
     /** SHA-256 of the leaf certificate when TLS is enabled; null on plain HTTP. */
     val tlsFingerprint: String? = null,
 ) {
@@ -812,6 +816,49 @@ fun Application.module(app: AppContext) {
                     call.respond(HttpStatusCode.ServiceUnavailable, ErrorBody(unavailable.message ?: "OpenCode unavailable"))
                 } catch (io: java.io.IOException) {
                     call.respond(HttpStatusCode.InternalServerError, ErrorBody("cannot write settings: ${io.message}"))
+                }
+            }
+
+            // ---------------------------------------------------------------- backup
+            // The phone builds one zip from this object plus its own preferences. Devices, tokens,
+            // attachment bytes, Spotify, SMS, the event log, and self-test state never appear here.
+
+            get("/backup/export") {
+                call.respond(HttpStatusCode.OK, app.backup.export())
+            }
+
+            post("/backup/restore") {
+                val mode = call.request.queryParameters["mode"]
+                    ?.trim()
+                    ?.lowercase()
+                    ?.ifEmpty { BackupRestoreModes.MERGE }
+                    ?: BackupRestoreModes.MERGE
+                if (mode !in BackupRestoreModes.ALL) {
+                    return@post call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorBody("mode must be \"replace\" or \"merge\""),
+                    )
+                }
+                val payload = try {
+                    call.receive<BackupPayload>()
+                } catch (invalid: Exception) {
+                    return@post call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorBody("invalid backup body: ${invalid.message ?: "expected a backend.json object"}"),
+                    )
+                }
+                try {
+                    call.respond(
+                        HttpStatusCode.OK,
+                        app.backup.restore(payload, replace = mode == BackupRestoreModes.REPLACE),
+                    )
+                } catch (bad: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorBody(bad.message ?: "invalid backup entry"))
+                } catch (io: java.io.IOException) {
+                    call.respond(
+                        HttpStatusCode.InternalServerError,
+                        ErrorBody("backup restored but settings could not be written: ${io.message}"),
+                    )
                 }
             }
 

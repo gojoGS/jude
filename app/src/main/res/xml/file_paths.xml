@@ -8,4 +8,8 @@
     <cache-path
         name="camera_captures"
         path="captures/camera/" />
+    <!-- Backups staged in the cache before a SAF save or a share. -->
+    <cache-path
+        name="backups"
+        path="backups/" />
 </paths>
