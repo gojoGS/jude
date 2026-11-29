@@ -62,4 +62,11 @@ object AutomationMatch {
         if (needle.isEmpty()) return true
         return event.title.contains(needle, ignoreCase = true)
     }
+
+    /**
+     * A geofence alert carries only the transition direction, so that is the whole test. A
+     * delivered alert with no direction (a hand-built broadcast) never matches instead of guessing.
+     */
+    fun geofence(trigger: AutomationTrigger.Geofence, entering: Boolean?): Boolean =
+        entering != null && entering == trigger.enter
 }

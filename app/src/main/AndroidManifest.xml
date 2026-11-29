@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- A location automation must fire with the screen off and the app in the background. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.READ_SMS" />
@@ -256,6 +258,13 @@
         <!-- Fires one time-triggered automation; the engine re-arms before running. -->
         <receiver
             android:name=".AutomationReceiver"
+            android:exported="false" />
+
+        <!-- One proximity transition from the system's location service. The fence itself belongs
+             to LocationManager, so delivery needs no foreground service; the engine applies the
+             usual caps when the broadcast arrives. -->
+        <receiver
+            android:name=".AutomationGeofenceReceiver"
             android:exported="false" />
 
         <!-- Runs one briefing: a chat turn plus an optional opt-in readback. Exact alarms may

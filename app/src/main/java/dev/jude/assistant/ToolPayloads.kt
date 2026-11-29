@@ -157,6 +157,11 @@ data class AutomationCreateArgsData(
     val ssid: String = "",
     val connected: Boolean? = null,
     val leadMinutes: Int? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val radiusMeters: Int? = null,
+    val enter: Boolean? = null,
+    val label: String = "",
     val action: String = "",
     val notificationTitle: String = "",
     val notificationBody: String = "",
@@ -184,6 +189,11 @@ data class AutomationUpdateArgsData(
     val ssid: String? = null,
     val connected: Boolean? = null,
     val leadMinutes: Int? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val radiusMeters: Int? = null,
+    val enter: Boolean? = null,
+    val label: String? = null,
     val action: String? = null,
     val notificationTitle: String? = null,
     val notificationBody: String? = null,
@@ -661,6 +671,11 @@ object ToolPayloads {
             ssid = text(json, "ssid"),
             connected = optionalBool(json, "connected"),
             leadMinutes = optionalInt(json, "leadMinutes"),
+            latitude = optionalDouble(json, "latitude"),
+            longitude = optionalDouble(json, "longitude"),
+            radiusMeters = optionalInt(json, "radiusMeters"),
+            enter = optionalBool(json, "enter"),
+            label = text(json, "label"),
             action = text(json, "action"),
             notificationTitle = text(json, "notification_title"),
             notificationBody = text(json, "notification_body"),
@@ -686,6 +701,11 @@ object ToolPayloads {
             ssid = optionalText(json, "ssid"),
             connected = optionalBool(json, "connected"),
             leadMinutes = optionalInt(json, "leadMinutes"),
+            latitude = optionalDouble(json, "latitude"),
+            longitude = optionalDouble(json, "longitude"),
+            radiusMeters = optionalInt(json, "radiusMeters"),
+            enter = optionalBool(json, "enter"),
+            label = optionalText(json, "label"),
             action = optionalText(json, "action"),
             notificationTitle = optionalText(json, "notification_title"),
             notificationBody = optionalText(json, "notification_body"),
@@ -1037,6 +1057,11 @@ object ToolPayloads {
             .putOptional("battery_at_most", args.batteryAtMost)
             .put("ssid", args.ssid)
             .putOptional("connected", args.connected)
+            .putOptional("latitude", args.latitude)
+            .putOptional("longitude", args.longitude)
+            .putOptional("radiusMeters", args.radiusMeters)
+            .putOptional("enter", args.enter)
+            .put("label", args.label)
             .put("action", args.action)
             .put("notification_title", args.notificationTitle)
             .put("notification_body", args.notificationBody)
@@ -1060,6 +1085,11 @@ object ToolPayloads {
             .putOptional("battery_at_most", args.batteryAtMost)
             .putOptional("ssid", args.ssid)
             .putOptional("connected", args.connected)
+            .putOptional("latitude", args.latitude)
+            .putOptional("longitude", args.longitude)
+            .putOptional("radiusMeters", args.radiusMeters)
+            .putOptional("enter", args.enter)
+            .putOptional("label", args.label)
             .putOptional("action", args.action)
             .putOptional("notification_title", args.notificationTitle)
             .putOptional("notification_body", args.notificationBody)

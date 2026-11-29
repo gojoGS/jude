@@ -106,5 +106,32 @@ class ContractLinkTest {
             AutomationLimits.CALENDAR_LEAD_DEFAULT,
             AutomationValidation.DEFAULT_LEAD_MINUTES,
         )
+        assertEquals(AutomationLimits.GEOFENCE_RADIUS_MIN, AutomationValidation.MIN_RADIUS_METERS)
+        assertEquals(AutomationLimits.GEOFENCE_RADIUS_MAX, AutomationValidation.MAX_RADIUS_METERS)
+        assertEquals(
+            AutomationLimits.GEOFENCE_RADIUS_DEFAULT,
+            AutomationValidation.DEFAULT_RADIUS_METERS,
+        )
+        assertEquals(AutomationLimits.GEOFENCE_LABEL_MAX, AutomationValidation.MAX_GEOFENCE_LABEL)
+        assertEquals(
+            AutomationLimits.GEOFENCE_LATITUDE_MIN,
+            AutomationValidation.MIN_LATITUDE,
+            0.0,
+        )
+        assertEquals(
+            AutomationLimits.GEOFENCE_LATITUDE_MAX,
+            AutomationValidation.MAX_LATITUDE,
+            0.0,
+        )
+        assertEquals(
+            AutomationLimits.GEOFENCE_LONGITUDE_MIN,
+            AutomationValidation.MIN_LONGITUDE,
+            0.0,
+        )
+        assertEquals(
+            AutomationLimits.GEOFENCE_LONGITUDE_MAX,
+            AutomationValidation.MAX_LONGITUDE,
+            0.0,
+        )
     }
 }

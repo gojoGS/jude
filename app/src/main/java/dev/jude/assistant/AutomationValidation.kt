@@ -27,6 +27,19 @@ object AutomationValidation {
     const val MAX_LEAD_MINUTES = 1440
     const val DEFAULT_LEAD_MINUTES = 10
 
+    /** Geofence radius in metres: tight enough to be a place, wide enough to survive a fix. */
+    const val MIN_RADIUS_METERS = 50
+    const val MAX_RADIUS_METERS = 5000
+    const val DEFAULT_RADIUS_METERS = 200
+
+    /** Free-text place name on a geofence row; same shape as the other text filters. */
+    const val MAX_GEOFENCE_LABEL = 80
+
+    const val MIN_LATITUDE = -90.0
+    const val MAX_LATITUDE = 90.0
+    const val MIN_LONGITUDE = -180.0
+    const val MAX_LONGITUDE = 180.0
+
     /**
      * Phone tools an automation may not invoke: tools that normally show an Allow / Cancel sheet or
      * need a person in front of the phone, and the automation tools themselves (which would let an
@@ -58,6 +71,11 @@ object AutomationValidation {
         ssid: String = "",
         connected: Boolean? = null,
         leadMinutes: Int = 0,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        radiusMeters: Int? = null,
+        enter: Boolean? = null,
+        label: String = "",
         now: Long = System.currentTimeMillis(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): Result<AutomationTrigger> = when (kind.trim().lowercase(Locale.US)) {
@@ -111,8 +129,9 @@ object AutomationValidation {
                 )
             }
         }
+        AutomationJson.KIND_GEOFENCE -> geofence(latitude, longitude, radiusMeters, enter, label)
         else -> failure(
-            "Trigger must be time, notification, power, wifi, calendar, or manual.",
+            "Trigger must be time, notification, power, wifi, calendar, geofence, or manual.",
         )
     }
 
@@ -222,6 +241,19 @@ object AutomationValidation {
                     return failure("The calendar text filter can be at most $MAX_TEXT_MATCH characters.")
                 }
             }
+            is AutomationTrigger.Geofence -> {
+                if (!validLatitude(trigger.latitude) || !validLongitude(trigger.longitude)) {
+                    return failure(coordinateMessage())
+                }
+                if (trigger.radiusMeters !in MIN_RADIUS_METERS..MAX_RADIUS_METERS) {
+                    return failure(radiusMessage())
+                }
+                if (trigger.label.trim().length > MAX_GEOFENCE_LABEL) {
+                    return failure(
+                        "The location label can be at most $MAX_GEOFENCE_LABEL characters.",
+                    )
+                }
+            }
             AutomationTrigger.Manual -> Unit
         }
         when (val action = automation.action) {
@@ -304,6 +336,45 @@ object AutomationValidation {
             }
         }
     }
+
+    private fun geofence(
+        latitude: Double?,
+        longitude: Double?,
+        radiusMeters: Int?,
+        enter: Boolean?,
+        label: String,
+    ): Result<AutomationTrigger> {
+        val lat = latitude ?: Double.NaN
+        val lon = longitude ?: Double.NaN
+        val radius = radiusMeters ?: DEFAULT_RADIUS_METERS
+        val clean = label.trim()
+        return when {
+            !validLatitude(lat) || !validLongitude(lon) -> failure(coordinateMessage())
+            radius !in MIN_RADIUS_METERS..MAX_RADIUS_METERS -> failure(radiusMessage())
+            clean.length > MAX_GEOFENCE_LABEL ->
+                failure("The location label can be at most $MAX_GEOFENCE_LABEL characters.")
+            else -> Result.success(
+                AutomationTrigger.Geofence(
+                    latitude = lat,
+                    longitude = lon,
+                    radiusMeters = radius,
+                    enter = enter ?: true,
+                    label = clean,
+                ),
+            )
+        }
+    }
+
+    private fun validLatitude(value: Double): Boolean = value in MIN_LATITUDE..MAX_LATITUDE
+
+    private fun validLongitude(value: Double): Boolean = value in MIN_LONGITUDE..MAX_LONGITUDE
+
+    private fun coordinateMessage(): String =
+        "A location trigger needs a latitude from $MIN_LATITUDE to $MAX_LATITUDE and a " +
+            "longitude from $MIN_LONGITUDE to $MAX_LONGITUDE."
+
+    private fun radiusMessage(): String =
+        "A location radius must be from $MIN_RADIUS_METERS to $MAX_RADIUS_METERS meters."
 
     private fun normalizeRepeat(raw: String, hasAt: Boolean): AutomationRepeat? {
         val value = raw.trim().lowercase(Locale.US)
