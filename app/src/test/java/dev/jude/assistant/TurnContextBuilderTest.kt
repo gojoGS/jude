@@ -16,6 +16,7 @@ class TurnContextBuilderTest {
         latitude: Double? = null,
         longitude: Double? = null,
         nextEvent: TurnContextBuilder.NextEventValues? = null,
+        screen: TurnContextBuilder.ScreenValues? = null,
     ): JSONObject = TurnContextBuilder.assemble(
         now = 1_796_000_000_000,
         timeZoneId = "Europe/Budapest",
@@ -27,6 +28,7 @@ class TurnContextBuilderTest {
         latitude = latitude,
         longitude = longitude,
         nextEvent = nextEvent,
+        screen = screen,
     )
 
     @Test
@@ -98,6 +100,60 @@ class TurnContextBuilderTest {
         assertFalse(json.has("batteryPercent"))
         assertFalse(json.has("latitude"))
         assertFalse(json.has("nextEvent"))
+    }
+
+    @Test
+    fun `screen text is written as its own object`() {
+        val json = assemble(
+            screen = TurnContextBuilder.ScreenValues(
+                appLabel = "  Chrome ",
+                packageName = "com.android.chrome",
+                text = "  Total: 42  ",
+            ),
+        )
+
+        val screen = json.getJSONObject("screen")
+        assertEquals("Chrome", screen.getString("appLabel"))
+        assertEquals("com.android.chrome", screen.getString("packageName"))
+        assertEquals("Total: 42", screen.getString("text"))
+    }
+
+    @Test
+    fun `blank screen text and package omit the object`() {
+        assertFalse(
+            assemble(
+                screen = TurnContextBuilder.ScreenValues(
+                    appLabel = "Chrome",
+                    packageName = "com.android.chrome",
+                    text = "   ",
+                ),
+            ).has("screen"),
+        )
+        assertFalse(
+            assemble(
+                screen = TurnContextBuilder.ScreenValues(
+                    appLabel = "Chrome",
+                    packageName = " ",
+                    text = "text",
+                ),
+            ).has("screen"),
+        )
+        assertFalse(assemble().has("screen"))
+    }
+
+    @Test
+    fun `screen text and label are capped`() {
+        val json = assemble(
+            screen = TurnContextBuilder.ScreenValues(
+                appLabel = "x".repeat(200),
+                packageName = "com.example.app",
+                text = "y".repeat(TurnContextBuilder.MAX_SCREEN_CHARS + 50),
+            ),
+        )
+
+        val screen = json.getJSONObject("screen")
+        assertEquals(TurnContextBuilder.MAX_SCREEN_LABEL_CHARS, screen.getString("appLabel").length)
+        assertEquals(TurnContextBuilder.MAX_SCREEN_CHARS, screen.getString("text").length)
     }
 
     @Test

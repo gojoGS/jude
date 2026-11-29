@@ -1,5 +1,6 @@
 package dev.jude.server
 
+import dev.jude.contracts.ScreenLimits
 import dev.jude.contracts.TurnContext
 import java.time.Instant
 import java.time.LocalDate
@@ -40,11 +41,30 @@ internal fun turnContextBlock(context: TurnContext?): String? {
     eventSentence(phone, local, zone)?.let { sentences += it }
 
     val block = sentences.joinToString(" ")
-    return if (block.length <= MAX_TURN_CONTEXT_CHARS) {
+    val device = if (block.length <= MAX_TURN_CONTEXT_CHARS) {
         block
     } else {
         block.take(MAX_TURN_CONTEXT_CHARS - 1).trimEnd() + "…"
     }
+    return listOfNotNull(device, screenSection(phone)).joinToString("\n\n")
+}
+
+/**
+ * The user's explicit screen read, as its own section of the context block. Empty or whitespace-only
+ * text adds nothing, so a capture that failed produces exactly the old prompt. The text is capped
+ * again here because an older or hostile client may ignore the shared limit.
+ */
+private fun screenSection(phone: TurnContext): String? {
+    val screen = phone.screen ?: return null
+    val text = screen.text.trim().take(ScreenLimits.MAX_TEXT_CHARS)
+    if (text.isEmpty()) return null
+    val packageName = screen.packageName.replace(WHITESPACE, " ").trim()
+        .take(ScreenLimits.MAX_PACKAGE_CHARS)
+    val label = screen.appLabel.replace(WHITESPACE, " ").trim()
+        .take(ScreenLimits.MAX_LABEL_CHARS)
+        .ifEmpty { packageName }
+    if (label.isEmpty()) return null
+    return "Screen text from $label (the user asked Jude to read it):\n$text"
 }
 
 private fun headline(local: ZonedDateTime, zone: ZoneId, locale: String?): String {

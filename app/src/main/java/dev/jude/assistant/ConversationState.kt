@@ -63,6 +63,12 @@ internal sealed interface ConversationUiEvent {
 
     data object PendingAttachmentChanged : ConversationUiEvent
 
+    /** One on-demand screen read is attached to the next turn; [appLabel] names its source app. */
+    data class ScreenAttached(val appLabel: String) : ConversationUiEvent
+
+    /** The attached screen text was used, dismissed, or dropped with its turn. */
+    data object ScreenCleared : ConversationUiEvent
+
     data class Level(val level: Float) : ConversationUiEvent
 
     data class DictationUi(val active: Boolean) : ConversationUiEvent
@@ -128,6 +134,10 @@ internal class ConversationState(initialConversationId: String) {
 
     /** True while a reply is streaming into the transcript; false before a turn or after it ends. */
     var replyStreaming: Boolean = false
+        private set
+
+    /** App label of the one-turn screen capture currently attached, or null when none is. */
+    var screenLabel: String? = null
         private set
 
     private val replyText = StringBuilder()
@@ -221,6 +231,19 @@ internal class ConversationState(initialConversationId: String) {
         devTestsShown = true
     }
 
+    /** Attaches a screen read and draws its persistent banner for the next turn. */
+    fun setScreen(label: String) {
+        screenLabel = label
+        emit(ConversationUiEvent.ScreenAttached(label))
+    }
+
+    /** Drops the banner and the text with it; the holder owns the captured text itself. */
+    fun clearScreen() {
+        if (screenLabel == null) return
+        screenLabel = null
+        emit(ConversationUiEvent.ScreenCleared)
+    }
+
     fun setReachable(reachable: Boolean) {
         backendReachable = reachable
         emit(ConversationUiEvent.Reachable(reachable))
@@ -280,6 +303,7 @@ internal class ConversationState(initialConversationId: String) {
         }
         error?.let { target.onEvent(ConversationUiEvent.Failed(it, offlineBlocked)) }
         notice?.let { target.onEvent(ConversationUiEvent.Notice(it)) }
+        screenLabel?.let { target.onEvent(ConversationUiEvent.ScreenAttached(it)) }
     }
 }
 

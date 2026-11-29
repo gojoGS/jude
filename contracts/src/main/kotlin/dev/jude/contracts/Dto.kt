@@ -37,6 +37,25 @@ data class NextEvent(
 )
 
 /**
+ * Visible text the user explicitly asked Jude to read from another app. It is attached to one turn,
+ * rendered as its own prompt section, and never stored as a separate record. [text] is already
+ * collapsed and capped by the phone; the backend caps it again before rendering.
+ */
+@Serializable
+data class ScreenContext(
+    val appLabel: String,
+    val packageName: String,
+    val text: String,
+)
+
+/** Shared caps so the phone and the backend bound screen text the same way. */
+object ScreenLimits {
+    const val MAX_TEXT_CHARS = 4_000
+    const val MAX_LABEL_CHARS = 80
+    const val MAX_PACKAGE_CHARS = 200
+}
+
+/**
  * What the phone knows at the instant it sends a turn. The backend renders it against
  * [epochMillis] and [timeZoneId], never against the server clock, so relative times resolve in the
  * user's zone. Every field except the instant is optional: a missing permission or an unknown value
@@ -54,6 +73,8 @@ data class TurnContext(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val nextEvent: NextEvent? = null,
+    /** Present only on the turn the user asked Jude to read a screen. */
+    val screen: ScreenContext? = null,
 )
 
 @Serializable
