@@ -251,9 +251,9 @@ fun Application.module(app: AppContext) {
             }
 
             get("/devices") {
-                if (!call.isBootstrap()) {
-                    return@get call.respond(HttpStatusCode.Forbidden, ErrorBody("bootstrap token required"))
-                }
+                // A paired phone needs this list for Settings → Devices. The response has names
+                // and dates only: no token or hash ever leaves Devices. Creating and revoking
+                // devices stay bootstrap-only below.
                 val devices: List<DeviceInfo> = app.devices.list().map { app.devices.toInfo(it) }
                 call.respond(HttpStatusCode.OK, DevicesResponse(devices))
             }

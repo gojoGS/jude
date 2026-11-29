@@ -94,6 +94,8 @@ class BriefingStore(context: Context) {
 
     fun setEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
+        // The widget's briefing line is "Off" while paused and a time otherwise.
+        JudeWidgetProvider.requestUpdate(appContext)
     }
 
     fun quietStartMinutes(): Int = prefs.getInt(KEY_QUIET_START, DEFAULT_QUIET_START)
@@ -127,6 +129,8 @@ class BriefingStore(context: Context) {
         val array = JSONArray()
         briefings.forEach { array.put(toJson(it)) }
         prefs.edit().putString(KEY_BRIEFINGS, array.toString()).apply()
+        // The home-screen widget shows the next briefing time.
+        JudeWidgetProvider.requestUpdate(appContext)
     }
 
     private fun readRuns(): Map<String, BriefingRun> {

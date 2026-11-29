@@ -441,6 +441,7 @@ class BackupActivity : JudeActivity() {
                 PhoneBackup.apply(this, read.phone, merge = !replace)
                 ReminderScheduler(this).rescheduleAll()
                 BriefingScheduler(this).rescheduleAll()
+                JudeWidgetProvider.requestUpdate(this)
                 AutomationEngine(this).restore { AutomationWatcher.sync(this) }
             }
             main.post {
