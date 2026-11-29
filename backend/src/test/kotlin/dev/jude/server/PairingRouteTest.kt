@@ -169,6 +169,14 @@ class PairingRouteTest {
 
         assertEquals(HttpStatusCode.OK, builder.client.getConversations(device.token).status)
 
+        // A live phone may read the list for Settings → Devices, and the list never carries a token.
+        val byDevice = builder.client.get("/devices") { bearer(device.token) }
+        assertEquals(HttpStatusCode.OK, byDevice.status)
+        val deviceBody = byDevice.bodyAsText()
+        assertTrue(deviceBody.contains("Pixel"), deviceBody)
+        assertFalse(deviceBody.contains(device.token), deviceBody)
+        assertFalse(deviceBody.contains("token"), deviceBody)
+
         // Admin routes stay bootstrap-only even for a live device token.
         assertEquals(
             HttpStatusCode.Forbidden,

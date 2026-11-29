@@ -309,8 +309,14 @@
     <string name="dev_tests_loopback_hu">Loopback test (magyar)</string>
     <string name="shortcut_talk_short">Talk to Jude</string>
     <string name="shortcut_talk_long">Start a voice turn with Jude</string>
-    <string name="widget_description">Tap the mic to talk to Jude.</string>
+    <string name="widget_description">Next reminder and briefing, with a mic to talk to Jude.</string>
     <string name="widget_mic_description">Talk to Jude</string>
+    <string name="widget_next_reminder">Next · %1$s · %2$s</string>
+    <string name="widget_next_briefing">Next · Briefing · %1$s</string>
+    <string name="widget_reminder_line">Reminder · %1$s · %2$s</string>
+    <string name="widget_briefing_line">Briefing · %1$s</string>
+    <string name="widget_nothing_scheduled">Nothing scheduled</string>
+    <string name="widget_briefing_off">Off</string>
     <string name="share_target_label">Share to Jude</string>
 
     <!-- Settings: model and briefings -->
@@ -379,6 +385,47 @@
     <string name="diagnostics_calendar">Calendar</string>
     <string name="diagnostics_sms">SMS</string>
     <string name="diagnostics_self_test">Self-test</string>
+
+    <!-- Devices screen and its Settings row -->
+    <string name="devices_title">Devices</string>
+    <string name="devices_subtitle">PAIRED PHONES</string>
+    <string name="devices_section_list">PAIRED DEVICES</string>
+    <string name="devices_section_admin">ADMIN</string>
+    <string name="devices_loading">Loading devices…</string>
+    <string name="devices_empty">No devices are paired with this laptop.</string>
+    <string name="devices_failed_title">Could not list devices</string>
+    <string name="devices_failed_unknown">The laptop gave no reason.</string>
+    <string name="devices_retry">Retry</string>
+    <string name="devices_retry_subtitle">Ask the laptop for the device list again.</string>
+    <string name="devices_row_current">%1$s · This phone</string>
+    <string name="devices_created">Created %1$s</string>
+    <string name="devices_last_seen">Last seen %1$s</string>
+    <string name="devices_never_seen">Never seen</string>
+    <string name="devices_revoked">Revoked</string>
+    <string name="devices_not_paired_title">Not paired</string>
+    <string name="devices_not_paired_body">Pair this phone in Connection first. The list comes from the laptop.</string>
+    <string name="devices_open_connection">Open Connection</string>
+    <string name="devices_open_connection_subtitle">Enter the laptop\'s host and a pairing code.</string>
+    <string name="devices_rotate_title">Rotate this phone\'s token</string>
+    <string name="devices_rotate_subtitle">Issues a new token for this phone and stores it here. The old one stops working.</string>
+    <string name="devices_rotate_legacy">Replaces the build-config token with a dedicated device token.</string>
+    <string name="devices_rotate_confirm_title">Rotate this phone\'s token?</string>
+    <string name="devices_rotate_confirm_body">The current token stops working immediately. Jude stores the new one before using it, so this phone keeps working.</string>
+    <string name="devices_rotate_action">Rotate</string>
+    <string name="devices_rotated">Token rotated.</string>
+    <string name="devices_rotate_store_failed">The new token could not be stored securely.</string>
+    <string name="devices_revoke_title">Revoking another device</string>
+    <string name="devices_revoke_body">Revoking is admin-only and needs the laptop\'s bootstrap token. Use DELETE /devices/{id} with that token on the laptop; the list here never includes tokens and this screen has no revoke button.</string>
+    <string name="settings_devices_title">Devices</string>
+    <string name="settings_devices_summary">%1$s · %2$s</string>
+    <string name="settings_devices_last_seen">last seen %1$s</string>
+    <string name="settings_devices_never_seen">no device has connected yet</string>
+    <string name="settings_devices_not_paired">Not paired · pair in Connection to list devices</string>
+    <string name="settings_devices_unloaded">Paired devices · tap to check</string>
+    <plurals name="settings_devices_count">
+        <item quantity="one">%1$d device</item>
+        <item quantity="other">%1$d devices</item>
+    </plurals>
 
     <!-- Background reliability screen -->
     <string name="background_reliability_title">Background reliability</string>
