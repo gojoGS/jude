@@ -150,9 +150,69 @@ class AutomationEngine(context: Context) {
     }
 
     /**
+     * A location fence transitioned. The direction decides: a fence registered for arrival ignores
+     * a departure and vice versa. A missing grant strips the fence and says so on the row.
+     */
+    fun onGeofence(
+        id: Long,
+        entering: Boolean?,
+        now: Long = System.currentTimeMillis(),
+        onDone: (() -> Unit)? = null,
+    ) {
+        val automation = store.get(id)
+        if (automation == null) {
+            onDone?.invoke()
+            return
+        }
+        val trigger = automation.trigger as? AutomationTrigger.Geofence
+        if (!automation.enabled || trigger == null) {
+            GeofenceAlerts.remove(app, id)
+            onDone?.invoke()
+            return
+        }
+        if (!CapabilityState.geofenceGranted(app)) {
+            GeofenceAlerts.remove(app, id)
+            markLocationOff(automation)
+            onDone?.invoke()
+            return
+        }
+        if (!AutomationMatch.geofence(trigger, entering)) {
+            onDone?.invoke()
+            return
+        }
+        attempt(id, now, onDone)
+    }
+
+    /**
+     * Registers [automation]'s circle with the platform, or removes it when the row is paused, no
+     * longer a location trigger, or the grant is gone. Registration is immediate, unlike the
+     * calendar provider read, so [onDone] runs before this returns.
+     */
+    fun registerGeofence(automation: Automation, onDone: (() -> Unit)? = null) {
+        val current = store.get(automation.id) ?: automation
+        val trigger = current.trigger as? AutomationTrigger.Geofence
+        if (trigger == null || !current.enabled) {
+            GeofenceAlerts.remove(app, current.id)
+            onDone?.invoke()
+            return
+        }
+        if (!CapabilityState.geofenceGranted(app)) {
+            GeofenceAlerts.remove(app, current.id)
+            markLocationOff(current)
+            onDone?.invoke()
+            return
+        }
+        GeofenceAlerts.register(app, current)
+        if (store.get(current.id)?.lastStatus == AutomationPolicy.STATUS_LOCATION_OFF) {
+            store.setOutcome(current.id, "")
+        }
+        onDone?.invoke()
+    }
+
+    /**
      * Restores alarms after boot or an app update and runs one missed time firing once, never in a
-     * burst. Time and calendar automations are armed; power, Wi-Fi, and notification ones are not,
-     * because their runtime watchers are separate.
+     * burst. Time, calendar, and location automations are armed; power, Wi-Fi, notification, and
+     * webhook ones are not, because their runtime watchers or inbound calls are separate.
      */
     fun restore(now: Long = System.currentTimeMillis(), onDone: (() -> Unit)? = null) {
         val automations = store.all()
@@ -163,7 +223,10 @@ class AutomationEngine(context: Context) {
         }
         for (automation in automations) {
             when {
-                !automation.enabled -> scheduler.cancel(automation.id)
+                !automation.enabled -> {
+                    scheduler.cancel(automation.id)
+                    GeofenceAlerts.remove(app, automation.id)
+                }
                 automation.trigger is AutomationTrigger.Time -> {
                     val missed = AutomationSchedule.missed(automation, now, zone)
                     if (missed == null) {
@@ -179,6 +242,10 @@ class AutomationEngine(context: Context) {
                 automation.trigger is AutomationTrigger.CalendarEvent -> {
                     pending.incrementAndGet()
                     armCalendar(automation, now, finish)
+                }
+                automation.trigger is AutomationTrigger.Geofence -> {
+                    // The system dropped every proximity alert at boot or update; put this one back.
+                    registerGeofence(automation)
                 }
                 // A webhook has no alarm and no runtime receiver: the backend calls it directly.
                 automation.trigger is AutomationTrigger.Webhook -> Unit
@@ -472,6 +539,12 @@ class AutomationEngine(context: Context) {
         if (store.get(automation.id)?.lastStatus == AutomationPolicy.STATUS_CALENDAR_OFF) return
         store.setOutcome(automation.id, AutomationPolicy.STATUS_CALENDAR_OFF)
         EventLog.add("Automation \"${automation.title}\" is waiting for calendar access")
+    }
+
+    private fun markLocationOff(automation: Automation) {
+        if (store.get(automation.id)?.lastStatus == AutomationPolicy.STATUS_LOCATION_OFF) return
+        store.setOutcome(automation.id, AutomationPolicy.STATUS_LOCATION_OFF)
+        EventLog.add("Automation \"${automation.title}\" is waiting for location access")
     }
 
     private fun parseArgs(raw: String): JSONObject? {

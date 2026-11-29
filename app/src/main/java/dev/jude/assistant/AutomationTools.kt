@@ -33,6 +33,11 @@ class AutomationTools(context: Context) {
             ssid = args.ssid,
             connected = args.connected,
             leadMinutes = args.leadMinutes ?: AutomationValidation.DEFAULT_LEAD_MINUTES,
+            latitude = args.latitude,
+            longitude = args.longitude,
+            radiusMeters = args.radiusMeters,
+            enter = args.enter,
+            label = args.label,
             now = now,
             zone = zone,
         ).getOrElse { return fail(it.message ?: "Invalid trigger.") }
@@ -118,6 +123,11 @@ class AutomationTools(context: Context) {
                 ssid = args.ssid.orEmpty(),
                 connected = args.connected,
                 leadMinutes = args.leadMinutes ?: AutomationValidation.DEFAULT_LEAD_MINUTES,
+                latitude = args.latitude,
+                longitude = args.longitude,
+                radiusMeters = args.radiusMeters,
+                enter = args.enter,
+                label = args.label.orEmpty(),
                 now = now,
                 zone = zone,
             ).getOrElse { return fail(it.message ?: "Invalid trigger.") }
@@ -169,19 +179,29 @@ class AutomationTools(context: Context) {
         val current = store.get(args.id)
             ?: return fail("No automation has id ${args.id}.")
         scheduler.cancel(current.id)
+        GeofenceAlerts.remove(app, current.id)
         store.remove(current.id)
         AutomationWatcher.sync(app)
         EventLog.add("Automation \"${current.title}\" deleted")
         return ActionResult(true, "Deleted \"${current.title}\".", change(current.copy(enabled = false)))
     }
 
-    /** Arms the trigger's alarm, or clears it for a paused or non-alarm automation. */
+    /** Arms the trigger's alarm or fence, or clears it for a paused or other automation. */
     private fun applyScheduling(automation: Automation) {
+        // A row that changed away from a location trigger must not keep its old circle.
+        if (automation.trigger !is AutomationTrigger.Geofence) {
+            GeofenceAlerts.remove(app, automation.id)
+        }
         when {
-            !automation.enabled -> scheduler.cancel(automation.id)
+            !automation.enabled -> {
+                scheduler.cancel(automation.id)
+                GeofenceAlerts.remove(app, automation.id)
+            }
             automation.trigger is AutomationTrigger.Time -> scheduler.schedule(automation)
             automation.trigger is AutomationTrigger.CalendarEvent ->
                 AutomationEngine(app).armCalendar(automation)
+            automation.trigger is AutomationTrigger.Geofence ->
+                AutomationEngine(app).registerGeofence(automation)
             else -> scheduler.cancel(automation.id)
         }
         AutomationWatcher.sync(app)

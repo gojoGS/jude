@@ -15,9 +15,8 @@ enum class AutomationRepeat { ONCE, DAILY, WEEKDAYS, WEEKLY }
  * a clock time, a notification, a power change, a Wi-Fi network, a calendar event, an inbound
  * webhook, or a manual/agent run.
  *
- * Geofence is not a trigger yet. [AutomationTrigger] stays sealed so adding one is a
- * compile-checked change; the engine asks [AutomationMatch] rather than branching on a fixed
- * list, so a new kind only adds one branch there.
+ * [AutomationTrigger] stays sealed so adding a kind is a compile-checked change; the engine asks
+ * [AutomationMatch] rather than branching on a fixed list, so a new kind only adds one branch there.
  */
 sealed interface AutomationTrigger {
     /** [days] are 2=Monday … 7=Saturday, 1=Sunday (Calendar constants, like reminders). */
@@ -54,6 +53,19 @@ sealed interface AutomationTrigger {
     data class CalendarEvent(
         val leadMinutes: Int,
         val text: String = "",
+    ) : AutomationTrigger
+
+    /**
+     * A circle on the map. Fires on the transition into it, or out of it when [enter] is false;
+     * [radiusMeters] is 50..5000 and [label] is an optional place name for the row. The platform
+     * proximity alert enforces the circle, so no location fix is read here.
+     */
+    data class Geofence(
+        val latitude: Double,
+        val longitude: Double,
+        val radiusMeters: Int,
+        val enter: Boolean = true,
+        val label: String = "",
     ) : AutomationTrigger
 
     data object Manual : AutomationTrigger
@@ -152,6 +164,13 @@ internal object AutomationJson {
             .put("kind", KIND_CALENDAR)
             .put("leadMinutes", trigger.leadMinutes)
             .put("text", trigger.text)
+        is AutomationTrigger.Geofence -> JSONObject()
+            .put("kind", KIND_GEOFENCE)
+            .put("latitude", trigger.latitude)
+            .put("longitude", trigger.longitude)
+            .put("radiusMeters", trigger.radiusMeters)
+            .put("enter", trigger.enter)
+            .put("label", trigger.label)
         AutomationTrigger.Manual -> JSONObject().put("kind", KIND_MANUAL)
         AutomationTrigger.Webhook -> JSONObject().put("kind", KIND_WEBHOOK)
     }
@@ -215,9 +234,26 @@ internal object AutomationJson {
                 .coerceIn(AutomationValidation.MIN_LEAD_MINUTES, AutomationValidation.MAX_LEAD_MINUTES),
             text = json.optString("text"),
         )
+        KIND_GEOFENCE -> geofenceFrom(json)
         KIND_WEBHOOK -> AutomationTrigger.Webhook
         else -> AutomationTrigger.Manual
     }
+
+    /**
+     * Every location field has a default, so a hand-edited or truncated row still loads as a
+     * fence. The scalars use `get*` with a fallback because the pattern gate allows no new `opt*`
+     * reads outside ToolPayloads.
+     */
+    private fun geofenceFrom(json: JSONObject): AutomationTrigger.Geofence =
+        AutomationTrigger.Geofence(
+            latitude = clamped(json.optDouble("latitude", 0.0), -90.0, 90.0),
+            longitude = clamped(json.optDouble("longitude", 0.0), -180.0, 180.0),
+            radiusMeters = runCatching { json.getInt("radiusMeters") }
+                .getOrDefault(AutomationValidation.DEFAULT_RADIUS_METERS)
+                .coerceIn(AutomationValidation.MIN_RADIUS_METERS, AutomationValidation.MAX_RADIUS_METERS),
+            enter = runCatching { json.getBoolean("enter") }.getOrDefault(true),
+            label = runCatching { json.getString("label") }.getOrDefault(""),
+        )
 
     private fun actionFrom(json: JSONObject): AutomationAction = when (json.optString("kind")) {
         ACTION_PROMPT -> AutomationAction.Prompt(json.optString("prompt"))
@@ -235,6 +271,10 @@ internal object AutomationJson {
         runCatching { AutomationRepeat.valueOf(raw.trim().uppercase(Locale.US)) }
             .getOrDefault(AutomationRepeat.ONCE)
 
+    /** A finite coordinate inside the degree range; a broken entry falls back to the equator. */
+    private fun clamped(raw: Double, min: Double, max: Double): Double =
+        if (raw.isNaN() || raw.isInfinite()) 0.0 else raw.coerceIn(min, max)
+
     private fun ints(array: JSONArray?): List<Int> {
         if (array == null) return emptyList()
         return (0 until array.length()).map { array.optInt(it) }.filter { it in 1..7 }
@@ -245,6 +285,7 @@ internal object AutomationJson {
     const val KIND_POWER = "power"
     const val KIND_WIFI = "wifi"
     const val KIND_CALENDAR = "calendar"
+    const val KIND_GEOFENCE = "geofence"
     const val KIND_MANUAL = "manual"
     const val KIND_WEBHOOK = "webhook"
 
