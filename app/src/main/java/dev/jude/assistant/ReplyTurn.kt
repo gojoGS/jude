@@ -1,4 +1,6 @@
 package dev.jude.assistant
+import dev.jude.contracts.Card
+
 
 
 /**
@@ -34,7 +36,7 @@ internal class ReplyTurn(
         fun onDelta(delta: String, text: String)
 
         /** A structured card for this reply; drawn above the text, never spoken. */
-        fun onCard(card: TranscriptCard)
+        fun onCard(card: Card)
 
         /** A backend write for the user; recorded in the phone's action history. */
         fun onActionLog(tool: String, summary: String, ok: Boolean)
@@ -220,7 +222,7 @@ internal class ReplyTurn(
                     callbacks.onDelta(delta, text.toString())
                 } }
 
-                override fun onCard(card: TranscriptCard) { post {
+                override fun onCard(card: Card) { post {
                     if (disposed || turn != generation) return@post
                     callbacks.onCard(card)
                 } }

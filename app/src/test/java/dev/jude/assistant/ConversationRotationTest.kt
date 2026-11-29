@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import dev.jude.contracts.Card
 
 
 /**
@@ -103,7 +104,7 @@ class ConversationRotationTest {
                 override fun onDelta(delta: String, text: String) =
                     this@ReplyWiring.state.appendReply(text)
 
-                override fun onCard(card: TranscriptCard) = Unit
+                override fun onCard(card: Card) = Unit
 
                 override fun onActionLog(tool: String, summary: String, ok: Boolean) = Unit
 

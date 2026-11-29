@@ -10,6 +10,7 @@ import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
 import java.util.Locale
 import java.util.UUID
+import dev.jude.contracts.Card
 
 
 /**
@@ -61,7 +62,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
     private var replaceMessageId: Long? = null
 
     /** Card for the reply in flight, persisted with its text and cleared on the next turn. */
-    private var replyCard: TranscriptCard? = null
+    private var replyCard: Card? = null
 
     private val speech: SpeechQueue = SpeechQueue(
         context,
@@ -157,7 +158,7 @@ internal class ConversationHolder(application: Application) : AndroidViewModel(a
                 state.appendReply(text)
             }
 
-            override fun onCard(card: TranscriptCard) {
+            override fun onCard(card: Card) {
                 replyCard = card
                 state.emit(ConversationUiEvent.TranscriptCardEvent(card))
             }

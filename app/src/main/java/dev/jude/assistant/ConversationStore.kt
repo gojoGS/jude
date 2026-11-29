@@ -3,6 +3,7 @@ package dev.jude.assistant
 import android.content.Context
 import android.content.SharedPreferences
 import java.util.UUID
+import dev.jude.contracts.Card
 
 
 /** One stored action badge: what ran or what the user approved, plus its structured detail. */
@@ -30,7 +31,7 @@ data class StoredMessage(
     /** Outbox request id, so the transcript row can be found after a restart. */
     val requestId: String? = null,
     /** Structured card shown above the reply; presentation only. */
-    val card: TranscriptCard? = null,
+    val card: Card? = null,
 )
 
 /** A conversation's metadata and its text transcript. */
@@ -338,7 +339,7 @@ object ConversationStore {
         conversationId: String,
         text: String,
         usage: TurnUsage? = null,
-        card: TranscriptCard? = null,
+        card: Card? = null,
     ): Conversation? {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return null
@@ -373,7 +374,7 @@ object ConversationStore {
         ordinalFromEnd: Int,
         text: String,
         usage: TurnUsage? = null,
-        card: TranscriptCard? = null,
+        card: Card? = null,
     ) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || ordinalFromEnd <= 0) return
@@ -578,14 +579,32 @@ object ConversationStore {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /**
-     * Returns the preferences after the one-shot legacy split. The first read rewrites the old
-     * single `conversations` array as one value per conversation, writes `active_id`, and removes
-     * the legacy key; every later call is a cheap `contains` check.
+     * Returns the preferences after the one-shot legacy split and the schema upgrade. The first
+     * read rewrites the old single `conversations` array as one value per conversation, writes
+     * `active_id`, removes the legacy key, and stamps the current schema version.
      */
     private fun storage(context: Context): SharedPreferences {
         val prefs = prefs(context)
         migrateLegacy(prefs)
+        migrateSchema(prefs)
         return prefs
+    }
+
+    /**
+     * Rewrites every stored transcript through the current codec once per schema bump. That makes
+     * a shape change a normal read: old values are normalized on the way through, and the version
+     * only advances after the whole set was written.
+     */
+    private fun migrateSchema(prefs: SharedPreferences) {
+        if (LocalJson.version(prefs, PREFS) >= ConversationCodec.SCHEMA_VERSION) return
+        val editor = prefs.edit()
+        for ((key, value) in prefs.all) {
+            if (!ConversationCodec.isConversationKey(key)) continue
+            val conversation = ConversationCodec.decode(value as? String) ?: continue
+            editor.putString(key, ConversationCodec.encode(conversation))
+        }
+        editor.putInt(LocalJson.versionKey(PREFS), ConversationCodec.SCHEMA_VERSION)
+        editor.apply()
     }
 
     private fun migrateLegacy(prefs: SharedPreferences) {

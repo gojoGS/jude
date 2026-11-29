@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import dev.jude.assistant.databinding.ActivityConversationBinding
+import dev.jude.contracts.Card
 
 
 /**
@@ -75,7 +76,7 @@ internal class TranscriptView(
         attachment: AttachmentMeta? = null,
         usage: TurnUsage? = null,
         requestId: String? = null,
-        card: TranscriptCard? = null,
+        card: Card? = null,
     ): Long {
         val message = Message(
             nextMessageId++,
@@ -130,7 +131,7 @@ internal class TranscriptView(
      * Attaches a card to the streaming reply, opening an empty bubble when the card arrives before
      * the first delta so the card always sits above the answer.
      */
-    fun card(card: TranscriptCard): Long {
+    fun card(card: Card): Long {
         val bubble = streamingMessageId ?: add(fromUser = false, text = "").also {
             streamingMessageId = it
         }

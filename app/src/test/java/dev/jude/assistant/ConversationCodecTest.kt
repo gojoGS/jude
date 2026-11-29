@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import dev.jude.contracts.Card
+import dev.jude.contracts.CardItem
 
 
 class ConversationCodecTest {
@@ -60,16 +62,16 @@ class ConversationCodecTest {
                 StoredMessage(
                     fromUser = false,
                     text = "Two events today.",
-                    card = TranscriptCard(
-                        kind = TranscriptCard.EVENTS,
+                    card = Card(
+                        kind = Card.EVENTS,
                         items = listOf(
-                            TranscriptCardItem(
+                            CardItem(
                                 title = "Dentist",
                                 detail = "Clinic",
                                 startsAt = 1_700_000_000_000L,
                                 endsAt = 1_700_000_360_000L,
                             ),
-                            TranscriptCardItem(title = "Call", done = true),
+                            CardItem(title = "Call", done = true),
                         ),
                     ),
                 ),
