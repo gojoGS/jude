@@ -35,6 +35,12 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
     /** Set by the Activity: opens an earlier conversation linked from a chip. */
     var onOpenConversation: ((String) -> Unit)? = null
 
+    /** Set by the Activity: retries a definitively failed queued turn. */
+    var onOutboxRetry: ((String) -> Unit)? = null
+
+    /** Set by the Activity: removes a waiting or failed queued turn. */
+    var onOutboxCancel: ((String) -> Unit)? = null
+
     override fun getItemViewType(position: Int): Int {
         val message = getItem(position)
         return when {
@@ -69,6 +75,7 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
                 holder.binding.attachmentOpen.setTextColor(skin.palette.link)
                 holder.binding.attachmentExpand.imageTintList =
                     android.content.res.ColorStateList.valueOf(skin.palette.textMuted)
+                bindOutbox(holder, message, skin)
                 val attachment = message.attachment
                 holder.binding.text.text = message.text
                 holder.binding.text.visibility = if (message.text.isBlank()) View.GONE else View.VISIBLE
@@ -151,6 +158,54 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
                 }
             }
         }
+    }
+
+    private fun bindOutbox(holder: UserHolder, message: Message, skin: JudeSkin) {
+        val binding = holder.binding
+        val delivery = message.delivery
+        val context = binding.root.context
+        binding.outboxStatus.typeface = skin.type.ui
+        binding.outboxStatus.setTextColor(
+            if (delivery == MessageDelivery.FAILED) skin.palette.danger else skin.palette.textMuted,
+        )
+        binding.outboxRetry.typeface = skin.type.ui
+        binding.outboxRetry.setTextColor(skin.palette.link)
+        binding.outboxCancel.typeface = skin.type.ui
+        binding.outboxCancel.setTextColor(skin.palette.link)
+        binding.outboxRetry.setOnClickListener(null)
+        binding.outboxCancel.setOnClickListener(null)
+        if (delivery == null) {
+            binding.outboxRow.visibility = View.GONE
+            return
+        }
+        val requestId = message.requestId
+        binding.outboxRow.visibility = View.VISIBLE
+        binding.outboxStatus.text = when (delivery) {
+            MessageDelivery.WAITING -> context.getString(R.string.outbox_waiting)
+            MessageDelivery.FAILED -> context.getString(
+                R.string.outbox_failed,
+                message.deliveryError?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.outbox_failed_reason),
+            )
+            MessageDelivery.NOT_SENT -> context.getString(R.string.outbox_not_sent)
+        }
+        binding.outboxRetry.visibility = if (
+            delivery == MessageDelivery.FAILED && !requestId.isNullOrBlank()
+        ) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+        binding.outboxCancel.visibility = if (
+            delivery != MessageDelivery.NOT_SENT && !requestId.isNullOrBlank()
+        ) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+        if (requestId.isNullOrBlank()) return
+        binding.outboxRetry.setOnClickListener { onOutboxRetry?.invoke(requestId) }
+        binding.outboxCancel.setOnClickListener { onOutboxCancel?.invoke(requestId) }
     }
 
     private fun bindDetail(holder: ActionHolder, detail: ActionDetail) {

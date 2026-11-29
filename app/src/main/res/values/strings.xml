@@ -601,4 +601,20 @@
     <string name="backup_result_failed">Failed: %1$s</string>
     <string name="backup_result_no_folder">Skipped - no folder chosen</string>
     <string name="backup_skipped_offline">Skipped - laptop offline</string>
+    <!-- Offline outbox -->
+    <string name="outbox_waiting">Waiting for the laptop</string>
+    <string name="outbox_failed">Not sent · %1$s</string>
+    <string name="outbox_failed_reason">the laptop answered with an error</string>
+    <string name="outbox_not_sent">Not sent</string>
+    <string name="outbox_retry">Retry</string>
+    <string name="outbox_cancel">Cancel</string>
+    <string name="outbox_full">The outbox already holds 20 messages. This one was not saved; send it when the laptop is back.</string>
+    <string name="outbox_attachment_failed">Could not save this attachment for later sending. Try again when the laptop is back.</string>
+    <string name="outbox_channel">Waiting messages</string>
+    <string name="outbox_channel_description">Replies to messages you sent while the laptop was offline</string>
+    <string name="outbox_active_channel">Sending messages</string>
+    <string name="outbox_active_channel_description">Shown while Jude sends a queued message</string>
+    <string name="outbox_active_title">Sending a waiting message</string>
+    <string name="outbox_active_text">Jude will deliver the answer when it is ready.</string>
+    <string name="outbox_notification_title">Jude answered</string>
 </resources>

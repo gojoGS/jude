@@ -21,6 +21,13 @@ data class ChatAttachment(
 )
 
 /**
+ * A failure with no HTTP response: refused connection, timeout, DNS, or TLS. Only this class of
+ * failure is queued in the offline outbox; an HTTP error is shown as an error.
+ */
+class BackendUnreachableException(message: String, cause: Throwable? = null) :
+    java.io.IOException(message, cause)
+
+/**
  * SSE `type` values, mirrored from contracts' WireEvents. SseEventTest pins them together, so the
  * app stays free of the serialization runtime.
  */
@@ -81,6 +88,12 @@ class JudeBackend(
         fun onCancelled(text: String)
 
         fun onError(message: String)
+
+        /**
+         * The request never reached an HTTP response (refused, timeout, DNS, TLS). The default
+         * keeps every other listener's behaviour unchanged.
+         */
+        fun onUnreachable(message: String) = onError(message)
     }
 
     private val client = BackendHttp.client(
@@ -209,7 +222,14 @@ class JudeBackend(
         client.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
                 if (call.isCanceled()) return
-                onResult(Result.failure(IOException(e.message ?: "attachment upload failed", e)))
+                onResult(
+                    Result.failure(
+                        BackendUnreachableException(
+                            e.message ?: "attachment upload failed",
+                            e,
+                        ),
+                    ),
+                )
             }
 
             override fun onResponse(call: Call, response: Response) {
@@ -308,6 +328,7 @@ class JudeBackend(
         attachment: ChatAttachment?,
         language: String?,
         listener: Listener,
+        requestId: String?,
     ) {
         if (!isConfigured) {
             listener.onError("Not paired. Open Settings → Connection and pair with your laptop.")
@@ -316,13 +337,31 @@ class JudeBackend(
         val generation = ++chatGeneration
         val provider = turnContext
         if (provider == null) {
-            sendChat(generation, conversationId, text, attachment, language, null, listener)
+            sendChat(
+                generation,
+                conversationId,
+                text,
+                attachment,
+                language,
+                context = null,
+                requestId = requestId,
+                listener = listener,
+            )
             return
         }
         contextIo.execute {
             if (generation != chatGeneration) return@execute
             val context = runCatching { provider() }.getOrNull()
-            sendChat(generation, conversationId, text, attachment, language, context, listener)
+            sendChat(
+                generation,
+                conversationId,
+                text,
+                attachment,
+                language,
+                context,
+                requestId,
+                listener,
+            )
         }
     }
 
@@ -333,6 +372,7 @@ class JudeBackend(
         attachment: ChatAttachment?,
         language: String?,
         context: JSONObject?,
+        requestId: String?,
         listener: Listener,
     ) {
         if (generation != chatGeneration) return
@@ -340,6 +380,7 @@ class JudeBackend(
             .put("conversationId", conversationId)
             .put("text", text)
         if (!language.isNullOrBlank()) payload.put("language", language)
+        requestId?.takeIf { it.isNotBlank() }?.let { payload.put("requestId", it) }
         context?.let { payload.put("context", it) }
         if (attachment != null) {
             val json = JSONObject()
@@ -363,7 +404,8 @@ class JudeBackend(
             override fun onFailure(call: Call, e: IOException) {
                 if (call.isCanceled()) return
                 EventLog.add("Backend chat failure: ${e.javaClass.simpleName}: ${e.message}")
-                listener.onError(e.message ?: "network error")
+                // No HTTP response: the outbox may queue the turn instead of showing an error.
+                listener.onUnreachable(e.message ?: "network error")
             }
 
             override fun onResponse(call: Call, response: Response) {

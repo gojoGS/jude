@@ -30,8 +30,8 @@ internal object ConversationCodec {
         key.startsWith(KEY_PREFIX) && key.length > KEY_PREFIX.length
 
     /** Serializes one conversation. The message cap is applied here so no write can exceed it. */
-    fun encode(conversation: Conversation): String =
-        toJson(conversation).toString()
+    fun encode(conversation: Conversation, includeQueued: Boolean = true): String =
+        toJson(conversation, includeQueued).toString()
 
     /** Parses one per-conversation value; malformed JSON or a missing id yields null. */
     fun decode(raw: String?): Conversation? {
@@ -120,14 +120,27 @@ internal object ConversationCodec {
 
     // ------------------------------------------------------------------ json
 
-    private fun toJson(conversation: Conversation): JSONObject {
+    /**
+     * [includeQueued] is false for a backend push: a waiting, failed, or cancelled turn is not part
+     * of the shared history until it actually went through.
+     */
+    private fun toJson(conversation: Conversation, includeQueued: Boolean = true): JSONObject {
         val messages = JSONArray()
-        for (message in conversation.messages.takeLast(MAX_MESSAGES)) {
+        val visible = conversation.messages.takeLast(MAX_MESSAGES)
+            .filter { includeQueued || it.delivery == null }
+        for (message in visible) {
             messages.put(
                 JSONObject()
                     .put("fromUser", message.fromUser)
                     .put("text", message.text)
                     .apply {
+                        message.requestId?.takeIf { it.isNotBlank() }?.let {
+                            put("requestId", it)
+                        }
+                        message.delivery?.let { put("delivery", it.name) }
+                        message.deliveryError?.takeIf { it.isNotBlank() }?.let {
+                            put("deliveryError", it)
+                        }
                         message.attachment?.let { attachment ->
                             put("attachment", attachment.name)
                             attachment.mime?.takeIf { it.isNotBlank() }?.let {
@@ -231,6 +244,8 @@ internal object ConversationCodec {
                         }
                     val chip = parseChip(item.optJSONObject("chip"))
                     val usage = parseUsage(item.optJSONObject("usage"))
+                    val delivery = MessageDelivery.entries
+                        .firstOrNull { it.name == item.optString("delivery") }
                     if (chip == null && text.isEmpty() && attachment == null) continue
                     add(
                         StoredMessage(
@@ -239,6 +254,11 @@ internal object ConversationCodec {
                             attachment = attachment,
                             chip = chip,
                             usage = usage,
+                            delivery = delivery,
+                            deliveryError = item.optString("deliveryError")
+                                .takeIf { it.isNotBlank() },
+                            requestId = item.optString("requestId")
+                                .takeIf { it.isNotBlank() },
                         ),
                     )
                 }

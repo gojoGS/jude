@@ -117,6 +117,8 @@ class BackendConfig(context: Context) {
                 }
                 editor.apply()
                 generationCounter++
+                // A pairing can be what unblocks a queue that was waiting with no endpoint.
+                OutboxScheduler(appContext).armNext()
                 BackendSaveResult.Saved(connection)
             }
         }
@@ -143,6 +145,7 @@ class BackendConfig(context: Context) {
             .putBoolean(KEY_MIGRATED, true)
             .apply()
         generationCounter++
+        OutboxScheduler(appContext).armNext()
         return true
     }
 

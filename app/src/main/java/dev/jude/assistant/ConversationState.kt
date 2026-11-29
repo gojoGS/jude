@@ -43,7 +43,18 @@ internal sealed interface ConversationUiEvent {
         val usage: TurnUsage? = null,
     ) : ConversationUiEvent
 
-    data class UserTurn(val text: String, val attachment: AttachmentMeta?) : ConversationUiEvent
+    data class UserTurn(
+        val text: String,
+        val attachment: AttachmentMeta?,
+        val requestId: String? = null,
+    ) : ConversationUiEvent
+
+    /** Delivery state of a queued user turn changed (waiting, failed, or cancelled). */
+    data class PendingChanged(
+        val requestId: String,
+        val delivery: MessageDelivery?,
+        val error: String? = null,
+    ) : ConversationUiEvent
 
     data class AttachmentUploaded(val attachment: AttachmentMeta) : ConversationUiEvent
 
