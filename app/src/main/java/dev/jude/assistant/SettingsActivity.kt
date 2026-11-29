@@ -108,6 +108,12 @@ class SettingsActivity : JudeActivity() {
             getString(R.string.settings_diagnostics_summary),
         ) { open(DiagnosticsActivity::class.java) }
 
+        views.section(getString(R.string.backup_section_data))
+        views.buttonRow(
+            getString(R.string.backup_settings_title),
+            getString(R.string.backup_settings_summary),
+        ) { open(BackupActivity::class.java) }
+
         views.section(getString(R.string.section_developer))
         views.buttonRow(
             getString(R.string.settings_developer_tests),
