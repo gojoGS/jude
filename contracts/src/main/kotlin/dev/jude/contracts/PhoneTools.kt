@@ -276,8 +276,8 @@ object PhoneTools {
                     "phone_tool" to Schemas.str(
                         description =
                             "phone action: a phone tool id from the catalog, e.g. open_app, set_timer, " +
-                                "control_torch. Automation tools, request_confirmation, calls, Do Not " +
-                                "Disturb, take_photo, and screenshot are not allowed.",
+                                "control_torch. Automation tools, request_confirmation, calls, quick " +
+                                "replies, Do Not Disturb, take_photo, and screenshot are not allowed.",
                         maxLength = 64,
                     ),
                     "phone_args" to Schemas.obj(
@@ -627,6 +627,32 @@ object PhoneTools {
                 ),
                 required = listOf("key"),
             ),
+        ),
+        ToolDefinition(
+            name = "reply_notification",
+            description =
+                "Send one short reply through a notification's own reply action (RemoteInput), using " +
+                    "the key from list_notifications. At most ${ReplyLimits.MAX_TEXT} characters and " +
+                    "one reply per call. Only reply when the user asked you to; never invent a reply. " +
+                    "During quiet hours, reply only when the user asked in the last turn. Muted apps " +
+                    "are refused. Returns the app and key, never the text.",
+            inputSchema = Schemas.obj(
+                properties = mapOf(
+                    "key" to Schemas.str(
+                        minLength = 1,
+                        maxLength = ReplyLimits.MAX_KEY,
+                        description = "Key from list_notifications.",
+                    ),
+                    "text" to Schemas.str(
+                        minLength = 1,
+                        maxLength = ReplyLimits.MAX_TEXT,
+                        description = "The reply, in the user's words.",
+                    ),
+                ),
+                required = listOf("key", "text"),
+            ),
+            // Sending a message always asks for the Allow / Cancel sheet first.
+            confirm = true,
         ),
         ToolDefinition(
             name = "media_status",

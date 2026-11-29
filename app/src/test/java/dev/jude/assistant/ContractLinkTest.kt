@@ -4,6 +4,7 @@ import dev.jude.contracts.AutomationHook as SharedHook
 import dev.jude.contracts.AutomationLimits
 import dev.jude.contracts.ConfirmLimits
 import dev.jude.contracts.PhoneTools
+import dev.jude.contracts.ReplyLimits
 import dev.jude.contracts.SnapshotLimits
 import dev.jude.contracts.ToolWire
 import dev.jude.contracts.WireEvents
@@ -135,6 +136,12 @@ class ContractLinkTest {
             AutomationValidation.MAX_LONGITUDE,
             0.0,
         )
+    }
+
+    @Test
+    fun `notification reply limits mirror the shared constants`() {
+        assertEquals(ReplyLimits.MAX_KEY, NotificationReply.MAX_KEY)
+        assertEquals(ReplyLimits.MAX_TEXT, NotificationReply.MAX_TEXT)
     }
 
     @Test

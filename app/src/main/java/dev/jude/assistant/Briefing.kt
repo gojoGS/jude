@@ -22,6 +22,8 @@ data class Briefing(
     val days: List<Int> = listOf(1, 2, 3, 4, 5),
     val enabled: Boolean = true,
     val speak: Boolean = false,
+    /** Deliver through quiet hours: the user explicitly wants this brief to interrupt. */
+    val interrupt: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -176,6 +178,7 @@ class BriefingStore(context: Context) {
         .put("days", JSONArray(briefing.days))
         .put("enabled", briefing.enabled)
         .put("speak", briefing.speak)
+        .put("interrupt", briefing.interrupt)
         .put("createdAt", briefing.createdAt)
 
     private fun fromJson(json: JSONObject): Briefing {
@@ -197,6 +200,7 @@ class BriefingStore(context: Context) {
             days = days,
             enabled = json.optBoolean("enabled", true),
             speak = json.optBoolean("speak", false),
+            interrupt = json.optBoolean("interrupt", false),
             createdAt = json.optLong("createdAt"),
         )
     }
