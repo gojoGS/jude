@@ -372,3 +372,44 @@ Diagnostics and MIUI reliability (7, 8) are small enough to keep regardless.
 
 If Phase 2 has to shrink, automations and screen awareness are the two that change what the
 product is; export and the outbox are the two that prevent losses. Voice and the cards can wait.
+
+## Phase 2 status (2026-11-29)
+
+Phase 2 stopped here by decision. Everything below is local `main`; nothing was pushed.
+
+**Implemented**
+1. Automations: all eight triggers, phone-owned schedules, caps, quiet-hours interaction.
+2. Screen awareness: accessibility service, opt-in settings screen, ask-every-time, per-app
+   opt-out, one-turn banner, bounded turn-context block. Text is never persisted.
+3. MCP server manager: backend `mcp.json`, add/edit/enable/delete routes, reachability probe,
+   token redaction, workspace-config merge, Settings → Tools, restart route.
+4. Export, restore, weekly SAF backup.
+5. Offline outbox with retry/backoff and cancel.
+7. Calendar writes: `create_event`, `update_event`, `delete_event`, `undo_event_delete`,
+   `WRITE_CALENDAR` grant, confirmation sheets, 24-hour undo. Gmail: label tools allowed in the
+   agent template (archive/mark-read/star via `modify_gmail_message_labels`), prompt updated, and
+   Google writes recorded in the phone's action history through a backend `action_log` event.
+8. Notification rules, quick reply through `RemoteInput`, quiet hours.
+9. Widget schedule summary, Settings → Devices with token rotation.
+10. Structured cards for timers, alarms, reminders, calendar events, lists, and weather.
+
+**Not implemented**
+- Voice (item 6): continuous mode, barge-in, car mode. Needs the Redmi for real echo/microphone
+  testing; implementation was stopped before landing.
+
+**Known gaps and unverified behavior**
+- Screen awareness: the in-conversation Read screen only finds an app window that is still
+  reachable behind Jude (split screen). From a normal full-screen app the capture returns empty.
+  A Quick Settings tile handoff was designed but not landed.
+- Gmail writes: not exercised against a real mailbox end to end. The local `workspace-mcp`
+  configuration must run at `--tool-tier extended`; `modify_gmail_message_labels` does not exist
+  in the core tier, and `batch_modify_gmail_message_labels` needs `complete`.
+- MCP manager: `toolCount` is always zero because the agent API has no tool-catalog endpoint;
+  the restart route was not exercised against a live OpenCode child.
+- Calendar writes do not send invitations; the tool result says so explicitly. Recurring
+  single-occurrence deletes are refused.
+- `reply_notification` end-to-end RemoteInput send, the live quiet-hour interrupt bypass, and
+  widget rendering on non-Pixel launchers remain unverified.
+- Conversations dropped by the conversation cap leave their draft preference keys behind.
+- `:app:lintDebug` fails with existing errors; `:app:patternsCheck` sits at its budget.
+
