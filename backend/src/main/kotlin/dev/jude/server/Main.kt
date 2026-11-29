@@ -64,6 +64,10 @@ fun main(args: Array<String>) {
         },
     )
     val weather = WeatherService()
+    val mcpServers = McpServers(
+        file = config.mcpFile,
+        onChange = { Workspace.write(config, log) },
+    )
     val app = AppContext(
         config = config,
         database = database,
@@ -81,6 +85,7 @@ fun main(args: Array<String>) {
         scope = scope,
         memory = memories,
         notes = notes,
+        mcp = mcpServers,
         tlsFingerprint = tls?.fingerprint,
     )
 

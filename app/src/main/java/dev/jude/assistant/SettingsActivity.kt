@@ -87,6 +87,10 @@ class SettingsActivity : JudeActivity() {
             getString(R.string.integrations_title),
             getString(R.string.settings_integrations_summary, spotifySummary()),
         ) { open(IntegrationsActivity::class.java) }
+        views.buttonRow(
+            getString(R.string.settings_mcp_title),
+            getString(R.string.settings_mcp_summary),
+        ) { open(McpServersActivity::class.java) }
 
         views.section(getString(R.string.section_actions))
         views.buttonRow(

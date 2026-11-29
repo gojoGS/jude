@@ -103,6 +103,80 @@ class WorkspaceTest {
     }
 
     @Test
+    fun `enabled MCP servers are merged into the generated config and disabled ones are omitted`() {
+        val home = Files.createTempDirectory("jude-workspace-mcp")
+        val config = config(home)
+        McpStore.write(
+            config.mcpFile,
+            listOf(
+                RemoteMcpServer(
+                    id = "one",
+                    name = "Home Assistant",
+                    url = "https://ha.example.test/mcp",
+                    token = "secret-token",
+                    enabled = true,
+                ),
+                RemoteMcpServer(
+                    id = "two",
+                    name = "No Auth",
+                    url = "https://plain.example.test/mcp",
+                    enabled = true,
+                ),
+                RemoteMcpServer(
+                    id = "three",
+                    name = "Switched Off",
+                    url = "https://off.example.test/mcp",
+                    token = "unused",
+                    enabled = false,
+                ),
+            ),
+            log,
+        )
+
+        Workspace.prepare(config, log)
+
+        val servers = readJson(config.workspace.resolve("opencode.json"))["mcp"]!!
+            .jsonObject["servers"]!!
+            .jsonObject
+        assertEquals(setOf("phone", "feedback", "Home Assistant", "No Auth"), servers.keys)
+        assertNull(servers["Switched Off"])
+
+        val homeAssistant = servers["Home Assistant"]!!.jsonObject
+        assertEquals("remote", homeAssistant["type"]!!.jsonPrimitive.content)
+        assertEquals("https://ha.example.test/mcp", homeAssistant["url"]!!.jsonPrimitive.content)
+        assertEquals("false", homeAssistant["oauth"]!!.jsonPrimitive.content)
+        assertEquals(
+            "Bearer secret-token",
+            homeAssistant["headers"]!!.jsonObject["Authorization"]!!.jsonPrimitive.content,
+        )
+
+        val plain = servers["No Auth"]!!.jsonObject
+        assertNull(plain["headers"])
+        assertNull(plain["oauth"])
+
+        // The template's own servers are preserved exactly.
+        assertEquals("http://127.0.0.1:8788/mcp", servers["phone"]!!.jsonObject["url"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `disabling every server leaves the template MCP section alone`() {
+        val home = Files.createTempDirectory("jude-workspace-mcp-off")
+        val config = config(home)
+        McpStore.write(
+            config.mcpFile,
+            listOf(RemoteMcpServer("one", "Off", "https://off.example.test/mcp", enabled = false)),
+            log,
+        )
+
+        Workspace.prepare(config, log)
+
+        val servers = readJson(config.workspace.resolve("opencode.json"))["mcp"]!!
+            .jsonObject["servers"]!!
+            .jsonObject
+        assertEquals(setOf("phone", "feedback"), servers.keys)
+    }
+
+    @Test
     fun `the template resource loads`() {
         val template = Workspace.template()
 

@@ -440,6 +440,60 @@
         <item quantity="other">%1$d devices</item>
     </plurals>
 
+    <!-- MCP servers screen and its Settings row -->
+    <string name="settings_mcp_title">Tools</string>
+    <string name="settings_mcp_summary">MCP servers · add, switch off, restart</string>
+    <string name="mcp_title">MCP servers</string>
+    <string name="mcp_subtitle">REMOTE TOOLS</string>
+    <string name="mcp_section_servers">SERVERS</string>
+    <string name="mcp_section_restart">RESTART</string>
+    <string name="mcp_loading">Loading servers…</string>
+    <string name="mcp_empty">No remote MCP servers yet. Add one to give Jude its tools.</string>
+    <string name="mcp_failed_title">Could not list servers</string>
+    <string name="mcp_failed_unknown">The laptop gave no reason.</string>
+    <string name="mcp_retry">Retry</string>
+    <string name="mcp_retry_subtitle">Ask the laptop for the server list again.</string>
+    <string name="mcp_add_title">Add server</string>
+    <string name="mcp_add_subtitle">Name, URL, and an optional bearer token.</string>
+    <string name="mcp_edit_title">Edit</string>
+    <string name="mcp_edit_subtitle">Change the name, URL, or token.</string>
+    <string name="mcp_delete_title">Delete</string>
+    <string name="mcp_delete_subtitle">Remove this server from the workspace.</string>
+    <string name="mcp_delete_confirm_title">Delete %1$s?</string>
+    <string name="mcp_delete_confirm_body">Jude stops using this server after the workspace is regenerated. Restart the running agent to drop it now.</string>
+    <string name="mcp_delete_action">Delete</string>
+    <string name="mcp_state_off">Off</string>
+    <string name="mcp_state_not_connected">Not connected</string>
+    <string name="mcp_token_saved">Token saved</string>
+    <string name="mcp_no_token">No token</string>
+    <string name="mcp_form_name">Name</string>
+    <string name="mcp_form_name_hint">Home Assistant</string>
+    <string name="mcp_form_url">URL</string>
+    <string name="mcp_form_url_hint">https://example.com/mcp</string>
+    <string name="mcp_form_token">Bearer token</string>
+    <string name="mcp_form_token_new">Optional. Sent as an Authorization header.</string>
+    <string name="mcp_form_token_edit">Leave blank to keep the saved token.</string>
+    <string name="mcp_form_required">Name and URL are required.</string>
+    <string name="mcp_save">Save</string>
+    <string name="mcp_cancel">Cancel</string>
+    <string name="mcp_restart_title">Restart OpenCode</string>
+    <string name="mcp_restart_subtitle">Loads the edited server list into the running agent.</string>
+    <string name="mcp_restart_note">Changing a server regenerates the workspace config. New sessions read it; an explicit restart loads it into the agent that is running now.</string>
+    <string name="mcp_restart_failed">Restart failed: %1$s</string>
+    <string name="mcp_saved">Server saved.</string>
+    <string name="mcp_save_failed">Could not save the server.</string>
+    <string name="mcp_deleted">Server deleted.</string>
+    <string name="mcp_toggle_failed">Could not change the server.</string>
+    <string name="mcp_delete_failed">Could not delete the server.</string>
+    <string name="mcp_not_paired_title">Not paired</string>
+    <string name="mcp_not_paired_body">Pair this phone in Connection first. MCP servers live on the laptop.</string>
+    <string name="mcp_open_connection">Open Connection</string>
+    <string name="mcp_open_connection_subtitle">Enter the laptop\'s host and a pairing code.</string>
+    <plurals name="mcp_state_connected">
+        <item quantity="one">Connected · %1$d tool</item>
+        <item quantity="other">Connected · %1$d tools</item>
+    </plurals>
+
     <!-- Background reliability screen -->
     <string name="background_reliability_title">Background reliability</string>
     <string name="background_reliability_subtitle">CHECKLIST AND SELF-TEST</string>
