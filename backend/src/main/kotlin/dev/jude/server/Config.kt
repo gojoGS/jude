@@ -58,6 +58,8 @@ data class ServerConfig(
     val tls: Boolean = false,
     val pairingFile: Path = home.resolve("pairing.txt"),
     val settingsFile: Path = home.resolve("settings.json"),
+    /** User-configured remote MCP servers; may carry bearer tokens, so it stays owner-only. */
+    val mcpFile: Path = home.resolve("mcp.json"),
 ) {
     companion object {
         private val repoCandidates = listOf(
