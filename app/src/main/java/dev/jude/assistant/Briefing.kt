@@ -2,9 +2,10 @@ package dev.jude.assistant
 
 import android.content.Context
 import android.content.Intent
+import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.random.Random
+
 
 /** Same-process ping so an open Briefings screen redraws after a run finishes. */
 const val BRIEFING_RUN_ACTION = "dev.jude.assistant.action.BRIEFING_RUN"

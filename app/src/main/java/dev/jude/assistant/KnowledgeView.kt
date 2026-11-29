@@ -10,6 +10,11 @@ import android.view.View
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.jude.contracts.ListDto
+import dev.jude.contracts.ListItemDto
+import dev.jude.contracts.MemoryDto
+import dev.jude.contracts.MemorySuggestionDto
+import dev.jude.contracts.NoteDto
 import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.util.Date
@@ -25,27 +30,27 @@ class KnowledgeView(
 ) {
 
     interface Listener {
-        fun onAcceptSuggestion(suggestion: KnowledgeSuggestion)
+        fun onAcceptSuggestion(suggestion: MemorySuggestionDto)
 
-        fun onEditSuggestion(suggestion: KnowledgeSuggestion)
+        fun onEditSuggestion(suggestion: MemorySuggestionDto)
 
-        fun onDismissSuggestion(suggestion: KnowledgeSuggestion)
+        fun onDismissSuggestion(suggestion: MemorySuggestionDto)
 
-        fun onEditMemory(memory: KnowledgeMemory)
+        fun onEditMemory(memory: MemoryDto)
 
-        fun onDeleteMemory(memory: KnowledgeMemory)
+        fun onDeleteMemory(memory: MemoryDto)
 
-        fun onEditNote(note: KnowledgeNote)
+        fun onEditNote(note: NoteDto)
 
-        fun onDeleteNote(note: KnowledgeNote)
+        fun onDeleteNote(note: NoteDto)
 
         fun onAddNote()
 
-        fun onAddListItem(list: KnowledgeList)
+        fun onAddListItem(list: ListDto)
 
-        fun onToggleItem(list: KnowledgeList, item: KnowledgeItem, done: Boolean)
+        fun onToggleItem(list: ListDto, item: ListItemDto, done: Boolean)
 
-        fun onDeleteItem(list: KnowledgeList, item: KnowledgeItem)
+        fun onDeleteItem(list: ListDto, item: ListItemDto)
 
         fun onAddReminder()
 
@@ -90,7 +95,7 @@ class KnowledgeView(
 
     // ----------------------------------------------------------- suggestions
 
-    private fun addSuggestions(suggestions: List<KnowledgeSuggestion>) {
+    private fun addSuggestions(suggestions: List<MemorySuggestionDto>) {
         addSection(
             title = "SUGGESTED",
             summary = if (suggestions.isEmpty()) "0 pending" else "${suggestions.size} pending",
@@ -144,7 +149,7 @@ class KnowledgeView(
 
     // ------------------------------------------------------------- memories
 
-    private fun addMemories(memories: List<KnowledgeMemory>) {
+    private fun addMemories(memories: List<MemoryDto>) {
         addSection(
             title = "MEMORIES",
             summary = if (memories.isEmpty()) "0 saved" else "${memories.size} saved",
@@ -167,7 +172,7 @@ class KnowledgeView(
 
     // ---------------------------------------------------------------- notes
 
-    private fun addNotes(notes: List<KnowledgeNote>) {
+    private fun addNotes(notes: List<NoteDto>) {
         addSection(
             title = "NOTES",
             summary = when (notes.size) {
@@ -196,7 +201,7 @@ class KnowledgeView(
 
     // ---------------------------------------------------------------- lists
 
-    private fun addLists(lists: List<KnowledgeList>) {
+    private fun addLists(lists: List<ListDto>) {
         val remaining = lists.sumOf { list -> list.items.count { item -> !item.done } }
         val listWord = if (lists.size == 1) "list" else "lists"
         addSection(
@@ -221,7 +226,7 @@ class KnowledgeView(
         }
     }
 
-    private fun addListHeader(list: KnowledgeList) {
+    private fun addListHeader(list: ListDto) {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -258,7 +263,7 @@ class KnowledgeView(
         content.addView(row)
     }
 
-    private fun addItemRow(list: KnowledgeList, item: KnowledgeItem) {
+    private fun addItemRow(list: ListDto, item: ListItemDto) {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL

@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+
 /**
  * Pure decisions and identities for briefings: skip rules, notification and alarm codes, the
  * dedicated conversation id, and the strings the notification shows. No Android and no network,

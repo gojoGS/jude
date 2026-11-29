@@ -1,11 +1,12 @@
 package dev.jude.assistant
 
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.ZoneId
+
 
 /** Caps, cooldown, and the prompt-failure pause, including the exact boundaries. */
 class AutomationPolicyTest {

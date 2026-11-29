@@ -1,10 +1,10 @@
 package dev.jude.assistant
 
-import android.Manifest
-import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.Manifest
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -12,8 +12,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import dev.jude.assistant.databinding.ActivityActionPermissionsBinding
-import rikka.shizuku.Shizuku
 import java.util.Locale
+import rikka.shizuku.Shizuku
 
 /** What the agent may do on the phone: controls, system grants, tools, and blocked apps. */
 class ActionPermissionsActivity : JudeActivity() {
@@ -505,4 +505,3 @@ class ActionPermissionsActivity : JudeActivity() {
 
     private fun backendConfigured(): Boolean = BackendConfig(this).isConfigured
 }
-

@@ -2,6 +2,7 @@ package dev.jude.assistant
 
 import android.content.Context
 
+
 /**
  * Local opt-in and opt-outs for screen awareness. Only switches and package names are stored here;
  * captured screen text never reaches these preferences, the event log, or a conversation store.

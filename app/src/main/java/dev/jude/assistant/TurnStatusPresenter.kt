@@ -3,12 +3,13 @@ package dev.jude.assistant
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.inputmethod.InputMethodManager
 import android.view.View
 import android.view.WindowInsets
-import android.view.inputmethod.InputMethodManager
 import androidx.core.view.updatePadding
 import dev.jude.assistant.databinding.ActivityConversationBinding
 import java.util.Calendar
+
 
 /**
  * Owns the conversation chrome and status: bottom mode, greeting, orb/hint/pill, busy dots,

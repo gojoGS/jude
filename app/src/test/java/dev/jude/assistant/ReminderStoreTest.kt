@@ -1,10 +1,10 @@
 package dev.jude.assistant
 
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.json.JSONArray
 
 /**
  * The prefs file format, exercised through the same codec [ReminderStore] uses. The old fixture is

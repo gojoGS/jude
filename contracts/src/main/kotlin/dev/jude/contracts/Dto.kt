@@ -92,8 +92,8 @@ data class ChatRequest(
 )
 
 /**
- * SSE `type` values. The phone mirrors them in `SseEvent`; a unit test pins the two together, so
- * the app does not carry the serialization runtime just to share the event names.
+ * SSE `type` values. [TurnEvent] uses them as its class discriminator, so this object is the only
+ * place an event name is written.
  */
 object WireEvents {
     const val START = "start"
@@ -107,8 +107,13 @@ object WireEvents {
     const val RECALL = "recall"
     const val CARD = "card"
     const val ACTION_LOG = "action_log"
+    const val NOTICE = "notice"
+    const val USAGE = "usage"
 
-    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL, CARD, ACTION_LOG)
+    val ALL = setOf(
+        START, DELTA, TOOL, DONE, FAILED, CANCELLED,
+        RECALL, CARD, ACTION_LOG, NOTICE, USAGE,
+    )
 }
 
 /**
@@ -241,7 +246,7 @@ sealed interface TurnEvent {
      * and older clients ignore it.
      */
     @Serializable
-    @SerialName("notice")
+    @SerialName(WireEvents.NOTICE)
     data class Notice(val text: String) : TurnEvent
 
     /**
@@ -249,7 +254,7 @@ sealed interface TurnEvent {
      * the provider reported no charge; it is not an estimate. Older clients ignore this event.
      */
     @Serializable
-    @SerialName("usage")
+    @SerialName(WireEvents.USAGE)
     data class Usage(
         val costUsd: Double = 0.0,
         val inputTokens: Long = 0,
@@ -286,6 +291,26 @@ data class DeviceResult(
     val message: String = "",
     val data: kotlinx.serialization.json.JsonElement? = null,
 )
+
+/**
+ * One `data:` frame on `GET /device/stream`. A [CALL] frame carries one tool call; [HELLO] only
+ * announces the stream. The phone decodes this instead of reading the fields by hand.
+ */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class DeviceCallFrame(
+    @EncodeDefault val type: String = CALL,
+    val callId: String = "",
+    val tool: String = "",
+    val args: kotlinx.serialization.json.JsonObject =
+        kotlinx.serialization.json.JsonObject(emptyMap()),
+    @EncodeDefault val confirm: Boolean = false,
+) {
+    companion object {
+        const val CALL = "call"
+        const val HELLO = "hello"
+    }
+}
 
 // ------------------------------------------------------------------ conversations
 
@@ -407,7 +432,7 @@ data class ConversationRef(val conversationId: String = "default")
 data class MemoryDto(val key: String, val value: String, val updatedAt: String)
 
 @Serializable
-data class MemoriesResponse(val memories: List<MemoryDto>)
+data class MemoriesResponse(val memories: List<MemoryDto> = emptyList())
 
 @Serializable
 data class MemoryUpdate(val value: String = "")
@@ -432,7 +457,7 @@ data class MemorySuggestionAccept(val value: String? = null)
 data class NoteDto(val title: String, val body: String, val updatedAt: String)
 
 @Serializable
-data class NotesResponse(val notes: List<NoteDto>)
+data class NotesResponse(val notes: List<NoteDto> = emptyList())
 
 /** Same semantics as the note_save tool: saving an existing title replaces its body. */
 @Serializable
@@ -445,7 +470,7 @@ data class ListItemDto(val id: Long, val text: String, val done: Boolean = false
 data class ListDto(val name: String, val items: List<ListItemDto> = emptyList())
 
 @Serializable
-data class ListsResponse(val lists: List<ListDto>)
+data class ListsResponse(val lists: List<ListDto> = emptyList())
 
 @Serializable
 data class ListItemCreate(val text: String = "")

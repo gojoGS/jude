@@ -1,9 +1,9 @@
 package dev.jude.assistant
 
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.ZoneId
 
 /**
  * Calendar trigger arithmetic: which event wins, when its alarm is due, and whether a delivered

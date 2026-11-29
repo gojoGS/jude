@@ -10,6 +10,7 @@ import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.content.ContextCompat
 import dev.jude.assistant.databinding.ActivitySettingsBinding
 
+
 /** The chooser for the five visual directions. Selection applies immediately. */
 class ThemeActivity : JudeActivity() {
 

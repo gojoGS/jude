@@ -1,5 +1,11 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.Card
+import dev.jude.contracts.JudeJson
+import dev.jude.contracts.TurnEvent
+import dev.jude.contracts.WireEvents
+import java.io.File
+import java.io.IOException
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -7,8 +13,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
-import java.io.File
-import java.io.IOException
+
 
 /** A file queued with the next chat turn, already Base64 encoded for the backend. */
 data class ChatAttachment(
@@ -28,31 +33,11 @@ class BackendUnreachableException(message: String, cause: Throwable? = null) :
     java.io.IOException(message, cause)
 
 /**
- * SSE `type` values, mirrored from contracts' WireEvents. SseEventTest pins them together, so the
- * app stays free of the serialization runtime.
- */
-internal object SseEvent {
-    const val START = "start"
-    const val DELTA = "delta"
-    const val TOOL = "tool"
-    const val DONE = "done"
-    const val FAILED = "error"
-    const val CANCELLED = "cancelled"
-    const val RUNNING = "running"
-    const val FINISHED = "finished"
-    const val RECALL = "recall"
-    const val CARD = "card"
-    const val ACTION_LOG = "action_log"
-
-    val ALL = setOf(START, DELTA, TOOL, DONE, FAILED, CANCELLED, RECALL, CARD, ACTION_LOG)
-}
-
-/**
  * Thin client for the Jude JVM backend (`backend/`).
  *
  * `/chat` streams Server-Sent Events: `start`, then `delta` text fragments, then one terminal
- * event (`done`, `cancelled`, `error`). Reading happens on an OkHttp thread; callers must post to
- * the UI thread themselves.
+ * event (`done`, `cancelled`, `error`). Frames are decoded into the shared [TurnEvent] contract.
+ * Reading happens on an OkHttp thread; callers must post to the UI thread themselves.
  */
 class JudeBackend(
     private val connection: BackendConnection?,
@@ -440,73 +425,51 @@ class JudeBackend(
                 if (!line.startsWith("data:")) continue
                 val raw = line.substring(5).trim()
                 if (raw.isEmpty()) continue
-                val json = runCatching { JSONObject(raw) }.getOrNull() ?: continue
-                when (json.optString("type")) {
-                    SseEvent.START -> listener.onStart()
-                    SseEvent.DELTA -> {
-                        val delta = json.optString("text")
-                        if (delta.isNotEmpty()) {
-                            full.append(delta)
-                            listener.onDelta(delta)
-                        }
+                val event = runCatching { JudeJson.decodeFromString(TurnEvent.serializer(), raw) }
+                    .getOrNull() ?: continue
+                when (event) {
+                    is TurnEvent.Start -> listener.onStart()
+                    is TurnEvent.Delta -> if (event.text.isNotEmpty()) {
+                        full.append(event.text)
+                        listener.onDelta(event.text)
                     }
-                    SseEvent.TOOL -> {
-                        val name = json.optString("name")
-                        if (name.isNotEmpty()) {
-                            listener.onTool(name, json.optString("phase") != SseEvent.FINISHED)
-                        }
+                    is TurnEvent.Tool -> if (event.name.isNotEmpty()) {
+                        listener.onTool(event.name, event.phase != WireEvents.FINISHED)
                     }
-                    "notice" -> {
-                        val notice = json.optString("text")
-                        if (notice.isNotEmpty()) listener.onNotice(notice)
+                    is TurnEvent.Notice -> if (event.text.isNotEmpty()) {
+                        listener.onNotice(event.text)
                     }
-                    SseEvent.RECALL -> {
-                        val id = json.optString("conversationId")
-                        if (id.isNotEmpty()) {
-                            listener.onRecall(
-                                id,
-                                json.optString("title"),
-                                json.optLong("updatedAt", 0L),
-                                json.optString("snippet"),
-                            )
-                        }
+                    is TurnEvent.Recall -> listener.onRecall(
+                        event.conversationId,
+                        event.title,
+                        event.updatedAt,
+                        event.snippet,
+                    )
+                    is TurnEvent.CardEvent -> listener.onCard(event.card.toTranscriptCard())
+                    is TurnEvent.ActionLog -> if (event.tool.isNotEmpty()) {
+                        listener.onActionLog(event.tool, event.summary, event.ok)
                     }
-                    SseEvent.CARD -> ConversationCodec
-                        .parseCard(json.optJSONObject("card"))
-                        ?.let(listener::onCard)
-                    SseEvent.ACTION_LOG -> {
-                        val tool = json.optString("tool")
-                        if (tool.isNotEmpty()) {
-                            listener.onActionLog(
-                                tool,
-                                json.optString("summary"),
-                                json.optBoolean("ok", true),
-                            )
-                        }
-                    }
-                    "usage" -> listener.onUsage(
+                    is TurnEvent.Usage -> listener.onUsage(
                         TurnUsage(
-                            costUsd = json.optDouble("costUsd", 0.0)
-                                .takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
-                            inputTokens = json.optLong("inputTokens", 0L).coerceAtLeast(0L),
-                            outputTokens = json.optLong("outputTokens", 0L).coerceAtLeast(0L),
-                            cachedInputTokens = json.optLong("cachedInputTokens", 0L)
-                                .coerceAtLeast(0L),
+                            costUsd = event.costUsd.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+                            inputTokens = event.inputTokens.coerceAtLeast(0L),
+                            outputTokens = event.outputTokens.coerceAtLeast(0L),
+                            cachedInputTokens = event.cachedInputTokens.coerceAtLeast(0L),
                         ),
                     )
-                    SseEvent.DONE -> {
+                    is TurnEvent.Done -> {
                         sawTerminal = true
-                        listener.onDone(json.optString("text").ifEmpty { full.toString() })
+                        listener.onDone(event.text.ifEmpty { full.toString() })
                         return
                     }
-                    SseEvent.CANCELLED -> {
+                    is TurnEvent.Cancelled -> {
                         sawTerminal = true
-                        listener.onCancelled(json.optString("text").ifEmpty { full.toString() })
+                        listener.onCancelled(event.text.ifEmpty { full.toString() })
                         return
                     }
-                    SseEvent.FAILED -> {
+                    is TurnEvent.Failed -> {
                         sawTerminal = true
-                        listener.onError(json.optString("message").ifEmpty { "backend error" })
+                        listener.onError(event.message.ifEmpty { "backend error" })
                         return
                     }
                 }

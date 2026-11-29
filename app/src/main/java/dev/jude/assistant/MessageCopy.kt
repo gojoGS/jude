@@ -1,7 +1,7 @@
 package dev.jude.assistant
 
-import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ClipData
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem

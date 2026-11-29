@@ -2,12 +2,12 @@ package dev.jude.assistant
 
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
+import java.io.IOException
+import java.net.SocketTimeoutException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Test
-import java.io.IOException
-import java.net.SocketTimeoutException
 
 /** Pins the exception-to-result translation that every phone tool now shares. */
 class ActionFailureTest {

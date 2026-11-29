@@ -1,7 +1,7 @@
 package dev.jude.assistant
 
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
+import java.util.concurrent.TimeUnit
 
 /**
  * Connection state behind [JudeNotificationListener] with a bounded, event-driven wait.

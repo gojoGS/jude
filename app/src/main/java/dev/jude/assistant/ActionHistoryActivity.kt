@@ -236,4 +236,3 @@ class ActionHistoryActivity : JudeActivity() {
 }
 
 
-

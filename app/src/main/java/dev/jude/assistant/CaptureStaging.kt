@@ -2,6 +2,7 @@ package dev.jude.assistant
 
 import android.content.Intent
 
+
 /**
  * The handoff from a capture or a share into [ConversationActivity]: draft text in the composer,
  * image paths attached, never sent. The intent extras are one-shot, so rotation and later plain

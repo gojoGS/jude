@@ -1,7 +1,10 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.AutomationLimits
 import java.time.Instant
 import java.time.ZoneId
+
+
 
 /**
  * Caps, safety rules, statuses, and identity codes for automations. No Android, so the daily cap,
@@ -13,13 +16,13 @@ import java.time.ZoneId
 object AutomationPolicy {
 
     /** Hard cap per automation per local day, whatever the trigger. */
-    const val DAILY_CAP = 10
+    const val DAILY_CAP = AutomationLimits.DAILY_CAP
 
     /** A second firing inside this window is skipped, so a chatty trigger cannot burst. */
-    const val COOLDOWN_MS = 5 * 60_000L
+    const val COOLDOWN_MS = AutomationLimits.COOLDOWN_MS
 
     /** Three prompt failures in a row pause the automation; the enabled switch is the pause. */
-    const val MAX_CONSECUTIVE_FAILURES = 3
+    const val MAX_CONSECUTIVE_FAILURES = AutomationLimits.MAX_CONSECUTIVE_FAILURES
 
     const val STATUS_RAN = "Ran"
     const val STATUS_FAILED = "Failed"

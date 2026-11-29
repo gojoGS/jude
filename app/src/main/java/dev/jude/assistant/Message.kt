@@ -1,4 +1,7 @@
 package dev.jude.assistant
+import dev.jude.contracts.Card
+
+
 
 /** Attachment metadata kept with a transcript turn; the bytes live only in the request. */
 data class AttachmentMeta(
@@ -54,6 +57,26 @@ data class TranscriptCard(
         const val WEATHER = "weather"
     }
 }
+
+/** Shared card contract to the screen model; rows with no text are dropped, as before. */
+internal fun Card.toTranscriptCard(): TranscriptCard = TranscriptCard(
+    kind = kind,
+    title = title.trim(),
+    items = items
+        .map {
+            TranscriptCardItem(
+                title = it.title.trim(),
+                detail = it.detail.trim(),
+                meta = it.meta.trim(),
+                done = it.done,
+                startsAt = it.startsAt.coerceAtLeast(0L),
+                endsAt = it.endsAt.coerceAtLeast(0L),
+            )
+        }
+        .filter { it.title.isNotEmpty() || it.detail.isNotEmpty() || it.meta.isNotEmpty() },
+    note = note.trim(),
+    refId = refId.coerceAtLeast(0L),
+)
 
 /** One rendered conversational turn. Assistant text is replaced in place while it streams. */
 data class Message(

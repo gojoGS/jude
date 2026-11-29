@@ -2,6 +2,7 @@ package dev.jude.assistant
 
 import org.json.JSONObject
 
+
 /**
  * Typed `/health` payload. The conversation hint only needs reachability, but Diagnostics shows
  * the subsystem flags and the server version, so the body is parsed rather than discarded.

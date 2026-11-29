@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+
 /**
  * Owns one assistant reply: the upload-before-chat step, the SSE listener, the accumulated text,
  * and the generation that invalidates callbacks after a switch or a new turn.

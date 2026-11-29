@@ -11,13 +11,13 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import dev.jude.assistant.databinding.ActivityBackupBinding
-import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
+import java.util.concurrent.Executors
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.Executors
+import org.json.JSONObject
 
 /**
  * One zip for everything: the backend bundle plus this phone's reminders, drafts, briefings,

@@ -1,6 +1,5 @@
 package dev.jude.assistant
 
-import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
@@ -9,6 +8,7 @@ import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import org.json.JSONObject
 
 /**
  * The zip itself: `manifest.json`, `backend.json`, and `phone.json`. Pure JVM code so the archive

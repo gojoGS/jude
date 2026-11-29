@@ -4,6 +4,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+
 /** Trigger predicates: notification matching, battery thresholds, Wi-Fi connect/disconnect. */
 class AutomationMatchTest {
 

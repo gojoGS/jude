@@ -11,10 +11,10 @@ import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.os.SystemClock
 import android.util.AttributeSet
+import android.view.animation.LinearInterpolator
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.animation.LinearInterpolator
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sin

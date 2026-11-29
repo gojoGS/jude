@@ -1,13 +1,13 @@
 package dev.jude.assistant
 
 import java.text.Normalizer
+import java.time.format.DateTimeFormatter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** One expanded instance row, as read from `CalendarContract.Instances`. */

@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import dev.jude.assistant.databinding.ActivityConnectionBinding
 
+
 /**
  * The phone's link to the laptop: pairing, health, token rotation, and unpairing. Pairing replaces
  * the old build-time shared token with a per-device token stored encrypted on this phone.

@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import java.util.Locale
 import java.util.UUID
 
+
 /**
  * Retains everything a conversation turn needs across a configuration change.
  *

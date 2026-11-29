@@ -8,10 +8,10 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.edit
 import androidx.core.net.toUri
-import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 
 /** Weekly snapshot state: the switch, the persisted folder, and the last outcome line. */
 object BackupScheduleStore {

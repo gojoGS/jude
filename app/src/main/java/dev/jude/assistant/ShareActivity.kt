@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import java.io.File
 import java.io.IOException
 
+
 /**
  * System share target. Copies the shared images into Jude's cache with the same 8 MB cap the
  * conversation uses, then opens [ConversationActivity] with the text and the first image staged.

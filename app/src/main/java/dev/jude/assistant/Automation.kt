@@ -1,11 +1,11 @@
 package dev.jude.assistant
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.random.Random
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** How a time trigger repeats. A one-shot keeps its instant in [AutomationTrigger.Time.at]. */
 enum class AutomationRepeat { ONCE, DAILY, WEEKDAYS, WEEKLY }

@@ -6,6 +6,7 @@ import android.view.View
 import dev.jude.assistant.databinding.ActivityConversationBinding
 import kotlin.math.abs
 
+
 /**
  * Bottom-bar gestures: an upward swipe toggles orb/composer, a sideways swipe starts a new
  * conversation or opens the list.

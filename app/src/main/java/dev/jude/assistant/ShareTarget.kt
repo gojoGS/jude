@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+
 /**
  * What a share intent carries, reduced to the two things the conversation composer understands:
  * draft text and local image paths. Parsing stays free of Android types so it can be unit tested;

@@ -3,13 +3,23 @@ package dev.jude.assistant
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import dev.jude.contracts.CallContactArgs
+import dev.jude.contracts.CallResult
+import dev.jude.contracts.ComposeSmsArgs
+import dev.jude.contracts.ComposeSmsResult
+import dev.jude.contracts.ContactItem
+import dev.jude.contracts.ContactsResult
+import dev.jude.contracts.RecipientCandidate
+import dev.jude.contracts.RecipientCandidatesResult
+import dev.jude.contracts.SearchContactsArgs
+
 
 /** Contact lookup plus the two actions that need a resolved person: calling and pre-filled texts. */
 class ContactActions(context: Context) {
 
     private val context = context.applicationContext
 
-    fun searchContacts(args: SearchContactsArgsData): ActionResult {
+    fun searchContacts(args: SearchContactsArgs): ActionResult {
         val query = args.query.trim()
         if (query.isEmpty() || query.length > 80) {
             return ActionResult(false, "Contact search needs 1 to 80 characters.")
@@ -29,17 +39,17 @@ class ContactActions(context: Context) {
             return ActionResult(
                 true,
                 "No contacts match \"$query\".",
-                ContactsResultData(contacts = emptyList()),
+                ContactsResult(contacts = emptyList()),
             )
         }
         return ActionResult(
             true,
             "Found ${matches.size} contact${if (matches.size == 1) "" else "s"} matching \"$query\".",
-            ContactsResultData(contacts = matches.map { contactJson(it) }),
+            ContactsResult(contacts = matches.map { contactJson(it) }),
         )
     }
 
-    fun callContact(args: CallContactArgsData): ActionResult {
+    fun callContact(args: CallContactArgs): ActionResult {
         val resolved = resolveRecipient(
             args.name.trim(),
             args.number.trim(),
@@ -58,11 +68,11 @@ class ContactActions(context: Context) {
         }
         val uri = Uri.parse("tel:" + dialableNumber(target.number))
         return ActionLaunch.open(context, listOf(Intent(Intent.ACTION_CALL, uri)), "Calling ${target.name}.", {
-            CallResultData(name = target.name, number = target.number)
+            CallResult(name = target.name, number = target.number)
         })
     }
 
-    fun composeSms(args: ComposeSmsArgsData): ActionResult {
+    fun composeSms(args: ComposeSmsArgs): ActionResult {
         val body = args.body.trim()
         if (body.length > 2000) {
             return ActionResult(false, "Message body can be at most 2000 characters.")
@@ -81,11 +91,11 @@ class ContactActions(context: Context) {
         val intent = Intent(Intent.ACTION_SENDTO, uri)
             .putExtra("sms_body", body)
         return ActionLaunch.open(context, listOf(intent), "Opened the message composer.", {
-            ComposedSmsResultData(number = recipient, hasBody = body.isNotEmpty())
+            ComposeSmsResult(number = recipient, hasBody = body.isNotEmpty())
         })
     }
 
-    private fun contactJson(entry: ContactEntry): ContactItemData = ContactItemData(
+    private fun contactJson(entry: ContactEntry): ContactItem = ContactItem(
         name = ContactLookup.displayName(entry),
         phones = entry.phones,
         emails = entry.emails,
@@ -154,8 +164,8 @@ class ContactActions(context: Context) {
         return ActionResult(
             false,
             "Several contacts match that $verb request: $names. Ask which one the user meant.",
-            RecipientsResultData(
-                candidates = candidates.map { RecipientCandidateData(it.first, it.second) },
+            RecipientCandidatesResult(
+                candidates = candidates.map { RecipientCandidate(it.first, it.second) },
             ),
         )
     }

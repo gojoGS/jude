@@ -5,6 +5,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 
+
 /**
  * Reads the visible text of the app behind Jude only when [captureCurrent] is called from an
  * explicit user action. It intentionally handles no accessibility events, keeps no history, and

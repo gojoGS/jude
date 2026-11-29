@@ -8,10 +8,13 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.PowerManager
-import org.json.JSONObject
+import dev.jude.contracts.ScreenLimits
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToInt
+import org.json.JSONObject
+
+
 
 /**
  * Builds the small context sent with every chat turn: the phone's clock, zone, locale, device
@@ -30,9 +33,9 @@ internal object TurnContextBuilder {
     private const val MAX_TITLE_CHARS = 200
 
     /** Mirrors contracts' ScreenLimits; ContractLinkTest pins the two together. */
-    internal const val MAX_SCREEN_CHARS = 4_000
-    internal const val MAX_SCREEN_LABEL_CHARS = 80
-    internal const val MAX_SCREEN_PACKAGE_CHARS = 200
+    internal const val MAX_SCREEN_CHARS = ScreenLimits.MAX_TEXT_CHARS
+    internal const val MAX_SCREEN_LABEL_CHARS = ScreenLimits.MAX_LABEL_CHARS
+    internal const val MAX_SCREEN_PACKAGE_CHARS = ScreenLimits.MAX_PACKAGE_CHARS
 
     private val WHITESPACE = Regex("\\s+")
 

@@ -1,10 +1,12 @@
 package dev.jude.assistant
 
-import org.json.JSONException
-import org.json.JSONObject
+
+import dev.jude.contracts.AutomationLimits
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.Locale
+import org.json.JSONException
+import org.json.JSONObject
 
 /**
  * Validation and normalization for automations, shared by the editor and the agent tools so a tool
@@ -13,35 +15,35 @@ import java.util.Locale
  */
 object AutomationValidation {
 
-    const val MAX_TITLE = 80
-    const val MAX_NOTIFY_BODY = 500
-    const val MAX_PROMPT = 4000
-    const val MAX_TEXT_MATCH = 500
-    const val MAX_PACKAGE = 200
-    const val MAX_SSID = 64
-    const val MAX_PHONE_ARGS = 2000
-    const val MAX_LIST = 100
+    const val MAX_TITLE = AutomationLimits.TITLE_MAX
+    const val MAX_NOTIFY_BODY = AutomationLimits.NOTIFY_BODY_MAX
+    const val MAX_PROMPT = AutomationLimits.PROMPT_MAX
+    const val MAX_TEXT_MATCH = AutomationLimits.TEXT_MATCH_MAX
+    const val MAX_PACKAGE = AutomationLimits.PACKAGE_MAX
+    const val MAX_SSID = AutomationLimits.SSID_MAX
+    const val MAX_PHONE_ARGS = AutomationLimits.PHONE_ARGS_MAX
+    const val MAX_LIST = AutomationLimits.LIST_LIMIT_MAX
 
     /** Optional payload of one inbound webhook firing; mirrored by AutomationLimits. */
-    const val MAX_HOOK_TEXT = 2000
+    const val MAX_HOOK_TEXT = AutomationLimits.HOOK_TEXT_MAX
 
     /** Calendar lead time: 1 minute to one day, and the editor and the tool share this default. */
-    const val MIN_LEAD_MINUTES = 1
-    const val MAX_LEAD_MINUTES = 1440
-    const val DEFAULT_LEAD_MINUTES = 10
+    const val MIN_LEAD_MINUTES = AutomationLimits.CALENDAR_LEAD_MIN
+    const val MAX_LEAD_MINUTES = AutomationLimits.CALENDAR_LEAD_MAX
+    const val DEFAULT_LEAD_MINUTES = AutomationLimits.CALENDAR_LEAD_DEFAULT
 
     /** Geofence radius in metres: tight enough to be a place, wide enough to survive a fix. */
-    const val MIN_RADIUS_METERS = 50
-    const val MAX_RADIUS_METERS = 5000
-    const val DEFAULT_RADIUS_METERS = 200
+    const val MIN_RADIUS_METERS = AutomationLimits.GEOFENCE_RADIUS_MIN
+    const val MAX_RADIUS_METERS = AutomationLimits.GEOFENCE_RADIUS_MAX
+    const val DEFAULT_RADIUS_METERS = AutomationLimits.GEOFENCE_RADIUS_DEFAULT
 
     /** Free-text place name on a geofence row; same shape as the other text filters. */
-    const val MAX_GEOFENCE_LABEL = 80
+    const val MAX_GEOFENCE_LABEL = AutomationLimits.GEOFENCE_LABEL_MAX
 
-    const val MIN_LATITUDE = -90.0
-    const val MAX_LATITUDE = 90.0
-    const val MIN_LONGITUDE = -180.0
-    const val MAX_LONGITUDE = 180.0
+    const val MIN_LATITUDE = AutomationLimits.GEOFENCE_LATITUDE_MIN
+    const val MAX_LATITUDE = AutomationLimits.GEOFENCE_LATITUDE_MAX
+    const val MIN_LONGITUDE = AutomationLimits.GEOFENCE_LONGITUDE_MIN
+    const val MAX_LONGITUDE = AutomationLimits.GEOFENCE_LONGITUDE_MAX
 
     /**
      * Phone tools an automation may not invoke: tools that normally show an Allow / Cancel sheet or

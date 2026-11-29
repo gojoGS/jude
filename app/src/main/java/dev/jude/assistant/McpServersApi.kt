@@ -1,13 +1,13 @@
 package dev.jude.assistant
 
+import java.io.IOException
+import java.util.concurrent.Executors
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
-import java.util.concurrent.Executors
 
 /**
  * One remote MCP server as the list route describes it. There is deliberately no token field:

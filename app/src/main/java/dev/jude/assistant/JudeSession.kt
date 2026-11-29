@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 
+
 /**
  * Thin assistant session: the system gesture starts this session, and the session hands the
  * interaction to the product conversation screen in a voice-entry mode.

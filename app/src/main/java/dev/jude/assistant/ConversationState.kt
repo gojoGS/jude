@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+
 /** One thing the attached screen must draw; every event is safe to receive at any time. */
 internal sealed interface ConversationUiEvent {
 

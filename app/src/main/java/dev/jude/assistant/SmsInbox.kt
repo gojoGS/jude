@@ -3,6 +3,7 @@ package dev.jude.assistant
 import java.text.Normalizer
 import java.util.Locale
 
+
 /** One text captured from an SMS notification. */
 data class SmsMessage(
     val from: String,

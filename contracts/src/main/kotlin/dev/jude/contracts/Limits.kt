@@ -50,8 +50,7 @@ object CalendarWriteLimits {
 }
 
 /** Caps for conversation snapshots, shared by the phone store and the backend sanitizer. */
-object SnapshotLimits {
-    /** Newest messages kept per transcript on the phone and accepted from a snapshot. */
+object SnapshotLimits {    /** Newest messages kept per transcript on the phone and accepted from a snapshot. */
     const val MAX_MESSAGES = 200
 
     /** Backend-side text cap per stored message; the phone does not truncate reply text. */
@@ -104,4 +103,13 @@ object AutomationLimits {
     const val GEOFENCE_LATITUDE_MAX = 90.0
     const val GEOFENCE_LONGITUDE_MIN = -180.0
     const val GEOFENCE_LONGITUDE_MAX = 180.0
+}
+
+/** Upload caps shared by the phone and the backend attachment store. */
+object AttachmentLimits {
+    /** Largest attachment byte count; the phone rejects before Base64-encoding it. */
+    const val MAX_BYTES: Long = 8L * 1024 * 1024
+
+    /** Largest Base64 JSON body the backend accepts for one upload. */
+    const val MAX_ENCODED_CHARS: Int = 12 * 1024 * 1024
 }

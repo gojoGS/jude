@@ -1,4 +1,7 @@
 package dev.jude.assistant
+import dev.jude.contracts.ReplyLimits
+
+
 
 /**
  * Argument rules for `reply_notification`, kept pure so they run without Android.
@@ -8,8 +11,8 @@ package dev.jude.assistant
  */
 object NotificationReply {
 
-    const val MAX_KEY = 500
-    const val MAX_TEXT = 500
+    const val MAX_KEY = ReplyLimits.MAX_KEY
+    const val MAX_TEXT = ReplyLimits.MAX_TEXT
 
     sealed interface Validation {
         data class Valid(val key: String, val text: String) : Validation

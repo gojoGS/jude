@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import java.util.UUID
 
+
 /** One stored action badge: what ran or what the user approved, plus its structured detail. */
 data class StoredChip(
     val text: String,

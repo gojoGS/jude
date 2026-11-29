@@ -5,11 +5,11 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Paint
+import android.view.animation.AccelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.AccelerateInterpolator
-import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
@@ -22,6 +22,7 @@ import dev.jude.assistant.databinding.ItemMessageUserBinding
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
 
 class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, RecyclerView.ViewHolder>(DIFF) {
 
@@ -602,4 +603,3 @@ class ConversationAdapter(private val skin: JudeSkin) : ListAdapter<Message, Rec
         }
     }
 }
-

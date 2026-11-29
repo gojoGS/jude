@@ -4,10 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import org.json.JSONObject
 import java.time.ZoneId
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.Executors
+import org.json.JSONObject
+
 
 /**
  * The automation engine: decides whether a delivered trigger may fire, enforces the caps, and

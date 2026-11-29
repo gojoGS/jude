@@ -3,7 +3,18 @@ package dev.jude.assistant
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import dev.jude.contracts.SpotifyDevice
+import dev.jude.contracts.SpotifyHit
+import dev.jude.contracts.SpotifyOpenArgs
+import dev.jude.contracts.SpotifyOpenResult
+import dev.jude.contracts.SpotifyPlayArgs
+import dev.jude.contracts.SpotifyPlaybackResult
+import dev.jude.contracts.SpotifySearchArgs
+import dev.jude.contracts.SpotifySearchResult
+import dev.jude.contracts.SpotifyStatusResult
+import dev.jude.contracts.ToolResult
 import java.util.Locale
+
 
 /**
  * Spotify tools. Playback goes through the Web API and is verified against the reported state;
@@ -14,7 +25,7 @@ class SpotifyActions(context: Context) {
     private val context = context.applicationContext
 
     fun spotifyStatus(): ActionResult {
-        var data = SpotifyStatusResultData(
+        var data = SpotifyStatusResult(
             configured = SpotifyAuth.configured(),
             authenticated = SpotifyAuth.isConnected(context),
             activeDevice = null,
@@ -47,7 +58,7 @@ class SpotifyActions(context: Context) {
                     activeDevice = if (
                         playback.deviceName.isNotBlank() || playback.deviceType.isNotBlank()
                     ) {
-                        SpotifyDeviceData(
+                        SpotifyDevice(
                             id = playback.deviceId,
                             name = playback.deviceName,
                             type = playback.deviceType,
@@ -62,12 +73,12 @@ class SpotifyActions(context: Context) {
         }
     }
 
-    fun spotifySearch(args: SpotifySearchArgsData): ActionResult {
+    fun spotifySearch(args: SpotifySearchArgs): ActionResult {
         val query = args.query.trim()
         if (query.isEmpty() || query.length > 200) {
             return ActionResult(false, "Spotify search needs 1 to 200 characters.")
         }
-        val type = args.type.trim().lowercase(Locale.US).ifEmpty { "track" }
+        val type = args.type?.trim()?.lowercase(Locale.US)?.ifEmpty { "track" } ?: "track"
         if (type !in setOf("track", "album", "artist", "playlist")) {
             return ActionResult(false, "Spotify search type must be track, album, artist, or playlist.")
         }
@@ -94,7 +105,7 @@ class SpotifyActions(context: Context) {
             } else {
                 "Found ${hits.size} Spotify $noun for \"$query\"."
             },
-            SpotifySearchResultData(
+            SpotifySearchResult(
                 configured = true,
                 authenticated = true,
                 query = query,
@@ -105,7 +116,7 @@ class SpotifyActions(context: Context) {
         )
     }
 
-    fun spotifyPlay(args: SpotifyPlayArgsData): ActionResult {
+    fun spotifyPlay(args: SpotifyPlayArgs): ActionResult {
         spotifyReady()?.let { return it }
         val query = args.query.trim()
         val requestedUri = args.uri.trim()
@@ -258,7 +269,7 @@ class SpotifyActions(context: Context) {
         }
     }
 
-    fun spotifyOpen(args: SpotifyOpenArgsData): ActionResult {
+    fun spotifyOpen(args: SpotifyOpenArgs): ActionResult {
         val query = args.query.trim()
         if (query.isEmpty()) return openSpotifyApp()
         if (query.length > 200) {
@@ -280,7 +291,7 @@ class SpotifyActions(context: Context) {
         return startSpotifyIntent(
             intent,
             "Opened Spotify.",
-            SpotifyOpenResultData(opened = true, packageName = SPOTIFY_PACKAGE),
+            SpotifyOpenResult(opened = true, packageName = SPOTIFY_PACKAGE),
         )
     }
 
@@ -291,7 +302,7 @@ class SpotifyActions(context: Context) {
         return startSpotifyIntent(
             intent,
             message,
-            SpotifySearchResultData(
+            SpotifySearchResult(
                 configured = SpotifyAuth.configured(),
                 authenticated = SpotifyAuth.isConnected(context),
                 query = query,
@@ -313,13 +324,13 @@ class SpotifyActions(context: Context) {
     )
 
     private fun ToolResult.opened(value: Boolean): ToolResult = when (this) {
-        is SpotifyOpenResultData -> copy(opened = value)
-        is SpotifySearchResultData -> copy(opened = value)
+        is SpotifyOpenResult -> copy(opened = value)
+        is SpotifySearchResult -> copy(opened = value)
         else -> this
     }
 
-    private fun playbackData(playback: SpotifyApi.Playback?): SpotifyPlaybackResultData =
-        SpotifyPlaybackResultData(
+    private fun playbackData(playback: SpotifyApi.Playback?): SpotifyPlaybackResult =
+        SpotifyPlaybackResult(
             playing = playback?.playing ?: false,
             track = playback?.track.orEmpty(),
             artist = playback?.artist.orEmpty(),
@@ -329,7 +340,7 @@ class SpotifyActions(context: Context) {
                 playback != null &&
                 (playback.deviceName.isNotBlank() || playback.deviceType.isNotBlank())
             ) {
-                SpotifyDeviceData(
+                SpotifyDevice(
                     id = playback.deviceId,
                     name = playback.deviceName,
                     type = playback.deviceType,
@@ -357,7 +368,7 @@ class SpotifyActions(context: Context) {
     private fun byArtist(playback: SpotifyApi.Playback): String =
         if (playback.artist.isBlank()) "" else " by ${playback.artist}"
 
-    private fun hitJson(hit: SpotifyApi.Hit): SpotifyHitData = SpotifyHitData(
+    private fun hitJson(hit: SpotifyApi.Hit): SpotifyHit = SpotifyHit(
         type = hit.type,
         name = hit.name,
         artist = hit.artist,

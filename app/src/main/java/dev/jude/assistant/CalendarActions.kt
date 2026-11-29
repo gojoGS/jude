@@ -1,7 +1,16 @@
 package dev.jude.assistant
 
 import android.content.Context
+import dev.jude.contracts.CalendarEventItem
+import dev.jude.contracts.CalendarEventsArgs
+import dev.jude.contracts.CalendarEventsResult
+import dev.jude.contracts.CalendarWriteResult
+import dev.jude.contracts.CreateEventArgs
+import dev.jude.contracts.DeleteEventArgs
+import dev.jude.contracts.UndoEventDeleteArgs
+import dev.jude.contracts.UpdateEventArgs
 import java.time.ZoneId
+
 
 /**
  * Reads and writes the phone's own calendar provider through [CalendarReader] and [CalendarWriter].
@@ -15,7 +24,7 @@ class CalendarActions(context: Context) {
 
     private val context = context.applicationContext
 
-    fun calendarEvents(args: CalendarArgsData): ActionResult {
+    fun calendarEvents(args: CalendarEventsArgs): ActionResult {
         val zone = ZoneId.systemDefault()
         val request = when (
             val parsed = CalendarEvents.window(
@@ -56,7 +65,7 @@ class CalendarActions(context: Context) {
 
         val windowText = "${CalendarEvents.windowLabel(request.start, zone)} to " +
             CalendarEvents.windowLabel(request.end, zone)
-        val base = CalendarResultData(
+        val base = CalendarEventsResult(
             count = 0,
             matched = 0,
             calendars = calendars,
@@ -109,7 +118,7 @@ class CalendarActions(context: Context) {
     // ------------------------------------------------------------------ writes
 
     /** Creates one event on the target calendar; no confirmation sheet, but the write grant is. */
-    fun createEvent(args: CalendarCreateArgsData): ActionResult {
+    fun createEvent(args: CreateEventArgs): ActionResult {
         val zone = ZoneId.systemDefault()
         val blocked = writeBlockedReason()
         if (blocked != null) return ActionResult(false, blocked)
@@ -154,7 +163,7 @@ class CalendarActions(context: Context) {
     }
 
     /** Changes only the fields the caller sent, after the phone's own confirmation sheet. */
-    fun updateEvent(args: CalendarUpdateArgsData): ActionResult {
+    fun updateEvent(args: UpdateEventArgs): ActionResult {
         val zone = ZoneId.systemDefault()
         if (args.id <= 0L) {
             return ActionResult(false, "An event id is required. Use calendar_events to find it.")
@@ -218,7 +227,7 @@ class CalendarActions(context: Context) {
      * Deletes one event after the phone's confirmation sheet and keeps its snapshot so
      * `undo_event_delete` can put it back for 24 hours.
      */
-    fun deleteEvent(args: CalendarDeleteArgsData): ActionResult {
+    fun deleteEvent(args: DeleteEventArgs): ActionResult {
         val zone = ZoneId.systemDefault()
         if (args.id <= 0L) {
             return ActionResult(false, "An event id is required. Use calendar_events to find it.")
@@ -272,7 +281,7 @@ class CalendarActions(context: Context) {
     }
 
     /** Re-inserts a deleted event from its snapshot; the calendar provider has no trash. */
-    fun undoDelete(args: CalendarUndoArgsData): ActionResult {
+    fun undoDelete(args: UndoEventDeleteArgs): ActionResult {
         val zone = ZoneId.systemDefault()
         if (args.id <= 0L) {
             return ActionResult(false, "The event id that delete_event returned is required.")
@@ -380,9 +389,9 @@ class CalendarActions(context: Context) {
         calendarId: Long,
         undoUntil: Long? = null,
         note: String = "",
-    ): CalendarWriteResultData {
+    ): CalendarWriteResult {
         val zone = ZoneId.systemDefault()
-        return CalendarWriteResultData(
+        return CalendarWriteResult(
             id = eventId,
             title = title,
             action = action,
@@ -416,8 +425,8 @@ class CalendarActions(context: Context) {
 
     // -------------------------------------------------------------- read helpers
 
-    private fun calendarEventData(event: CalendarEvent, zone: ZoneId): CalendarEventItemData =
-        CalendarEventItemData(
+    private fun calendarEventData(event: CalendarEvent, zone: ZoneId): CalendarEventItem =
+        CalendarEventItem(
             title = event.title,
             start = CalendarEvents.startText(event, zone),
             end = CalendarEvents.endText(event, zone),

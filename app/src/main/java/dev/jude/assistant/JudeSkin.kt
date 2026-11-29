@@ -7,6 +7,9 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
 import android.graphics.LinearGradient
 import android.graphics.Outline
 import android.graphics.Paint
@@ -15,9 +18,6 @@ import android.graphics.PixelFormat
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
@@ -27,6 +27,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.WindowCompat
 import kotlin.math.max
+
 
 /**
  * Turns a [JudeTheme] into Android drawables and applies the small set of shapes that color

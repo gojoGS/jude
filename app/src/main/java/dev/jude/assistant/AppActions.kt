@@ -4,7 +4,16 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import dev.jude.contracts.ComposeEmailArgs
+import dev.jude.contracts.ComposeEmailResult
+import dev.jude.contracts.MapsResult
+import dev.jude.contracts.OpenAppArgs
+import dev.jude.contracts.OpenAppResult
+import dev.jude.contracts.OpenMapsArgs
+import dev.jude.contracts.OpenUrlArgs
+import dev.jude.contracts.OpenUrlResult
 import java.util.Locale
+
 
 /** Intents that open another app: launcher entries, links, email composer and maps. */
 class AppActions(context: Context) {
@@ -13,7 +22,7 @@ class AppActions(context: Context) {
 
     private data class AppEntry(val label: String, val packageName: String, val activityName: String)
 
-    fun openApp(args: OpenAppArgsData): ActionResult {
+    fun openApp(args: OpenAppArgs): ActionResult {
         val query = args.name.trim()
         if (query.isEmpty()) return ActionResult(false, "App name is required.")
         val apps = launcherApps()
@@ -36,7 +45,7 @@ class AppActions(context: Context) {
         return ActionResult(false, "No installed app matches \"$query\".")
     }
 
-    fun openUrl(args: OpenUrlArgsData): ActionResult {
+    fun openUrl(args: OpenUrlArgs): ActionResult {
         val raw = args.url.trim()
         if (raw.isEmpty()) return ActionResult(false, "URL is required.")
         val uri = Uri.parse(raw)
@@ -45,11 +54,11 @@ class AppActions(context: Context) {
             return ActionResult(false, "Only http and https URLs can be opened.")
         }
         return ActionLaunch.open(context, listOf(Intent(Intent.ACTION_VIEW, uri)), "Opening the link.", {
-            LinkResultData(url = raw)
+            OpenUrlResult(url = raw)
         })
     }
 
-    fun composeEmail(args: ComposeEmailArgsData): ActionResult {
+    fun composeEmail(args: ComposeEmailArgs): ActionResult {
         val to = args.to.trim()
         if (to.isEmpty() || to.length > 254 || !to.contains("@")) {
             return ActionResult(false, "A valid email address is required.")
@@ -64,7 +73,7 @@ class AppActions(context: Context) {
                 "&body=" + Uri.encode(body),
         )
         return ActionLaunch.open(context, listOf(Intent(Intent.ACTION_SENDTO, uri)), "Opened the email composer.", {
-            ComposedEmailResultData(
+            ComposeEmailResult(
                 to = to,
                 hasSubject = subject.isNotEmpty(),
                 hasBody = body.isNotEmpty(),
@@ -72,24 +81,24 @@ class AppActions(context: Context) {
         })
     }
 
-    fun openMaps(args: OpenMapsArgsData): ActionResult {
+    fun openMaps(args: OpenMapsArgs): ActionResult {
         val query = args.query.trim()
         if (query.isEmpty() || query.length > 200) {
             return ActionResult(false, "A map search or destination needs 1 to 200 characters.")
         }
         val navigate = args.navigate
-        val mode = args.mode.trim().lowercase(Locale.US).ifEmpty { "driving" }
+        val mode = args.mode?.trim()?.lowercase(Locale.US)?.ifEmpty { "driving" } ?: "driving"
         if (navigate && mode !in mapModes) {
             return ActionResult(false, "Travel mode must be driving, walking, cycling, or transit.")
         }
         if (!navigate) {
             val uri = Uri.parse("geo:0,0?q=" + Uri.encode(query))
             return ActionLaunch.open(context, listOf(Intent(Intent.ACTION_VIEW, uri)), "Opened maps for \"$query\".", {
-                MapsResultData(query = query)
+                MapsResult(query = query)
             })
         }
         return ActionLaunch.open(context, navigationIntents(query, mode), "Opened $mode navigation to \"$query\".", {
-            MapsResultData(query = query, navigate = true, mode = mode)
+            MapsResult(query = query, navigate = true, mode = mode)
         })
     }
 
@@ -99,7 +108,7 @@ class AppActions(context: Context) {
         return ActionResult(
             false,
             "Several apps match \"$query\": $names. Ask which one the user meant.",
-            AppChoicesResultData(distinct.map { it.label }),
+            OpenAppResult(candidates = distinct.map { it.label }),
         )
     }
 
@@ -108,7 +117,7 @@ class AppActions(context: Context) {
             return ActionResult(
                 false,
                 "${app.label} is blocked in Jude settings, so I cannot open it.",
-                AppBlockedResultData(packageName = app.packageName),
+                OpenAppResult(packageName = app.packageName),
             )
         }
         val intent = Intent(Intent.ACTION_MAIN)
@@ -116,7 +125,7 @@ class AppActions(context: Context) {
             .setComponent(ComponentName(app.packageName, app.activityName))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return ActionLaunch.open(context, listOf(intent), "Opening ${app.label}.", {
-            AppOpenedResultData(packageName = app.packageName, label = app.label)
+            OpenAppResult(packageName = app.packageName, label = app.label)
         })
     }
 

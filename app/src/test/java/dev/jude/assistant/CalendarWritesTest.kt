@@ -1,13 +1,16 @@
 package dev.jude.assistant
 
+import dev.jude.contracts.CreateEventArgs
+import dev.jude.contracts.UpdateEventArgs
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
-import java.time.OffsetDateTime
-import java.time.ZoneId
+
 
 class CalendarWritesTest {
 
@@ -17,16 +20,16 @@ class CalendarWritesTest {
 
     private fun utcMidnight(text: String): Long = Instant.parse(text).toEpochMilli()
 
-    private fun create(args: CalendarCreateArgsData): CalendarWrites.DraftResult =
+    private fun create(args: CreateEventArgs): CalendarWrites.DraftResult =
         CalendarWrites.create(args, zone)
 
-    private fun draft(args: CalendarCreateArgsData): CalendarWrites.Draft {
+    private fun draft(args: CreateEventArgs): CalendarWrites.Draft {
         val result = create(args)
         assertTrue("expected a valid draft, got $result", result is CalendarWrites.DraftResult.Ok)
         return (result as CalendarWrites.DraftResult.Ok).draft
     }
 
-    private fun createError(args: CalendarCreateArgsData): String {
+    private fun createError(args: CreateEventArgs): String {
         val result = create(args)
         assertTrue("expected an invalid draft, got $result", result is CalendarWrites.DraftResult.Invalid)
         return (result as CalendarWrites.DraftResult.Invalid).message
@@ -53,7 +56,7 @@ class CalendarWritesTest {
         deletedAt = deletedAt,
     )
 
-    private fun updateError(args: CalendarUpdateArgsData, current: CalendarEventSnapshot): String {
+    private fun updateError(args: UpdateEventArgs, current: CalendarEventSnapshot): String {
         val result = CalendarWrites.update(args, current, zone)
         assertTrue("expected an invalid update, got $result", result is CalendarWrites.UpdateResult.Invalid)
         return (result as CalendarWrites.UpdateResult.Invalid).message
@@ -64,15 +67,15 @@ class CalendarWritesTest {
     @Test
     fun `create needs a title and a readable start`() {
         assertTrue(
-            createError(CalendarCreateArgsData(title = " ", start = "2026-02-01T09:00:00+01:00"))
+            createError(CreateEventArgs(title = " ", start = "2026-02-01T09:00:00+01:00"))
                 .contains("needs a title"),
         )
         assertTrue(
-            createError(CalendarCreateArgsData(title = "Vet", start = ""))
+            createError(CreateEventArgs(title = "Vet", start = ""))
                 .contains("needs a start"),
         )
         assertTrue(
-            createError(CalendarCreateArgsData(title = "Vet", start = "tomorrow"))
+            createError(CreateEventArgs(title = "Vet", start = "tomorrow"))
                 .contains("Could not read start"),
         )
     }
@@ -80,7 +83,7 @@ class CalendarWritesTest {
     @Test
     fun `create defaults a timed event to one hour`() {
         val draft = draft(
-            CalendarCreateArgsData(title = " Vet ", start = "2026-02-01T09:00:00+01:00"),
+            CreateEventArgs(title = " Vet ", start = "2026-02-01T09:00:00+01:00"),
         )
 
         assertEquals("Vet", draft.title)
@@ -96,7 +99,7 @@ class CalendarWritesTest {
     @Test
     fun `create takes an explicit end or a duration but not both`() {
         val withEnd = draft(
-            CalendarCreateArgsData(
+            CreateEventArgs(
                 title = "Vet",
                 start = "2026-02-01T09:00:00+01:00",
                 end = "2026-02-01T09:30:00+01:00",
@@ -105,7 +108,7 @@ class CalendarWritesTest {
         assertEquals(at("2026-02-01T09:30:00+01:00"), withEnd.end)
 
         val withDuration = draft(
-            CalendarCreateArgsData(
+            CreateEventArgs(
                 title = "Vet",
                 start = "2026-02-01T09:00:00+01:00",
                 durationMinutes = 45,
@@ -116,7 +119,7 @@ class CalendarWritesTest {
         assertEquals(
             "Give end or durationMinutes, not both.",
             createError(
-                CalendarCreateArgsData(
+                CreateEventArgs(
                     title = "Vet",
                     start = "2026-02-01T09:00:00+01:00",
                     end = "2026-02-01T09:30:00+01:00",
@@ -126,7 +129,7 @@ class CalendarWritesTest {
         )
         assertTrue(
             createError(
-                CalendarCreateArgsData(
+                CreateEventArgs(
                     title = "Vet",
                     start = "2026-02-01T09:00:00+01:00",
                     durationMinutes = 0,
@@ -140,7 +143,7 @@ class CalendarWritesTest {
         assertEquals(
             "The end must be after the start.",
             createError(
-                CalendarCreateArgsData(
+                CreateEventArgs(
                     title = "Vet",
                     start = "2026-02-01T09:00:00+01:00",
                     end = "2026-02-01T08:59:00+01:00",
@@ -152,7 +155,7 @@ class CalendarWritesTest {
     @Test
     fun `create rejects an event longer than seven days`() {
         val message = createError(
-            CalendarCreateArgsData(
+            CreateEventArgs(
                 title = "Conference",
                 start = "2026-02-01T09:00:00+01:00",
                 end = "2026-02-09T09:00:00+01:00",
@@ -164,14 +167,14 @@ class CalendarWritesTest {
 
     @Test
     fun `an all-day event uses UTC midnights and ignores the local offset`() {
-        val fromDate = draft(CalendarCreateArgsData(title = "Birthday", start = "2026-03-15", allDay = true))
+        val fromDate = draft(CreateEventArgs(title = "Birthday", start = "2026-03-15", allDay = true))
         assertEquals(utcMidnight("2026-03-15T00:00:00Z"), fromDate.begin)
         assertEquals(utcMidnight("2026-03-16T00:00:00Z"), fromDate.end)
         assertTrue(fromDate.allDay)
 
         // 23:00 local on the 15th is still the 15th in Budapest, so the same UTC midnight.
         val fromOffset = draft(
-            CalendarCreateArgsData(
+            CreateEventArgs(
                 title = "Birthday",
                 start = "2026-03-15T23:00:00+01:00",
                 allDay = true,
@@ -180,7 +183,7 @@ class CalendarWritesTest {
         assertEquals(utcMidnight("2026-03-15T00:00:00Z"), fromOffset.begin)
 
         val twoDays = draft(
-            CalendarCreateArgsData(
+            CreateEventArgs(
                 title = "Trip",
                 start = "2026-03-15",
                 end = "2026-03-17",
@@ -195,7 +198,7 @@ class CalendarWritesTest {
         assertEquals(
             "An all-day event takes an end date, not durationMinutes.",
             createError(
-                CalendarCreateArgsData(
+                CreateEventArgs(
                     title = "Birthday",
                     start = "2026-03-15",
                     allDay = true,
@@ -205,7 +208,7 @@ class CalendarWritesTest {
         )
         assertTrue(
             createError(
-                CalendarCreateArgsData(
+                CreateEventArgs(
                     title = "Trip",
                     start = "2026-03-01",
                     end = "2026-03-10",
@@ -218,7 +221,7 @@ class CalendarWritesTest {
     @Test
     fun `attendees are recorded in the description because no invitation exists`() {
         val draft = draft(
-            CalendarCreateArgsData(
+            CreateEventArgs(
                 title = "Vet",
                 start = "2026-02-01T09:00:00+01:00",
                 description = "Bring the forms",
@@ -233,7 +236,7 @@ class CalendarWritesTest {
         assertEquals("Anna, Béla", draft.attendees)
 
         val withoutBody = draft(
-            CalendarCreateArgsData(
+            CreateEventArgs(
                 title = "Vet",
                 start = "2026-02-01T09:00:00+01:00",
                 attendees = "Anna",
@@ -245,7 +248,7 @@ class CalendarWritesTest {
     @Test
     fun `a plain description keeps no attendees note`() {
         val draft = draft(
-            CalendarCreateArgsData(
+            CreateEventArgs(
                 title = "Vet",
                 start = "2026-02-01T09:00:00+01:00",
                 description = "  Bring the forms  ",
@@ -259,7 +262,7 @@ class CalendarWritesTest {
     fun `create rejects text over its caps`() {
         assertTrue(
             createError(
-                CalendarCreateArgsData(
+                CreateEventArgs(
                     title = "x".repeat(CalendarWrites.MAX_TITLE + 1),
                     start = "2026-02-01T09:00:00+01:00",
                 ),
@@ -267,7 +270,7 @@ class CalendarWritesTest {
         )
         assertTrue(
             createError(
-                CalendarCreateArgsData(
+                CreateEventArgs(
                     title = "Vet",
                     start = "2026-02-01T09:00:00+01:00",
                     description = "x".repeat(CalendarWrites.MAX_DESCRIPTION),
@@ -282,7 +285,7 @@ class CalendarWritesTest {
     @Test
     fun `a new start keeps the old duration`() {
         val result = CalendarWrites.update(
-            CalendarUpdateArgsData(id = 7L, start = "2026-02-01T16:00:00+01:00"),
+            UpdateEventArgs(id = 7L, start = "2026-02-01T16:00:00+01:00"),
             snapshot(),
             zone,
         )
@@ -297,7 +300,7 @@ class CalendarWritesTest {
     @Test
     fun `a new end reshapes the event without moving its start`() {
         val result = CalendarWrites.update(
-            CalendarUpdateArgsData(id = 7L, end = "2026-02-01T11:30:00+01:00"),
+            UpdateEventArgs(id = 7L, end = "2026-02-01T11:30:00+01:00"),
             snapshot(),
             zone,
         ) as CalendarWrites.UpdateResult.Ok
@@ -308,14 +311,14 @@ class CalendarWritesTest {
 
     @Test
     fun `update needs at least one real change`() {
-        val empty = CalendarWrites.update(CalendarUpdateArgsData(id = 7L), snapshot(), zone)
+        val empty = CalendarWrites.update(UpdateEventArgs(id = 7L), snapshot(), zone)
         assertTrue(empty is CalendarWrites.UpdateResult.NoChange)
         assertTrue(
             (empty as CalendarWrites.UpdateResult.NoChange).message.contains("Nothing to update"),
         )
 
         val identical = CalendarWrites.update(
-            CalendarUpdateArgsData(id = 7L, title = "Standup", start = "2026-02-01T09:00:00+01:00"),
+            UpdateEventArgs(id = 7L, title = "Standup", start = "2026-02-01T09:00:00+01:00"),
             snapshot(),
             zone,
         )
@@ -328,7 +331,7 @@ class CalendarWritesTest {
     @Test
     fun `update keeps the fields it was not given`() {
         val result = CalendarWrites.update(
-            CalendarUpdateArgsData(id = 7L, title = "Standup moved"),
+            UpdateEventArgs(id = 7L, title = "Standup moved"),
             snapshot(),
             zone,
         ) as CalendarWrites.UpdateResult.Ok
@@ -342,14 +345,14 @@ class CalendarWritesTest {
     @Test
     fun `update allows clearing a place but not a title`() {
         val cleared = CalendarWrites.update(
-            CalendarUpdateArgsData(id = 7L, location = ""),
+            UpdateEventArgs(id = 7L, location = ""),
             snapshot(),
             zone,
         ) as CalendarWrites.UpdateResult.Ok
         assertEquals("", cleared.changes.location)
 
         assertTrue(
-            updateError(CalendarUpdateArgsData(id = 7L, title = "  "), snapshot())
+            updateError(UpdateEventArgs(id = 7L, title = "  "), snapshot())
                 .contains("title cannot be blank"),
         )
     }
@@ -359,7 +362,7 @@ class CalendarWritesTest {
         assertEquals(
             "Give end or durationMinutes, not both.",
             updateError(
-                CalendarUpdateArgsData(
+                UpdateEventArgs(
                     id = 7L,
                     end = "2026-02-01T11:00:00+01:00",
                     durationMinutes = 30,
@@ -370,7 +373,7 @@ class CalendarWritesTest {
         assertEquals(
             "The end must be after the start.",
             updateError(
-                CalendarUpdateArgsData(id = 7L, end = "2026-02-01T08:00:00+01:00"),
+                UpdateEventArgs(id = 7L, end = "2026-02-01T08:00:00+01:00"),
                 snapshot(),
             ),
         )
@@ -385,7 +388,7 @@ class CalendarWritesTest {
             title = "Birthday",
         )
         val result = CalendarWrites.update(
-            CalendarUpdateArgsData(id = 7L, start = "2026-03-20T18:00:00+01:00"),
+            UpdateEventArgs(id = 7L, start = "2026-03-20T18:00:00+01:00"),
             allDay,
             zone,
         ) as CalendarWrites.UpdateResult.Ok
