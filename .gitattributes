@@ -1,0 +1,5 @@
+# Shell scripts and budget files are parsed by bash and awk; a CRLF checkout breaks them.
+*.sh text eol=lf
+*.txt text eol=lf
+gradlew text eol=lf
+*.yml text eol=lf

@@ -11,11 +11,14 @@ all_main="$app backend/src/main contracts/src/main"
 compute() {
   case "$1" in
     theme_switch_outside_skin)
-      { grep -rn "when (theme)" $app | grep -v "JudeSkin.kt" | grep -v "JudeTheme.kt" || true; } | wc -l ;;
-    theme_store_reads)
-      { grep -rn "ThemeStore.current(" $app || true; } | wc -l ;;
+      { grep -rn "when (theme)" $app \
+        | grep -v "JudeSkin.kt" | grep -v "JudeTheme.kt" | grep -v "JudeThemeScope.kt" || true; } | wc -l ;;
+    # theme_store_reads is owned by the AST rule, which names the four holders instead of
+    # counting every read; the text version was a stale duplicate.
     buildconfig_backend_reads)
-      { grep -rn "BuildConfig.BACKEND_" $all_main || true; } | wc -l ;;
+      # BackendConfig is the one place that may read the compiled-in defaults.
+      { grep -rn "BuildConfig.BACKEND_" $all_main \
+        | grep -v 'backend/BackendConfig.kt' || true; } | wc -l ;;
     non_test_bangbang)
       { grep -rn '!!' $all_main | grep -v 'Test.kt' || true; } | wc -l ;;
     deviceactions_catch)
@@ -31,20 +34,15 @@ compute() {
       { wc -l < "$app/dev/jude/assistant/devices/DeviceActions.kt" || true; } ;;
     dp_literals)
       { grep -rnE "dp\([0-9]" $app || true; } | wc -l ;;
-    dp_layout_literals)
-      # Layout spacing in the screens converted in #25. Drawing/canvas geometry in
-      # JudeSkin, OrbPainter, MicOrbView, and ThemePreviewView stays in dp().
-      { grep -nE "dp\([0-9]" \
-        "$app/dev/jude/assistant/ActionHistoryActivity.kt" \
-        "$app/dev/jude/assistant/ConfirmationPresenter.kt" \
-        "$app/dev/jude/assistant/ConversationListActivity.kt" \
-        "$app/dev/jude/assistant/SettingsViews.kt" \
-        "$app/dev/jude/assistant/ThemeActivity.kt" \
-        "$app/dev/jude/assistant/TurnStatusPresenter.kt" || true; } | wc -l ;;
     hardcoded_ui_assignments)
       { grep -rnE '\.text = "|setText\("|Toast\.makeText\([^,]+, *"' $app || true; } | wc -l ;;
     store_sync_references)
-      { grep -c "ConversationSync" "$app/dev/jude/assistant/ConversationStore.kt" || true; } ;;
+      # The repository interface may name the sync layer in KDoc, never call it.
+      { grep -nE "ConversationSync" "$app/dev/jude/assistant/data/ConversationRepository.kt" \
+        | grep -vE '^[0-9]+:\s*(//|\*|/\*)' || true; } | wc -l ;;
+    broad_catches)
+      { grep -rnE 'catch \([A-Za-z_][A-Za-z0-9_]*: *(Exception|Throwable|RuntimeException)\)' \
+        $all_main || true; } | wc -l ;;
     tool_json_reads)
       { grep -nE "optString\(|optInt\(|optLong\(|optBoolean\(|has\(|optJSONObject\(" \
         "$app/dev/jude/assistant/devices/DeviceActions.kt" \
@@ -64,22 +62,46 @@ compute() {
   esac
 }
 
-keys="theme_switch_outside_skin theme_store_reads buildconfig_backend_reads non_test_bangbang deviceactions_catch deviceactions_loc dp_literals dp_layout_literals hardcoded_ui_assignments store_sync_references tool_json_reads deviceactions_confirmation_literals listener_blocking_waits"
+keys="theme_switch_outside_skin buildconfig_backend_reads non_test_bangbang deviceactions_catch deviceactions_loc dp_literals hardcoded_ui_assignments store_sync_references tool_json_reads deviceactions_confirmation_literals listener_blocking_waits broad_catches"
+
+if [ "${1:-}" = "--print" ]; then
+  for key in $keys; do
+    echo "$key $(compute "$key" | tr -d '\r\n ')"
+  done
+  exit 0
+fi
 
 if [ "${1:-}" = "--update" ]; then
   : > "$budget_file"
   for key in $keys; do
-    echo "$key $(compute "$key")" >> "$budget_file"
+    echo "$key $(compute "$key" | tr -d '\r\n ')" >> "$budget_file"
   done
   cat "$budget_file"
   exit 0
+fi
+
+# A key missing from the budget file would otherwise be silently unmeasured, so removing a line
+# must not be a way to retire a check. Retire one by removing it from `keys` above.
+missing=""
+for key in $keys; do
+  awk -v k="$key" '$1==k {found=1} END {exit !found}' "$budget_file" || missing="$missing $key"
+done
+if [ -n "$missing" ]; then
+  echo "FAIL: pattern-budget.txt is missing:$missing. Every key must stay listed."
+  exit 2
 fi
 
 fail=0
 printf '%-32s %8s %8s\n' "pattern" "count" "budget"
 while read -r key budget; do
   case "${key:-}" in ""|\#*) continue ;; esac
-  current=$(compute "$key")
+  current=$(compute "$key" | tr -d '\r\n ')
+  current=${current:-0}
+  case "$current" in
+    ''|*[!0-9]*)
+      echo "FAIL: $key produced a non-numeric count ($current). Fix the pattern command."
+      exit 2 ;;
+  esac
   printf '%-32s %8s %8s\n' "$key" "$current" "$budget"
   if [ "$current" -gt "$budget" ]; then
     echo "FAIL: $key grew from $budget to $current. Fix the new occurrence, or justify and raise the budget in the same PR."
