@@ -228,9 +228,9 @@ class SonioxTtsEngine {
             try {
                 while (true) {
                     val chunk = utterance.queue.take()
-                    if (chunk === END_OF_AUDIO) break
-                    if (current !== utterance) break
-                    val t = ensureTrack() ?: break
+                    val stale = chunk === END_OF_AUDIO || current !== utterance
+                    val t = if (stale) null else ensureTrack()
+                    if (t == null) break
                     if (!started) {
                         started = true
                         t.play()
@@ -273,13 +273,16 @@ class SonioxTtsEngine {
         if (t != null && framesWritten > 0) {
             val timeoutMs = 2000L + framesWritten * 1000L / SAMPLE_RATE
             val deadline = System.currentTimeMillis() + timeoutMs
-            while (System.currentTimeMillis() < deadline) {
+            var drained = false
+            while (!drained && System.currentTimeMillis() < deadline) {
                 val head = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
-                if (head >= framesWritten) break
-                try {
-                    Thread.sleep(20)
-                } catch (_: InterruptedException) {
-                    break
+                drained = head >= framesWritten
+                if (!drained) {
+                    try {
+                        Thread.sleep(20)
+                    } catch (_: InterruptedException) {
+                        drained = true
+                    }
                 }
             }
             val head = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL

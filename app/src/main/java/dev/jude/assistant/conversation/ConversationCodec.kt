@@ -152,7 +152,8 @@ internal object ConversationCodec {
         }
         val chip = turn.chip?.toModel()
         val card = turn.card?.sanitized()
-        if (chip == null && card == null && turn.text.isEmpty() && attachment == null) return null
+        val hasContent = chip != null || card != null || turn.text.isNotEmpty() || attachment != null
+        if (!hasContent) return null
         return StoredMessage(
             fromUser = turn.fromUser,
             text = turn.text,

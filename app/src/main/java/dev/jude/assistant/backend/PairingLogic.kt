@@ -19,21 +19,22 @@ object PairingLogic {
      */
     fun normalizeBaseUrl(raw: String): String? {
         val trimmed = raw.trim()
-        if (trimmed.isEmpty()) return null
         val withScheme = when {
+            trimmed.isEmpty() -> return null
             trimmed.startsWith("http://", ignoreCase = true) -> trimmed
             trimmed.startsWith("https://", ignoreCase = true) -> trimmed
             else -> "http://$trimmed"
         }
         val uri = runCatching { URI(withScheme) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase() ?: return null
-        if (scheme != "http" && scheme != "https") return null
-        val host = uri.host ?: return null
-        if (host.isBlank()) return null
+        val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
         val path = uri.rawPath.orEmpty()
-        if (path.isNotEmpty() && path != "/") return null
-        if (uri.rawQuery != null || uri.rawFragment != null) return null
-        if (uri.userInfo != null) return null
+        val valid = (scheme == "http" || scheme == "https") &&
+            (path.isEmpty() || path == "/") &&
+            uri.rawQuery == null &&
+            uri.rawFragment == null &&
+            uri.userInfo == null
+        if (!valid) return null
         val port = if (uri.port > 0) uri.port else DEFAULT_PORT
         val hostPart = if (host.contains(':') && !host.startsWith("[")) "[$host]" else host
         return "$scheme://$hostPart:$port"

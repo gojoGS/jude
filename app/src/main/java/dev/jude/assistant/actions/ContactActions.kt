@@ -116,25 +116,7 @@ class ContactActions(context: Context) {
         if (name.isBlank() && number.isBlank()) {
             return Recipient.Failed("A contact name or phone number is required.")
         }
-        if (number.isNotBlank()) {
-            val digits = ContactLookup.normalizedNumber(number)
-            if (digits.length < 3 || digits.length > 20) {
-                return Recipient.Failed("That phone number does not look valid.")
-            }
-            if (name.isBlank()) return Recipient.One(number.trim(), number.trim())
-            if (!CapabilityState.contactsGranted(context)) {
-                return Recipient.Failed(
-                    "Jude does not have contacts permission. Open Jude settings, Actions, Access, and grant contacts.",
-                )
-            }
-            val entries = ContactLookup.search(context, name, 10)
-            for (entry in entries) {
-                entry.phones.firstOrNull { ContactLookup.sameNumber(it, number) }?.let {
-                    return Recipient.One(ContactLookup.displayName(entry), it)
-                }
-            }
-            return Recipient.Failed("No number matching $number was found for \"$name\".")
-        }
+        if (number.isNotBlank()) return recipientForNumber(name, number)
 
         if (!CapabilityState.contactsGranted(context)) {
             return Recipient.Failed(
@@ -153,6 +135,27 @@ class ContactActions(context: Context) {
             1 -> candidates.first().let { Recipient.One(it.first, it.second) }
             else -> Recipient.Ambiguous(candidates.take(5))
         }
+    }
+
+    /** The number path: validate it, then match it against the contact when a name is also given. */
+    private fun recipientForNumber(name: String, number: String): Recipient {
+        val digits = ContactLookup.normalizedNumber(number)
+        if (digits.length < 3 || digits.length > 20) {
+            return Recipient.Failed("That phone number does not look valid.")
+        }
+        if (name.isBlank()) return Recipient.One(number.trim(), number.trim())
+        if (!CapabilityState.contactsGranted(context)) {
+            return Recipient.Failed(
+                "Jude does not have contacts permission. Open Jude settings, Actions, Access, and grant contacts.",
+            )
+        }
+        val entries = ContactLookup.search(context, name, 10)
+        for (entry in entries) {
+            entry.phones.firstOrNull { ContactLookup.sameNumber(it, number) }?.let {
+                return Recipient.One(ContactLookup.displayName(entry), it)
+            }
+        }
+        return Recipient.Failed("No number matching $number was found for \"$name\".")
     }
 
     private fun dialableNumber(raw: String): String {

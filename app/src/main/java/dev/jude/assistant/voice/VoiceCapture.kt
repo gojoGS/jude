@@ -212,18 +212,17 @@ class VoiceCapture(
             var levelTick = 0
             while (running && mySession == session) {
                 val read = record.read(samples, 0, samples.size)
-                if (read <= 0) {
-                    if (read < 0) {
-                        EventLog.add("VoiceCapture read error=$read")
-                        notifyError("Microphone read failed")
-                        break
-                    }
-                    continue
+                if (read < 0) {
+                    EventLog.add("VoiceCapture read error=$read")
+                    notifyError("Microphone read failed")
+                    break
                 }
-                // ~10 UI updates per second is enough for the orb; 31 would just add main-thread churn.
-                if (levelTick++ % 3 == 0) reportLevel(samples, read)
-                val chunk = encode(samples, read, scratch)
-                deliver(chunk, samples, read, localVad)
+                if (read > 0) {
+                    // ~10 UI updates per second is enough for the orb; 31 would just add main-thread churn.
+                    if (levelTick++ % 3 == 0) reportLevel(samples, read)
+                    val chunk = encode(samples, read, scratch)
+                    deliver(chunk, samples, read, localVad)
+                }
             }
         } catch (e: Exception) {
             EventLog.add("VoiceCapture audio error: ${e.javaClass.simpleName}: ${e.message}")

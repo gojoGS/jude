@@ -224,17 +224,18 @@ class ReminderTools(context: Context) {
     }
 
     /** Edits text, note, due time, repeat days, or the done state of one stored reminder. */
-    fun updateReminder(args: ReminderUpdateArgs): ActionResult {
-        if (args.id <= 0L) return ActionResult(false, "A reminder id is required.")
-        val current = reminders.get(args.id)
-            ?: return ActionResult(false, "No reminder has id ${args.id}.")
+    /** Applies every supplied field, or names the first one that cannot be used. */
+    private sealed interface Edit {
+        data class Rejected(val message: String) : Edit
+        data class Applied(val reminder: Reminder, val changed: Boolean) : Edit
+    }
 
+    private fun applyEdits(current: Reminder, args: ReminderUpdateArgs, now: Long): Edit {
         var updated = current
         var changed = false
         args.text?.let { raw ->
             val text = ReminderLogic.normalizeText(raw)
-                ?: return ActionResult(
-                    false,
+                ?: return Edit.Rejected(
                     "A reminder needs 1 to ${ReminderLogic.MAX_TEXT} characters.",
                 )
             updated = updated.copy(label = text)
@@ -242,26 +243,23 @@ class ReminderTools(context: Context) {
         }
         args.note?.let { note ->
             if (note.length > ReminderLogic.MAX_NOTE) {
-                return ActionResult(
-                    false,
+                return Edit.Rejected(
                     "A reminder note can be at most ${ReminderLogic.MAX_NOTE} characters.",
                 )
             }
             updated = updated.copy(note = note.trim())
             changed = true
         }
-
-        val now = System.currentTimeMillis()
         if (args.dueAt != null || args.inMinutes != null) {
             val due = ReminderLogic.parseDueAt(args.dueAt.orEmpty(), args.inMinutes, now).getOrElse {
-                return ActionResult(false, it.message ?: "Invalid due time.")
+                return Edit.Rejected(it.message ?: "Invalid due time.")
             }
             updated = updated.copy(triggerAt = due, lastFiredAt = 0L, done = false, completedAt = 0L)
             changed = true
         }
         args.days?.let { days ->
             val distinct = ReminderLogic.normalizeDays(days)
-                ?: return ActionResult(false, "Days must be 1 (Sunday) to 7 (Saturday).")
+                ?: return Edit.Rejected("Days must be 1 (Sunday) to 7 (Saturday).")
             val local = Instant.ofEpochMilli(updated.triggerAt).atZone(zone)
             updated = if (distinct.isEmpty()) {
                 updated.copy(days = emptyList(), hour = -1, minute = -1)
@@ -274,8 +272,22 @@ class ReminderTools(context: Context) {
             updated = ReminderLogic.markDone(updated, done, now)
             changed = true
         }
-        if (!changed) return ActionResult(false, "Nothing to update.")
+        return Edit.Applied(updated, changed)
+    }
 
+    fun updateReminder(args: ReminderUpdateArgs): ActionResult {
+        if (args.id <= 0L) return ActionResult(false, "A reminder id is required.")
+        val current = reminders.get(args.id)
+            ?: return ActionResult(false, "No reminder has id ${args.id}.")
+
+        val now = System.currentTimeMillis()
+        val applied = when (val edit = applyEdits(current, args, now)) {
+            is Edit.Rejected -> return ActionResult(false, edit.message)
+            is Edit.Applied -> edit
+        }
+        if (!applied.changed) return ActionResult(false, "Nothing to update.")
+
+        var updated = applied.reminder
         if (!updated.done) updated = withNextOccurrence(updated, now)
         scheduler.cancel(current.id)
         reminders.update(updated)

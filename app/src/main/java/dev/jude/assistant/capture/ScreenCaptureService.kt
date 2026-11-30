@@ -82,70 +82,9 @@ class ScreenCaptureService : Service() {
     }
 
     private fun capture(resultCode: Int, data: Intent, receiver: ResultReceiver?) {
-        val manager = getSystemService(MediaProjectionManager::class.java)
-        if (manager == null) {
-            finish(receiver, null, "Screen capture is not available on this phone.")
-            return
-        }
-
-        val created = try {
-            manager.getMediaProjection(resultCode, data)
-        } catch (e: Throwable) {
-            Log.w(TAG, "MediaProjection refused", e)
-            null
-        }
-        if (created == null) {
-            finish(receiver, null, "Another app may be recording the screen. Nothing was attached.")
-            return
-        }
-        projection = created
-
-        val callback = object : MediaProjection.Callback() {
-            override fun onStop() {
-                // The user revoked capture, or the system closed it. No frame is trustworthy now.
-                Log.i(TAG, "MediaProjection stopped")
-            }
-        }
-        projectionCallback = callback
-        created.registerCallback(callback, handler)
-
-        val metrics = resources.displayMetrics
-        val width = metrics.widthPixels
-        val height = metrics.heightPixels
-        if (width <= 0 || height <= 0) {
-            finish(receiver, null, "Could not measure the screen for a screenshot.")
-            return
-        }
-
-        val imageReader = try {
-            ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-        } catch (e: Throwable) {
-            Log.w(TAG, "ImageReader failed", e)
-            finish(receiver, null, "Could not start screen capture: ${e.message}")
-            return
-        }
-        reader = imageReader
-
-        val display = try {
-            created.createVirtualDisplay(
-                "jude-screenshot",
-                width,
-                height,
-                metrics.densityDpi,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                imageReader.surface,
-                null,
-                handler,
-            )
-        } catch (e: Throwable) {
-            Log.w(TAG, "VirtualDisplay failed", e)
-            finish(receiver, null, "Could not start screen capture: ${e.message}")
-            return
-        }
-        virtualDisplay = display
+        val imageReader = startSession(resultCode, data, receiver) ?: return
 
         // Give the mirror one or two frames to settle so the first frame is not stale.
-        SystemClock.sleep(180)
         val image = awaitFrame(imageReader, FRAME_TIMEOUT_MS)
         if (image == null) {
             finish(receiver, null, "No screen frame arrived. Another app may be recording the screen.")
@@ -182,6 +121,78 @@ class ScreenCaptureService : Service() {
             return
         }
         finish(receiver, saved, null)
+    }
+
+    /** Opens the projection and its virtual display; null when an error was already reported. */
+    private fun startSession(
+        resultCode: Int,
+        data: Intent,
+        receiver: ResultReceiver?,
+    ): ImageReader? {
+        val manager = getSystemService(MediaProjectionManager::class.java)
+        if (manager == null) {
+            finish(receiver, null, "Screen capture is not available on this phone.")
+            return null
+        }
+
+        val created = try {
+            manager.getMediaProjection(resultCode, data)
+        } catch (e: Throwable) {
+            Log.w(TAG, "MediaProjection refused", e)
+            null
+        }
+        if (created == null) {
+            finish(receiver, null, "Another app may be recording the screen. Nothing was attached.")
+            return null
+        }
+        projection = created
+
+        val callback = object : MediaProjection.Callback() {
+            override fun onStop() {
+                // The user revoked capture, or the system closed it. No frame is trustworthy now.
+                Log.i(TAG, "MediaProjection stopped")
+            }
+        }
+        projectionCallback = callback
+        created.registerCallback(callback, handler)
+
+        val metrics = resources.displayMetrics
+        val width = metrics.widthPixels
+        val height = metrics.heightPixels
+        if (width <= 0 || height <= 0) {
+            finish(receiver, null, "Could not measure the screen for a screenshot.")
+            return null
+        }
+
+        val imageReader = try {
+            ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        } catch (e: Throwable) {
+            Log.w(TAG, "ImageReader failed", e)
+            finish(receiver, null, "Could not start screen capture: ${e.message}")
+            return null
+        }
+        reader = imageReader
+
+        val display = try {
+            created.createVirtualDisplay(
+                "jude-screenshot",
+                width,
+                height,
+                metrics.densityDpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                imageReader.surface,
+                null,
+                handler,
+            )
+        } catch (e: Throwable) {
+            Log.w(TAG, "VirtualDisplay failed", e)
+            finish(receiver, null, "Could not start screen capture: ${e.message}")
+            return null
+        }
+        virtualDisplay = display
+        // Give the mirror one or two frames to settle so the first frame is not stale.
+        SystemClock.sleep(180)
+        return imageReader
     }
 
     private fun awaitFrame(imageReader: ImageReader, timeoutMs: Long): Image? {

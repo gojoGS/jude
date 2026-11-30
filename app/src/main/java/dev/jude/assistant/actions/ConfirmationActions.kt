@@ -32,53 +32,21 @@ class ConfirmationActions(context: Context) {
         val kind = confirmation.kind.trim()
         val note = confirmation.note.trim()
         val allowLabel = confirmation.allowLabel.trim()
-        if (title.length < ConfirmLimits.TITLE_MIN || title.length > ConfirmLimits.TITLE_MAX) {
-            return done(
-                confirmationResult(
-                    false,
-                    "Confirmation title must be ${ConfirmLimits.TITLE_MIN} to ${ConfirmLimits.TITLE_MAX} characters.",
-                ),
-            )
-        }
-        if (kind.length > ConfirmLimits.KIND_MAX) {
-            return done(confirmationResult(false, "Confirmation kind can be at most ${ConfirmLimits.KIND_MAX} characters."))
-        }
-        if (message.length > ConfirmLimits.MESSAGE_MAX) {
-            return done(confirmationResult(false, "Confirmation message can be at most ${ConfirmLimits.MESSAGE_MAX} characters."))
-        }
-        if (note.length > ConfirmLimits.NOTE_MAX) {
-            return done(confirmationResult(false, "Confirmation note can be at most ${ConfirmLimits.NOTE_MAX} characters."))
-        }
-        if (allowLabel.length > ConfirmLimits.ALLOW_LABEL_MAX) {
-            return done(
-                confirmationResult(
-                    false,
-                    "Confirmation button label can be at most ${ConfirmLimits.ALLOW_LABEL_MAX} characters.",
-                ),
-            )
-        }
+        val problem = payloadProblem(
+            title = title,
+            kind = kind,
+            message = message,
+            note = note,
+            allowLabel = allowLabel,
+            fieldCount = confirmation.fields.size,
+        )
+        if (problem != null) return done(confirmationResult(false, problem))
         val fields = ArrayList<DetailFact>()
-        if (confirmation.fields.size > ConfirmLimits.FIELDS_MAX) {
-            return done(confirmationResult(false, "A confirmation can show at most ${ConfirmLimits.FIELDS_MAX} fields."))
-        }
         for (field in confirmation.fields) {
             val label = field.label.trim()
             val value = field.value.trim()
-            if (
-                label.length < ConfirmLimits.FIELD_LABEL_MIN ||
-                label.length > ConfirmLimits.FIELD_LABEL_MAX ||
-                value.length < ConfirmLimits.FIELD_VALUE_MIN ||
-                value.length > ConfirmLimits.FIELD_VALUE_MAX
-            ) {
-                return done(
-                    confirmationResult(
-                        false,
-                        "A confirmation field needs a label of ${ConfirmLimits.FIELD_LABEL_MIN} to " +
-                            "${ConfirmLimits.FIELD_LABEL_MAX} and a value of ${ConfirmLimits.FIELD_VALUE_MIN} to " +
-                            "${ConfirmLimits.FIELD_VALUE_MAX} characters.",
-                    ),
-                )
-            }
+            val fieldProblem = invalidFieldMessage(label, value)
+            if (fieldProblem != null) return done(confirmationResult(false, fieldProblem))
             fields.add(DetailFact(label, value))
         }
         if (message.isEmpty() && fields.isEmpty()) {
@@ -126,6 +94,49 @@ class ConfirmationActions(context: Context) {
 
     /** The failed `{ allowed:false }` shape used when the action boundary catches a throw. */
     fun failure(message: String): ActionResult = confirmationResult(false, message)
+
+    /** Why this payload cannot be shown, or null when every part is inside its limit. */
+    private fun payloadProblem(
+        title: String,
+        kind: String,
+        message: String,
+        note: String,
+        allowLabel: String,
+        fieldCount: Int,
+    ): String? {
+        if (title.length !in ConfirmLimits.TITLE_MIN..ConfirmLimits.TITLE_MAX) {
+            return "Confirmation title must be ${ConfirmLimits.TITLE_MIN} to " +
+                "${ConfirmLimits.TITLE_MAX} characters."
+        }
+        if (kind.length > ConfirmLimits.KIND_MAX) {
+            return "Confirmation kind can be at most ${ConfirmLimits.KIND_MAX} characters."
+        }
+        if (message.length > ConfirmLimits.MESSAGE_MAX) {
+            return "Confirmation message can be at most ${ConfirmLimits.MESSAGE_MAX} characters."
+        }
+        if (note.length > ConfirmLimits.NOTE_MAX) {
+            return "Confirmation note can be at most ${ConfirmLimits.NOTE_MAX} characters."
+        }
+        if (allowLabel.length > ConfirmLimits.ALLOW_LABEL_MAX) {
+            return "Confirmation button label can be at most ${ConfirmLimits.ALLOW_LABEL_MAX} characters."
+        }
+        if (fieldCount > ConfirmLimits.FIELDS_MAX) {
+            return "A confirmation can show at most ${ConfirmLimits.FIELDS_MAX} fields."
+        }
+        return null
+    }
+
+    private fun invalidFieldMessage(label: String, value: String): String? {
+        val labelOk = label.length in ConfirmLimits.FIELD_LABEL_MIN..ConfirmLimits.FIELD_LABEL_MAX
+        val valueOk = value.length in ConfirmLimits.FIELD_VALUE_MIN..ConfirmLimits.FIELD_VALUE_MAX
+        return if (labelOk && valueOk) {
+            null
+        } else {
+            "A confirmation field needs a label of ${ConfirmLimits.FIELD_LABEL_MIN} to " +
+                "${ConfirmLimits.FIELD_LABEL_MAX} and a value of ${ConfirmLimits.FIELD_VALUE_MIN} to " +
+                "${ConfirmLimits.FIELD_VALUE_MAX} characters."
+        }
+    }
 
     private fun confirmationResult(allowed: Boolean, message: String): ActionResult =
         ActionResult(false, message, ConfirmationResult(allowed = allowed))

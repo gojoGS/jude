@@ -64,14 +64,8 @@ class MediaActions(context: Context) {
 
     fun mediaControl(args: MediaControlArgs): ActionResult {
         val action = args.action.lowercase(Locale.US)
-        val required = when (action) {
-            "play" -> PlaybackState.ACTION_PLAY
-            "pause" -> PlaybackState.ACTION_PAUSE
-            "next" -> PlaybackState.ACTION_SKIP_TO_NEXT
-            "previous" -> PlaybackState.ACTION_SKIP_TO_PREVIOUS
-            "stop" -> PlaybackState.ACTION_STOP
-            else -> return ActionResult(false, "Media action must be play, pause, next, previous, or stop.")
-        }
+        val required = requiredAction(action)
+            ?: return ActionResult(false, "Media action must be play, pause, next, previous, or stop.")
         if (!CapabilityState.notificationAccess(context)) {
             return ActionResult(false, CapabilityState.NOTIFICATION_ACCESS_HINT)
         }
@@ -87,6 +81,30 @@ class MediaActions(context: Context) {
         if (available and required == 0L) {
             return ActionResult(false, "$label does not offer that control right now.")
         }
+        perform(action, controller)
+        val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+        return ActionResult(
+            true,
+            completionMessage(action, label),
+            MediaControlResult(
+                action = action,
+                packageName = controller.packageName,
+                app = label,
+                playing = playing,
+            ),
+        )
+    }
+
+    private fun requiredAction(action: String): Long? = when (action) {
+        "play" -> PlaybackState.ACTION_PLAY
+        "pause" -> PlaybackState.ACTION_PAUSE
+        "next" -> PlaybackState.ACTION_SKIP_TO_NEXT
+        "previous" -> PlaybackState.ACTION_SKIP_TO_PREVIOUS
+        "stop" -> PlaybackState.ACTION_STOP
+        else -> null
+    }
+
+    private fun perform(action: String, controller: MediaController) {
         val controls = controller.transportControls
         when (action) {
             "play" -> controls.play()
@@ -95,24 +113,14 @@ class MediaActions(context: Context) {
             "previous" -> controls.skipToPrevious()
             "stop" -> controls.stop()
         }
-        val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
-        val message = when (action) {
-            "play" -> "Playing $label."
-            "pause" -> "Paused $label."
-            "next" -> "Skipped to the next track."
-            "previous" -> "Went back to the previous track."
-            else -> "Stopped $label."
-        }
-        return ActionResult(
-            true,
-            message,
-            MediaControlResult(
-                action = action,
-                packageName = controller.packageName,
-                app = label,
-                playing = playing,
-            ),
-        )
+    }
+
+    private fun completionMessage(action: String, label: String): String = when (action) {
+        "play" -> "Playing $label."
+        "pause" -> "Paused $label."
+        "next" -> "Skipped to the next track."
+        "previous" -> "Went back to the previous track."
+        else -> "Stopped $label."
     }
 
     private fun activeMediaSessions(): List<MediaController>? {

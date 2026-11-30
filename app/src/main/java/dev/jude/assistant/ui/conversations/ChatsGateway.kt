@@ -82,10 +82,13 @@ internal class ChatsGatewayImpl @Inject constructor(
         var changed = false
         for ((id, title) in titles) {
             // A rename on this phone wins over the title OpenCode assigns later.
-            if (local[id]?.titleOverride != null) continue
-            val updated = repository.updateTitle(id, title) ?: continue
-            repository.push(updated)
-            changed = true
+            if (local[id]?.titleOverride == null) {
+                val updated = repository.updateTitle(id, title)
+                if (updated != null) {
+                    repository.push(updated)
+                    changed = true
+                }
+            }
         }
         return changed
     }

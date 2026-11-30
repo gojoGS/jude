@@ -2,6 +2,7 @@ package dev.jude.assistant.backup
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -207,12 +208,7 @@ object BackupRunner {
             treeUri,
             DocumentsContract.getTreeDocumentId(treeUri),
         )
-        val document = DocumentsContract.createDocument(
-            resolver,
-            treeDocument,
-            BackupArchive.MIME,
-            name,
-        ) ?: throw IOException("the chosen folder did not accept a new file")
+        val document = createDocument(resolver, treeDocument, name)
 
         try {
             resolver.openOutputStream(document, "wt")?.use { output ->
@@ -224,6 +220,18 @@ object BackupRunner {
             throw failed
         }
     }
+
+    @Throws(IOException::class)
+    private fun createDocument(
+        resolver: ContentResolver,
+        treeDocument: Uri,
+        name: String,
+    ): Uri = DocumentsContract.createDocument(
+        resolver,
+        treeDocument,
+        BackupArchive.MIME,
+        name,
+    ) ?: throw IOException("the chosen folder did not accept a new file")
 
     /** Writes a manual backup into the app cache; the SAF copy happens after the user picks a target. */
     fun cacheFile(context: Context, name: String, bytes: ByteArray): File {
