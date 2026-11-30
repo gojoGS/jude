@@ -62,16 +62,47 @@ class OutboxRepository @Inject constructor(
                 ),
             )
         }
-        val insert = database.withTransaction {
-            if (dao.count() >= OutboxLogic.MAX_ENTRIES) return@withTransaction false
-            dao.insert(stored.toEntity())
-            true
+        val outcome = database.withTransaction {
+            if (dao.count() >= OutboxLogic.MAX_ENTRIES) return@withTransaction InsertOutcome.FULL
+            if (dao.insert(stored.toEntity()) == -1L) {
+                InsertOutcome.DUPLICATE
+            } else {
+                InsertOutcome.INSERTED
+            }
         }
-        if (!insert) {
-            stored.attachment?.path?.let { runCatching { File(it).delete() } }
+        return when (outcome) {
+            InsertOutcome.INSERTED -> OutboxQueueResult.Queued(stored)
+
+            InsertOutcome.FULL -> {
+                discardFile(stored)
+                OutboxQueueResult.Full
+            }
+
+            InsertOutcome.DUPLICATE -> duplicate(stored)
+        }
+    }
+
+    /**
+     * The id was already queued, so the stored row is the truth and the caller is told about it
+     * rather than about a second copy that was never written.
+     *
+     * The bytes were written before the insert, to the file the existing row already names. They
+     * are kept when that row has an attachment (same path, same content) and deleted when it does
+     * not, so a duplicate id never leaves an orphan file.
+     */
+    private suspend fun duplicate(stored: OutboxEntry): OutboxQueueResult {
+        val existing = dao.get(stored.id)?.toModel()
+        if (existing == null) {
+            // Removed between the insert attempt and this read: nothing was persisted after all.
+            discardFile(stored)
             return OutboxQueueResult.Full
         }
-        return OutboxQueueResult.Queued(stored)
+        if (existing.attachment == null) discardFile(stored)
+        return OutboxQueueResult.Queued(existing)
+    }
+
+    private fun discardFile(entry: OutboxEntry) {
+        entry.attachment?.path?.let { runCatching { File(it).delete() } }
     }
 
     /** Removes the entry and its attachment file; null when the id was already gone. */
@@ -126,3 +157,7 @@ class OutboxRepository @Inject constructor(
     /** Earliest automatic attempt, or null when nothing is waiting. */
     suspend fun earliestAttempt(): Long? = OutboxLogic.earliestAttempt(entries())
 }
+
+/** What the insert inside [OutboxRepository.enqueue] did. */
+private enum class InsertOutcome { INSERTED, DUPLICATE, FULL }
+

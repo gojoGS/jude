@@ -19,7 +19,6 @@ import kotlinx.serialization.builtins.ListSerializer
 internal object ConversationCodec {
 
     const val INITIAL_TITLE = "New conversation"
-    const val MAX_CONVERSATIONS = 50
     const val MAX_MESSAGES = SnapshotLimits.MAX_MESSAGES
     const val MAX_TITLE_CHARS = SnapshotLimits.PHONE_TITLE_CHARS
 

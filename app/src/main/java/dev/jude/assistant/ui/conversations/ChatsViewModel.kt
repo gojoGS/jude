@@ -11,6 +11,7 @@ import dev.jude.assistant.conversation.ConversationDrafts
 import dev.jude.assistant.conversation.ConversationExport
 import dev.jude.assistant.conversation.ConversationListEntry
 import dev.jude.assistant.conversation.ConversationListModel
+import dev.jude.assistant.conversation.ConversationSummary
 import dev.jude.assistant.data.ConversationPolicy
 import dev.jude.assistant.data.ConversationRepository
 import java.time.Instant
@@ -24,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -114,12 +116,17 @@ internal class ChatsViewModel @Inject constructor(
         _state.update { it.copy(openConversationId = null) }
     }
 
-    fun sharePayload(id: String): ConversationShare? {
-        val entry = entries.firstOrNull { it.conversation.id == id } ?: return null
+    /**
+     * The share text for one conversation. The list row carries no transcript any more, so this
+     * reads the stored conversation when the user asks to share it and nothing otherwise.
+     */
+    suspend fun sharePayload(id: String): ConversationShare? {
+        val entry = entries.firstOrNull { it.id == id } ?: return null
+        val stored = repository.observe(id).first() ?: return null
         val text = ConversationExport.build(
             title = entry.title,
-            updatedAt = entry.conversation.updatedAt,
-            messages = entry.conversation.messages,
+            updatedAt = entry.updatedAt,
+            messages = stored.messages,
         )
         return ConversationShare(entry.title, text)
     }
@@ -194,13 +201,13 @@ internal class ChatsViewModel @Inject constructor(
 
     private suspend fun reload() {
         activeId = gateway.activeId()
-        val conversations = gateway.conversations()
-        val drafts = conversations
-            .filter { it.messages.isEmpty() }
+        val summaries = gateway.summaries()
+        val drafts = summaries
+            .filterNot { it.hasRows }
             .associate { it.id to gateway.draft(it.id) }
         entries = ConversationListModel.entries(
-            conversations = conversations,
-            subtitle = { conversation -> subtitle(conversation, drafts[conversation.id]) },
+            summaries = summaries,
+            subtitle = { summary -> subtitle(summary, drafts[summary.id]) },
         )
         _state.update { it.copy(rows = visibleRows(it.query)) }
     }
@@ -209,16 +216,16 @@ internal class ChatsViewModel @Inject constructor(
         ConversationListModel.filter(entries, query).map(::toRow)
 
     private fun toRow(entry: ConversationListEntry): ChatsRow = ChatsRow(
-        id = entry.conversation.id,
+        id = entry.id,
         title = entry.title,
         subtitle = entry.subtitle,
-        active = entry.conversation.id == activeId,
+        active = entry.id == activeId,
         pinned = entry.pinned,
     )
 
     /** "3 messages · 14:05", or the saved draft when the thread has no turns yet. */
-    private fun subtitle(conversation: Conversation, draft: String?): String {
-        val count = conversation.messages.count { it.chip == null }
+    private fun subtitle(summary: ConversationSummary, draft: String?): String {
+        val count = summary.turnCount
         val turns = if (count == 0) {
             emptyTurnsLabel(draft)
         } else {
@@ -227,7 +234,7 @@ internal class ChatsViewModel @Inject constructor(
         return context.getString(
             R.string.conversations_row_summary,
             turns,
-            timestamp(conversation.updatedAt),
+            timestamp(summary.updatedAt),
         )
     }
 

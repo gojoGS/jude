@@ -7,12 +7,14 @@ import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.Conversation
 import dev.jude.assistant.conversation.ConversationCodec
 import dev.jude.assistant.conversation.ConversationDrafts
+import dev.jude.assistant.conversation.ConversationSummary
 import dev.jude.assistant.conversation.MessageDelivery
 import dev.jude.assistant.conversation.StoredMessage
 import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.data.db.AppStateEntity
 import dev.jude.assistant.data.db.ConversationDao
 import dev.jude.assistant.data.db.ConversationEntity
+import dev.jude.assistant.data.db.ConversationSummaryRow
 import dev.jude.assistant.data.db.ConversationWithMessages
 import dev.jude.assistant.data.db.JudeDatabase
 import dev.jude.assistant.data.db.MessageDao
@@ -44,6 +46,15 @@ interface ConversationRepository {
 
     /** Newest first. */
     fun observeAll(): Flow<List<Conversation>>
+
+    /**
+     * Newest first, metadata and counts only.
+     *
+     * The chats list uses this: it draws a title, a subtitle, and a timestamp, so it never needs a
+     * transcript. [observeAll] stays for the callers that need the messages (sharing, merging,
+     * title adoption).
+     */
+    fun observeSummaries(): Flow<List<ConversationSummary>>
 
     /** Null when the conversation does not exist. */
     fun observe(id: String): Flow<Conversation?>
@@ -187,6 +198,13 @@ class RoomConversationRepository @Inject constructor(
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
 
+    override fun observeSummaries(): Flow<List<ConversationSummary>> =
+        dao.observeSummaries()
+            .onStart { ensureReady() }
+            .map { rows -> rows.map(ConversationSummaryRow::toSummary) }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+
     override fun observeActive(): Flow<Conversation> =
         dao.observeActive()
             .onStart { ensureReady() }
@@ -221,7 +239,6 @@ class RoomConversationRepository @Inject constructor(
             )
             dao.insertConversation(conversation)
             dao.putAppState(AppStateEntity(activeConversationId = conversation.id))
-            evictOverCap(protectedId = conversation.id)
             loadModel(conversation.id) ?: error("Created conversation is missing")
         }
     }
@@ -574,12 +591,6 @@ class RoomConversationRepository @Inject constructor(
         if (active == null || !dao.exists(active)) {
             dao.setActive(dao.idsNewestFirst().firstOrNull())
         }
-    }
-
-    private suspend fun evictOverCap(protectedId: String?) {
-        val conversations = dao.loadAll().map { it.toModel() }
-        ConversationPolicy.evictedIds(conversations, protectedId)
-            .forEach { dao.deleteConversation(it) }
     }
 
     private suspend fun loadModel(id: String): Conversation? = dao.load(id)?.toModel()

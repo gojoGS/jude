@@ -2,7 +2,6 @@ package dev.jude.assistant.data
 
 import dev.jude.assistant.conversation.Conversation
 import dev.jude.assistant.conversation.StoredMessage
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,36 +51,5 @@ class ConversationPolicyTest {
             ConversationPolicy.isUntouchedEmpty(conversation("a", pinned = true), hasDraft = false),
         )
         assertFalse(ConversationPolicy.isUntouchedEmpty(conversation("a"), hasDraft = true))
-    }
-
-    @Test
-    fun `the cap evicts nothing while the list fits`() {
-        val stored = List(ConversationPolicy.MAX_CONVERSATIONS) { index ->
-            conversation("conv-$index", updatedAt = index.toLong())
-        }
-
-        assertTrue(ConversationPolicy.evictedIds(stored).isEmpty())
-    }
-
-    @Test
-    fun `the cap drops the oldest conversations first`() {
-        val stored = List(ConversationPolicy.MAX_CONVERSATIONS + 3) { index ->
-            conversation("conv-$index", updatedAt = index.toLong())
-        }
-
-        val evicted = ConversationPolicy.evictedIds(stored)
-
-        assertEquals(listOf("conv-0", "conv-1", "conv-2"), evicted)
-    }
-
-    @Test
-    fun `the protected conversation survives even when it is the oldest`() {
-        val stored = List(ConversationPolicy.MAX_CONVERSATIONS + 1) { index ->
-            conversation("conv-$index", updatedAt = index.toLong())
-        }
-
-        val evicted = ConversationPolicy.evictedIds(stored, protectedId = "conv-0")
-
-        assertEquals(listOf("conv-1"), evicted)
     }
 }

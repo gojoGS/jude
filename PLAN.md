@@ -410,6 +410,5 @@ Phase 2 stopped here by decision. Everything below is local `main`; nothing was 
   single-occurrence deletes are refused.
 - `reply_notification` end-to-end RemoteInput send, the live quiet-hour interrupt bypass, and
   widget rendering on non-Pixel launchers remain unverified.
-- Conversations dropped by the conversation cap leave their draft preference keys behind.
 - `:app:lintDebug` fails with existing errors; `:app:patternsCheck` sits at its budget.
 

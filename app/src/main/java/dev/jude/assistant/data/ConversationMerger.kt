@@ -83,15 +83,6 @@ class ConversationMerger @Inject constructor(
             }
             if (!changed) return@withTransaction false
 
-            val all = dao.loadAll()
-            val excess = all.size - ConversationPolicy.MAX_CONVERSATIONS
-            if (excess > 0) {
-                val active = dao.activeId()
-                all.filter { it.conversation.id != active }
-                    .sortedBy { it.conversation.updatedAt }
-                    .take(excess)
-                    .forEach { dao.deleteConversation(it.conversation.id) }
-            }
             val active = dao.activeId()
             if (active == null || !dao.exists(active)) {
                 dao.setActive(dao.idsNewestFirst().firstOrNull())

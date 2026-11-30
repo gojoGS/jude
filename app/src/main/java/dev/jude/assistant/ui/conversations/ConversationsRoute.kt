@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -16,6 +17,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jude.assistant.R
+import kotlinx.coroutines.launch
 
 /**
  * The history destination: wires the three ViewModels, the tab selection, the resume refresh, and
@@ -53,9 +55,16 @@ internal fun ConversationsRoute(
         onOpenConversation(id)
     }
 
-    val share = remember(chatsViewModel, context) {
+    val shareScope = rememberCoroutineScope()
+    val share = remember(chatsViewModel, context, shareScope) {
         { target: ChatsActionTarget ->
-            shareConversation(context, chatsViewModel.sharePayload(target.id))
+            // The row carries no transcript; share reads the conversation on demand.
+            shareScope.launch {
+                chatsViewModel.sharePayload(target.id)?.let { payload ->
+                    shareConversation(context, payload)
+                }
+            }
+            Unit
         }
     }
     val chatsActions = remember(chatsViewModel, onOpenConversation, share) {

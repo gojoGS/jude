@@ -10,6 +10,7 @@ import androidx.room.Relation
 import dev.jude.assistant.conversation.ActionDetail
 import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationSummary
 import dev.jude.assistant.conversation.DetailFact
 import dev.jude.assistant.conversation.MessageDelivery
 import dev.jude.assistant.conversation.StoredChip
@@ -139,6 +140,29 @@ data class ConversationWithMessages(
             pinned = conversation.pinned,
         )
     }
+}
+
+/**
+ * One list row: the metadata plus two counts, and no transcript.
+ *
+ * The chats list needs a message count and a timestamp per row, so the counts are computed in the
+ * same statement; loading [ConversationWithMessages] for a list of fifty would read every message
+ * on the phone to draw fifty lines.
+ */
+data class ConversationSummaryRow(
+    @Embedded val conversation: ConversationEntity,
+    @ColumnInfo(name = "row_count") val rowCount: Int,
+    @ColumnInfo(name = "turn_count") val turnCount: Int,
+) {
+    fun toSummary(): ConversationSummary = ConversationSummary(
+        id = conversation.id,
+        title = conversation.title,
+        titleOverride = conversation.titleOverride,
+        updatedAt = conversation.updatedAt,
+        pinned = conversation.pinned,
+        rowCount = rowCount,
+        turnCount = turnCount,
+    )
 }
 
 /**

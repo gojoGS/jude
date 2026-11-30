@@ -4,12 +4,14 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationSummary
 import dev.jude.assistant.conversation.MessageDelivery
 import dev.jude.assistant.conversation.StoredMessage
 import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.data.ConversationRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -227,7 +229,20 @@ class ChatsViewModelTest {
         var onSyncTitles: () -> Unit = {}
         val deleted = mutableListOf<String>()
 
-        override suspend fun conversations(): List<Conversation> = conversations
+        override suspend fun summaries(): List<ConversationSummary> = conversations.map { conversation ->
+            ConversationSummary(
+                id = conversation.id,
+                title = conversation.title,
+                titleOverride = conversation.titleOverride,
+                updatedAt = conversation.updatedAt,
+                pinned = conversation.pinned,
+                rowCount = conversation.messages.size,
+                turnCount = conversation.messages.count { it.chip == null },
+            )
+        }
+
+        override suspend fun conversation(conversationId: String): Conversation? =
+            conversations.firstOrNull { it.id == conversationId }
 
         override suspend fun active(): Conversation = active
 
@@ -269,6 +284,10 @@ class ChatsViewModelTest {
         val overrides = mutableMapOf<String, String?>()
 
         override fun observeAll(): Flow<List<Conversation>> = flowOf(gateway.conversations)
+
+        override fun observeSummaries(): Flow<List<ConversationSummary>> = flow {
+            emit(gateway.summaries())
+        }
 
         override fun observe(id: String): Flow<Conversation?> =
             flowOf(gateway.conversations.firstOrNull { it.id == id })

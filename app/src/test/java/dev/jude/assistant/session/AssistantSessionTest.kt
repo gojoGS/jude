@@ -12,6 +12,7 @@ import dev.jude.assistant.conversation.AssistantState
 import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.ChatTransport
 import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationSummary
 import dev.jude.assistant.conversation.MessageDelivery
 import dev.jude.assistant.conversation.OutboxEntry
 import dev.jude.assistant.conversation.OutboxQueueResult
@@ -267,6 +268,20 @@ class AssistantSessionTest {
         private val conversation: Conversation,
     ) : ConversationRepository {
         override fun observeAll(): Flow<List<Conversation>> = flowOf(listOf(conversation))
+
+        override fun observeSummaries(): Flow<List<ConversationSummary>> = flowOf(
+            listOf(
+                ConversationSummary(
+                    id = conversation.id,
+                    title = conversation.title,
+                    titleOverride = conversation.titleOverride,
+                    updatedAt = conversation.updatedAt,
+                    pinned = conversation.pinned,
+                    rowCount = conversation.messages.size,
+                    turnCount = conversation.messages.count { it.chip == null },
+                ),
+            ),
+        )
         override fun observe(id: String): Flow<Conversation?> = flowOf(conversation)
         override fun observeActive(): Flow<Conversation> = flowOf(conversation)
         override suspend fun activeId(): String = conversation.id
