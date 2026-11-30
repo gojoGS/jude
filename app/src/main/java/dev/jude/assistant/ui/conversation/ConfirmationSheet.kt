@@ -47,10 +47,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import dev.jude.assistant.ConfirmationRequest
-import dev.jude.assistant.DetailFact
-import dev.jude.assistant.JudeTheme
 import dev.jude.assistant.R
+import dev.jude.assistant.actions.ConfirmationRequest
+import dev.jude.assistant.conversation.DetailFact
+import dev.jude.assistant.theme.JudeTheme
 import dev.jude.assistant.ui.components.textSizeResource
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import kotlinx.coroutines.launch

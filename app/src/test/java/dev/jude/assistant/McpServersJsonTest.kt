@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.backend.McpServersApi
+import dev.jude.assistant.backend.McpServersJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

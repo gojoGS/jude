@@ -1,7 +1,7 @@
 package dev.jude.assistant.data
 
 import androidx.room.withTransaction
-import dev.jude.assistant.Conversation
+import dev.jude.assistant.conversation.Conversation
 import dev.jude.assistant.data.db.ConversationDao
 import dev.jude.assistant.data.db.JudeDatabase
 import dev.jude.assistant.data.db.toEntity

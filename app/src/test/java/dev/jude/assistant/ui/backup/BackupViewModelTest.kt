@@ -1,6 +1,6 @@
 package dev.jude.assistant.ui.backup
 
-import dev.jude.assistant.BackupArchive
+import dev.jude.assistant.backup.BackupArchive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle

@@ -1,6 +1,6 @@
 package dev.jude.assistant.ui.rules
 
-import dev.jude.assistant.NotificationRuleMode
+import dev.jude.assistant.automation.NotificationRuleMode
 
 /** Limits the legacy editor enforced, shared by the ViewModel and the stateless editor. */
 internal const val MAX_RULE_SENDER = 80

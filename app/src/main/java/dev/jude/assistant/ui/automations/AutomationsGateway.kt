@@ -8,17 +8,17 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import dev.jude.assistant.Automation
-import dev.jude.assistant.AutomationEngine
-import dev.jude.assistant.AutomationPolicy
-import dev.jude.assistant.AutomationScheduler
-import dev.jude.assistant.AutomationStore
-import dev.jude.assistant.AutomationTrigger
-import dev.jude.assistant.AutomationWatcher
-import dev.jude.assistant.BackendConfig
-import dev.jude.assistant.CapabilityState
-import dev.jude.assistant.EventLog
-import dev.jude.assistant.GeofenceAlerts
+import dev.jude.assistant.automation.Automation
+import dev.jude.assistant.automation.AutomationEngine
+import dev.jude.assistant.automation.AutomationPolicy
+import dev.jude.assistant.automation.AutomationScheduler
+import dev.jude.assistant.automation.AutomationStore
+import dev.jude.assistant.automation.AutomationTrigger
+import dev.jude.assistant.automation.AutomationWatcher
+import dev.jude.assistant.automation.GeofenceAlerts
+import dev.jude.assistant.backend.BackendConfig
+import dev.jude.assistant.diagnostics.EventLog
+import dev.jude.assistant.platform.CapabilityState
 import javax.inject.Inject
 
 /** The system gates and endpoint the screen reads; recomputed whenever the screen resumes. */

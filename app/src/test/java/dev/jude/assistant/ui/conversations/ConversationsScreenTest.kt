@@ -8,8 +8,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import dev.jude.assistant.KnowledgeSnapshot
-import dev.jude.assistant.JudeTheme as JudeThemeId
+import dev.jude.assistant.backend.KnowledgeSnapshot
+import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.contracts.ListDto
 import dev.jude.contracts.ListItemDto

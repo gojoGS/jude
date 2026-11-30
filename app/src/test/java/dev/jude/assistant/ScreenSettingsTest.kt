@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.capture.ScreenSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,7 +9,7 @@ import org.junit.Test
 class ScreenSettingsTest {
 
     private val packageName = "dev.jude.assistant"
-    private val className = "dev.jude.assistant.ScreenReaderService"
+    private val className = "dev.jude.assistant.capture.ScreenReaderService"
 
     @Test
     fun `system service list is split on colons`() {
@@ -25,14 +26,14 @@ class ScreenSettingsTest {
     fun `full and short flattened names both match`() {
         assertTrue(
             ScreenSettings.matchesService(
-                "dev.jude.assistant/dev.jude.assistant.ScreenReaderService",
+                "dev.jude.assistant/dev.jude.assistant.capture.ScreenReaderService",
                 packageName,
                 className,
             ),
         )
         assertTrue(
             ScreenSettings.matchesService(
-                "dev.jude.assistant/.ScreenReaderService",
+                "dev.jude.assistant/.capture.ScreenReaderService",
                 packageName,
                 className,
             ),

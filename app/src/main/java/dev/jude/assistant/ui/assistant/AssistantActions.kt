@@ -1,6 +1,6 @@
 package dev.jude.assistant.ui.assistant
 
-import dev.jude.assistant.ModelOption
+import dev.jude.assistant.backend.ModelOption
 
 /** Callbacks grouped so the screen takes one parameter instead of a dozen. */
 internal data class AssistantActions(

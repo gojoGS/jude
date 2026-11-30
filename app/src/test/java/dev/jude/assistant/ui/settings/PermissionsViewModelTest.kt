@@ -2,7 +2,7 @@ package dev.jude.assistant.ui.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import dev.jude.assistant.ActionSettings
+import dev.jude.assistant.actions.ActionSettings
 import dev.jude.assistant.data.SettingsRepository
 import org.junit.Assert.assertFalse
 import org.junit.Before

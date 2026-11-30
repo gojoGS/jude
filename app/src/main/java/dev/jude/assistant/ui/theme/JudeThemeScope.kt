@@ -23,9 +23,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import dev.jude.assistant.JudePalette
-import dev.jude.assistant.JudeTheme
-import dev.jude.assistant.JudeType
+import dev.jude.assistant.theme.JudePalette
+import dev.jude.assistant.theme.JudeTheme
+import dev.jude.assistant.theme.JudeType
 
 /** Semantic colors of the installed Jude theme, as Compose colors. */
 @Immutable

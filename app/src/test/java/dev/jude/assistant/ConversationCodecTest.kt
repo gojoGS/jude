@@ -1,11 +1,18 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.conversation.ActionDetail
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationCodec
+import dev.jude.assistant.conversation.DetailFact
+import dev.jude.assistant.conversation.StoredChip
+import dev.jude.assistant.conversation.StoredMessage
+import dev.jude.contracts.Card
+import dev.jude.contracts.CardItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import dev.jude.contracts.Card
-import dev.jude.contracts.CardItem
 
 
 class ConversationCodecTest {

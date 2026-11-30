@@ -6,10 +6,10 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import dev.jude.assistant.AssistantSettings
-import dev.jude.assistant.BackendConfig
-import dev.jude.assistant.JudeBackend
-import dev.jude.assistant.ModelSelection
+import dev.jude.assistant.backend.AssistantSettings
+import dev.jude.assistant.backend.BackendConfig
+import dev.jude.assistant.backend.JudeBackend
+import dev.jude.assistant.backend.ModelSelection
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine

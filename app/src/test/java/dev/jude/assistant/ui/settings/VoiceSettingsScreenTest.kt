@@ -12,9 +12,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import dev.jude.assistant.JudeTheme as JudeThemeId
-import dev.jude.assistant.VoiceProfile
+import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.theme.JudeTheme
+import dev.jude.assistant.voice.VoiceProfile
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

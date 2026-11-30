@@ -2,11 +2,11 @@ package dev.jude.assistant.ui.conversations
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import dev.jude.assistant.AttachmentMeta
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.MessageDelivery
-import dev.jude.assistant.StoredMessage
-import dev.jude.assistant.TurnUsage
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.MessageDelivery
+import dev.jude.assistant.conversation.StoredMessage
+import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.data.ConversationRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow

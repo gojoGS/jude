@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.actions.SmsInbox
+import dev.jude.assistant.actions.SmsMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

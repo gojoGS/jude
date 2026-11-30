@@ -3,11 +3,11 @@ package dev.jude.assistant.data
 import android.content.Context
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.OutboxEntry
-import dev.jude.assistant.OutboxFailure
-import dev.jude.assistant.OutboxFiles
-import dev.jude.assistant.OutboxLogic
-import dev.jude.assistant.OutboxQueueResult
+import dev.jude.assistant.conversation.OutboxEntry
+import dev.jude.assistant.conversation.OutboxFailure
+import dev.jude.assistant.conversation.OutboxFiles
+import dev.jude.assistant.conversation.OutboxLogic
+import dev.jude.assistant.conversation.OutboxQueueResult
 import dev.jude.assistant.data.db.JudeDatabase
 import dev.jude.assistant.data.db.OutboxDao
 import dev.jude.assistant.data.db.toEntity

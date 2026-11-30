@@ -12,7 +12,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jude.assistant.R
-import dev.jude.assistant.formatDiagnosticsReport
+import dev.jude.assistant.diagnostics.formatDiagnosticsReport
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

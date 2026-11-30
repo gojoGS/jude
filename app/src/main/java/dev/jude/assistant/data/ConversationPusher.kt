@@ -1,12 +1,12 @@
 package dev.jude.assistant.data
 
-import dev.jude.assistant.Conversation
+import dev.jude.assistant.conversation.Conversation
 
 /**
  * The backend side of a local conversation write.
  *
  * The repository only ever schedules work here, so local storage has no network dependency and a
- * test can record pushes without an HTTP client. [dev.jude.assistant.ConversationSync] is the
+ * test can record pushes without an HTTP client. [dev.jude.assistant.conversation.ConversationSync] is the
  * production implementation.
  */
 interface ConversationPusher {

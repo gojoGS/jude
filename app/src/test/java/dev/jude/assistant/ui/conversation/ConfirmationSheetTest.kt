@@ -1,14 +1,14 @@
 package dev.jude.assistant.ui.conversation
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.click
-import dev.jude.assistant.ConfirmationRequest
-import dev.jude.assistant.DetailFact
-import dev.jude.assistant.JudeTheme as JudeThemeId
+import dev.jude.assistant.actions.ConfirmationRequest
+import dev.jude.assistant.conversation.DetailFact
+import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.theme.JudeTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

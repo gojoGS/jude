@@ -1,6 +1,6 @@
 package dev.jude.assistant.ui.mcp
 
-import dev.jude.assistant.McpServerRow
+import dev.jude.assistant.backend.McpServerRow
 
 internal data class McpForm(
     val serverId: String? = null,

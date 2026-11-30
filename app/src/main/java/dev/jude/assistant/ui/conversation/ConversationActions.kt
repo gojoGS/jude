@@ -1,7 +1,7 @@
 package dev.jude.assistant.ui.conversation
 
 import androidx.compose.runtime.Stable
-import dev.jude.assistant.AttachmentMeta
+import dev.jude.assistant.conversation.AttachmentMeta
 
 /** Composer commands: sending, the draft text, the pending attachment, and dictation. */
 @Stable

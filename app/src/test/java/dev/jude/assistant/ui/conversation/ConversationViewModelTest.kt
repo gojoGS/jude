@@ -2,18 +2,19 @@ package dev.jude.assistant.ui.conversation
 
 import android.app.Activity
 import android.net.Uri
-import dev.jude.assistant.AssistantState
-import dev.jude.assistant.AttachmentMeta
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.ConversationUiEvent
-import dev.jude.assistant.Message
-import dev.jude.assistant.ScreenCaptureResult
-import dev.jude.assistant.ScreenCaptureStatus
-import dev.jude.assistant.StoredChip
-import dev.jude.assistant.StoredMessage
+import dev.jude.assistant.capture.ScreenCaptureResult
+import dev.jude.assistant.capture.ScreenCaptureStatus
+import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationUiEvent
+import dev.jude.assistant.conversation.Message
+import dev.jude.assistant.conversation.StoredChip
+import dev.jude.assistant.conversation.StoredMessage
+import dev.jude.assistant.data.ConversationRepository
+import dev.jude.assistant.data.ConversationSettings
 import dev.jude.assistant.session.AssistantUiState
 import dev.jude.assistant.ui.settings.MainDispatcherRule
-import dev.jude.assistant.data.ConversationRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -226,10 +227,23 @@ class ConversationViewModelTest {
             assertNull(gateway.visibleId)
         }
 
+    @Test
+    fun `entry applies the stored auto-send preference`() = runTest(dispatcher.scheduler) {
+        val viewModel = viewModel(settings = ConversationSettings { true })
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.state.value.autoSend)
+
+        viewModel.applyAutoSend()
+
+        assertTrue(viewModel.state.value.autoSend)
+    }
+
     private fun viewModel(
         screen: ScreenCaptureGateway = ScreenCaptureGateway.Unavailable,
         gateway: ConversationGateway = ConversationGateway.Noop,
-    ): ConversationViewModel = ConversationViewModel(session, repository, screen, gateway)
+        settings: ConversationSettings = ConversationSettings.Off,
+    ): ConversationViewModel = ConversationViewModel(session, repository, screen, gateway, settings)
 
     private fun conversation(
         id: String = "c1",
@@ -433,7 +447,7 @@ class ConversationViewModelTest {
         override suspend fun upsertAssistant(
             conversationId: String,
             text: String,
-            usage: dev.jude.assistant.TurnUsage?,
+            usage: dev.jude.assistant.conversation.TurnUsage?,
             cardJson: String?,
         ): Conversation = checkNotNull(conversation.value)
 
@@ -441,18 +455,18 @@ class ConversationViewModelTest {
             conversationId: String,
             ordinalFromEnd: Int,
             text: String,
-            usage: dev.jude.assistant.TurnUsage?,
+            usage: dev.jude.assistant.conversation.TurnUsage?,
             cardJson: String?,
         ): Conversation? = null
 
         override suspend fun setDelivery(
             conversationId: String,
             requestId: String,
-            delivery: dev.jude.assistant.MessageDelivery?,
+            delivery: dev.jude.assistant.conversation.MessageDelivery?,
             error: String?,
         ): Conversation? = null
 
-        override suspend fun addUsage(conversationId: String, usage: dev.jude.assistant.TurnUsage) =
+        override suspend fun addUsage(conversationId: String, usage: dev.jude.assistant.conversation.TurnUsage) =
             Unit
 
         override suspend fun setAttachmentId(
@@ -482,7 +496,7 @@ class ConversationViewModelTest {
             conversationId: String,
             requestId: String,
             text: String,
-            usage: dev.jude.assistant.TurnUsage?,
+            usage: dev.jude.assistant.conversation.TurnUsage?,
         ): Conversation? = null
 
         override suspend fun updateTitle(conversationId: String, title: String): Conversation? = null

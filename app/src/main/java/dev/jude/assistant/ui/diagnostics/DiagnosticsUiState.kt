@@ -1,8 +1,8 @@
 package dev.jude.assistant.ui.diagnostics
 
-import dev.jude.assistant.DiagnosticEvent
-import dev.jude.assistant.DiagnosticLine
-import dev.jude.assistant.HealthProbe
+import dev.jude.assistant.diagnostics.DiagnosticEvent
+import dev.jude.assistant.diagnostics.DiagnosticLine
+import dev.jude.assistant.diagnostics.HealthProbe
 
 /** Everything read from this phone, already worded by the gateway that owns the resources. */
 internal data class DiagnosticsSnapshot(

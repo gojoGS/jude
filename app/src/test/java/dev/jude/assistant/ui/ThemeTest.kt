@@ -1,7 +1,7 @@
 package dev.jude.assistant.ui
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import dev.jude.assistant.JudeTheme as JudeThemeId
+import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.JudeThemeSpec
 import dev.jude.assistant.ui.theme.LocalJudeTheme

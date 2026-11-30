@@ -1,7 +1,7 @@
 package dev.jude.assistant.ui.rules
 
-import dev.jude.assistant.NotificationRule
-import dev.jude.assistant.NotificationRuleMode
+import dev.jude.assistant.automation.NotificationRule
+import dev.jude.assistant.automation.NotificationRuleMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

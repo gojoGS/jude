@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.capture.AttachmentLimits
+import dev.jude.assistant.capture.CaptureStaging
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

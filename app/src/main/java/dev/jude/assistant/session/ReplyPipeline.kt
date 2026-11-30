@@ -1,17 +1,17 @@
 package dev.jude.assistant.session
 
-import dev.jude.assistant.ActionCopy
-import dev.jude.assistant.AssistantState
-import dev.jude.assistant.ChatAttachment
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.ConversationUiEvent
-import dev.jude.assistant.LocalJson
 import dev.jude.assistant.R
-import dev.jude.assistant.ReplyTurn
-import dev.jude.assistant.ToolStatus
-import dev.jude.assistant.TurnUsage
+import dev.jude.assistant.actions.ActionCopy
+import dev.jude.assistant.actions.ToolStatus
+import dev.jude.assistant.backend.ChatAttachment
+import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationUiEvent
+import dev.jude.assistant.conversation.ReplyTurn
+import dev.jude.assistant.conversation.TurnUsage
+import dev.jude.assistant.conversation.toMeta
 import dev.jude.assistant.data.ConversationRepository
-import dev.jude.assistant.toMeta
+import dev.jude.assistant.data.LocalJson
 import dev.jude.contracts.Card
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow

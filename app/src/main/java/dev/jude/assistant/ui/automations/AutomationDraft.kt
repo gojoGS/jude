@@ -1,11 +1,11 @@
 package dev.jude.assistant.ui.automations
 
-import dev.jude.assistant.Automation
-import dev.jude.assistant.AutomationAction
-import dev.jude.assistant.AutomationJson
-import dev.jude.assistant.AutomationRepeat
-import dev.jude.assistant.AutomationTrigger
-import dev.jude.assistant.AutomationValidation
+import dev.jude.assistant.automation.Automation
+import dev.jude.assistant.automation.AutomationAction
+import dev.jude.assistant.automation.AutomationJson
+import dev.jude.assistant.automation.AutomationRepeat
+import dev.jude.assistant.automation.AutomationTrigger
+import dev.jude.assistant.automation.AutomationValidation
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale

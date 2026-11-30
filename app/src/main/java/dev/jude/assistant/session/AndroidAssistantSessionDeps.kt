@@ -1,25 +1,25 @@
 package dev.jude.assistant.session
 
 import android.content.Context
-import dev.jude.assistant.AttachmentFlow
-import dev.jude.assistant.BackendConnection
-import dev.jude.assistant.ChatAttachment
-import dev.jude.assistant.ChatTransport
-import dev.jude.assistant.EventLog
-import dev.jude.assistant.JudeBackend
-import dev.jude.assistant.OutboxEntry
-import dev.jude.assistant.OutboxQueueResult
-import dev.jude.assistant.OutboxScheduler
-import dev.jude.assistant.OutboxWorker
-import dev.jude.assistant.ReplyTurn
-import dev.jude.assistant.SonioxTtsEngine
-import dev.jude.assistant.SpeechQueue
-import dev.jude.assistant.TokenProvider
-import dev.jude.assistant.TurnContextBuilder
-import dev.jude.assistant.TurnUsage
-import dev.jude.assistant.VoiceTurnController
+import dev.jude.assistant.backend.BackendConnection
+import dev.jude.assistant.backend.ChatAttachment
+import dev.jude.assistant.backend.JudeBackend
+import dev.jude.assistant.backend.TokenProvider
+import dev.jude.assistant.capture.AttachmentFlow
+import dev.jude.assistant.conversation.ChatTransport
+import dev.jude.assistant.conversation.OutboxEntry
+import dev.jude.assistant.conversation.OutboxQueueResult
+import dev.jude.assistant.conversation.OutboxScheduler
+import dev.jude.assistant.conversation.OutboxWorker
+import dev.jude.assistant.conversation.ReplyTurn
+import dev.jude.assistant.conversation.TurnContextBuilder
+import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.data.ConversationRepository
 import dev.jude.assistant.data.SettingsRepository
+import dev.jude.assistant.diagnostics.EventLog
+import dev.jude.assistant.voice.SonioxTtsEngine
+import dev.jude.assistant.voice.SpeechQueue
+import dev.jude.assistant.voice.VoiceTurnController
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -170,9 +170,9 @@ private class AttachmentAdapter(private val delegate: AttachmentFlow) : Attachme
 
     override fun choose(launch: (Array<String>) -> Unit) = delegate.choose(launch)
     override fun load(uri: android.net.Uri) = delegate.load(uri)
-    override fun open(activity: android.app.Activity, attachment: dev.jude.assistant.AttachmentMeta) =
+    override fun open(activity: android.app.Activity, attachment: dev.jude.assistant.conversation.AttachmentMeta) =
         delegate.open(activity, attachment)
 
     override fun clear() = delegate.clear()
-    override fun restore(meta: dev.jude.assistant.AttachmentMeta?) = delegate.restore(meta)
+    override fun restore(meta: dev.jude.assistant.conversation.AttachmentMeta?) = delegate.restore(meta)
 }

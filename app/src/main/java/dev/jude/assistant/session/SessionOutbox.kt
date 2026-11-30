@@ -1,15 +1,15 @@
 package dev.jude.assistant.session
 
 import android.util.Base64
-import dev.jude.assistant.AttachmentLimits
-import dev.jude.assistant.ChatAttachment
-import dev.jude.assistant.ConversationUiEvent
-import dev.jude.assistant.MessageDelivery
-import dev.jude.assistant.OutboxAttachment
-import dev.jude.assistant.OutboxBackoff
-import dev.jude.assistant.OutboxEntry
-import dev.jude.assistant.OutboxQueueResult
 import dev.jude.assistant.R
+import dev.jude.assistant.backend.ChatAttachment
+import dev.jude.assistant.capture.AttachmentLimits
+import dev.jude.assistant.conversation.ConversationUiEvent
+import dev.jude.assistant.conversation.MessageDelivery
+import dev.jude.assistant.conversation.OutboxAttachment
+import dev.jude.assistant.conversation.OutboxBackoff
+import dev.jude.assistant.conversation.OutboxEntry
+import dev.jude.assistant.conversation.OutboxQueueResult
 import dev.jude.assistant.data.ConversationRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

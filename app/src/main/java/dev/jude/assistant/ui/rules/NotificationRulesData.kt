@@ -8,12 +8,12 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import dev.jude.assistant.AppLabel
-import dev.jude.assistant.BriefingStore
-import dev.jude.assistant.CapabilityState
-import dev.jude.assistant.JudeNotificationListener
-import dev.jude.assistant.NotificationRule
-import dev.jude.assistant.NotificationRules
+import dev.jude.assistant.actions.AppLabel
+import dev.jude.assistant.automation.NotificationRule
+import dev.jude.assistant.automation.NotificationRules
+import dev.jude.assistant.briefing.BriefingStore
+import dev.jude.assistant.platform.CapabilityState
+import dev.jude.assistant.platform.JudeNotificationListener
 import java.util.Locale
 import javax.inject.Inject
 

@@ -17,7 +17,7 @@
 
         <!-- Scriptable entry point for emulator verification; never shipped in release. -->
         <activity
-            android:name=".DebugNavActivity"
+            android:name=".platform.DebugNavActivity"
             android:exported="true"
             android:theme="@style/AppTheme" />
     </application>

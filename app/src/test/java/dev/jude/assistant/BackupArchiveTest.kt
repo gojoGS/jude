@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.backup.BackupArchive
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream

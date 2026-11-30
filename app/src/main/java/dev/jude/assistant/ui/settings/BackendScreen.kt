@@ -5,9 +5,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import dev.jude.assistant.BackendSource
-import dev.jude.assistant.BackendUrlProblem
 import dev.jude.assistant.R
+import dev.jude.assistant.backend.BackendSource
+import dev.jude.assistant.backend.BackendUrlProblem
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen

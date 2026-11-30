@@ -7,10 +7,12 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import dev.jude.assistant.ConversationSync
+import dev.jude.assistant.conversation.ConversationSync
 import dev.jude.assistant.data.ConversationPusher
 import dev.jude.assistant.data.ConversationRepository
+import dev.jude.assistant.data.ConversationSettings
 import dev.jude.assistant.data.RoomConversationRepository
+import dev.jude.assistant.data.SettingsRepository
 import dev.jude.assistant.data.db.ConversationDao
 import dev.jude.assistant.data.db.JudeDatabase
 import javax.inject.Singleton
@@ -43,4 +45,7 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun conversationPusher(impl: ConversationSync): ConversationPusher
+
+    @Binds
+    abstract fun conversationSettings(impl: SettingsRepository): ConversationSettings
 }

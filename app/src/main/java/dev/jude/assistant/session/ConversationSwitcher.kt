@@ -1,6 +1,6 @@
 package dev.jude.assistant.session
 
-import dev.jude.assistant.Conversation
+import dev.jude.assistant.conversation.Conversation
 import dev.jude.assistant.data.ConversationRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first

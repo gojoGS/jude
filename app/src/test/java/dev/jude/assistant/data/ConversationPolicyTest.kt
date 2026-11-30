@@ -1,7 +1,7 @@
 package dev.jude.assistant.data
 
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.StoredMessage
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.StoredMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

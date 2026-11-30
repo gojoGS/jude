@@ -1,5 +1,10 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.backend.BackendSource
+import dev.jude.assistant.backend.BackendUrl
+import dev.jude.assistant.backend.BackendUrlProblem
+import dev.jude.assistant.backend.BackendUrlResult
+import dev.jude.assistant.backend.resolveBackendConnection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

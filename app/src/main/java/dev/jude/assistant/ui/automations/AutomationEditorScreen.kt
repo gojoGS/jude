@@ -32,9 +32,9 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import dev.jude.assistant.AutomationRepeat
-import dev.jude.assistant.AutomationText
 import dev.jude.assistant.R
+import dev.jude.assistant.automation.AutomationRepeat
+import dev.jude.assistant.automation.AutomationText
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.JudeDialog
 import dev.jude.assistant.ui.components.JudeScaffold

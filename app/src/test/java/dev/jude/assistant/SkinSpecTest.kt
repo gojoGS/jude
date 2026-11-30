@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.theme.JudeTheme
+import dev.jude.assistant.theme.SkinSpec
 import org.junit.Assert.assertTrue
 import org.junit.Test
 

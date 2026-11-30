@@ -3,8 +3,8 @@ package dev.jude.assistant.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jude.assistant.VoiceProfile
 import dev.jude.assistant.data.SettingsRepository
+import dev.jude.assistant.voice.VoiceProfile
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted

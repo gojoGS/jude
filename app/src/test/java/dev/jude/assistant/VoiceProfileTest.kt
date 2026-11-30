@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.voice.VoiceProfile
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -11,11 +11,11 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import dev.jude.assistant.Briefing
-import dev.jude.assistant.BriefingPolicy
-import dev.jude.assistant.BriefingRun
-import dev.jude.assistant.BriefingScheduler
-import dev.jude.assistant.BriefingStore
+import dev.jude.assistant.briefing.Briefing
+import dev.jude.assistant.briefing.BriefingPolicy
+import dev.jude.assistant.briefing.BriefingRun
+import dev.jude.assistant.briefing.BriefingScheduler
+import dev.jude.assistant.briefing.BriefingStore
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 

@@ -3,7 +3,7 @@ package dev.jude.assistant.ui
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import dev.jude.assistant.JudeTheme as JudeThemeId
+import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.components.JudeChip
 import dev.jude.assistant.ui.theme.JudeTheme
 import org.junit.Rule

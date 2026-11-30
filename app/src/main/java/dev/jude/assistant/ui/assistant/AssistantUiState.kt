@@ -1,6 +1,6 @@
 package dev.jude.assistant.ui.assistant
 
-import dev.jude.assistant.AssistantSettings
+import dev.jude.assistant.backend.AssistantSettings
 
 internal const val ASSISTANT_MAX_INSTRUCTIONS = 2_000
 

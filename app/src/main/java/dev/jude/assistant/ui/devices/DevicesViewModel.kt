@@ -3,7 +3,7 @@ package dev.jude.assistant.ui.devices
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jude.assistant.DevicesView
+import dev.jude.assistant.devices.DevicesView
 import java.time.ZoneId
 import java.util.Locale
 import javax.inject.Inject

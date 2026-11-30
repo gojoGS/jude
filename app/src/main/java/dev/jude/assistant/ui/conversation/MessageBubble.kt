@@ -45,11 +45,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.jude.assistant.ActionDetail
-import dev.jude.assistant.AttachmentCache
-import dev.jude.assistant.AttachmentMeta
-import dev.jude.assistant.MessageDelivery
 import dev.jude.assistant.R
+import dev.jude.assistant.capture.AttachmentCache
+import dev.jude.assistant.conversation.ActionDetail
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.MessageDelivery
 import dev.jude.assistant.ui.components.textSizeResource
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import dev.jude.contracts.Card

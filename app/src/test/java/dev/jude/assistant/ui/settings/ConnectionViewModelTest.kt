@@ -2,8 +2,8 @@ package dev.jude.assistant.ui.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import dev.jude.assistant.BackendConnection
-import dev.jude.assistant.BackendPairingState
+import dev.jude.assistant.backend.BackendConnection
+import dev.jude.assistant.backend.BackendPairingState
 import dev.jude.assistant.data.SettingsRepository
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope

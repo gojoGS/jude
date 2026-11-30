@@ -2,9 +2,9 @@ package dev.jude.assistant.ui.conversations
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.Reminder
-import dev.jude.assistant.ReminderScheduler
-import dev.jude.assistant.ReminderStore
+import dev.jude.assistant.reminders.Reminder
+import dev.jude.assistant.reminders.ReminderScheduler
+import dev.jude.assistant.reminders.ReminderStore
 import java.time.ZoneId
 import javax.inject.Inject
 

@@ -1,5 +1,8 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.calendar.CalendarEventSnapshot
+import dev.jude.assistant.calendar.CalendarOption
+import dev.jude.assistant.calendar.CalendarWrites
 import dev.jude.contracts.CreateEventArgs
 import dev.jude.contracts.UpdateEventArgs
 import java.time.Instant

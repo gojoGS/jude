@@ -1,8 +1,8 @@
 package dev.jude.assistant.data
 
-import dev.jude.assistant.ActionDetail
-import dev.jude.assistant.DetailFact
-import dev.jude.assistant.LocalJson
+import dev.jude.assistant.conversation.ActionDetail
+import dev.jude.assistant.conversation.DetailFact
+import dev.jude.assistant.data.LocalJson
 import dev.jude.contracts.Card
 import kotlinx.serialization.Serializable
 

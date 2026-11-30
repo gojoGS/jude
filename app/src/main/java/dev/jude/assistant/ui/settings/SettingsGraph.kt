@@ -11,11 +11,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
-import dev.jude.assistant.ConversationLaunch
-import dev.jude.assistant.EventLog
 import dev.jude.assistant.R
-import dev.jude.assistant.SpotifyAuth
-import dev.jude.assistant.SpotifyAuthException
+import dev.jude.assistant.backend.SpotifyAuth
+import dev.jude.assistant.backend.SpotifyAuthException
+import dev.jude.assistant.conversation.ConversationLaunch
+import dev.jude.assistant.diagnostics.EventLog
 import dev.jude.assistant.ui.navigation.JudeRoute
 
 /** Every settings destination in one place; the host wires this into its NavHost. */

@@ -3,10 +3,10 @@ package dev.jude.assistant.ui.automations
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jude.assistant.Automation
-import dev.jude.assistant.AutomationAction
-import dev.jude.assistant.AutomationText
-import dev.jude.assistant.AutomationTrigger
+import dev.jude.assistant.automation.Automation
+import dev.jude.assistant.automation.AutomationAction
+import dev.jude.assistant.automation.AutomationText
+import dev.jude.assistant.automation.AutomationTrigger
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow

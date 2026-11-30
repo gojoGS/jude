@@ -3,11 +3,11 @@ package dev.jude.assistant.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import dev.jude.assistant.ActionDetail
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.DetailFact
-import dev.jude.assistant.MessageDelivery
-import dev.jude.assistant.TurnUsage
+import dev.jude.assistant.conversation.ActionDetail
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.DetailFact
+import dev.jude.assistant.conversation.MessageDelivery
+import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.data.db.JudeDatabase
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -189,7 +189,7 @@ class ConversationRepositoryTest {
     @Test
     fun `attachment id is recorded on the newest upload`() = runTest {
         val conversation = repository.create()
-        val attachment = dev.jude.assistant.AttachmentMeta(name = "scan.pdf", mime = "application/pdf", size = 12L)
+        val attachment = dev.jude.assistant.conversation.AttachmentMeta(name = "scan.pdf", mime = "application/pdf", size = 12L)
         repository.appendUser(conversation.id, "", attachment, "req-1")
 
         val updated = repository.setAttachmentId(conversation.id, "file-9")

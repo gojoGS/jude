@@ -3,20 +3,20 @@ package dev.jude.assistant.ui.settings
 import android.app.role.RoleManager
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.ActionSettings
-import dev.jude.assistant.AutomationStore
-import dev.jude.assistant.BackendConfig
-import dev.jude.assistant.BriefingStore
-import dev.jude.assistant.CapabilityState
-import dev.jude.assistant.DevicesSummaryCache
-import dev.jude.assistant.EventLog
-import dev.jude.assistant.NotificationRules
-import dev.jude.assistant.PhoneAction
-import dev.jude.assistant.ReliabilityItem
-import dev.jude.assistant.ScreenSettings
-import dev.jude.assistant.SpotifyAuth
-import dev.jude.assistant.reliabilityReadyCount
-import dev.jude.assistant.reliabilityState
+import dev.jude.assistant.actions.ActionSettings
+import dev.jude.assistant.actions.PhoneAction
+import dev.jude.assistant.automation.AutomationStore
+import dev.jude.assistant.automation.NotificationRules
+import dev.jude.assistant.backend.BackendConfig
+import dev.jude.assistant.backend.SpotifyAuth
+import dev.jude.assistant.briefing.BriefingStore
+import dev.jude.assistant.capture.ScreenSettings
+import dev.jude.assistant.devices.DevicesSummaryCache
+import dev.jude.assistant.diagnostics.EventLog
+import dev.jude.assistant.diagnostics.ReliabilityItem
+import dev.jude.assistant.diagnostics.reliabilityReadyCount
+import dev.jude.assistant.diagnostics.reliabilityState
+import dev.jude.assistant.platform.CapabilityState
 import javax.inject.Inject
 
 /** The live facts behind the settings hub subtitles, read once per resume. */

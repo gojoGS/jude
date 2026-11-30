@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.conversation.TranscriptScrollPolicy
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

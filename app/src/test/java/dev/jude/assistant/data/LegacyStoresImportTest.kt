@@ -3,11 +3,11 @@ package dev.jude.assistant.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.ConversationCodec
-import dev.jude.assistant.LocalJson
-import dev.jude.assistant.OutboxEntry
-import dev.jude.assistant.StoredMessage
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationCodec
+import dev.jude.assistant.conversation.OutboxEntry
+import dev.jude.assistant.conversation.StoredMessage
+import dev.jude.assistant.data.LocalJson
 import dev.jude.assistant.data.db.AppStateEntity
 import dev.jude.assistant.data.db.JudeDatabase
 import dev.jude.assistant.data.db.toEntity

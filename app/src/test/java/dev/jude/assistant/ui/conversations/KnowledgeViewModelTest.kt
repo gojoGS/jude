@@ -1,6 +1,6 @@
 package dev.jude.assistant.ui.conversations
 
-import dev.jude.assistant.KnowledgeSnapshot
+import dev.jude.assistant.backend.KnowledgeSnapshot
 import dev.jude.contracts.ListDto
 import dev.jude.contracts.ListItemDto
 import dev.jude.contracts.MemoryDto

@@ -3,12 +3,12 @@ package dev.jude.assistant.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jude.assistant.BackendSaveResult
-import dev.jude.assistant.BackendSource
-import dev.jude.assistant.BackendUrl
-import dev.jude.assistant.BackendUrlProblem
-import dev.jude.assistant.BackendUrlResult
 import dev.jude.assistant.BuildConfig
+import dev.jude.assistant.backend.BackendSaveResult
+import dev.jude.assistant.backend.BackendSource
+import dev.jude.assistant.backend.BackendUrl
+import dev.jude.assistant.backend.BackendUrlProblem
+import dev.jude.assistant.backend.BackendUrlResult
 import dev.jude.assistant.data.SettingsRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow

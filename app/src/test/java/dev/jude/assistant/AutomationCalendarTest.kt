@@ -1,5 +1,9 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.automation.AutomationCalendar
+import dev.jude.assistant.automation.AutomationText
+import dev.jude.assistant.automation.AutomationTrigger
+import dev.jude.assistant.automation.CalendarAutomationEvent
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

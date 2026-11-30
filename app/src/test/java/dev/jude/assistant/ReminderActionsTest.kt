@@ -1,5 +1,8 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.reminders.Reminder
+import dev.jude.assistant.reminders.ReminderActions
+import dev.jude.assistant.reminders.ReminderScheduler
 import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

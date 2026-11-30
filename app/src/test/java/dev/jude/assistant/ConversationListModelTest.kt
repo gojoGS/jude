@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationListModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

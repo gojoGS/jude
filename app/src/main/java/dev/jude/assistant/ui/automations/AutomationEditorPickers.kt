@@ -15,11 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import dev.jude.assistant.AutomationRepeat
-import dev.jude.assistant.AutomationText
-import dev.jude.assistant.AutomationValidation
-import dev.jude.assistant.PhoneAction
 import dev.jude.assistant.R
+import dev.jude.assistant.actions.PhoneAction
+import dev.jude.assistant.automation.AutomationRepeat
+import dev.jude.assistant.automation.AutomationText
+import dev.jude.assistant.automation.AutomationValidation
 import dev.jude.assistant.ui.components.JudeDialog
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import java.time.Instant

@@ -1,5 +1,9 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.actions.ActionChip
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.Message
+import dev.jude.assistant.conversation.RegenerateTargets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

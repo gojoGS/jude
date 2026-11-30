@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.actions.ActionEvent
+import dev.jude.assistant.actions.ActionEventBus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test

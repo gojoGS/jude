@@ -61,14 +61,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.jude.assistant.AssistantState
 import dev.jude.assistant.R
+import dev.jude.assistant.conversation.AssistantState
 import dev.jude.assistant.ui.components.JudeDialog
 import dev.jude.assistant.ui.components.textSizeResource
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import dev.jude.assistant.ui.theme.judeBackdrop
-import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 /**
  * The product screen: transcript, orb or composer, status chrome, and the confirmation sheet.

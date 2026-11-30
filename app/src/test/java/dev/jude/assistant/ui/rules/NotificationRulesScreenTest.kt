@@ -4,9 +4,9 @@ import android.content.Context
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
-import dev.jude.assistant.JudeTheme as JudeThemeId
 import dev.jude.assistant.R
-import dev.jude.assistant.NotificationRuleMode
+import dev.jude.assistant.automation.NotificationRuleMode
+import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.theme.JudeTheme
 import org.junit.Rule
 import org.junit.Test

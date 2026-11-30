@@ -1,5 +1,12 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.automation.NotificationRule
+import dev.jude.assistant.automation.NotificationRuleMatch
+import dev.jude.assistant.automation.NotificationRuleMode
+import dev.jude.assistant.automation.NotificationRulesJson
+import dev.jude.assistant.briefing.BriefingNotificationItem
+import dev.jude.assistant.briefing.BriefingNotifications
+import dev.jude.assistant.briefing.BriefingSchedule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

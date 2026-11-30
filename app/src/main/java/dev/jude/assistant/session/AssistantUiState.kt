@@ -1,9 +1,9 @@
 package dev.jude.assistant.session
 
 import androidx.compose.runtime.Immutable
-import dev.jude.assistant.AssistantState
-import dev.jude.assistant.AttachmentMeta
-import dev.jude.assistant.TurnUsage
+import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.TurnUsage
 
 /**
  * Everything a conversation screen draws that belongs to the process rather than the screen.

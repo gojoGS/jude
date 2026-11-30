@@ -1,5 +1,17 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.diagnostics.EventLogEntry
+import dev.jude.assistant.diagnostics.ReliabilityItem
+import dev.jude.assistant.diagnostics.ReliabilityState
+import dev.jude.assistant.diagnostics.SelfTestRecord
+import dev.jude.assistant.diagnostics.SelfTestState
+import dev.jude.assistant.diagnostics.autostartGuide
+import dev.jude.assistant.diagnostics.reliabilityReadyCount
+import dev.jude.assistant.diagnostics.reliabilityState
+import dev.jude.assistant.diagnostics.reminderFiredEvent
+import dev.jude.assistant.diagnostics.selfTestDeliveredAt
+import dev.jude.assistant.diagnostics.selfTestState
+import dev.jude.assistant.diagnostics.selfTestText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

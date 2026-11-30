@@ -5,8 +5,8 @@ import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jude.assistant.R
-import dev.jude.assistant.Reminder
-import dev.jude.assistant.ReminderLogic
+import dev.jude.assistant.reminders.Reminder
+import dev.jude.assistant.reminders.ReminderLogic
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime

@@ -1,15 +1,15 @@
 package dev.jude.assistant.ui.theme
 
 import android.view.ContextThemeWrapper
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.remember
-import dev.jude.assistant.JudeBackdropDrawable
-import dev.jude.assistant.JudePalette
+import dev.jude.assistant.theme.JudeBackdropDrawable
+import dev.jude.assistant.theme.JudePalette
 
 /**
  * Paints the selected theme's [JudeBackdropDrawable] behind a Compose subtree. The drawable is

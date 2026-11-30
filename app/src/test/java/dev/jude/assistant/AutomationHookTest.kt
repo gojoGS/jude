@@ -1,5 +1,13 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.actions.ToolPayloads
+import dev.jude.assistant.automation.Automation
+import dev.jude.assistant.automation.AutomationAction
+import dev.jude.assistant.automation.AutomationHook
+import dev.jude.assistant.automation.AutomationPolicy
+import dev.jude.assistant.automation.AutomationRepeat
+import dev.jude.assistant.automation.AutomationText
+import dev.jude.assistant.automation.AutomationTrigger
 import dev.jude.contracts.AutomationHookArgs
 import dev.jude.contracts.AutomationHookResult
 import dev.jude.contracts.JudeJson
