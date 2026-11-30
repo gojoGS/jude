@@ -26,10 +26,6 @@ import dev.jude.contracts.ListItemCreate
 import dev.jude.contracts.ListItemDone
 import dev.jude.contracts.ListItemDto
 import dev.jude.contracts.ListsResponse
-import dev.jude.contracts.McpRestartResponse
-import dev.jude.contracts.McpServerCreate
-import dev.jude.contracts.McpServerUpdate
-import dev.jude.contracts.McpServersResponse
 import dev.jude.contracts.MemoriesResponse
 import dev.jude.contracts.MemoryDto
 import dev.jude.contracts.MemorySuggestionAccept
@@ -311,66 +307,7 @@ fun Application.module(app: AppContext) {
             // ------------------------------------------------------------- MCP servers
             // The phone's Settings → Tools screen. Tokens go in and never come back out; the
             // agent's `/api/mcp` catalog is read live and is allowed to be unavailable.
-
-            get("/mcp/servers") {
-                val states = runCatching { app.bridge.mcpServers() }.getOrDefault(emptyMap())
-                val servers = app.mcp.list().map { server ->
-                    val connected = server.enabled && mcpState(states, server.name) == "connected"
-                    // `/api/mcp` reports connection state only; there is no tool catalog endpoint
-                    // in the API this backend uses, so the count stays zero rather than guessing.
-                    server.toDto(connected = connected, toolCount = 0)
-                }
-                call.respond(HttpStatusCode.OK, McpServersResponse(servers))
-            }
-
-            post("/mcp/servers") {
-                val body = runCatching { call.receive<McpServerCreate>() }.getOrNull()
-                    ?: return@post call.respond(
-                        HttpStatusCode.BadRequest,
-                        ErrorBody("a JSON body with name and url is required"),
-                    )
-                respondMcpSave(call, app.mcp.add(body), HttpStatusCode.Created)
-            }
-
-            patch("/mcp/servers/{id}") {
-                updateMcpServer(call, app)
-            }
-
-            put("/mcp/servers/{id}") {
-                updateMcpServer(call, app)
-            }
-
-            delete("/mcp/servers/{id}") {
-                val id = call.parameters["id"].orEmpty()
-                if (!app.mcp.delete(id)) {
-                    return@delete call.respond(HttpStatusCode.NotFound, ErrorBody("MCP server not found"))
-                }
-                call.respond(HttpStatusCode.OK, OkBody(ok = true))
-            }
-
-            post("/mcp/restart") {
-                try {
-                    // Stopping the child waits for the port to be released; keep that off the
-                    // request event loop.
-                    withContext(Dispatchers.IO) { app.bridge.restart() }
-                    call.respond(
-                        HttpStatusCode.OK,
-                        McpRestartResponse(
-                            ok = true,
-                            message = "OpenCode is restarting; the enabled MCP servers reconnect shortly.",
-                        ),
-                    )
-                } catch (
-                    // Restarting the external gateway can fail in any layer; the route reports it.
-                    @Suppress("TooGenericExceptionCaught") err: Exception,
-                ) {
-                    log.warn("OpenCode restart failed: {}", err.message)
-                    call.respond(
-                        HttpStatusCode.InternalServerError,
-                        ErrorBody("could not restart OpenCode: ${err.message ?: "unknown error"}"),
-                    )
-                }
-            }
+            mcpRoutes(app, log)
 
             get("/conversations") {
                 // OpenCode owns the title once a session exists; the pushed snapshot is the fallback.
@@ -582,9 +519,9 @@ fun Application.module(app: AppContext) {
                     val message = text.ifEmpty { "Please look at the attached file." }
                     val promptText = composePrompt(
                         replyLanguageDirective(body.language),
-                        instructionsBlock,
-                        memoryBlock,
                         contextBlock,
+                        memoryBlock,
+                        instructionsBlock,
                         message,
                     )
                     try {
@@ -1001,32 +938,6 @@ fun Application.module(app: AppContext) {
             }
         }
     }
-}
-
-/** The agent reports the configured key; normalized matching tolerates a renamed display form. */
-private fun mcpState(states: Map<String, String>, name: String): String? =
-    states[name] ?: states.entries.firstOrNull { mcpNameKey(it.key) == mcpNameKey(name) }?.value
-
-private suspend fun respondMcpSave(
-    call: ApplicationCall,
-    result: McpSaveResult,
-    savedStatus: HttpStatusCode,
-) {
-    when (result) {
-        is McpSaveResult.Saved ->
-            call.respond(savedStatus, result.server.toDto(connected = false, toolCount = 0))
-        is McpSaveResult.Invalid -> call.respond(HttpStatusCode.BadRequest, ErrorBody(result.message))
-        is McpSaveResult.Duplicate -> call.respond(HttpStatusCode.Conflict, ErrorBody(result.message))
-        is McpSaveResult.Unreachable -> call.respond(HttpStatusCode.BadGateway, ErrorBody(result.message))
-        McpSaveResult.NotFound -> call.respond(HttpStatusCode.NotFound, ErrorBody("MCP server not found"))
-    }
-}
-
-private suspend fun updateMcpServer(call: ApplicationCall, app: AppContext) {
-    val id = call.parameters["id"].orEmpty()
-    val body = runCatching { call.receive<McpServerUpdate>() }.getOrNull()
-        ?: return call.respond(HttpStatusCode.BadRequest, ErrorBody("a JSON body is required"))
-    respondMcpSave(call, app.mcp.update(id, body), HttpStatusCode.OK)
 }
 
 private fun MemoryEntry.toDto() = MemoryDto(key = key, value = value, updatedAt = updatedAt)

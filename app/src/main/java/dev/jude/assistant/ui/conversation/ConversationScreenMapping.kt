@@ -30,6 +30,8 @@ internal data class ViewState(
     val streamCard: Card? = null,
     val streamOrdinal: Int? = null,
     val settled: SettledReply? = null,
+    /** The live memory-suggestion chip; screen-only until the user accepts it. */
+    val suggestion: SuggestionChip? = null,
     /** Staged hand-off text waiting for a conversation switch to finish loading its draft. */
     val stagedText: String? = null,
     val readScreenAvailable: Boolean = false,
@@ -52,7 +54,7 @@ internal fun conversationScreenState(
     greeting: Greeting,
 ): ConversationScreenState {
     val conversation = stored?.takeIf { it.id == ui.conversationId }
-    val rows = storedRows(conversation?.messages.orEmpty())
+    val rows = storedRows(conversation?.messages.orEmpty(), view.suggestion?.storedText)
     val settled = view.settled?.takeIf { !storedReflects(stored, it) }
     val streaming = when {
         ui.streamingText.isNotEmpty() || view.streamCard != null -> StreamingReply(
@@ -90,6 +92,7 @@ internal fun conversationScreenState(
         dictationFinishing = ui.dictationFinishing,
         expandedChips = view.expandedChips,
         expandedAttachments = view.expandedAttachments,
+        suggestion = view.suggestion,
         confirmation = view.confirmation,
         devPanel = view.devPanel,
         autoSend = view.autoSend,

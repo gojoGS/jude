@@ -120,6 +120,11 @@ class Turn(
         send(TurnEvent.CardEvent(card))
     }
 
+    /** One queued memory suggestion; the phone offers a tap-to-accept chip. Never spoken. */
+    suspend fun memorySuggestion(id: Long, key: String, value: String) {
+        send(TurnEvent.MemorySuggestion(id, key, value))
+    }
+
     suspend fun text(): String = mutex.withLock { textBuilder.toString() }
 
     /**

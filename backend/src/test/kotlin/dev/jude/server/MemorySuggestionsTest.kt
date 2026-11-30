@@ -4,6 +4,7 @@ import dev.jude.contracts.MemoryTools
 import dev.jude.contracts.ToolOutcome
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.nio.file.Files
@@ -212,6 +213,63 @@ class MemorySuggestionsTest {
         assertFalse(tooLong.ok)
         assertTrue(tooLong.message.contains("${MemoryTools.MAX_KEY_LENGTH}"), tooLong.message)
         assertTrue(service.suggestions().isEmpty())
+    }
+
+    @Test
+    fun `the suggest tool outcome carries the queued id`() = withDatabase { database ->
+        val service = MemoryService(database)
+
+        val outcome = service.call(
+            "memory_suggest",
+            args("key" to "sister's birthday", "value" to "May 3"),
+        )
+
+        val data = assertIs<JsonObject>(outcome.data)
+        val queued = service.suggestions().single()
+        assertEquals(queued.id, (data["id"] as JsonPrimitive).content.toLong())
+        assertEquals("sister's birthday", (data["key"] as JsonPrimitive).content)
+        assertEquals("May 3", (data["value"] as JsonPrimitive).content)
+    }
+
+    @Test
+    fun `the router announces a queued suggestion to the running turn`() = runTest {
+        val announced = mutableListOf<Triple<Long, String, String>>()
+        val router = AssistantToolRouter(
+            phone = { _, _ -> error("phone tool must not be called") },
+            memory = { _, _ ->
+                ToolOutcome(
+                    ok = true,
+                    data = buildJsonObject {
+                        put("id", 7L)
+                        put("key", "sister's birthday")
+                        put("value", "May 3")
+                    },
+                )
+            },
+            notes = { _, _ -> error("notes tool must not be called") },
+            onMemorySuggestion = { id, key, value -> announced += Triple(id, key, value) },
+        )
+
+        router.call("memory_suggest", JsonObject(emptyMap()))
+
+        assertEquals(listOf(Triple(7L, "sister's birthday", "May 3")), announced)
+    }
+
+    @Test
+    fun `the router stays quiet when the suggestion was refused`() = runTest {
+        val announced = mutableListOf<Long>()
+        val router = AssistantToolRouter(
+            phone = { _, _ -> error("phone tool must not be called") },
+            memory = { _, _ ->
+                ToolOutcome(false, "already a stored memory")
+            },
+            notes = { _, _ -> error("notes tool must not be called") },
+            onMemorySuggestion = { id, _, _ -> announced += id },
+        )
+
+        router.call("memory_suggest", JsonObject(emptyMap()))
+
+        assertTrue(announced.isEmpty())
     }
 
     @Test

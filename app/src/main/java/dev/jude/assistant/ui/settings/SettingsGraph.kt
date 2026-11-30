@@ -145,6 +145,7 @@ private fun VoiceRoute(
         onSpeedChange = viewModel::setSpeed,
         onPreview = viewModel::previewLanguage,
         onClearPreviewError = viewModel::clearPreviewError,
+        onContinuousMode = viewModel::setContinuousMode,
     )
 }
 

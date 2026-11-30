@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="reliability_self_test_reminder_label">Background reliability self-test</string>
+    <string name="reliability_prompt_first_run_title">Keep Jude running in the background</string>
+    <string name="reliability_prompt_first_run_body">MIUI resets these grants more often than stock Android. Set them now, or dismiss and check later in Settings. Nothing here blocks the app.</string>
+    <string name="reliability_prompt_regressed_title">A background grant was reset</string>
+    <string name="reliability_prompt_regressed_body">This was on before the last reboot and is off now. Turn it back on, or dismiss and fix it later. Timers and briefings can be delayed until then.</string>
+    <string name="reliability_prompt_dismiss">Got it</string>
+    <string name="reliability_reset_section">RESET BY THE SYSTEM</string>
+    <string name="reliability_reset_summary">Android turned off a grant that was on before the last reboot. The rows below show what is missing.</string>
+    <string name="reliability_reset_dismiss_title">Dismiss</string>
+    <string name="reliability_reset_dismiss_subtitle">Hide this note. The checklist below stays live.</string>
+    <string name="settings_background_reliability_regressed">A grant was reset by the system; tap to turn it back on.</string>
 </resources>

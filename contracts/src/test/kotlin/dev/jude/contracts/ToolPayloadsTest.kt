@@ -285,7 +285,7 @@ class ToolPayloadsTest {
             calendar = "Personal",
             calendarId = 3L,
             invitesSent = false,
-            note = "No invitation was sent.",
+            note = "Invited by email; the calendar app sends when it syncs.",
         ),
         "update_event" to CalendarWriteResult(
             id = 7L,
@@ -489,10 +489,12 @@ class ToolPayloadsTest {
             ),
         )
         assertEquals(
-            DeleteEventArgs(id = 7L, scope = "single"),
+            DeleteEventArgs(id = 7L, scope = "single", instanceStart = 1_769_936_400_000L),
             ToolWire.decodeArgs(
                 "delete_event",
-                JudeJson.parseToJsonElement("""{"id":7,"scope":"single"}"""),
+                JudeJson.parseToJsonElement(
+                    """{"id":7,"scope":"single","instanceStart":1769936400000}""",
+                ),
             ),
         )
         assertEquals(

@@ -54,6 +54,11 @@ internal fun ChipRow(
     expanded: Boolean,
     actions: ConversationActions,
 ) {
+    val suggestion = row.suggestion
+    if (suggestion != null) {
+        SuggestionChipRow(chip = suggestion, onAccept = actions::acceptMemorySuggestion)
+        return
+    }
     val detail = row.detail?.takeIf { !it.isEmpty() }
     val link = row.conversationId?.takeIf { it.isNotBlank() }
     val expandable = detail != null && link == null
@@ -76,6 +81,49 @@ internal fun ChipRow(
 }
 
 /**
+ * The one-tap offer to remember a fact. It is a button until it is remembered; after that it is a
+ * plain status chip. Its text and state description come from resources, and the remembered text
+ * passed to the action is what the transcript keeps for a later reload.
+ */
+@Composable
+private fun SuggestionChipRow(
+    chip: SuggestionChip,
+    onAccept: (Long, String) -> Unit,
+) {
+    val subject = if (chip.value.isBlank()) chip.key else "${chip.key}: ${chip.value}"
+    val remembered = stringResource(R.string.conversation_memory_remembered, subject)
+    val text = when (chip.phase) {
+        SuggestionPhase.PENDING -> stringResource(R.string.conversation_memory_suggestion, subject)
+        SuggestionPhase.SAVING -> stringResource(R.string.conversation_memory_saving, subject)
+        SuggestionPhase.REMEMBERED -> remembered
+        SuggestionPhase.FAILED -> stringResource(R.string.conversation_memory_failed, subject)
+    }
+    val status = when (chip.phase) {
+        SuggestionPhase.PENDING -> stringResource(R.string.conversation_memory_state_pending)
+        SuggestionPhase.SAVING -> stringResource(R.string.conversation_memory_state_saving)
+        SuggestionPhase.REMEMBERED -> stringResource(R.string.conversation_memory_state_remembered)
+        SuggestionPhase.FAILED -> stringResource(R.string.conversation_memory_state_failed)
+    }
+    val onClick: (() -> Unit)? = when (chip.phase) {
+        SuggestionPhase.PENDING, SuggestionPhase.FAILED -> ({ onAccept(chip.id, remembered) })
+        SuggestionPhase.SAVING, SuggestionPhase.REMEMBERED -> null
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = dimensionResource(R.dimen.space_4)),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        ActionChip(
+            text = text,
+            ok = chip.phase != SuggestionPhase.FAILED,
+            onClick = onClick,
+            status = status,
+        )
+    }
+}
+
+/**
  * The old chip used `Jude.Meta`, whose letter spacing is zero. The shared [JudeChip] carries the
  * Compose meta style (0.08em tracking), so this row draws the same shape with normal spacing.
  */
@@ -84,10 +132,13 @@ private fun ActionChip(
     text: String,
     ok: Boolean,
     onClick: (() -> Unit)? = null,
+    status: String? = null,
 ) {
     val theme = LocalJudeTheme.current
     val shape = theme.shapes.chip
-    val status = stringResource(if (ok) R.string.jude_ui_chip_ok else R.string.jude_ui_chip_failed)
+    val stateText = status ?: stringResource(
+        if (ok) R.string.jude_ui_chip_ok else R.string.jude_ui_chip_failed,
+    )
     Row(
         modifier = Modifier
             .testTag(if (ok) CHIP_OK_TAG else CHIP_FAIL_TAG)
@@ -112,7 +163,7 @@ private fun ActionChip(
                 },
             )
             .semantics(mergeDescendants = true) {
-                stateDescription = status
+                stateDescription = stateText
                 if (onClick != null) role = Role.Button
             }
             .padding(

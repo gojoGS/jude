@@ -6,6 +6,7 @@ import dev.jude.assistant.conversation.OutboxNetwork
 import dev.jude.assistant.conversation.OutboxScheduler
 import dev.jude.assistant.conversation.OutboxWorker
 import dev.jude.assistant.diagnostics.EventLog
+import dev.jude.assistant.ui.car.CarModeSettings
 
 /**
  * Installs the application context for [EventLog]. Background receivers and services log events
@@ -23,5 +24,7 @@ class JudeApplication : Application() {
         OutboxNetwork.install(this)
         OutboxScheduler(this).armNext()
         OutboxWorker.attemptNow(this, "app start")
+        // A killed car mode could leave spoken replies borrowed; a process start is never live car mode.
+        CarModeSettings(this).releaseStaleBorrow()
     }
 }

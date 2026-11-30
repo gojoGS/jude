@@ -18,6 +18,7 @@ internal object JudeRouteNames {
         "connection" to JudeRoute.Connection,
         "backend" to JudeRoute.Backend,
         "voice" to JudeRoute.Voice,
+        "car" to JudeRoute.CarMode,
         "assistant" to JudeRoute.Assistant,
         "appearance" to JudeRoute.Appearance,
         "devices" to JudeRoute.Devices,

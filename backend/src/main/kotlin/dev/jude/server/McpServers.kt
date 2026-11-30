@@ -127,8 +127,18 @@ class McpServers(
     private val probe: McpProbe = HttpMcpProbe(),
     private val onChange: () -> Unit = {},
     private val log: Logger = LoggerFactory.getLogger(McpServers::class.java),
+    private val toolCatalog: McpToolCatalog = McpToolCatalog(),
 ) {
     fun list(): List<RemoteMcpServer> = McpStore.read(file, log)
+
+    /** Tool names for the enabled servers, cached briefly by [McpToolCatalog]. */
+    suspend fun toolListings(servers: List<RemoteMcpServer> = list()): Map<String, McpToolListing> =
+        toolCatalog.listings(servers)
+
+    /** A restart can change which servers are reachable, so the next read probes fresh. */
+    fun invalidateToolCache() {
+        toolCatalog.invalidate()
+    }
 
     suspend fun add(request: McpServerCreate): McpSaveResult {
         val name = cleanName(request.name)
@@ -161,6 +171,7 @@ class McpServers(
             McpStore.write(file, current + server, log)
         }
         onChange()
+        toolCatalog.invalidate()
         log.info("added MCP server id={} name={} url={} token={}", server.id, name, url, token != null)
         return McpSaveResult.Saved(server)
     }
@@ -204,6 +215,7 @@ class McpServers(
             McpStore.write(file, servers.toMutableList().also { it[index] = updated }, log)
         }
         onChange()
+        toolCatalog.invalidate()
         log.info(
             "updated MCP server id={} name={} url={} enabled={} token={}",
             updated.id,
@@ -222,6 +234,7 @@ class McpServers(
             McpStore.write(file, servers.filterNot { it.id == id }, log)
         }
         onChange()
+        toolCatalog.invalidate()
         log.info("deleted MCP server id={}", id)
         return true
     }
@@ -285,7 +298,12 @@ class McpServers(
 internal fun mcpNameKey(name: String): String =
     name.trim().lowercase(java.util.Locale.ROOT).replace(Regex("[^a-z0-9_-]"), "_")
 
-internal fun RemoteMcpServer.toDto(connected: Boolean, toolCount: Int): McpServerDto = McpServerDto(
+internal fun RemoteMcpServer.toDto(
+    connected: Boolean,
+    toolCount: Int,
+    toolNames: List<String> = emptyList(),
+    toolsKnown: Boolean = toolCount > 0,
+): McpServerDto = McpServerDto(
     id = id,
     name = name,
     url = url,
@@ -293,4 +311,6 @@ internal fun RemoteMcpServer.toDto(connected: Boolean, toolCount: Int): McpServe
     hasToken = token != null,
     connected = connected,
     toolCount = toolCount,
+    toolNames = toolNames,
+    toolsKnown = toolsKnown,
 )

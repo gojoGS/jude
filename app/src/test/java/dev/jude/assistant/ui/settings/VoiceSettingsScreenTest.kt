@@ -32,6 +32,7 @@ class VoiceSettingsScreenTest {
     private fun state(previewError: String? = null) = VoiceSettingsUiState(
         autoSend = false,
         vadGate = true,
+        continuousMode = false,
         spokenReplies = true,
         defaultVoice = "Adrian",
         englishVoice = null,
@@ -56,6 +57,7 @@ class VoiceSettingsScreenTest {
                     onSpeedChange = {},
                     onPreview = {},
                     onClearPreviewError = {},
+                    onContinuousMode = {},
                 )
             }
         }
@@ -88,12 +90,46 @@ class VoiceSettingsScreenTest {
                     onSpeedChange = {},
                     onPreview = {},
                     onClearPreviewError = {},
+                    onContinuousMode = {},
                 )
             }
         }
         compose.onAllNodes(isToggleable())[0].performClick()
         compose.onAllNodes(isToggleable())[0].assertIsOn()
         assertEquals(true, autoSend)
+    }
+
+    @Test
+    fun `hands-free switch explains itself and reports its new value`() {
+        var handsFree: Boolean? = null
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                var current by remember { mutableStateOf(state()) }
+                VoiceSettingsScreen(
+                    state = current,
+                    onBack = {},
+                    onAutoSend = {},
+                    onVadGate = {},
+                    onSpokenReplies = {},
+                    onSelectDefaultVoice = {},
+                    onSelectLanguageVoice = { _, _ -> },
+                    onSpeedChange = {},
+                    onPreview = {},
+                    onClearPreviewError = {},
+                    onContinuousMode = {
+                        handsFree = it
+                        current = current.copy(continuousMode = it)
+                    },
+                )
+            }
+        }
+        compose.onNodeWithText(
+            "After each reply the mic reopens for a follow-up, " +
+                "then closes after a few seconds of silence.",
+        ).assertExists()
+        compose.onAllNodes(isToggleable())[2].performScrollTo().performClick()
+        compose.onAllNodes(isToggleable())[2].assertIsOn()
+        assertEquals(true, handsFree)
     }
 
     @Test
@@ -111,6 +147,7 @@ class VoiceSettingsScreenTest {
                     onSpeedChange = {},
                     onPreview = {},
                     onClearPreviewError = {},
+                    onContinuousMode = {},
                 )
             }
         }
@@ -134,6 +171,7 @@ class VoiceSettingsScreenTest {
                     onSpeedChange = {},
                     onPreview = {},
                     onClearPreviewError = {},
+                    onContinuousMode = {},
                 )
             }
         }

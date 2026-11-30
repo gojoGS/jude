@@ -106,13 +106,14 @@ object WireEvents {
     const val FINISHED = "finished"
     const val RECALL = "recall"
     const val CARD = "card"
+    const val MEMORY_SUGGESTION = "memory_suggestion"
     const val ACTION_LOG = "action_log"
     const val NOTICE = "notice"
     const val USAGE = "usage"
 
     val ALL = setOf(
         START, DELTA, TOOL, DONE, FAILED, CANCELLED,
-        RECALL, CARD, ACTION_LOG, NOTICE, USAGE,
+        RECALL, CARD, MEMORY_SUGGESTION, ACTION_LOG, NOTICE, USAGE,
     )
 }
 
@@ -226,6 +227,19 @@ sealed interface TurnEvent {
     @SerialName(WireEvents.CARD)
     data class CardEvent(
         val card: Card,
+    ) : TurnEvent
+
+    /**
+     * One memory the agent proposed with `memory_suggest` and the user has not accepted yet.
+     * [id] is the queued suggestion the phone accepts through its existing route; the phone draws
+     * a chip and never speaks it. Older clients ignore this event.
+     */
+    @Serializable
+    @SerialName(WireEvents.MEMORY_SUGGESTION)
+    data class MemorySuggestion(
+        val id: Long,
+        val key: String,
+        val value: String,
     ) : TurnEvent
 
     /**

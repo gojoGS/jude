@@ -62,6 +62,9 @@ internal class ReplyTurn(
         /** One earlier conversation the agent recalled; drawn as a chip that opens it. */
         fun onRecall(conversationId: String, title: String, updatedAt: Long, snippet: String) {}
 
+        /** One queued memory suggestion; drawn as a tap-to-accept chip and never spoken. */
+        fun onMemorySuggestion(id: Long, key: String, value: String) {}
+
         fun onError(message: String)
 
         /** Persist the uploaded file id on the latest user message. */
@@ -229,6 +232,11 @@ internal class ReplyTurn(
                 override fun onCard(card: Card) { post {
                     if (disposed || turn != generation) return@post
                     callbacks.onCard(card)
+                } }
+
+                override fun onMemorySuggestion(id: Long, key: String, value: String) { post {
+                    if (disposed || turn != generation) return@post
+                    callbacks.onMemorySuggestion(id, key, value)
                 } }
 
                 override fun onActionLog(tool: String, summary: String, ok: Boolean) { post {

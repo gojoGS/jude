@@ -15,12 +15,38 @@ data class McpServerDto(
     val hasToken: Boolean = false,
     /** Best effort from the running agent; false when the catalog is unavailable. */
     val connected: Boolean = false,
-    /** Best effort; zero when the agent does not expose a tool catalog. */
+    /** Real count from a `tools/list` probe; zero when the probe failed. */
     val toolCount: Int = 0,
+    /** The probe's tool names, capped so a large catalog cannot bloat the response. */
+    val toolNames: List<String> = emptyList(),
+    /** True only when a `tools/list` probe succeeded, so zero can mean "no tools" or "unknown". */
+    val toolsKnown: Boolean = false,
 )
 
 @Serializable
 data class McpServersResponse(val servers: List<McpServerDto> = emptyList())
+
+/**
+ * One server in the diagnostics catalog: the built-in phone and feedback servers plus every server
+ * the running agent reports. Tokens never appear here; only names and counts do.
+ */
+@Serializable
+data class McpCatalogServer(
+    val name: String,
+    val connected: Boolean = false,
+    val builtIn: Boolean = false,
+    val toolCount: Int = 0,
+    val toolNames: List<String> = emptyList(),
+    /** False when the catalog could not be read, for example a local stdio server. */
+    val toolsKnown: Boolean = false,
+)
+
+@Serializable
+data class McpCatalogResponse(
+    val servers: List<McpCatalogServer> = emptyList(),
+    /** Sum of the known tool counts; unknown catalogs contribute nothing. */
+    val totalTools: Int = 0,
+)
 
 @Serializable
 data class McpServerCreate(

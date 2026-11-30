@@ -41,8 +41,32 @@ sealed interface TranscriptRow {
         val ok: Boolean,
         val detail: ActionDetail? = null,
         val conversationId: String? = null,
+        /** Non-null only on the live memory-suggestion chip; stored rows leave it null. */
+        val suggestion: SuggestionChip? = null,
     ) : TranscriptRow
 }
+
+/** How far a live memory-suggestion chip has got. */
+enum class SuggestionPhase {
+    PENDING,
+    SAVING,
+    REMEMBERED,
+    FAILED,
+}
+
+/**
+ * The live chip under the reply that offers to remember one fact. The screen resolves its text
+ * from [key] and [value] and from the phase, so no copy lives in the state model.
+ */
+@Immutable
+data class SuggestionChip(
+    val id: Long,
+    val key: String,
+    val value: String,
+    val phase: SuggestionPhase = SuggestionPhase.PENDING,
+    /** Text of the transcript row written on success, hidden while this live chip shows it. */
+    val storedText: String? = null,
+)
 
 /** The reply currently streaming into the transcript, kept apart from the stored rows. */
 @Immutable
@@ -72,6 +96,9 @@ sealed interface TranscriptItem {
 
 /** Stable key of the streaming bubble; never collides with a message index. */
 const val LIVE_REPLY_KEY: Long = Long.MIN_VALUE
+
+/** Stable key of the live suggestion chip; never collides with a message index. */
+const val SUGGESTION_ROW_ID: Long = Long.MIN_VALUE + 1
 
 /** Which empty-state greeting the screen shows. Derived once per screen, not per recomposition. */
 enum class Greeting {
@@ -143,6 +170,8 @@ data class ConversationScreenState(
     val dictationFinishing: Boolean = false,
     val expandedChips: Set<Long> = emptySet(),
     val expandedAttachments: Set<Long> = emptySet(),
+    /** The live memory-suggestion chip offered after the latest reply, if any. */
+    val suggestion: SuggestionChip? = null,
     val confirmation: ConfirmationRequest? = null,
     val devPanel: Boolean = false,
     val autoSend: Boolean = false,
@@ -203,12 +232,26 @@ data class ConversationScreenState(
     /** Stored rows with the live reply placed where it belongs chronologically. */
     fun transcriptItems(): List<TranscriptItem> {
         val items: MutableList<TranscriptItem> = rows.map { TranscriptItem.Stored(it) }.toMutableList()
-        val live = streaming ?: return items
-        val target = assistantIndexOfFromEnd(items, live.targetOrdinal)
-        if (target != null && target in items.indices) {
-            items[target] = TranscriptItem.Live(live)
-        } else {
-            items.add(TranscriptItem.Live(live))
+        val live = streaming
+        if (live != null) {
+            val target = assistantIndexOfFromEnd(items, live.targetOrdinal)
+            if (target != null && target in items.indices) {
+                items[target] = TranscriptItem.Live(live)
+            } else {
+                items.add(TranscriptItem.Live(live))
+            }
+        }
+        suggestion?.let { chip ->
+            items.add(
+                TranscriptItem.Stored(
+                    TranscriptRow.Chip(
+                        id = SUGGESTION_ROW_ID,
+                        text = chip.key,
+                        ok = chip.phase != SuggestionPhase.FAILED,
+                        suggestion = chip,
+                    ),
+                ),
+            )
         }
         return items
     }
@@ -230,18 +273,36 @@ private fun assistantIndexOfFromEnd(items: List<TranscriptItem>, ordinal: Int?):
     return null
 }
 
-/** Builds the stored rows; index is the stable id, matching the legacy transcript. */
-internal fun storedRows(messages: List<StoredMessage>): List<TranscriptRow> =
-    messages.mapIndexed { index, message ->
+/**
+ * Builds the stored rows; index is the stable id, matching the legacy transcript.
+ *
+ * [hiddenChipText] drops the first text-only chip with that text, so a just-remembered row does
+ * not draw twice next to the live chip that wrote it.
+ */
+internal fun storedRows(
+    messages: List<StoredMessage>,
+    hiddenChipText: String? = null,
+): List<TranscriptRow> {
+    var hidden = false
+    return messages.mapIndexedNotNull { index, message ->
         val chip = message.chip
         when {
-            chip != null -> TranscriptRow.Chip(
-                id = index.toLong(),
-                text = chip.text,
-                ok = chip.ok,
-                detail = chip.detail,
-                conversationId = chip.conversationId,
-            )
+            chip != null -> {
+                val hide = !hidden && hiddenChipText != null &&
+                    chip.conversationId == null && chip.text == hiddenChipText
+                if (hide) {
+                    hidden = true
+                    null
+                } else {
+                    TranscriptRow.Chip(
+                        id = index.toLong(),
+                        text = chip.text,
+                        ok = chip.ok,
+                        detail = chip.detail,
+                        conversationId = chip.conversationId,
+                    )
+                }
+            }
 
             message.fromUser -> TranscriptRow.User(
                 id = index.toLong(),
@@ -260,3 +321,4 @@ internal fun storedRows(messages: List<StoredMessage>): List<TranscriptRow> =
             )
         }
     }
+}

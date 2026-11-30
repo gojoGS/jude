@@ -18,6 +18,7 @@ import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.data.ConversationRepository
 import dev.jude.assistant.voice.SpeechQueue
 import dev.jude.assistant.voice.VoiceTurnController
+import dev.jude.assistant.voice.VoiceTurnOrigin
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 
@@ -57,7 +58,16 @@ internal interface VoicePort {
     val dictating: Boolean
     val active: Boolean
 
-    fun startTurn()
+    /**
+     * Opens the microphone. [origin] picks the silent-wait timeout (a barge-in also skips the VAD
+     * wait because speech was already confirmed); [preRoll] seeds capture with audio already
+     * captured by the barge-in monitor.
+     */
+    fun startTurn(
+        origin: VoiceTurnOrigin = VoiceTurnOrigin.TAP,
+        preRoll: List<ByteArray> = emptyList(),
+    )
+
     fun stopListening()
     fun pauseListening()
     fun resumeListening()
@@ -69,6 +79,27 @@ internal interface VoicePort {
     fun stopCaptureForInterrupt()
     fun abort()
     fun mergeDictation(text: String): String
+}
+
+/** The local microphone monitor that hears speech over a spoken reply. */
+internal interface BargeInPort {
+    fun start()
+
+    fun stop()
+
+    interface Callbacks {
+        /** Speech over playback was confirmed; [preRoll] is oldest-first PCM16. */
+        fun onBargeIn(preRoll: List<ByteArray>)
+    }
+}
+
+/** The voice preferences the session reads while a conversation is live. */
+internal interface SessionVoiceSettings {
+    /** Hands-free: reopen the mic after a reply, and listen for barge-in during playback. */
+    fun continuousMode(): Boolean
+
+    /** Spoken replies. Turning this off mid-reply must not leave a hidden mic listening. */
+    fun spokenReplies(): Boolean
 }
 
 /** Spoken replies, narrowed to what the session drives. */
@@ -140,6 +171,7 @@ internal interface BackendPort {
 internal interface AssistantSessionDeps {
     val conversations: ConversationRepository
     val settings: SessionSettings
+    val voiceInput: SessionVoiceSettings
     val strings: SessionStrings
     val scope: CoroutineScope
     val io: CoroutineDispatcher
@@ -157,6 +189,8 @@ internal interface AssistantSessionDeps {
         tokens: () -> TokenProvider,
         callbacks: VoiceTurnController.Callbacks,
     ): VoicePort
+
+    fun bargeIn(callbacks: BargeInPort.Callbacks): BargeInPort
 
     fun speech(
         tokens: () -> TokenProvider,

@@ -13,7 +13,6 @@ import dev.jude.contracts.CallResult
 import dev.jude.contracts.CancelReminderArgs
 import dev.jude.contracts.ConfirmationResult
 import dev.jude.contracts.ControlTorchArgs
-import dev.jude.contracts.DeleteEventArgs
 import dev.jude.contracts.DndResult
 import dev.jude.contracts.MapsResult
 import dev.jude.contracts.MediaControlResult
@@ -33,7 +32,6 @@ import dev.jude.contracts.TimerResult
 import dev.jude.contracts.ToolArgs
 import dev.jude.contracts.ToolResult
 import dev.jude.contracts.TorchResult
-import dev.jude.contracts.UpdateEventArgs
 import dev.jude.contracts.VolumeResult
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -49,6 +47,13 @@ data class ActionEvent(
     val data: JsonObject? = null,
 )
 
+/** The queued memory suggestion a live chip accepts; never part of the stored transcript. */
+data class MemorySuggestionRef(
+    val id: Long,
+    val key: String,
+    val value: String,
+)
+
 /**
  * A compact transcript chip: mutating actions get one, pure reads stay quiet.
  * [detail] is revealed when the badge is tapped, so an approval can show its structured request.
@@ -59,6 +64,8 @@ data class ActionChip(
     val detail: ActionDetail? = null,
     /** Set when tapping the chip opens this earlier conversation instead of expanding detail. */
     val conversationId: String? = null,
+    /** Set on a live memory-suggestion chip; the stored transcript keeps only its text. */
+    val suggestion: MemorySuggestionRef? = null,
 )
 
 /**
@@ -92,10 +99,6 @@ object ActionEvents : ActionEventSink {
 /** Human wording for action results and confirmations. No raw tool names in UI. */
 object ActionCopy {
 
-    /** Category line shown above a calendar sheet, matching the Google tools' wording. */
-    private const val CALENDAR_KIND = "Calendar"
-
-
     fun label(tool: String): String = PhoneAction.fromId(tool)?.chipLabel ?: "Action"
 
     /**
@@ -111,6 +114,13 @@ object ActionCopy {
         }
         return ActionChip("From \u201c$name\u201d$date", ok = true, conversationId = conversationId)
     }
+
+    /**
+     * Live chip for a queued memory suggestion. The screen draws its wording and state; [text]
+     * is only a stable, non-empty fallback for the transcript row.
+     */
+    fun memorySuggestionChip(id: Long, key: String, value: String): ActionChip =
+        ActionChip(text = key, ok = true, suggestion = MemorySuggestionRef(id, key, value))
 
     /** Transcript chip text, or null when a successful pure read adds no value. */
     fun chip(event: ActionEvent): ActionChip? {
@@ -342,7 +352,7 @@ object ActionCopy {
             PhoneAction.CALL_CONTACT,
             -> taskConfirmation(action, payload, kind)
             PhoneAction.UPDATE_EVENT, PhoneAction.DELETE_EVENT ->
-                calendarConfirmation(action, payload)
+                CalendarCopy.confirmation(action, payload)
             else -> ConfirmationRequest(title = label(tool), kind = kind)
         }
     }
@@ -498,45 +508,6 @@ object ActionCopy {
             )
         }
     }
-
-    private fun calendarConfirmation(action: PhoneAction, payload: ToolArgs?): ConfirmationRequest =
-        if (action == PhoneAction.UPDATE_EVENT) {
-            val typed = payload as? UpdateEventArgs ?: UpdateEventArgs()
-            val rows = buildList {
-                add("Event" to typed.title.orEmpty())
-                add("New start" to typed.start.orEmpty())
-                add("New end" to typed.end.orEmpty())
-                typed.durationMinutes?.let { add("Duration" to "$it minutes") }
-                add("New place" to typed.location.orEmpty())
-                add("New notes" to typed.description.orEmpty())
-                if (typed.title.isNullOrBlank()) add("Event id" to "#${typed.id}")
-            }
-            ConfirmationRequest(
-                title = "Change a calendar event",
-                summary = "The event is changed on this phone's calendar for every occurrence.",
-                kind = CALENDAR_KIND,
-                fields = rows.mapNotNull { (label, value) ->
-                    val text = value.trim()
-                    if (text.isEmpty()) null else DetailFact(label, text)
-                },
-                allowLabel = "Save",
-            )
-        } else {
-            val typed = payload as? DeleteEventArgs ?: DeleteEventArgs()
-            val name = typed.title.trim()
-            ConfirmationRequest(
-                title = if (name.isEmpty()) "Delete a calendar event" else "Delete \"${clip(name, 44)}\"",
-                summary = "The event is removed from this phone's calendar.",
-                kind = CALENDAR_KIND,
-                fields = fields(
-                    "Event" to name,
-                    "Event id" to if (typed.id > 0L) "#${typed.id}" else "",
-                ),
-                note = "Delete is reversible for 24 hours: undo_event_delete puts it back.",
-                allowLabel = "Delete",
-            )
-        }
-
 
     /** Drops blank pairs so the sheet never shows an empty row. */
     private fun fields(vararg pairs: Pair<String, String?>): List<DetailFact> =

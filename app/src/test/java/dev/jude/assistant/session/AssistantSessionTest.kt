@@ -22,12 +22,17 @@ import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.data.ConversationRepository
 import dev.jude.assistant.voice.SpeechQueue
 import dev.jude.assistant.voice.VoiceTurnController
+import dev.jude.assistant.voice.VoiceTurnOrigin
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -101,22 +106,181 @@ class AssistantSessionTest {
 
     // ------------------------------------------------------------------ fakes
 
-    private class FakeDeps : AssistantSessionDeps {
+    @Test
+    fun `hands-free reopens the mic after a spoken voice reply`() = runTest {
+        val deps = FakeDeps(StandardTestDispatcher(testScheduler), continuous = true)
+        val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
+        // Touch the lazy ports so their callbacks are bound before the test drives them.
+        assertEquals(false, session.busy)
+        session.setConversationVisible(true)
+        deps.voiceCallbacks?.onSegment("first question", "en")
+        runCurrent()
+
+        deps.speechCallbacks?.onReplySpoken()
+        advanceTimeBy(HandsFreeVoice.REOPEN_DELAY_MS + 1)
+        runCurrent()
+
+        assertEquals(1, deps.voice.starts)
+        assertEquals(VoiceTurnOrigin.HANDS_FREE, deps.voice.lastOrigin)
+    }
+
+    @Test
+    fun `hands-free stays off when the setting is off`() = runTest {
+        val deps = FakeDeps(StandardTestDispatcher(testScheduler), continuous = false)
+        val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
+        // Touch the lazy ports so their callbacks are bound before the test drives them.
+        assertEquals(false, session.busy)
+        session.setConversationVisible(true)
+        deps.voiceCallbacks?.onSegment("first question", "en")
+        runCurrent()
+
+        deps.speechCallbacks?.onReplySpoken()
+        advanceTimeBy(HandsFreeVoice.REOPEN_DELAY_MS + 1)
+        runCurrent()
+
+        assertEquals(0, deps.voice.starts)
+    }
+
+    @Test
+    fun `a typed turn cancels the pending hands-free reopen`() = runTest {
+        val deps = FakeDeps(StandardTestDispatcher(testScheduler), continuous = true)
+        val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
+        // Touch the lazy ports so their callbacks are bound before the test drives them.
+        assertEquals(false, session.busy)
+        session.setConversationVisible(true)
+        deps.voiceCallbacks?.onSegment("first question", "en")
+        runCurrent()
+
+        deps.speechCallbacks?.onReplySpoken()
+        session.sendTyped("typed instead")
+        advanceTimeBy(HandsFreeVoice.REOPEN_DELAY_MS + 1)
+        runCurrent()
+
+        assertEquals(0, deps.voice.starts)
+    }
+
+    @Test
+    fun `pausing the conversation screen cancels the pending reopen`() = runTest {
+        val deps = FakeDeps(StandardTestDispatcher(testScheduler), continuous = true)
+        val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
+        // Touch the lazy ports so their callbacks are bound before the test drives them.
+        assertEquals(false, session.busy)
+        session.setConversationVisible(true)
+        deps.voiceCallbacks?.onSegment("first question", "en")
+        runCurrent()
+
+        deps.speechCallbacks?.onReplySpoken()
+        session.setConversationVisible(false)
+        advanceTimeBy(HandsFreeVoice.REOPEN_DELAY_MS + 1)
+        runCurrent()
+
+        assertEquals(0, deps.voice.starts)
+    }
+
+    @Test
+    fun `readback turned off mid-reply keeps the microphone closed`() = runTest {
+        val deps = FakeDeps(StandardTestDispatcher(testScheduler), continuous = true)
+        val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
+        // Touch the lazy ports so their callbacks are bound before the test drives them.
+        assertEquals(false, session.busy)
+        session.setConversationVisible(true)
+        deps.voiceCallbacks?.onSegment("first question", "en")
+        runCurrent()
+
+        deps.speechCallbacks?.onReplySpoken()
+        deps.voiceInputState.replies = false
+        advanceTimeBy(HandsFreeVoice.REOPEN_DELAY_MS + 1)
+        runCurrent()
+
+        assertEquals(0, deps.voice.starts)
+    }
+
+    @Test
+    fun `barge-in cancels the reply and starts a turn with the captured audio`() {
+        val deps = FakeDeps(continuous = true)
+        val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
+        // Touch the lazy ports so their callbacks are bound before the test drives them.
+        assertEquals(false, session.busy)
+        session.setConversationVisible(true)
+        deps.replyCallbacks?.onState(AssistantState.SPEAKING)
+        val captured = listOf(byteArrayOf(1, 2), byteArrayOf(3, 4))
+
+        deps.bargeIn.trigger(captured)
+
+        assertTrue(deps.speech.cancelled)
+        assertEquals(1, deps.voice.starts)
+        assertEquals(VoiceTurnOrigin.BARGE_IN, deps.voice.lastOrigin)
+        assertEquals(captured, deps.voice.lastPreRoll)
+        assertTrue(deps.bargeIn.stops > 0)
+    }
+
+    @Test
+    fun `barge-in listening arms only while hands-free is on and the reply is speaking`() {
+        val deps = FakeDeps(continuous = true)
+        val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
+        assertEquals(false, session.busy)
+
+        // Screen away: nothing is armed, even while the assistant is talking.
+        deps.replyCallbacks?.onState(AssistantState.SPEAKING)
+        deps.speechCallbacks?.onSpeakingBegan()
+        assertEquals(0, deps.bargeIn.starts)
+
+        // In front: the monitor listens over the reply.
+        session.setConversationVisible(true)
+        deps.speechCallbacks?.onSpeakingBegan()
+        assertEquals(1, deps.bargeIn.starts)
+    }
+
+    @Test
+    fun `barge-in does nothing while the screen is away`() {
+        val deps = FakeDeps(continuous = true)
+        val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
+        session.setConversationVisible(false)
+
+        deps.bargeIn.trigger(listOf(byteArrayOf(1, 2)))
+
+        assertEquals(0, deps.voice.starts)
+        assertEquals(false, deps.speech.cancelled)
+    }
+
+    @Test
+    fun `barge-in does nothing while hands-free is off`() {
+        val deps = FakeDeps(continuous = false)
+        val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
+        // Touch the lazy ports so their callbacks are bound before the test drives them.
+        assertEquals(false, session.busy)
+        session.setConversationVisible(true)
+        deps.replyCallbacks?.onState(AssistantState.SPEAKING)
+
+        deps.bargeIn.trigger(listOf(byteArrayOf(1, 2)))
+
+        assertEquals(0, deps.voice.starts)
+        assertEquals(false, deps.speech.cancelled)
+    }
+
+    private class FakeDeps(
+        dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+        continuous: Boolean = false,
+    ) : AssistantSessionDeps {
         val conversation = Conversation("conv-1", "Test", 0L, emptyList())
         val voice = FakeVoice()
         val speech = FakeSpeech()
         val reply = FakeReply()
         val attachments = FakeAttachments()
+        val bargeIn = FakeBargeIn()
+        val voiceInputState = FakeVoiceInput(continuous)
         var voiceCallbacks: VoiceTurnController.Callbacks? = null
         var replyCallbacks: ReplyTurn.Callbacks? = null
+        var speechCallbacks: SpeechQueue.Callbacks? = null
 
         override val conversations: ConversationRepository = FakeConversationRepository(conversation)
         override val settings = object : SessionSettings {
             override fun connection(): BackendConnection =
                 BackendConnection("", "", BackendSource.DEFAULT)
         }
+        override val voiceInput: SessionVoiceSettings = voiceInputState
         override val strings = SessionStrings { id -> "string-$id" }
-        override val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        override val scope = CoroutineScope(SupervisorJob() + dispatcher)
         override val io: CoroutineDispatcher = Dispatchers.Unconfined
         override val log = object : SessionLog {
             override fun add(message: String) = Unit
@@ -154,7 +318,15 @@ class AssistantSessionTest {
         override fun speech(
             tokens: () -> TokenProvider,
             callbacks: SpeechQueue.Callbacks,
-        ): SpeechPort = speech
+        ): SpeechPort {
+            speechCallbacks = callbacks
+            return speech
+        }
+
+        override fun bargeIn(callbacks: BargeInPort.Callbacks): BargeInPort {
+            bargeIn.callbacks = callbacks
+            return bargeIn
+        }
 
         override fun reply(
             backend: () -> ChatTransport,
@@ -171,13 +343,33 @@ class AssistantSessionTest {
         ): AttachmentPort = attachments
     }
 
+    private class FakeVoiceInput(
+        var continuous: Boolean = false,
+        var replies: Boolean = true,
+    ) : SessionVoiceSettings {
+        override fun continuousMode(): Boolean = continuous
+
+        override fun spokenReplies(): Boolean = replies
+    }
+
     private class FakeVoice : VoicePort {
         override val listening = false
         override val dictating = false
         override val active = false
         var interrupted = false
+        var starts = 0
+        var lastOrigin: VoiceTurnOrigin? = null
+        var lastPreRoll: List<ByteArray> = emptyList()
 
-        override fun startTurn() = Unit
+        override fun startTurn(
+            origin: VoiceTurnOrigin,
+            preRoll: List<ByteArray>,
+        ) {
+            starts++
+            lastOrigin = origin
+            lastPreRoll = preRoll
+        }
+
         override fun stopListening() = Unit
         override fun pauseListening() = Unit
         override fun resumeListening() = Unit
@@ -193,8 +385,26 @@ class AssistantSessionTest {
         override fun mergeDictation(text: String): String = text
     }
 
-    private class FakeSpeech : SpeechPort {
-        override var replyLanguage: String = "en"
+    private class FakeBargeIn : BargeInPort {
+        var callbacks: BargeInPort.Callbacks? = null
+        var starts = 0
+        var stops = 0
+        var running = false
+
+        override fun start() {
+            starts++
+            running = true
+        }
+
+        override fun stop() {
+            stops++
+            running = false
+        }
+
+        fun trigger(preRoll: List<ByteArray>) = callbacks?.onBargeIn(preRoll)
+    }
+
+    private class FakeSpeech : SpeechPort {        override var replyLanguage: String = "en"
         override val active = false
         override val hasPending = false
         var cancelled = false

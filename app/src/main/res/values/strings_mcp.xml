@@ -2,5 +2,7 @@
 <resources>
     <string name="mcp_status_title">Status</string>
     <string name="mcp_dot_separator">" · "</string>
+    <string name="mcp_state_tools_unknown">Connected · tool list unavailable</string>
+    <string name="mcp_tools_title">Tools Jude gained</string>
 </resources>
 

@@ -2,10 +2,11 @@ package dev.jude.contracts
 
 /**
  * Live weather from Open-Meteo, which needs no API key. The tool takes either the coordinates from
- * the current turn context ("here") or a named city, so it never guesses a location.
+ * the current turn context ("here") or a named city, and otherwise falls back to the place the
+ * service last resolved, so the model never has to guess a location.
  */
 object WeatherTools {
-    const val DEFAULT_DAYS = 1
+    const val DEFAULT_DAYS = 3
     const val MIN_DAYS = 1
     const val MAX_DAYS = 7
     const val MAX_CITY_LENGTH = 100
@@ -14,11 +15,11 @@ object WeatherTools {
         ToolDefinition(
             name = "weather",
             description =
-                "Current weather and a short forecast for a place. For \"here\" or \"outside\", pass " +
-                    "the latitude and longitude from the current turn context. When the user names a " +
-                    "place, pass city instead, for example \"Budapest\". Never guess coordinates. " +
-                    "Returns current conditions, today's hourly rain chance, and daily minimum, " +
-                    "maximum, and precipitation for up to $MAX_DAYS days.",
+                "Current weather and a $DEFAULT_DAYS-day forecast for a place. For \"here\" or " +
+                    "\"outside\", pass the latitude and longitude from the current turn context. When " +
+                    "the user names a place, pass city instead, for example \"Budapest\". Never guess " +
+                    "coordinates. Returns current conditions, today's hourly rain chance, and daily " +
+                    "minimum, maximum, and precipitation for up to $MAX_DAYS days.",
             inputSchema = Schemas.obj(
                 properties = mapOf(
                     "latitude" to Schemas.num(
@@ -47,7 +48,8 @@ object WeatherTools {
     )
 
     const val instructions: String =
-        "The weather tool reports current conditions and a short forecast from Open-Meteo. For " +
-            "\"here\" use the latitude and longitude in the turn context; when the user names a " +
-            "place, use city. Do not guess a location and do not invent numbers."
+        "The weather tool reports current conditions and a $DEFAULT_DAYS-day outlook from Open-Meteo. " +
+            "For \"here\" use the latitude and longitude in the turn context; when the user names a " +
+            "place, use city. Omit location on a follow-up and the tool reuses the last place. Do not " +
+            "guess a location and do not invent numbers."
 }

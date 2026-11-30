@@ -105,6 +105,11 @@ private fun VoiceSection(state: SettingsHubState, onOpenRoute: (JudeRoute) -> Un
         subtitle = stringResource(summary),
         onClick = { onOpenRoute(JudeRoute.Voice) },
     )
+    ActionRow(
+        title = stringResource(R.string.settings_car_mode_title),
+        subtitle = stringResource(R.string.settings_car_mode_summary),
+        onClick = { onOpenRoute(JudeRoute.CarMode) },
+    )
 }
 
 @Composable
@@ -185,13 +190,7 @@ private fun ReliabilitySection(state: SettingsHubState, onOpenRoute: (JudeRoute)
     SectionLabel(stringResource(R.string.section_reliability))
     ActionRow(
         title = stringResource(R.string.settings_background_reliability_title),
-        subtitle = stringResource(
-            R.string.settings_background_reliability_summary,
-            stringResource(
-                R.string.settings_background_reliability_ready,
-                state.maintenance.reliabilityReady,
-            ),
-        ),
+        subtitle = reliabilitySummary(state.maintenance),
         onClick = { onOpenRoute(JudeRoute.Reliability) },
     )
     ActionRow(
@@ -199,6 +198,18 @@ private fun ReliabilitySection(state: SettingsHubState, onOpenRoute: (JudeRoute)
         subtitle = stringResource(R.string.settings_diagnostics_summary),
         onClick = { onOpenRoute(JudeRoute.Diagnostics) },
     )
+}
+
+@Composable
+private fun reliabilitySummary(maintenance: HubMaintenance): String {
+    val subtitle = reliabilitySubtitle(maintenance.reliabilityReady, maintenance.reliabilityRegressed > 0)
+    return when (subtitle) {
+        ReliabilitySubtitle.Regressed -> stringResource(R.string.settings_background_reliability_regressed)
+        is ReliabilitySubtitle.Ready -> stringResource(
+            R.string.settings_background_reliability_summary,
+            stringResource(R.string.settings_background_reliability_ready, subtitle.ready),
+        )
+    }
 }
 
 @Composable

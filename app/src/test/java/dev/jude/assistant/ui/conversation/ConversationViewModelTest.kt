@@ -2,6 +2,8 @@ package dev.jude.assistant.ui.conversation
 
 import android.app.Activity
 import android.net.Uri
+import dev.jude.assistant.actions.ActionChip
+import dev.jude.assistant.actions.MemorySuggestionRef
 import dev.jude.assistant.capture.ScreenCaptureResult
 import dev.jude.assistant.capture.ScreenCaptureStatus
 import dev.jude.assistant.conversation.AssistantState
@@ -224,8 +226,10 @@ class ConversationViewModelTest {
 
             viewModel.onScreenVisibility("c1")
             assertEquals("c1", gateway.visibleId)
+            assertEquals(true, session.screenVisible)
             viewModel.onScreenVisibility(null)
             assertNull(gateway.visibleId)
+            assertEquals(false, session.screenVisible)
         }
 
     @Test
@@ -244,7 +248,95 @@ class ConversationViewModelTest {
         screen: ScreenCaptureGateway = ScreenCaptureGateway.Unavailable,
         gateway: ConversationGateway = ConversationGateway.Noop,
         settings: ConversationSettings = ConversationSettings.Off,
-    ): ConversationViewModel = ConversationViewModel(session, repository, screen, gateway, settings)
+        acceptSuggestion: suspend (Long) -> Result<Unit> = {
+            Result.failure(IllegalStateException("not paired"))
+        },
+    ): ConversationViewModel =
+        ConversationViewModel(session, repository, screen, gateway, settings, acceptSuggestion)
+
+    private fun suggestionEvent(
+        id: Long = 7L,
+        key: String = "sister's birthday",
+        value: String = "May 3",
+    ) = ConversationUiEvent.TranscriptChip(
+        ActionChip(text = key, ok = true, suggestion = MemorySuggestionRef(id, key, value)),
+    )
+
+    @Test
+    fun `a memory suggestion event shows a pending live chip`() = runTest(dispatcher.scheduler) {
+        repository.conversation.value = conversation()
+        val viewModel = viewModel()
+
+        session.emit(suggestionEvent())
+        advanceUntilIdle()
+
+        val chip = viewModel.state.value.suggestion
+        assertEquals(7L, chip?.id)
+        assertEquals(SuggestionPhase.PENDING, chip?.phase)
+        val row = viewModel.state.value.transcriptItems().last() as TranscriptItem.Stored
+        assertEquals(SUGGESTION_ROW_ID, row.row.id)
+        assertTrue((row.row as TranscriptRow.Chip).suggestion != null)
+    }
+
+    @Test
+    fun `accepting the chip remembers it and keeps the chip text`() = runTest(dispatcher.scheduler) {
+        repository.conversation.value = conversation()
+        var accepted: Long? = null
+        val viewModel = viewModel(acceptSuggestion = { id ->
+            accepted = id
+            Result.success(Unit)
+        })
+
+        session.emit(suggestionEvent())
+        advanceUntilIdle()
+        viewModel.acceptMemorySuggestion(7L, "Remembered \"sister's birthday: May 3\"")
+        advanceUntilIdle()
+
+        assertEquals(7L, accepted)
+        val chip = viewModel.state.value.suggestion
+        assertEquals(SuggestionPhase.REMEMBERED, chip?.phase)
+        assertEquals("Remembered \"sister's birthday: May 3\"", chip?.storedText)
+        assertEquals("Remembered \"sister's birthday: May 3\"", repository.appendedChipText)
+    }
+
+    @Test
+    fun `a failed accept keeps the chip and says so`() = runTest(dispatcher.scheduler) {
+        repository.conversation.value = conversation()
+        val viewModel = viewModel(acceptSuggestion = { Result.failure(java.io.IOException("offline")) })
+
+        session.emit(suggestionEvent())
+        advanceUntilIdle()
+        viewModel.acceptMemorySuggestion(7L, "Remembered \"sister's birthday: May 3\"")
+        advanceUntilIdle()
+
+        assertEquals(SuggestionPhase.FAILED, viewModel.state.value.suggestion?.phase)
+        assertNull(repository.appendedChipText)
+    }
+
+    @Test
+    fun `the stored remembered chip does not draw twice beside the live chip`() =
+        runTest(dispatcher.scheduler) {
+            val remembered = "Remembered \"sister's birthday: May 3\""
+            val viewModel = viewModel(acceptSuggestion = { Result.success(Unit) })
+            repository.conversation.value = conversation()
+
+            session.emit(suggestionEvent())
+            advanceUntilIdle()
+            viewModel.acceptMemorySuggestion(7L, remembered)
+            advanceUntilIdle()
+            repository.conversation.value = conversation(
+                messages = listOf(
+                    StoredMessage(fromUser = false, text = "Noted."),
+                    StoredMessage(fromUser = false, text = "", chip = StoredChip(remembered, true)),
+                ),
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertTrue(state.rows.none { it is TranscriptRow.Chip })
+            val last = state.transcriptItems().last() as TranscriptItem.Stored
+            assertEquals(SUGGESTION_ROW_ID, last.row.id)
+        }
 
     private fun conversation(
         id: String = "c1",
@@ -294,11 +386,15 @@ class ConversationViewModelTest {
             uiState.value = block(uiState.value)
         }
 
-        private val eventFlow = MutableSharedFlow<ConversationUiEvent>()
+        private val eventFlow = MutableSharedFlow<ConversationUiEvent>(replay = 4)
 
         val sent = mutableListOf<String>()
 
         override val events: SharedFlow<ConversationUiEvent> get() = eventFlow.asSharedFlow()
+
+        fun emit(event: ConversationUiEvent) {
+            eventFlow.tryEmit(event)
+        }
 
         override val listening: Boolean get() = uiState.value.assistantState == AssistantState.LISTENING
 
@@ -359,6 +455,12 @@ class ConversationViewModelTest {
 
         override fun clearScreen() = Unit
 
+        var screenVisible: Boolean? = null
+
+        override fun setConversationVisible(visible: Boolean) {
+            screenVisible = visible
+        }
+
         override fun retryQueued(requestId: String) = Unit
 
         override fun cancelQueued(requestId: String) = Unit
@@ -417,6 +519,8 @@ class ConversationViewModelTest {
 
         val drafts = mutableMapOf<String, String>()
 
+        var appendedChipText: String? = null
+
         override fun observeAll(): Flow<List<Conversation>> =
             MutableStateFlow(conversation.value?.let(::listOf).orEmpty())
 
@@ -460,7 +564,10 @@ class ConversationViewModelTest {
             ok: Boolean,
             detailJson: String?,
             conversationIdLink: String?,
-        ): Conversation = checkNotNull(conversation.value)
+        ): Conversation {
+            appendedChipText = text
+            return checkNotNull(conversation.value)
+        }
 
         override suspend fun upsertAssistant(
             conversationId: String,

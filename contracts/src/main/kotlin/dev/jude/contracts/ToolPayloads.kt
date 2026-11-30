@@ -132,12 +132,13 @@ data class UpdateEventArgs(
     val description: String? = null,
 ) : ToolArgs
 
-/** `scope` is "all" (default) or "single"; `title` is only for the confirmation sheet. */
+/** `scope` is "all" (default) or "single"; `instanceStart` picks one occurrence; `title` is for the sheet. */
 @Serializable
 data class DeleteEventArgs(
     val id: Long = -1L,
     val title: String = "",
     val scope: String = "",
+    val instanceStart: Long? = null,
 ) : ToolArgs
 
 /** [id] is the deleted event's original id, as `delete_event` returned it. */
@@ -643,11 +644,8 @@ data class CalendarEventsResult(
     val truncated: Boolean = false,
 ) : ToolResult
 
-/**
- * One calendar write. [action] is created, updated, deleted, or restored. [undoUntil] is set only
- * for a delete. [invitesSent] stays false: the phone has no invitation path, so attendee names go
- * into the description instead.
- */
+/** One calendar write. [undoUntil] is set only for a whole-event delete. [invitesSent] stays false:
+ * attendee rows queue the invite, but the calendar app sends it on its next sync. */
 @Serializable
 data class CalendarWriteResult(
     val id: Long = 0L,

@@ -112,15 +112,19 @@ class CatalogTest {
     }
 
     @Test
-    fun `weather schema keeps coordinates, city, and the day cap`() {
+    fun `weather schema keeps coordinates, city, and the three-day default`() {
         val schema = WeatherTools.all.single().inputSchema
         val properties = schema["properties"] as JsonObject
 
         assertEquals("number", (properties["latitude"] as JsonObject)["type"]!!.jsonPrimitive.content)
         assertEquals("number", (properties["longitude"] as JsonObject)["type"]!!.jsonPrimitive.content)
         assertEquals("string", (properties["city"] as JsonObject)["type"]!!.jsonPrimitive.content)
+        assertEquals(3, WeatherTools.DEFAULT_DAYS)
         assertEquals(WeatherTools.MIN_DAYS, properties.limit("days", "minimum"))
         assertEquals(WeatherTools.MAX_DAYS, properties.limit("days", "maximum"))
+        val daysDescription = ((properties["days"] as JsonObject)["description"] as JsonPrimitive).content
+        assertTrue(daysDescription.contains("default 3"), daysDescription)
+        assertTrue(WeatherTools.all.single().description.contains("3-day"), WeatherTools.all.single().description)
         // Coordinates or city are alternatives, so no field is unconditionally required.
         assertEquals(null, schema["required"])
         assertTrue(WeatherTools.instructions.contains("latitude"))
@@ -324,7 +328,7 @@ class CatalogTest {
             CalendarWriteLimits.DURATION_MAX_MINUTES,
             createProperties.limit("durationMinutes", "maximum"),
         )
-        assertTrue(create.description.contains("cannot send invitations"))
+        assertTrue(create.description.contains("queued for the calendar app"))
         assertFalse(create.confirm)
 
         // A destructive edit or delete always asks on the phone first.
@@ -338,8 +342,10 @@ class CatalogTest {
             listOf("id"),
             (update["required"] as JsonArray).map { (it as JsonPrimitive).content },
         )
-        val scopes = ((tools.getValue("delete_event").inputSchema["properties"] as JsonObject)["scope"]
-            as JsonObject)["enum"] as JsonArray
+        val delete = tools.getValue("delete_event").inputSchema
+        val deleteProperties = delete["properties"] as JsonObject
+        assertTrue(deleteProperties.containsKey("instanceStart"))
+        val scopes = (deleteProperties["scope"] as JsonObject)["enum"] as JsonArray
         assertEquals(
             listOf("all", "single"),
             scopes.map { (it as JsonPrimitive).content },

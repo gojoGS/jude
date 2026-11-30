@@ -32,7 +32,6 @@ app/src/main/java/dev/jude/assistant/ui/components/JudeDialog.kt 1
 app/src/main/java/dev/jude/assistant/ui/settings/ConnectionScreen.kt 1
 app/src/main/java/dev/jude/assistant/ui/settings/PermissionsRoute.kt 1
 app/src/main/java/dev/jude/assistant/ui/settings/PermissionsScreen.kt 1
-app/src/main/java/dev/jude/assistant/ui/settings/ReliabilityRoute.kt 1
 app/src/main/java/dev/jude/assistant/ui/settings/ReliabilityScreen.kt 1
 app/src/main/java/dev/jude/assistant/ui/settings/SettingsGraph.kt 1
 app/src/main/java/dev/jude/assistant/ui/settings/VoiceSettingsScreen.kt 1
@@ -43,7 +42,7 @@ backend/src/main/kotlin/dev/jude/server/Cards.kt 1
 backend/src/main/kotlin/dev/jude/server/Config.kt 1
 backend/src/main/kotlin/dev/jude/server/Database.kt 6
 backend/src/main/kotlin/dev/jude/server/Feedback.kt 1
-backend/src/main/kotlin/dev/jude/server/Http.kt 8
+backend/src/main/kotlin/dev/jude/server/Http.kt 7
 backend/src/main/kotlin/dev/jude/server/Main.kt 3
 backend/src/main/kotlin/dev/jude/server/McpServers.kt 2
 backend/src/main/kotlin/dev/jude/server/Opencode.kt 1

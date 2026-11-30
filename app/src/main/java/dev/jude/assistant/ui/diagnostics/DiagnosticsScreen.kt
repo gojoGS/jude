@@ -2,8 +2,10 @@ package dev.jude.assistant.ui.diagnostics
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
+import dev.jude.assistant.backend.McpCatalogEntryRow
 import dev.jude.assistant.diagnostics.DiagnosticsReport
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.ErrorState
@@ -103,6 +105,9 @@ private fun DiagnosticsReady(
         ),
     )
 
+    SectionLabel(stringResource(R.string.diagnostics_mcp_section))
+    McpCatalogRows(state)
+
     SectionLabel(stringResource(R.string.section_capabilities))
     snapshot.capabilities.forEach { line -> InfoRow(line.label, line.value) }
 
@@ -118,6 +123,65 @@ private fun DiagnosticsReady(
         snapshot.events.forEach { event ->
             InfoRow(format.format(Date(event.at)), event.message)
         }
+    }
+}
+
+@Composable
+private fun McpCatalogRows(state: DiagnosticsUiState.Ready) {
+    val catalog = state.catalog
+    when {
+        state.catalogLoading && catalog == null ->
+            Paragraph(stringResource(R.string.diagnostics_mcp_loading))
+
+        state.catalogError != null -> Paragraph(
+            stringResource(
+                R.string.diagnostics_mcp_failed,
+                state.catalogError.ifBlank { stringResource(R.string.diagnostics_no_answer) },
+            ),
+        )
+
+        catalog == null || catalog.servers.isEmpty() ->
+            Paragraph(stringResource(R.string.diagnostics_mcp_empty))
+
+        else -> {
+            InfoRow(
+                title = stringResource(R.string.diagnostics_mcp_total_title),
+                subtitle = pluralStringResource(
+                    R.plurals.diagnostics_mcp_total,
+                    catalog.totalTools,
+                    catalog.totalTools,
+                    catalog.servers.size,
+                ),
+            )
+            catalog.servers.forEach { entry -> McpCatalogServerRow(entry) }
+        }
+    }
+}
+
+@Composable
+private fun McpCatalogServerRow(entry: McpCatalogEntryRow) {
+    val connection = when {
+        !entry.connected -> stringResource(R.string.diagnostics_mcp_not_connected)
+        entry.toolsKnown -> pluralStringResource(
+            R.plurals.diagnostics_mcp_connected_tools,
+            entry.toolCount,
+            entry.toolCount,
+        )
+
+        else -> stringResource(R.string.diagnostics_mcp_unknown)
+    }
+    val subtitle = if (entry.builtIn) {
+        connection + stringResource(R.string.diagnostics_dot_separator) +
+            stringResource(R.string.diagnostics_mcp_built_in)
+    } else {
+        connection
+    }
+    InfoRow(title = entry.name, subtitle = subtitle)
+    if (entry.toolNames.isNotEmpty()) {
+        InfoRow(
+            title = stringResource(R.string.diagnostics_mcp_names),
+            subtitle = entry.toolNames.joinToString(", "),
+        )
     }
 }
 

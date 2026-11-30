@@ -126,17 +126,24 @@ private fun ServerRows(server: McpServerRow, actions: McpActions) {
         subtitle = stringResource(R.string.mcp_delete_subtitle),
         onClick = { actions.requestDelete(server) },
     )
+    if (server.connected && server.toolNames.isNotEmpty()) {
+        InfoRow(
+            title = stringResource(R.string.mcp_tools_title),
+            subtitle = server.toolNames.joinToString(", "),
+        )
+    }
 }
 
 @Composable
 private fun serverSubtitle(server: McpServerRow): String {
     val state = when {
         !server.enabled -> stringResource(R.string.mcp_state_off)
-        server.connected -> pluralStringResource(
+        server.connected && server.toolsKnown -> pluralStringResource(
             R.plurals.mcp_state_connected,
             server.toolCount,
             server.toolCount,
         )
+        server.connected -> stringResource(R.string.mcp_state_tools_unknown)
         else -> stringResource(R.string.mcp_state_not_connected)
     }
     val token = if (server.hasToken) {

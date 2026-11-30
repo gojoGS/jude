@@ -78,6 +78,12 @@ interface ConversationTranscriptActions {
 
     /** Expands or collapses an attachment's metadata under a user turn. */
     fun toggleAttachment(messageId: Long)
+
+    /**
+     * Accepts the queued memory suggestion behind the live chip. [rememberedText] is the chip's
+     * remembered wording, kept in the transcript so a reload shows it as inert text.
+     */
+    fun acceptMemorySuggestion(id: Long, rememberedText: String)
 }
 
 /** Host commands: navigation, sharing, and the confirmation sheet. */

@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -194,6 +195,52 @@ class ConversationScreenTest {
         assertEquals(1, actions.stopListeningCount)
     }
 
+    @Test
+    fun `a memory suggestion chip accepts with one tap`() {
+        val actions = RecordingActions()
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                ConversationScreen(
+                    state = ConversationScreenState(
+                        suggestion = SuggestionChip(
+                            id = 7L,
+                            key = "sister's birthday",
+                            value = "May 3",
+                        ),
+                    ),
+                    actions = actions,
+                )
+            }
+        }
+        val label = "Remember \"sister's birthday: May 3\"?"
+        compose.onNodeWithText(label).assertIsDisplayed()
+        compose.onNodeWithText(label).performClick()
+        assertEquals(7L to "Remembered \"sister's birthday: May 3\"", actions.acceptedSuggestion)
+    }
+
+    @Test
+    fun `a stored remembered chip is inert`() {
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                ConversationScreen(
+                    state = ConversationScreenState(
+                        rows = listOf(
+                            TranscriptRow.Chip(
+                                id = 0,
+                                text = "Remembered \"sister's birthday: May 3\"",
+                                ok = true,
+                            ),
+                        ),
+                    ),
+                    actions = RecordingActions(),
+                )
+            }
+        }
+        compose.onNodeWithText("Remembered \"sister's birthday: May 3\"")
+            .assertIsDisplayed()
+            .assertHasNoClickAction()
+    }
+
     private fun confirmation() = ConfirmationRequest(
         title = "Call Mom",
         summary = "Jude will place this call for you.",
@@ -205,6 +252,7 @@ class ConversationScreenTest {
 
         var sent: String? = null
         var confirmed: Boolean? = null
+        var acceptedSuggestion: Pair<Long, String>? = null
         var stopListeningCount = 0
         var clearScreenCount = 0
 
@@ -275,6 +323,10 @@ class ConversationScreenTest {
         override fun toggleChip(messageId: Long) = Unit
 
         override fun toggleAttachment(messageId: Long) = Unit
+
+        override fun acceptMemorySuggestion(id: Long, rememberedText: String) {
+            acceptedSuggestion = id to rememberedText
+        }
 
         override fun editAsText() = Unit
 

@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jude.assistant.actions.ActionChip
 import dev.jude.assistant.actions.ConfirmationRequest
 import dev.jude.assistant.capture.CaptureStaging
+import dev.jude.assistant.capture.ScreenTileHandoff
 import dev.jude.assistant.conversation.AssistantState
 import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.Conversation
@@ -20,6 +21,7 @@ import dev.jude.assistant.conversation.StoredMessage
 import dev.jude.assistant.data.ConversationRepository
 import dev.jude.assistant.data.ConversationSettings
 import dev.jude.assistant.session.AssistantSession
+import dev.jude.assistant.ui.conversations.KnowledgeGateway
 import java.io.File
 import java.time.LocalTime
 import javax.inject.Inject
@@ -61,6 +63,10 @@ internal class ConversationViewModel(
     private val screenCapture: ScreenCaptureGateway = ScreenCaptureGateway.Unavailable,
     private val gateway: ConversationGateway = ConversationGateway.Noop,
     private val settings: ConversationSettings = ConversationSettings.Off,
+    /** Accepts one queued memory suggestion; the screen's chip supplies the text to keep. */
+    private val acceptSuggestion: suspend (Long) -> Result<Unit> = {
+        Result.failure(IllegalStateException("not paired"))
+    },
 ) : ViewModel() {
 
     @Inject
@@ -70,12 +76,14 @@ internal class ConversationViewModel(
         @ApplicationContext context: Context,
         gateway: ConversationGatewayImpl,
         settings: ConversationSettings,
+        knowledge: KnowledgeGateway,
     ) : this(
         session = AssistantSessionPort(session),
         repository = repository,
         screenCapture = AndroidScreenCaptureGateway(context),
         gateway = gateway,
         settings = settings,
+        acceptSuggestion = { id -> knowledge.acceptSuggestion(id, null) },
     )
 
     private val viewState = MutableStateFlow(
@@ -289,6 +297,47 @@ internal class ConversationViewModel(
         }
     }
 
+    /**
+     * One tap on the live suggestion chip. The chip shows saving at once; success writes the
+     * remembered wording into the transcript and the chip stays remembered, while a failure keeps
+     * the chip and says so instead of pretending the fact was stored.
+     */
+    fun acceptMemorySuggestion(id: Long, rememberedText: String) {
+        val chip = viewState.value.suggestion
+            ?.takeIf { it.id == id && it.phase != SuggestionPhase.SAVING }
+            ?: return
+        viewState.update { it.copy(suggestion = chip.copy(phase = SuggestionPhase.SAVING)) }
+        val conversationId = viewState.value.conversationId
+        viewModelScope.launch {
+            val accepted = acceptSuggestion(id)
+            if (accepted.isSuccess) {
+                rememberSuggestion(id, rememberedText, conversationId)
+            } else {
+                updateSuggestion(id) { it.copy(phase = SuggestionPhase.FAILED) }
+            }
+        }
+    }
+
+    /** Persists the remembered chip once, then shows it as saved. */
+    private suspend fun rememberSuggestion(id: Long, text: String, conversationId: String) {
+        if (conversationId.isNotBlank()) {
+            runCatching {
+                repository.push(
+                    repository.appendChip(conversationId, text, ok = true, detailJson = null),
+                )
+            }
+        }
+        updateSuggestion(id) { it.copy(phase = SuggestionPhase.REMEMBERED, storedText = text) }
+    }
+
+    /** Changes the chip only while it is still the one on screen; a switch drops it first. */
+    private fun updateSuggestion(id: Long, change: (SuggestionChip) -> SuggestionChip) {
+        viewState.update { view ->
+            val chip = view.suggestion?.takeIf { it.id == id } ?: return@update view
+            view.copy(suggestion = change(chip))
+        }
+    }
+
     private fun onOverlayCommand(command: ConversationCommand) {
         when (command) {
             is ConversationCommand.Confirm -> resolveConfirmation(command.allowed)
@@ -454,13 +503,19 @@ internal class ConversationViewModel(
     fun onScreenResumed() {
         gateway.retryOutbox()
         refreshReadScreen()
+        // A Quick Settings tile captured another app before Jude came forward; the host claimed
+        // that launch, so this is the one place it is handed to the read-screen gate.
+        ScreenTileHandoff.consume()?.let(captureController::acceptStaged)
         viewModelScope.launch {
             if (gateway.pullRemote()) refreshTranscript()
         }
     }
 
     /** Reports the conversation on screen to the notification and outbox services. */
-    fun onScreenVisibility(conversationId: String?) = gateway.setVisible(conversationId)
+    fun onScreenVisibility(conversationId: String?) {
+        gateway.setVisible(conversationId)
+        session.setConversationVisible(conversationId != null)
+    }
 
     /**
      * Re-reads the transcript after a remote pull. The repository has no public invalidate, so a

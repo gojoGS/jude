@@ -60,6 +60,9 @@ internal class VoiceTurnController(
     private var disposed = false
     private val state = VoiceTurnState()
 
+    /** Who opened the current turn; it only changes the silent-wait timeout and its notice. */
+    private var origin = VoiceTurnOrigin.TAP
+
     val listening: Boolean get() = state.listening
     val dictating: Boolean get() = state.dictating
     val paused: Boolean get() = state.paused
@@ -170,6 +173,9 @@ internal class VoiceTurnController(
     /**
      * Gate mode only: a tap followed by silence must not hold the mic or contact Soniox forever.
      * Cancelled as soon as speech is detected or the user stops the turn.
+     *
+     * A hands-free or barge-in turn uses the shorter, quiet timeout: the mic reopening is already
+     * an exception the user asked for, so silence closes it without a "nothing heard" notice.
      */
     private val noSpeechTimeout = Runnable {
         if (disposed || !state.listening || state.speechStarted) return@Runnable
@@ -178,8 +184,12 @@ internal class VoiceTurnController(
         callbacks.onLevel(0f)
         callbacks.onPartial("")
         callbacks.onState(AssistantState.IDLE)
-        callbacks.onNoSpeech()
-        EventLog.add("No speech detected, capture stopped")
+        if (origin == VoiceTurnOrigin.TAP) {
+            callbacks.onNoSpeech()
+            EventLog.add("No speech detected, capture stopped")
+        } else {
+            EventLog.add("Hands-free: no speech within ${gateTimeoutMs(origin) / 1000}s, mic closed")
+        }
     }
 
     /**
@@ -197,9 +207,18 @@ internal class VoiceTurnController(
         if (state.dictating && state.dictationFinalizing) finishDictation(null)
     }
 
-    /** Starts a voice turn: capture is hot before any key fetch, so the pre-roll covers connect. */
-    fun startTurn() {
+    /**
+     * Starts a voice turn: capture is hot before any key fetch, so the pre-roll covers connect.
+     *
+     * [origin] selects the quiet timeout and whether the VAD gate must re-confirm speech; [preRoll]
+     * carries audio captured before this call (a barge-in turn).
+     */
+    fun startTurn(
+        origin: VoiceTurnOrigin = VoiceTurnOrigin.TAP,
+        preRoll: List<ByteArray> = emptyList(),
+    ) {
         callbacks.onPartial("")
+        this.origin = origin
         state.beginTurn()
         handler.removeCallbacks(noSpeechTimeout)
         handler.removeCallbacks(keyRetry)
@@ -207,16 +226,17 @@ internal class VoiceTurnController(
         callbacks.onState(AssistantState.ARMED)
 
         val gate = VoiceSettings.vadGate(context)
-        if (!voice.start(gateOnSpeech = gate)) {
+        if (!voice.start(gateOnSpeech = gate, seed = preRoll)) {
             state.failTurn()
             callbacks.onError("Microphone unavailable")
             return
         }
-        if (gate) {
-            handler.postDelayed(noSpeechTimeout, NO_SPEECH_TIMEOUT_MS)
-        } else {
-            // Nothing to wait for: connect immediately and flush the pre-roll on open.
+        if (!gate || origin == VoiceTurnOrigin.BARGE_IN) {
+            // Nothing to wait for: a barge-in already confirmed speech locally, and an open gate
+            // was always connected immediately. Flush the pre-roll on open.
             onSpeechDetected()
+        } else {
+            handler.postDelayed(noSpeechTimeout, gateTimeoutMs(origin))
         }
     }
 
@@ -292,7 +312,7 @@ internal class VoiceTurnController(
         }
         callbacks.onState(AssistantState.ARMED)
         if (gate) {
-            handler.postDelayed(noSpeechTimeout, NO_SPEECH_TIMEOUT_MS)
+            handler.postDelayed(noSpeechTimeout, gateTimeoutMs(origin))
         } else {
             onSpeechDetected()
         }
@@ -461,7 +481,6 @@ internal class VoiceTurnController(
     }
 
     companion object {
-        private const val NO_SPEECH_TIMEOUT_MS = 15_000L
         /** One retry of the speech-key fetch, covered by the pre-roll ring. */
         private const val KEY_RETRY_DELAY_MS = 700L
         private const val DICTATION_FALLBACK_MS = 1800L

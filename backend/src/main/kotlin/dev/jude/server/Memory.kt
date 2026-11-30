@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /** One durable fact or preference, stored across conversations. */
@@ -111,6 +112,7 @@ class MemoryService(private val database: Database) {
                 ok = true,
                 message = "Suggested \"${result.suggestion.key}\". The user can accept it in Knowledge.",
                 data = buildJsonObject {
+                    put("id", result.suggestion.id)
                     put("key", result.suggestion.key)
                     put("value", result.suggestion.value)
                 },
@@ -181,6 +183,8 @@ class AssistantToolRouter(
     },
     /** One presentation card per successful tool result the phone knows how to draw. */
     private val onCard: suspend (dev.jude.contracts.Card) -> Unit = {},
+    /** One queued memory suggestion the running turn should offer as a tap-to-accept chip. */
+    private val onMemorySuggestion: suspend (Long, String, String) -> Unit = { _, _, _ -> },
 ) {
     private val memoryNames = MemoryTools.all.mapTo(hashSetOf()) { it.name }
     private val notesNames = NotesTools.all.mapTo(hashSetOf()) { it.name }
@@ -198,9 +202,25 @@ class AssistantToolRouter(
         Cards.forTool(name, args, outcome)?.let { card ->
             runCatching { onCard(card) }
         }
+        suggestion(name, outcome)?.let { (id, key, value) ->
+            runCatching { onMemorySuggestion(id, key, value) }
+        }
         return outcome
     }
+
+    /** The queued suggestion behind a successful `memory_suggest`; null for every other call. */
+    private fun suggestion(name: String, outcome: ToolOutcome): Triple<Long, String, String>? {
+        if (name != SUGGEST_TOOL || !outcome.ok) return null
+        val data = outcome.data as? JsonObject ?: return null
+        val id = (data["id"] as? JsonPrimitive)?.longOrNull ?: return null
+        val key = (data["key"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        val value = (data["value"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        return Triple(id, key, value)
+    }
 }
+
+/** Name of the memory tool whose queued result becomes an in-turn chip. */
+private const val SUGGEST_TOOL = "memory_suggest"
 
 /**
  * Compact, deterministic memory block for a chat turn. Only accepted memories belong here:
@@ -231,14 +251,18 @@ internal fun memoryPromptBlock(entries: List<MemoryEntry>): String? {
     return if (included == 0) null else block.toString()
 }
 
-/** Directive, standing instructions, memory, turn context, then the user's words: the ask stays last. */
+/**
+ * Directive, turn context, memory, standing instructions, then the user's words: the ask stays
+ * last. Context precedes memory so "here and now" frames the durable notes; instructions sit right
+ * before the message they should shape.
+ */
 internal fun composePrompt(
     languageDirective: String?,
-    instructionsBlock: String?,
-    memoryBlock: String?,
     contextBlock: String?,
+    memoryBlock: String?,
+    instructionsBlock: String?,
     message: String,
 ): String =
-    listOfNotNull(languageDirective, instructionsBlock, memoryBlock, contextBlock, message)
+    listOfNotNull(languageDirective, contextBlock, memoryBlock, instructionsBlock, message)
         .filter { it.isNotEmpty() }
         .joinToString(" ")

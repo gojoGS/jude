@@ -67,6 +67,7 @@ internal class ConversationBridge(
                 settled = null,
                 expandedChips = emptySet(),
                 expandedAttachments = emptySet(),
+                suggestion = null,
             )
         }
     }
@@ -88,8 +89,15 @@ internal class ConversationBridge(
                         streamCard = null,
                         streamOrdinal = session.state.value.streamingTargetOrdinal,
                         settled = null,
+                        suggestion = null,
                     )
                 }
+
+            is ConversationUiEvent.TranscriptChip -> event.chip.suggestion?.let { ref ->
+                viewState.update {
+                    it.copy(suggestion = SuggestionChip(ref.id, ref.key, ref.value))
+                }
+            }
 
             is ConversationUiEvent.ReplyDelta -> viewState.update {
                 it.copy(streamOrdinal = session.state.value.streamingTargetOrdinal)

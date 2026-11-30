@@ -159,6 +159,16 @@ internal class ReplyPipeline(
         appendChip(reply().conversationId, chip.text, chip.ok, conversationId)
     }
 
+    /**
+     * A queued memory suggestion becomes a live chip only. The transcript row is written once the
+     * user accepts it, so a reload shows the remembered text and offers no action.
+     */
+    override fun onMemorySuggestion(id: Long, key: String, value: String) {
+        events.tryEmit(
+            ConversationUiEvent.TranscriptChip(ActionCopy.memorySuggestionChip(id, key, value)),
+        )
+    }
+
     override fun onError(message: String) = host.fail(message)
 
     override fun onUnreachable(

@@ -144,6 +144,9 @@ fun main(args: Array<String>) {
         conversations = { name, args -> conversations.call(name, args) },
         weather = { name, args -> weather.call(name, args) },
         onCard = { card -> turns.soleTurn()?.card(card) },
+        onMemorySuggestion = { id, key, value ->
+            turns.soleTurn()?.memorySuggestion(id, key, value)
+        },
     )
     val phoneMcp = phoneToolServer { name, args -> tools.call(name, args) }.server
     val phoneEngine = embeddedServer(Netty, port = config.mcpPort, host = "127.0.0.1") {

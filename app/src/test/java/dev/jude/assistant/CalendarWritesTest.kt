@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.calendar.CalendarAttendee
 import dev.jude.assistant.calendar.CalendarEventSnapshot
 import dev.jude.assistant.calendar.CalendarOption
 import dev.jude.assistant.calendar.CalendarWrites
@@ -44,6 +45,7 @@ class CalendarWritesTest {
         allDay: Boolean = false,
         title: String = "Standup",
         recurring: Boolean = false,
+        singleOccurrence: Boolean = false,
         deletedAt: Long = 0L,
     ) = CalendarEventSnapshot(
         eventId = 7L,
@@ -56,6 +58,7 @@ class CalendarWritesTest {
         description = "Sprint board",
         timezone = zone.id,
         recurring = recurring,
+        singleOccurrence = singleOccurrence,
         deletedAt = deletedAt,
     )
 
@@ -222,30 +225,40 @@ class CalendarWritesTest {
     }
 
     @Test
-    fun `attendees are recorded in the description because no invitation exists`() {
+    fun `attendees with an email stay out of the description and name-only people go in`() {
         val draft = draft(
             CreateEventArgs(
                 title = "Vet",
                 start = "2026-02-01T09:00:00+01:00",
                 description = "Bring the forms",
-                attendees = " Anna, Béla ",
+                attendees = " Anna <anna@example.org>, Béla ",
             ),
         )
 
         assertEquals(
-            "Bring the forms\n\n${CalendarWrites.ATTENDEES_PREFIX}Anna, Béla",
+            "Bring the forms\n\n${CalendarWrites.ATTENDEES_PREFIX}Béla",
             draft.description,
         )
-        assertEquals("Anna, Béla", draft.attendees)
+        assertEquals(
+            listOf(
+                CalendarAttendee(name = "Anna", email = "anna@example.org"),
+                CalendarAttendee(name = "Béla"),
+            ),
+            draft.attendees,
+        )
 
         val withoutBody = draft(
             CreateEventArgs(
                 title = "Vet",
                 start = "2026-02-01T09:00:00+01:00",
-                attendees = "Anna",
+                attendees = "anna@example.org; Béla",
             ),
         )
-        assertEquals("${CalendarWrites.ATTENDEES_PREFIX}Anna", withoutBody.description)
+        assertEquals("${CalendarWrites.ATTENDEES_PREFIX}Béla", withoutBody.description)
+        assertEquals(
+            listOf(CalendarAttendee(email = "anna@example.org"), CalendarAttendee(name = "Béla")),
+            withoutBody.attendees,
+        )
     }
 
     @Test
@@ -403,16 +416,64 @@ class CalendarWritesTest {
     // ------------------------------------------------------------------ delete
 
     @Test
-    fun `one occurrence of a repeating series is refused with a reason`() {
-        val message = CalendarWrites.deleteScopeError(CalendarWrites.SCOPE_SINGLE, recurring = true)
-
-        assertTrue(message.orEmpty().contains("whole repeating series"))
-        assertNull(CalendarWrites.deleteScopeError(CalendarWrites.SCOPE_SINGLE, recurring = false))
-        assertNull(CalendarWrites.deleteScopeError(CalendarWrites.SCOPE_ALL, recurring = true))
-        assertNull(CalendarWrites.deleteScopeError("", recurring = true))
-        assertTrue(
-            CalendarWrites.deleteScopeError("weird", recurring = false).orEmpty().contains("Unknown scope"),
+    fun `a single occurrence needs instanceStart and is then removed by itself`() {
+        val missing = CalendarWrites.deletePlan(
+            CalendarWrites.SCOPE_SINGLE,
+            recurring = true,
+            instanceStart = null,
         )
+        assertTrue(missing is CalendarWrites.DeletePlan.Refused)
+        val message = (missing as CalendarWrites.DeletePlan.Refused).message
+        assertTrue(message.contains("instanceStart"))
+        assertTrue(message.contains("calendar_events"))
+
+        assertEquals(
+            CalendarWrites.DeletePlan.SingleOccurrence(1_000L),
+            CalendarWrites.deletePlan(
+                CalendarWrites.SCOPE_SINGLE,
+                recurring = true,
+                instanceStart = 1_000L,
+            ),
+        )
+        assertEquals(
+            CalendarWrites.DeletePlan.WholeEvent(CalendarWrites.SCOPE_SINGLE),
+            CalendarWrites.deletePlan(
+                CalendarWrites.SCOPE_SINGLE,
+                recurring = false,
+                instanceStart = null,
+            ),
+        )
+        assertEquals(
+            CalendarWrites.DeletePlan.WholeEvent(CalendarWrites.SCOPE_ALL),
+            CalendarWrites.deletePlan(
+                CalendarWrites.SCOPE_ALL,
+                recurring = true,
+                instanceStart = 1_000L,
+            ),
+        )
+        assertTrue(
+            CalendarWrites.deletePlan("weird", recurring = false, instanceStart = null)
+                is CalendarWrites.DeletePlan.Refused,
+        )
+    }
+
+    @Test
+    fun `a canceled instance row counts as gone while an active row counts as present`() {
+        assertFalse(CalendarWrites.instanceActive(CalendarWrites.INSTANCE_STATUS_CANCELED))
+        assertFalse(CalendarWrites.instanceActive(2))
+        assertTrue(CalendarWrites.instanceActive(0))
+        assertTrue(CalendarWrites.instanceActive(1))
+        assertTrue(CalendarWrites.instanceActive(null))
+    }
+
+    @Test
+    fun `a single occurrence delete is kept but never restored as a series`() {
+        val deletedAt = at("2026-02-01T09:00:00+01:00")
+        val record = snapshot(recurring = true, singleOccurrence = true, deletedAt = deletedAt)
+
+        assertEquals(CalendarWrites.SINGLE_UNDO_MESSAGE, CalendarWrites.undoProblem(record, deletedAt))
+        assertNull(CalendarWrites.undoProblem(snapshot(deletedAt = deletedAt), deletedAt))
+        assertEquals(1, CalendarWrites.prune(listOf(record), deletedAt).size)
     }
 
     // -------------------------------------------------------------------- undo

@@ -1,6 +1,8 @@
 package dev.jude.assistant.session
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import dev.jude.assistant.backend.BackendConnection
 import dev.jude.assistant.backend.ChatAttachment
 import dev.jude.assistant.backend.JudeBackend
@@ -17,9 +19,12 @@ import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.data.ConversationRepository
 import dev.jude.assistant.data.SettingsRepository
 import dev.jude.assistant.diagnostics.EventLog
+import dev.jude.assistant.voice.BargeInCapture
 import dev.jude.assistant.voice.SonioxTtsEngine
 import dev.jude.assistant.voice.SpeechQueue
+import dev.jude.assistant.voice.VoiceSettings
 import dev.jude.assistant.voice.VoiceTurnController
+import dev.jude.assistant.voice.VoiceTurnOrigin
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +43,12 @@ internal class AndroidAssistantSessionDeps(
     }
 
     override val strings = SessionStrings(context::getString)
+
+    override val voiceInput = object : SessionVoiceSettings {
+        override fun continuousMode(): Boolean = VoiceSettings.continuousMode(context)
+
+        override fun spokenReplies(): Boolean = VoiceSettings.spokenReplies(context)
+    }
 
     override val scope: CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -86,6 +97,26 @@ internal class AndroidAssistantSessionDeps(
         callbacks: VoiceTurnController.Callbacks,
     ): VoicePort = VoiceAdapter(VoiceTurnController(context, tokens, callbacks))
 
+    /** The barge-in monitor reports on the main thread; it holds no session state itself. */
+    override fun bargeIn(callbacks: BargeInPort.Callbacks): BargeInPort {
+        val main = Handler(Looper.getMainLooper())
+        val capture = BargeInCapture(
+            context,
+            object : BargeInCapture.Listener {
+                override fun onBargeIn(preRoll: List<ByteArray>) {
+                    main.post { callbacks.onBargeIn(preRoll) }
+                }
+            },
+        )
+        return object : BargeInPort {
+            override fun start() {
+                capture.start()
+            }
+
+            override fun stop() = capture.stop()
+        }
+    }
+
     override fun speech(
         tokens: () -> TokenProvider,
         callbacks: SpeechQueue.Callbacks,
@@ -108,7 +139,8 @@ private class VoiceAdapter(private val delegate: VoiceTurnController) : VoicePor
     override val dictating: Boolean get() = delegate.dictating
     override val active: Boolean get() = delegate.active
 
-    override fun startTurn() = delegate.startTurn()
+    override fun startTurn(origin: VoiceTurnOrigin, preRoll: List<ByteArray>) =
+        delegate.startTurn(origin, preRoll)
     override fun stopListening() = delegate.stopListening()
     override fun pauseListening() = delegate.pauseListening()
     override fun resumeListening() = delegate.resumeListening()

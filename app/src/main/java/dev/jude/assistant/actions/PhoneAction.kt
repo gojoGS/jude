@@ -106,7 +106,7 @@ enum class PhoneAction(
         "create_event",
         "Add calendar events",
         "Event",
-        "Add an event to the phone calendar. No invitation is sent; attendees go in the description.",
+        "Add an event; emails are invited when the calendar app syncs, if the account allows; other names go in the description.",
     ),
     UPDATE_EVENT(
         "update_event",
@@ -118,7 +118,7 @@ enum class PhoneAction(
         "delete_event",
         "Delete calendar events",
         "Event",
-        "Delete one event, undoable for 24 hours. Asks before deleting it.",
+        "Delete one event or one occurrence by its start time, after asking. Only whole-event deletes can be undone, within 24 hours.",
     ),
     UNDO_EVENT_DELETE(
         "undo_event_delete",

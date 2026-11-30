@@ -84,6 +84,9 @@ internal interface ConversationPortTurnCommands {
 
     /** Attaches one capture to the next turn; false when the session is busy. */
     fun attachScreen(result: ScreenCaptureResult): Boolean
+
+    /** Whether the conversation screen is in front; hands-free never opens the mic behind it. */
+    fun setConversationVisible(visible: Boolean)
 }
 
 /** Transcript and attachment commands. */
@@ -183,6 +186,9 @@ internal class AssistantSessionPort(private val session: AssistantSession) : Con
 
     override fun attachScreen(result: ScreenCaptureResult): Boolean =
         session.attachScreen(result)
+
+    override fun setConversationVisible(visible: Boolean) =
+        session.setConversationVisible(visible)
 
     override fun retryQueued(requestId: String) = session.retryQueued(requestId)
 

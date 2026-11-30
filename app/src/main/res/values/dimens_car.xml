@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Car mode targets stay at least this tall so a thumb can hit them while driving. -->
+    <dimen name="car_target_min_height">96dp</dimen>
+    <dimen name="car_target_gap">16dp</dimen>
+    <dimen name="car_button_corner">24dp</dimen>
+    <dimen name="car_button_stroke">2dp</dimen>
+    <dimen name="car_target_padding">12dp</dimen>
+    <dimen name="car_exit_min_height">64dp</dimen>
+    <dimen name="car_exit_min_width">104dp</dimen>
+    <dimen name="car_exit_padding_horizontal">20dp</dimen>
+    <dimen name="car_screen_vertical">16dp</dimen>
+    <dimen name="car_status_text">40sp</dimen>
+    <dimen name="car_action_text">28sp</dimen>
+    <dimen name="car_exit_text">18sp</dimen>
+</resources>

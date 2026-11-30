@@ -373,20 +373,38 @@ Diagnostics and MIUI reliability (7, 8) are small enough to keep regardless.
 If Phase 2 has to shrink, automations and screen awareness are the two that change what the
 product is; export and the outbox are the two that prevent losses. Voice and the cards can wait.
 
-## Phase 2 status (2026-11-29)
+## Phase 2 status (2026-11-30)
 
-Phase 2 stopped here by decision. Everything below is local `main`; nothing was pushed.
+Phase 2 is complete. Phase 1 items 1, 5, 6, and 8 (turn context, memory suggestion chip, weather,
+reliability) were finished in the same pass. Everything is local `main`; nothing was pushed.
 
 **Implemented**
 1. Automations: all eight triggers, phone-owned schedules, caps, quiet-hours interaction.
 2. Screen awareness: accessibility service, opt-in settings screen, ask-every-time, per-app
-   opt-out, one-turn banner, bounded turn-context block. Text is never persisted.
+   opt-out, one-turn banner, bounded turn-context block, and a Quick Settings tile that captures
+   the app in front before Jude comes forward and hands it to the same confirm/attach path. Text
+   is never persisted.
 3. MCP server manager: backend `mcp.json`, add/edit/enable/delete routes, reachability probe,
-   token redaction, workspace-config merge, Settings → Tools, restart route.
+   token redaction, workspace-config merge, Settings → Tools, restart route. `GET /mcp/servers`
+   reports real tool counts and names for streamable-HTTP servers, and `GET /mcp/catalog` lists
+   the built-in tools plus every probed and OpenCode-reported server.
 4. Export, restore, weekly SAF backup.
 5. Offline outbox with retry/backoff and cancel.
+6. Voice: opt-in hands-free mode reopens the mic through the normal turn path after a spoken
+   reply, drops a pending reopen whenever the user moves on, and closes itself after 8 s of
+   silence without a notice. Barge-in listens locally over playback, ignores the first 400 ms and
+   needs ~320 ms of sustained speech (~512 ms and an aggressive VAD without the system echo
+   canceller), then cancels the reply, releases the mic and replays the captured interruption as
+   the pre-roll of a normal turn - no Soniox key or socket is touched before that point. Car mode
+   is its own route: one status word, Talk/Stop and Silence targets of at least 96 dp in the lower
+   half, spoken replies forced on while the screen is resumed and restored on pause or at the next
+   process start.
 7. Calendar writes: `create_event`, `update_event`, `delete_event`, `undo_event_delete`,
-   `WRITE_CALENDAR` grant, confirmation sheets, 24-hour undo. Gmail: label tools allowed in the
+   `WRITE_CALENDAR` grant, confirmation sheets, 24-hour undo. Attendees with an email address get
+   real `Attendees` rows (the calendar app sends the invitation when it syncs, if the account
+   allows); names without an address stay in the description. A recurring series can lose one
+   occurrence through a canceled exception, checked against `Instances` afterwards; that delete is
+   not undoable and the tool says so. Gmail: label tools allowed in the
    agent template (archive/mark-read/star via `modify_gmail_message_labels`), prompt updated, and
    Google writes recorded in the phone's action history through a backend `action_log` event.
 8. Notification rules, quick reply through `RemoteInput`, quiet hours.
@@ -394,21 +412,52 @@ Phase 2 stopped here by decision. Everything below is local `main`; nothing was 
 10. Structured cards for timers, alarms, reminders, calendar events, lists, and weather.
 
 **Not implemented**
-- Voice (item 6): continuous mode, barge-in, car mode. Needs the Redmi for real echo/microphone
-  testing; implementation was stopped before landing.
+- None.
 
 **Known gaps and unverified behavior**
-- Screen awareness: the in-conversation Read screen only finds an app window that is still
-  reachable behind Jude (split screen). From a normal full-screen app the capture returns empty.
-  A Quick Settings tile handoff was designed but not landed.
-- Gmail writes: not exercised against a real mailbox end to end. The local `workspace-mcp`
-  configuration must run at `--tool-tier extended`; `modify_gmail_message_labels` does not exist
-  in the core tier, and `batch_modify_gmail_message_labels` needs `complete`.
-- MCP manager: `toolCount` is always zero because the agent API has no tool-catalog endpoint;
-  the restart route was not exercised against a live OpenCode child.
-- Calendar writes do not send invitations; the tool result says so explicitly. Recurring
-  single-occurrence deletes are refused.
-- `reply_notification` end-to-end RemoteInput send, the live quiet-hour interrupt bypass, and
-  widget rendering on non-Pixel launchers remain unverified.
-- `:app:lintDebug` fails with existing errors; `:app:patternsCheck` sits at its budget.
+- Hands-free and barge-in: verified on the Redmi 23030RAC7Y against the LAN backend. A spoken turn
+  produced a reply and TTS, `Hands-free: mic reopened for a follow-up` appeared after the queue
+  drained, and barge-in cancelled a reply and opened a new turn with 16 pre-roll frames while
+  `AcousticEchoCanceler` was attached (`aec=true`). A typed turn correctly keeps the mic closed.
+  Still unverified: a human speaking over the speaker (the interruptions came from room audio),
+  the echo path's false-positive rate, and the 8 s idle close (speech was always present before
+  it fired). Every auto-endpoint turn logs `VoiceCapture send failed` then `Sending audio failed`
+  after the final segment; the turn still completes, so it looks like a teardown race. Filed as
+  #56.
+- Car mode: layout, target sizes, state transitions and the spoken-replies borrow/restore were
+  exercised on an emulator, but no spoken reply was ever heard (same backend limit), and the
+  keep-screen-on flag was not observed with `dumpsys`.
+- Screen awareness: on the Redmi the tile's rendered state (ACTIVE with the eye icon), a human tap,
+  the disabled/no-access guided flows, and the empty-capture path were exercised. MIUI keeps the
+  shade window focused for about 0.7 s after a collapse, so the tile's post-dismissal retries were
+  widened from 500 ms to 2 s. Even then the capture returns EMPTY for both Firefox and MIUI
+  Settings while the service is granted and bound, and the in-app Read screen action returns the
+  same: the Control Center is still covering the app at +900 ms, so
+  `GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE` does not dismiss it on HyperOS. Text capture therefore
+  remains unverified on this phone, and the locked-device tap is untested. Filed as #55.
+- MCP manager: tool counts are real for streamable-HTTP servers; a locally spawned stdio server
+  reports `toolsKnown: false` because it cannot be probed over HTTP. The restart route was
+  exercised against a live OpenCode child.
+- Calendar writes: create and delete are verified on the Redmi provider after granting
+  `WRITE_CALENDAR` (`create_event` then `delete_event`, with the 24-hour undo record; both test
+  events were removed). Attendee rows, whether the sync adapter sends the invitation, and the
+  recurring single-occurrence delete with its `Instances` check remain unverified.
+- Still unverified on the Redmi, with no code defect proven yet:
+  - `reply_notification` end-to-end RemoteInput send: notification access is off and no incoming
+    message with a reply action could be produced.
+  - The live quiet-hour interrupt bypass: not exercised.
+  - Widget placement on the MIUI picker: the provider registers (id 250) but it was not placed on
+    the home screen, so rendering and binding are unobserved.
+  - Gmail writes: not attempted against the real mailbox. The local `workspace-mcp` configuration
+    must run at `--tool-tier extended`; `modify_gmail_message_labels` does not exist in the core
+    tier, and `batch_modify_gmail_message_labels` needs `complete`.
+  - A tap on the screen tile while the device is locked.
+  - Barge-in against a human voice over the speaker: the interruptions observed came from room
+    audio, not a person speaking into the phone, so the echo path's false-positive rate is unknown.
+- The device bridge is flaky after a reinstall or a fresh process start: one start failed with
+  `ForegroundServiceStartNotAllowedException`, and the bridge stayed down until Action permissions
+  was toggled, which starts the service from a foreground context. Phone tools correctly report
+  the bridge as down instead of failing silently. Filed as #57.
+- `:app:lintDebug` passes at 0 errors / 21 warnings. The pattern, file-size, suppression, and lint
+  budgets are pinned to their measured values.
 

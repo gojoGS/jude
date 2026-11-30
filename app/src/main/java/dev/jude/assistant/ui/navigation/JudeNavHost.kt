@@ -11,6 +11,7 @@ import dev.jude.assistant.ui.assistant.assistantGraph
 import dev.jude.assistant.ui.automations.automationsGraph
 import dev.jude.assistant.ui.backup.backupGraph
 import dev.jude.assistant.ui.briefings.briefingsGraph
+import dev.jude.assistant.ui.car.carModeGraph
 import dev.jude.assistant.ui.conversation.ConversationEntry
 import dev.jude.assistant.ui.conversation.conversationGraph
 import dev.jude.assistant.ui.conversations.conversationsGraph
@@ -18,6 +19,7 @@ import dev.jude.assistant.ui.devices.devicesGraph
 import dev.jude.assistant.ui.diagnostics.diagnosticsGraph
 import dev.jude.assistant.ui.mcp.mcpGraph
 import dev.jude.assistant.ui.rules.notificationRulesGraph
+import dev.jude.assistant.ui.settings.ReliabilityAttentionHost
 import dev.jude.assistant.ui.settings.settingsGraph
 
 /**
@@ -56,6 +58,7 @@ fun JudeNavHost(
         briefingsGraph(navController)
         notificationRulesGraph(navController)
         conversationGraph(navController, entryState, consumed)
+        carModeGraph(navController)
         conversationsGraph(navController)
         devicesGraph(navController)
         mcpGraph(navController)
@@ -63,5 +66,7 @@ fun JudeNavHost(
         backupGraph(navController)
         assistantGraph(navController)
     }
+    // First-run checklist and post-reboot reset notice; a dialog window, never a route.
+    ReliabilityAttentionHost()
 }
 

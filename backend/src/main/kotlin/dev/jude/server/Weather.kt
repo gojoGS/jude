@@ -54,12 +54,19 @@ internal data class Forecast(val current: WeatherNow, val rain: List<RainHour>, 
 
 /**
  * Open-Meteo lookups: geocoding a named city, then one forecast request for current conditions,
- * today's rain chance, and the daily outlook. No API key and no location cache; the caller supplies
- * either the turn's coordinates or a city.
+ * today's rain chance, and the default three-day outlook. No API key.
+ *
+ * The last successfully resolved place is kept in one volatile slot. This backend serves a single
+ * user, so the most recent city or coordinate lookup is the right default when a follow-up turn
+ * omits location; an explicit city or coordinate pair always overrides it.
  */
 class WeatherService(
     private val fetch: suspend (String) -> String = ::fetchWeatherUrl,
 ) {
+    /** Bounded by construction: only the latest place is kept, and writes are atomic. */
+    @Volatile
+    private var lastPlace: Place? = null
+
     suspend fun call(name: String, args: JsonObject): ToolOutcome = when (name) {
         "weather" -> weather(args)
         else -> ToolOutcome(false, "unknown weather tool: $name")
@@ -85,24 +92,30 @@ class WeatherService(
         val latitude = number(args, "latitude")
         val longitude = number(args, "longitude")
 
-        val place = if (city.isNotEmpty()) {
-            try {
+        var reused = false
+        val place = when {
+            city.isNotEmpty() -> try {
                 geocode(city)
             } catch (unavailable: WeatherUnavailable) {
                 return ToolOutcome(false, unavailable.message ?: "I couldn't find that place.")
             }
-        } else {
-            if (latitude == null || longitude == null) {
-                return ToolOutcome(
-                    false,
-                    "give a city name, or both latitude and longitude from the current location",
-                )
+            latitude != null && longitude != null -> {
+                if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) {
+                    return ToolOutcome(false, "latitude must be between -90 and 90 and longitude between -180 and 180")
+                }
+                Place(CURRENT_LOCATION, latitude, longitude)
             }
-            if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) {
-                return ToolOutcome(false, "latitude must be between -90 and 90 and longitude between -180 and 180")
+            else -> {
+                val remembered = lastPlace
+                    ?: return ToolOutcome(
+                        false,
+                        "give a city name, or both latitude and longitude from the current location",
+                    )
+                reused = true
+                remembered
             }
-            Place("your current location", latitude, longitude)
         }
+        lastPlace = place
 
         val forecast = try {
             val body = request(forecastUrl(place, days))
@@ -114,7 +127,7 @@ class WeatherService(
 
         return ToolOutcome(
             ok = true,
-            message = describe(place, forecast),
+            message = describe(place, forecast, reused),
             data = reportData(place, forecast),
         )
     }
@@ -149,7 +162,7 @@ class WeatherService(
             "&forecast_days=$days&timezone=auto"
     }
 
-    private fun describe(place: Place, forecast: Forecast): String {
+    private fun describe(place: Place, forecast: Forecast, reused: Boolean): String {
         val current = forecast.current
         val today = forecast.days.firstOrNull()
         val peak = forecast.rain.maxByOrNull { it.chancePercent }
@@ -157,7 +170,12 @@ class WeatherService(
             current.temperatureC?.let { "${round(it)}°C now" },
             wmoDescription(current.code),
         ).joinToString(", ")
-        val parts = mutableListOf("In ${place.name}: $opening")
+        val lead = when {
+            !reused -> "In ${place.name}"
+            place.name == CURRENT_LOCATION -> "Using your last location"
+            else -> "Using your last location, ${place.name}"
+        }
+        val parts = mutableListOf("$lead: $opening")
         if (today?.minC != null && today.maxC != null) {
             parts += "today ${round(today.minC)}–${round(today.maxC)}°C"
         }
@@ -219,6 +237,7 @@ class WeatherService(
     private companion object {
         const val GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
         const val FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+        const val CURRENT_LOCATION = "your current location"
     }
 }
 

@@ -27,8 +27,12 @@ data class CalendarEventSnapshot(
     val location: String = "",
     val description: String = "",
     val timezone: String = "",
-    /** True when the series has an RRULE; the provider can only delete the whole series. */
+    /** True when the series has an RRULE; a single occurrence becomes a canceled exception. */
     val recurring: Boolean = false,
+    /** The provider `BEGIN` of the one occurrence a single-occurrence delete removed, or zero. */
+    val instanceStart: Long = 0L,
+    /** True when only one occurrence was removed, so a restore must not recreate the series. */
+    val singleOccurrence: Boolean = false,
     /** Set when the delete happened; zero for a row read only to validate an edit. */
     val deletedAt: Long = 0L,
 )
@@ -71,8 +75,26 @@ object CalendarWrites {
     const val SCOPE_ALL = "all"
     const val SCOPE_SINGLE = "single"
 
-    /** Attendee names cannot be invited, so they are recorded in the event text instead. */
-    const val ATTENDEES_PREFIX = "Attendees (no invitation was sent): "
+    /**
+     * Names without an email cannot become attendee rows, so they are recorded in the event text.
+     * Names with an email are provider attendees and are not repeated here.
+     */
+    const val ATTENDEES_PREFIX = "Attendees (name only, no email, so no invitation): "
+
+    const val MISSING_INSTANCE_MESSAGE =
+        "To delete one occurrence of a repeating event, read calendar_events first and send " +
+            "instanceStart with that occurrence's startAt in epoch millis."
+
+    const val SINGLE_UNDO_MESSAGE =
+        "That delete removed one occurrence only. undo_event_delete cannot put it back; " +
+            "add it in the Calendar app if needed."
+
+    const val SINGLE_FAILED_MESSAGE =
+        "The Android calendar provider did not remove that one occurrence, so Jude is not " +
+            "reporting a delete. The rest of the series is untouched; try the Calendar app."
+
+    /** `CalendarContract.Events.STATUS_CANCELED`, mirrored so this file stays Android-free. */
+    const val INSTANCE_STATUS_CANCELED = 2
 
     private const val MINUTE_MS = 60_000L
     private const val DAY_MS = 24L * 60 * 60 * 1000
@@ -88,7 +110,7 @@ object CalendarWrites {
         val description: String,
         val calendarId: Long?,
         val calendarName: String,
-        val attendees: String = "",
+        val attendees: List<CalendarAttendee> = emptyList(),
     )
 
     sealed interface DraftResult {
@@ -130,7 +152,7 @@ object CalendarWrites {
         val startText = args.start.trim()
         val endText = args.end.trim()
         val duration = args.durationMinutes
-        val attendees = args.attendees.trim()
+        val attendees = CalendarAttendees.parse(args.attendees)
         val calendarName = args.calendarName.trim()
         val description = composeDescription(args.description, attendees)
         val problem = draftTextProblem(args, description) ?: draftTimeProblem(args)
@@ -359,21 +381,37 @@ object CalendarWrites {
         calendarName = "",
     )
 
+    /** What a delete removes, after the scope and the named occurrence are checked. */
+    sealed interface DeletePlan {
+        data class WholeEvent(val scope: String) : DeletePlan
+        data class SingleOccurrence(val instanceStart: Long) : DeletePlan
+        data class Refused(val message: String) : DeletePlan
+    }
+
     /**
-     * Why [scope] cannot be honoured for this event, or null when it can. The public provider API
-     * deletes a whole event row, so one occurrence of a repeating series cannot be removed here.
+     * Resolves `scope` against the event. A single occurrence of a repeating series needs
+     * [instanceStart] from `calendar_events`; without it the caller is told how to find it rather
+     * than guessing an occurrence.
      */
-    fun deleteScopeError(scope: String, recurring: Boolean): String? {
+    fun deletePlan(scope: String, recurring: Boolean, instanceStart: Long?): DeletePlan {
         val normalized = scope.trim().lowercase(Locale.US)
+        val start = instanceStart ?: 0L
         return when {
-            normalized.isEmpty() || normalized == SCOPE_ALL -> null
-            normalized == SCOPE_SINGLE && recurring ->
-                "The Android calendar provider can only remove a whole repeating series from Jude, " +
-                    "not one occurrence. Send scope all, or delete the single occurrence in the Calendar app."
-            normalized == SCOPE_SINGLE -> null
-            else -> "Unknown scope \"$scope\". Use all, or single for a one-off event."
+            normalized.isEmpty() || normalized == SCOPE_ALL -> DeletePlan.WholeEvent(SCOPE_ALL)
+            normalized == SCOPE_SINGLE && recurring && start <= 0L ->
+                DeletePlan.Refused(MISSING_INSTANCE_MESSAGE)
+            normalized == SCOPE_SINGLE && recurring -> DeletePlan.SingleOccurrence(start)
+            normalized == SCOPE_SINGLE -> DeletePlan.WholeEvent(SCOPE_SINGLE)
+            else ->
+                DeletePlan.Refused("Unknown scope \"$scope\". Use all, or single for one occurrence.")
         }
     }
+
+    /**
+     * True when an `Instances` row still represents an active occurrence. The provider keeps a
+     * canceled exception in `Instances` with a canceled status, so a row alone is not enough.
+     */
+    fun instanceActive(status: Int?): Boolean = status != INSTANCE_STATUS_CANCELED
 
     /** When a delete stops being undoable. */
     fun undoUntil(deletedAt: Long): Long = deletedAt + UNDO_WINDOW_MS
@@ -390,6 +428,13 @@ object CalendarWrites {
             else -> null
         }
     }
+
+    /**
+     * Why `undo_event_delete` cannot put [record] back, or null when it can. A single occurrence
+     * has no restore path; the message says so instead of recreating the whole series.
+     */
+    fun undoProblem(record: CalendarEventSnapshot, now: Long): String? =
+        if (record.singleOccurrence) SINGLE_UNDO_MESSAGE else undoBlockedReason(record, now)
 
     /** Live records, newest first, capped: expired snapshots are dropped before the cap applies. */
     fun prune(records: List<CalendarEventSnapshot>, now: Long): List<CalendarEventSnapshot> =
@@ -467,14 +512,14 @@ object CalendarWrites {
     )
 
     /**
-     * The body stored in the event. The phone has no invitation path, so attendee names are
-     * appended with a note saying no invite was sent.
+     * The body stored in the event. Only attendee names without an email are appended, because
+     * those are the people the event text has to stand in for.
      */
-    fun composeDescription(description: String, attendees: String): String {
+    fun composeDescription(description: String, attendees: List<CalendarAttendee>): String {
         val body = description.trim()
-        val people = attendees.trim()
-        if (people.isEmpty()) return body
-        val note = ATTENDEES_PREFIX + people
+        val names = CalendarAttendees.nameOnly(attendees).joinToString(", ") { it.name }
+        if (names.isEmpty()) return body
+        val note = ATTENDEES_PREFIX + names
         return if (body.isEmpty()) note else "$body\n\n$note"
     }
 

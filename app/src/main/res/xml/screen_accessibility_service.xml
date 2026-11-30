@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    On-demand screen text only. The service handles no events itself; the flags exist so one
-    explicit Read screen tap can reach the topmost non-Jude window behind the conversation.
-    No packageNames filter: the per-app opt-out is a user list, not an Android allowlist, and a
-    missing entry there must not silently change which app is readable.
+    On-demand screen text only. The service subscribes to window-state changes solely to remember
+    which third-party app was last in front, so the Quick Settings tile can still select it once
+    the shade covers it. That event never copies text or a node tree; content is read only by the
+    explicit Read screen/tile capture. The flags exist so that capture can reach the topmost
+    non-Jude window. No packageNames filter: the per-app opt-out is a user list, not an Android
+    allowlist, and a missing entry there must not silently change which app is readable.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged"

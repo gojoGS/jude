@@ -83,6 +83,9 @@ class JudeBackend(
         /** A structured card for the reply; drawn above the text and never spoken. */
         fun onCard(card: Card) {}
 
+        /** One queued memory suggestion; drawn as a tap-to-accept chip and never spoken. */
+        fun onMemorySuggestion(id: Long, key: String, value: String) {}
+
         /** A write the backend made for the user; appended to the phone's action history. */
         fun onActionLog(tool: String, summary: String, ok: Boolean) {}
 
@@ -471,72 +474,52 @@ class JudeBackend(
         }
 
     /** Forwards one event; true when it ends the turn. */
-    private fun dispatch(event: TurnEvent, full: StringBuilder, listener: Listener): Boolean =
+    private fun dispatch(event: TurnEvent, full: StringBuilder, listener: Listener): Boolean {
         when (event) {
-            is TurnEvent.Start -> {
-                listener.onStart()
-                false
+            is TurnEvent.Start -> listener.onStart()
+            is TurnEvent.Delta -> if (event.text.isNotEmpty()) {
+                full.append(event.text)
+                listener.onDelta(event.text)
             }
-            is TurnEvent.Delta -> {
-                if (event.text.isNotEmpty()) {
-                    full.append(event.text)
-                    listener.onDelta(event.text)
-                }
-                false
+            is TurnEvent.Tool -> if (event.name.isNotEmpty()) {
+                listener.onTool(event.name, event.phase != WireEvents.FINISHED)
             }
-            is TurnEvent.Tool -> {
-                if (event.name.isNotEmpty()) {
-                    listener.onTool(event.name, event.phase != WireEvents.FINISHED)
-                }
-                false
+            is TurnEvent.Notice -> if (event.text.isNotEmpty()) listener.onNotice(event.text)
+            is TurnEvent.Recall -> listener.onRecall(
+                event.conversationId,
+                event.title,
+                event.updatedAt,
+                event.snippet,
+            )
+            is TurnEvent.CardEvent -> listener.onCard(event.card)
+            is TurnEvent.MemorySuggestion ->
+                listener.onMemorySuggestion(event.id, event.key, event.value)
+            is TurnEvent.ActionLog -> if (event.tool.isNotEmpty()) {
+                listener.onActionLog(event.tool, event.summary, event.ok)
             }
-            is TurnEvent.Notice -> {
-                if (event.text.isNotEmpty()) listener.onNotice(event.text)
-                false
-            }
-            is TurnEvent.Recall -> {
-                listener.onRecall(
-                    event.conversationId,
-                    event.title,
-                    event.updatedAt,
-                    event.snippet,
-                )
-                false
-            }
-            is TurnEvent.CardEvent -> {
-                listener.onCard(event.card)
-                false
-            }
-            is TurnEvent.ActionLog -> {
-                if (event.tool.isNotEmpty()) {
-                    listener.onActionLog(event.tool, event.summary, event.ok)
-                }
-                false
-            }
-            is TurnEvent.Usage -> {
-                listener.onUsage(
-                    TurnUsage(
-                        costUsd = event.costUsd.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
-                        inputTokens = event.inputTokens.coerceAtLeast(0L),
-                        outputTokens = event.outputTokens.coerceAtLeast(0L),
-                        cachedInputTokens = event.cachedInputTokens.coerceAtLeast(0L),
-                    ),
-                )
-                false
-            }
+            is TurnEvent.Usage -> listener.onUsage(
+                TurnUsage(
+                    costUsd = event.costUsd.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+                    inputTokens = event.inputTokens.coerceAtLeast(0L),
+                    outputTokens = event.outputTokens.coerceAtLeast(0L),
+                    cachedInputTokens = event.cachedInputTokens.coerceAtLeast(0L),
+                ),
+            )
             is TurnEvent.Done -> {
                 listener.onDone(event.text.ifEmpty { full.toString() })
-                true
+                return true
             }
             is TurnEvent.Cancelled -> {
                 listener.onCancelled(event.text.ifEmpty { full.toString() })
-                true
+                return true
             }
             is TurnEvent.Failed -> {
                 listener.onError(event.message.ifEmpty { "backend error" })
-                true
+                return true
             }
         }
+        return false
+    }
 
     override fun cancel(conversationId: String) {
         chatGeneration++

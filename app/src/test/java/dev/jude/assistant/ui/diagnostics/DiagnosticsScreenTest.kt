@@ -3,6 +3,8 @@ package dev.jude.assistant.ui.diagnostics
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import dev.jude.assistant.backend.McpCatalogEntryRow
+import dev.jude.assistant.backend.McpCatalogRow
 import dev.jude.assistant.diagnostics.DiagnosticLine
 import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.theme.JudeTheme
@@ -53,7 +55,22 @@ class DiagnosticsScreenTest {
         compose.setContent {
             JudeTheme(JudeThemeId.SEVEN_INCH) {
                 DiagnosticsScreen(
-                    state = DiagnosticsUiState.Ready(snapshot = snapshot),
+                    state = DiagnosticsUiState.Ready(
+                        snapshot = snapshot,
+                        catalog = McpCatalogRow(
+                            servers = listOf(
+                                McpCatalogEntryRow(
+                                    name = "phone",
+                                    connected = true,
+                                    builtIn = true,
+                                    toolCount = 2,
+                                    toolNames = listOf("set_alarm", "set_timer"),
+                                    toolsKnown = true,
+                                ),
+                            ),
+                            totalTools = 2,
+                        ),
+                    ),
                     onBack = {},
                     onRetry = {},
                     onCopyReport = {},
@@ -64,6 +81,9 @@ class DiagnosticsScreenTest {
         compose.onNodeWithText("Location").assertExists()
         compose.onNodeWithText("Granted").assertExists()
         compose.onNodeWithText("24 of 31").assertExists()
+        compose.onNodeWithText("MCP TOOLS").assertExists()
+        compose.onNodeWithText("2 tools across 1 servers").assertExists()
+        compose.onNodeWithText("set_alarm", substring = true).assertExists()
     }
 
     @Test

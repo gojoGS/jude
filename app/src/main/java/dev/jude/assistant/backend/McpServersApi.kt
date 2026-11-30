@@ -21,6 +21,23 @@ data class McpServerRow(
     val hasToken: Boolean,
     val connected: Boolean,
     val toolCount: Int,
+    val toolNames: List<String> = emptyList(),
+    val toolsKnown: Boolean = false,
+)
+
+/** One row of the diagnostics catalog; [builtIn] marks the phone and feedback servers. */
+data class McpCatalogEntryRow(
+    val name: String,
+    val connected: Boolean,
+    val builtIn: Boolean,
+    val toolCount: Int,
+    val toolNames: List<String>,
+    val toolsKnown: Boolean,
+)
+
+data class McpCatalogRow(
+    val servers: List<McpCatalogEntryRow>,
+    val totalTools: Int,
 )
 
 internal object McpServersJson {
@@ -40,6 +57,15 @@ internal object McpServersJson {
     private fun item(item: JSONObject): McpServerRow? {
         val id = item.optString("id").trim()
         if (id.isEmpty()) return null
+        val toolCount = item.optInt("toolCount", 0).coerceAtLeast(0)
+        val names = item.optJSONArray("toolNames")?.let { array ->
+            buildList {
+                for (index in 0 until array.length()) {
+                    val name = array.optString(index).trim()
+                    if (name.isNotEmpty()) add(name)
+                }
+            }
+        }.orEmpty()
         return McpServerRow(
             id = id,
             name = item.optString("name").trim().ifEmpty { id },
@@ -47,7 +73,48 @@ internal object McpServersJson {
             enabled = item.optBoolean("enabled", true),
             hasToken = item.optBoolean("hasToken", false),
             connected = item.optBoolean("connected", false),
+            toolCount = toolCount,
+            toolNames = names,
+            toolsKnown = item.optBoolean("toolsKnown", toolCount > 0),
+        )
+    }
+}
+
+internal object McpCatalogJson {
+
+    fun parse(raw: String): McpCatalogRow {
+        val root = JSONObject(raw)
+        val array = root.optJSONArray("servers") ?: JSONArray()
+        val servers = buildList {
+            for (index in 0 until array.length()) {
+                array.optJSONObject(index)?.let { item ->
+                    val name = item.optString("name").trim()
+                    if (name.isNotEmpty()) add(entry(name, item))
+                }
+            }
+        }
+        return McpCatalogRow(
+            servers = servers,
+            totalTools = root.optInt("totalTools", 0).coerceAtLeast(0),
+        )
+    }
+
+    private fun entry(name: String, item: JSONObject): McpCatalogEntryRow {
+        val names = item.optJSONArray("toolNames")?.let { array ->
+            buildList {
+                for (index in 0 until array.length()) {
+                    val tool = array.optString(index).trim()
+                    if (tool.isNotEmpty()) add(tool)
+                }
+            }
+        }.orEmpty()
+        return McpCatalogEntryRow(
+            name = name,
+            connected = item.optBoolean("connected", false),
+            builtIn = item.optBoolean("builtIn", false),
             toolCount = item.optInt("toolCount", 0).coerceAtLeast(0),
+            toolNames = names,
+            toolsKnown = item.optBoolean("toolsKnown", false),
         )
     }
 }
@@ -70,6 +137,18 @@ object McpServersApi {
                 result.mapCatching {
                     runCatching { McpServersJson.parse(it) }.getOrElse {
                         throw IOException("The laptop sent an unreadable MCP server list.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun catalog(connection: BackendConnection, callback: (Result<McpCatalogRow>) -> Unit) {
+        execute(connection, { BackendHttp.request(it, "/mcp/catalog").get().build() }) { result ->
+            callback(
+                result.mapCatching {
+                    runCatching { McpCatalogJson.parse(it) }.getOrElse {
+                        throw IOException("The laptop sent an unreadable MCP catalog.")
                     }
                 },
             )

@@ -51,9 +51,11 @@ internal class DiagnosticsViewModel @Inject constructor(
                 snapshot = snapshot,
                 healthLoading = true,
                 settingsLoading = true,
+                catalogLoading = true,
             )
             launch { loadHealth() }
             launch { loadSettings() }
+            launch { loadCatalog() }
         }
     }
 
@@ -87,6 +89,19 @@ internal class DiagnosticsViewModel @Inject constructor(
             onFailure = { failure ->
                 updateReady {
                     it.copy(settingsError = failure.message, settingsLoading = false)
+                }
+            },
+        )
+    }
+
+    private suspend fun loadCatalog() {
+        gateway.mcpCatalog().fold(
+            onSuccess = { catalog ->
+                updateReady { it.copy(catalog = catalog, catalogError = null, catalogLoading = false) }
+            },
+            onFailure = { failure ->
+                updateReady {
+                    it.copy(catalog = null, catalogError = failure.message, catalogLoading = false)
                 }
             },
         )

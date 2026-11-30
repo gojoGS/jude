@@ -69,9 +69,12 @@ class VoiceCapture(
      *
      * [gateOnSpeech] keeps the stream local (and buffers the pre-roll) until Silero reports speech.
      * With it off, the gate is open from the first frame and the caller may connect immediately.
+     *
+     * [seed] seeds the pre-roll with audio captured elsewhere, so a barge-in keeps the words it
+     * already heard before the spoken reply was cancelled. Oldest frame first.
      */
     @SuppressLint("MissingPermission")
-    fun start(gateOnSpeech: Boolean): Boolean {
+    fun start(gateOnSpeech: Boolean, seed: List<ByteArray> = emptyList()): Boolean {
         stop()
 
         val minBuf = AudioRecord.getMinBufferSize(
@@ -108,6 +111,7 @@ class VoiceCapture(
         synchronized(lock) {
             sender = null
             preRoll.clear()
+            seed.takeLast(PRE_ROLL_FRAMES).forEach { preRoll.addLast(it) }
         }
         this.gateOnSpeech = gateOnSpeech
         gateOpen = !gateOnSpeech

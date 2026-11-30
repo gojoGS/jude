@@ -3,6 +3,7 @@ package dev.jude.server
 import dev.jude.contracts.ErrorBody
 import dev.jude.contracts.JudeJson
 import dev.jude.contracts.McpRestartResponse
+import dev.jude.contracts.McpCatalogResponse
 import dev.jude.contracts.McpServerCreate
 import dev.jude.contracts.McpServerDto
 import dev.jude.contracts.McpServerUpdate
@@ -40,6 +41,7 @@ class McpRoutesTest {
     private class FakeGateway : OcGateway {
         var states: Map<String, String> = emptyMap()
         var restarts = 0
+        var restartFailure: Exception? = null
 
         override suspend fun waitForTools(timeoutMs: Long) = true
         override suspend fun createSession(): String = "sess"
@@ -55,6 +57,7 @@ class McpRoutesTest {
         override suspend fun mcpServers(): Map<String, String> = states
         override fun restart() {
             restarts++
+            restartFailure?.let { throw it }
         }
     }
 
@@ -69,10 +72,21 @@ class McpRoutesTest {
         }
     }
 
+    private class FakeToolProbe : McpToolProbe {
+        val listings = mutableMapOf<String, McpToolListing?>()
+        var calls = 0
+
+        override suspend fun list(server: RemoteMcpServer): McpToolListing? {
+            calls++
+            return listings[server.name]
+        }
+    }
+
     private class Fixture(
         val app: AppContext,
         val gateway: FakeGateway,
         val probe: FixedProbe,
+        val tools: FakeToolProbe,
         val writes: () -> Int,
     )
 
@@ -104,6 +118,7 @@ class McpRoutesTest {
         val config = testConfig(dir)
         val gateway = FakeGateway()
         val probe = FixedProbe()
+        val toolProbe = FakeToolProbe()
         var writes = 0
         val app = AppContext(
             config = config,
@@ -126,12 +141,17 @@ class McpRoutesTest {
             scope = this,
             memory = MemoryService(database),
             notes = NotesService(database),
-            mcp = McpServers(config.mcpFile, probe, onChange = { writes++ }),
+            mcp = McpServers(
+                config.mcpFile,
+                probe,
+                onChange = { writes++ },
+                toolCatalog = McpToolCatalog(probe = toolProbe),
+            ),
         )
         try {
             testApplication {
                 application { module(app) }
-                block(this, Fixture(app, gateway, probe) { writes })
+                block(this, Fixture(app, gateway, probe, toolProbe) { writes })
             }
         } finally {
             database.close()
@@ -193,6 +213,7 @@ class McpRoutesTest {
         assertEquals(HttpStatusCode.Unauthorized, client.patch("/mcp/servers/x") { json() }.status)
         assertEquals(HttpStatusCode.Unauthorized, client.put("/mcp/servers/x") { json() }.status)
         assertEquals(HttpStatusCode.Unauthorized, client.delete("/mcp/servers/x").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/mcp/catalog").status)
         assertEquals(HttpStatusCode.Unauthorized, client.post("/mcp/restart").status)
     }
 
@@ -234,13 +255,16 @@ class McpRoutesTest {
             val client = builder.client
             assertEquals(HttpStatusCode.Created, client.create("Home Assistant", token = "s3cret").status)
             fixture.gateway.states = mapOf("Home Assistant" to "connected")
+            fixture.tools.listings["Home Assistant"] = McpToolListing(listOf("light_on", "light_off"), 2)
 
             val listed = client.servers()
             val server = listed.servers.single()
             assertTrue(server.hasToken)
             assertTrue(server.enabled)
             assertTrue(server.connected)
-            assertEquals(0, server.toolCount)
+            assertTrue(server.toolsKnown)
+            assertEquals(2, server.toolCount)
+            assertEquals(listOf("light_on", "light_off"), server.toolNames)
             assertFalse(client.get("/mcp/servers") { bearer(BOOTSTRAP) }.bodyAsText().contains("s3cret"))
 
             val off = client.update(server.id, McpServerUpdate(enabled = false))
@@ -248,6 +272,52 @@ class McpRoutesTest {
             assertFalse(JudeJson.decodeFromString<McpServerDto>(off.bodyAsText()).enabled)
             assertFalse(client.servers().servers.single().connected, "a disabled server is never connected")
         }
+
+    @Test
+    fun `list reports a failed probe honestly instead of inventing tools`() = withApp { builder, fixture ->
+        val client = builder.client
+        assertEquals(HttpStatusCode.Created, client.create("Flaky", token = "s3cret").status)
+        fixture.gateway.states = mapOf("Flaky" to "connected")
+
+        val server = client.servers().servers.single()
+        assertTrue(server.connected, "the agent can still hold a live connection")
+        assertFalse(server.toolsKnown, "a failed probe leaves the catalog unknown")
+        assertEquals(0, server.toolCount)
+        assertTrue(server.toolNames.isEmpty())
+    }
+
+    @Test
+    fun `catalog lists built-ins and probed names with a real total`() = withApp { builder, fixture ->
+        val client = builder.client
+        assertEquals(HttpStatusCode.Created, client.create("Home Assistant", token = "s3cret").status)
+        fixture.gateway.states = mapOf(
+            "phone" to "connected",
+            "feedback" to "connected",
+            "Home Assistant" to "connected",
+        )
+        fixture.tools.listings["Home Assistant"] = McpToolListing(listOf("light_on"), 1)
+
+        val response = client.get("/mcp/catalog") { bearer(BOOTSTRAP) }
+        assertEquals(HttpStatusCode.OK, response.status)
+        val body = response.bodyAsText()
+        assertFalse(body.contains("s3cret"))
+        val catalog = JudeJson.decodeFromString<McpCatalogResponse>(body)
+        val phone = catalog.servers.first { it.name == "phone" }
+        assertTrue(phone.builtIn)
+        assertTrue(phone.connected)
+        assertTrue(phone.toolsKnown)
+        assertEquals(phoneServerTools.size, phone.toolCount)
+        assertTrue(phone.toolNames.size <= 50)
+
+        val home = catalog.servers.first { it.name == "Home Assistant" }
+        assertFalse(home.builtIn)
+        assertTrue(home.connected)
+        assertEquals(listOf("light_on"), home.toolNames)
+        assertEquals(1, home.toolCount)
+
+        assertEquals(catalog.servers.sumOf { it.toolCount }, catalog.totalTools)
+        assertEquals(phoneServerTools.size + dev.jude.contracts.FeedbackTools.all.size + 1, catalog.totalTools)
+    }
 
     @Test
     fun `update supports patch and put, changes the token, and reports an unknown id`() = withApp { builder, fixture ->
@@ -299,6 +369,15 @@ class McpRoutesTest {
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals(1, fixture.gateway.restarts)
         assertTrue(JudeJson.decodeFromString<McpRestartResponse>(response.bodyAsText()).message.isNotBlank())
+    }
+
+    @Test
+    fun `a failed restart is reported instead of pretending it worked`() = withApp { builder, fixture ->
+        fixture.gateway.restartFailure = IllegalStateException("port still in use")
+        val response = builder.client.post("/mcp/restart") { bearer(BOOTSTRAP) }
+
+        assertEquals(HttpStatusCode.InternalServerError, response.status)
+        assertTrue(JudeJson.decodeFromString<ErrorBody>(response.bodyAsText()).error.contains("port still in use"))
     }
 
     private companion object {

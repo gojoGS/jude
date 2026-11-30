@@ -135,11 +135,7 @@ class CalendarActions(context: Context) {
         if (eventId <= 0L) {
             return ActionResult(false, "The calendar provider did not create the event. Nothing was added.")
         }
-        val note = if (draft.attendees.isEmpty()) {
-            ""
-        } else {
-            "No invitation was sent: the phone cannot invite people, so the attendee names are in the description."
-        }
+        val note = attendeeNote(eventId, draft)
         val whenText = whenText(draft.begin, draft.end, draft.allDay, zone)
         EventLog.add("Calendar event created #$eventId \"${draft.title}\" on ${target.name} ($whenText)")
         val data = writeData(
@@ -157,6 +153,39 @@ class CalendarActions(context: Context) {
             true,
             "Added \"${draft.title}\" to ${target.name}: $whenText." + if (note.isEmpty()) "" else " $note",
             data,
+        )
+    }
+
+    /**
+     * Stores one attendee row per email after the event exists; a refused row is logged, not fatal.
+     */
+    private fun attendeeNote(eventId: Long, draft: CalendarWrites.Draft): String {
+        val invitees = draft.attendees.filter { it.hasEmail }
+        val report = if (invitees.isEmpty()) {
+            AttendeeWriteReport()
+        } else {
+            when (
+                val write = providerWrite {
+                    CalendarWriter.insertAttendees(context, eventId, invitees)
+                }
+            ) {
+                is ProviderWrite.Ok -> write.value
+                is ProviderWrite.Failed -> {
+                    EventLog.add(
+                        "Calendar attendee rows failed for #$eventId: ${write.result.message}",
+                    )
+                    AttendeeWriteReport(failed = invitees)
+                }
+            }
+        }
+        if (report.failed.isNotEmpty()) {
+            val rejected = report.failed.joinToString(", ") { it.label }
+            EventLog.add("Calendar attendee rows rejected for #$eventId: $rejected")
+        }
+        return CalendarAttendees.note(
+            stored = report.stored,
+            failed = report.failed,
+            nameOnly = CalendarAttendees.nameOnly(draft.attendees),
         )
     }
 
@@ -221,8 +250,9 @@ class CalendarActions(context: Context) {
     }
 
     /**
-     * Deletes one event after the phone's confirmation sheet and keeps its snapshot so
-     * `undo_event_delete` can put it back for 24 hours.
+     * Deletes one event after the phone's confirmation sheet. A whole-event delete keeps its
+     * snapshot for `undo_event_delete`; a single occurrence writes a canceled exception and says
+     * plainly that it cannot be undone.
      */
     fun deleteEvent(args: DeleteEventArgs): ActionResult {
         val zone = ZoneId.systemDefault()
@@ -238,16 +268,29 @@ class CalendarActions(context: Context) {
             false,
             "No event with id ${args.id} is on this phone. List events with calendar_events first.",
         )
-        val scopeError = CalendarWrites.deleteScopeError(args.scope, current.recurring)
-        if (scopeError != null) return ActionResult(false, scopeError)
-        val deleted = when (val write = providerWrite { CalendarWriter.delete(context, args.id) }) {
+        val plan = CalendarWrites.deletePlan(args.scope, current.recurring, args.instanceStart)
+        return when (plan) {
+            is CalendarWrites.DeletePlan.Refused -> ActionResult(false, plan.message)
+            is CalendarWrites.DeletePlan.SingleOccurrence ->
+                deleteSingleOccurrence(current, plan.instanceStart, zone)
+            is CalendarWrites.DeletePlan.WholeEvent -> deleteWholeEvent(current, args.id, zone)
+        }
+    }
+
+    /** Removes the event row and keeps the undo record. */
+    private fun deleteWholeEvent(
+        current: CalendarEventSnapshot,
+        eventId: Long,
+        zone: ZoneId,
+    ): ActionResult {
+        val deleted = when (val write = providerWrite { CalendarWriter.delete(context, eventId) }) {
             is ProviderWrite.Failed -> return write.result
             is ProviderWrite.Ok -> write.value
         }
         if (deleted <= 0) {
             return ActionResult(
                 false,
-                "The calendar provider did not delete event ${args.id}. It may be read-only, or it may " +
+                "The calendar provider did not delete event $eventId. It may be read-only, or it may " +
                     "already be gone. Nothing was deleted.",
             )
         }
@@ -256,10 +299,10 @@ class CalendarActions(context: Context) {
         val undoUntil = CalendarWrites.undoUntil(now)
         val calendarName = calendarName(current.calendarId)
         val whenText = whenText(current.begin, current.end, current.allDay, zone)
-        EventLog.add("Calendar event deleted #${args.id} \"${current.title}\" on $calendarName ($whenText)")
+        EventLog.add("Calendar event deleted #$eventId \"${current.title}\" on $calendarName ($whenText)")
         val data = writeData(
             action = CalendarWrites.ACTION_DELETED,
-            eventId = args.id,
+            eventId = eventId,
             title = current.title,
             begin = current.begin,
             end = current.end,
@@ -267,15 +310,99 @@ class CalendarActions(context: Context) {
             calendar = calendarName,
             calendarId = current.calendarId,
             undoUntil = undoUntil,
-            note = "Undo within 24 hours with undo_event_delete id ${args.id}.",
+            note = "Undo within 24 hours with undo_event_delete id $eventId.",
         )
         return ActionResult(
             true,
             "Deleted \"${current.title}\" from $calendarName. Undo within 24 hours with " +
-                "undo_event_delete id ${args.id}.",
+                "undo_event_delete id $eventId.",
             data,
         )
     }
+
+    /** Writes one canceled exception, then checks Instances before claiming the occurrence is gone. */
+    private fun deleteSingleOccurrence(
+        current: CalendarEventSnapshot,
+        instanceStart: Long,
+        zone: ZoneId,
+    ): ActionResult {
+        val exists = when (
+            val check = providerWrite {
+                CalendarWriter.activeInstanceExists(context, current.eventId, instanceStart)
+            }
+        ) {
+            is ProviderWrite.Failed -> return check.result
+            is ProviderWrite.Ok -> check.value
+        }
+        if (!exists) {
+            return ActionResult(false, missingOccurrenceMessage(current, instanceStart, zone))
+        }
+        val exceptionId = when (
+            val write = providerWrite {
+                CalendarWriter.cancelInstance(context, current, instanceStart, zone)
+            }
+        ) {
+            is ProviderWrite.Failed -> return write.result
+            is ProviderWrite.Ok -> write.value
+        }
+        val stillThere = when (
+            val check = providerWrite {
+                CalendarWriter.activeInstanceExists(context, current.eventId, instanceStart)
+            }
+        ) {
+            is ProviderWrite.Failed -> true
+            is ProviderWrite.Ok -> check.value
+        }
+        if (exceptionId <= 0L || stillThere) {
+            EventLog.add(
+                "Calendar occurrence cancel not confirmed #${current.eventId} at " +
+                    CalendarEvents.windowLabel(instanceStart, zone),
+            )
+            return ActionResult(false, CalendarWrites.SINGLE_FAILED_MESSAGE)
+        }
+        val now = System.currentTimeMillis()
+        CalendarUndoStore.save(
+            context,
+            current.copy(
+                deletedAt = now,
+                instanceStart = instanceStart,
+                singleOccurrence = true,
+            ),
+        )
+        val length = (current.end - current.begin).coerceAtLeast(0L)
+        val calendarName = calendarName(current.calendarId)
+        val whenText = whenText(instanceStart, instanceStart + length, current.allDay, zone)
+        EventLog.add(
+            "Calendar occurrence deleted #${current.eventId} \"${current.title}\" on " +
+                "$calendarName ($whenText)",
+        )
+        val data = writeData(
+            action = CalendarWrites.ACTION_DELETED,
+            eventId = current.eventId,
+            title = current.title,
+            begin = instanceStart,
+            end = instanceStart + length,
+            allDay = current.allDay,
+            calendar = calendarName,
+            calendarId = current.calendarId,
+            note = CalendarWrites.SINGLE_UNDO_MESSAGE,
+        )
+        return ActionResult(
+            true,
+            "Removed one occurrence of \"${current.title}\" from $calendarName: $whenText. " +
+                "The rest of the series is unchanged. ${CalendarWrites.SINGLE_UNDO_MESSAGE}",
+            data,
+        )
+    }
+
+    private fun missingOccurrenceMessage(
+        current: CalendarEventSnapshot,
+        instanceStart: Long,
+        zone: ZoneId,
+    ): String =
+        "No occurrence of \"${current.title}\" starts at " +
+            "${CalendarEvents.windowLabel(instanceStart, zone)}. Read calendar_events again and " +
+            "send that occurrence's startAt as instanceStart. Nothing was deleted."
 
     /** Re-inserts a deleted event from its snapshot; the calendar provider has no trash. */
     fun undoDelete(args: UndoEventDeleteArgs): ActionResult {
@@ -292,7 +419,7 @@ class CalendarActions(context: Context) {
                 "No calendar delete to undo for id ${args.id}. It may already be back, or the 24-hour " +
                     "window has passed.",
             )
-        val undoBlocked = CalendarWrites.undoBlockedReason(record, now)
+        val undoBlocked = CalendarWrites.undoProblem(record, now)
         if (undoBlocked != null) return ActionResult(false, undoBlocked)
         val target = when (val choice = chooseCalendar(record.calendarId, "")) {
             is CalendarActionsChoice.Invalid -> return ActionResult(false, choice.message)

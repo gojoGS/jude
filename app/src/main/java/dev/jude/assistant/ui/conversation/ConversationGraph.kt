@@ -249,6 +249,9 @@ private class ConversationActionsAdapter(
     override fun toggleAttachment(messageId: Long) =
         viewModel.onCommand(ConversationCommand.ToggleAttachment(messageId))
 
+    override fun acceptMemorySuggestion(id: Long, rememberedText: String) =
+        viewModel.acceptMemorySuggestion(id, rememberedText)
+
     override fun editAsText() = viewModel.onCommand(ConversationCommand.EditAsText)
 
     override fun newConversation() = viewModel.onCommand(ConversationCommand.NewConversation)

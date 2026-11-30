@@ -120,8 +120,70 @@ class WeatherToolsTest {
         assertTrue(outcome.message.startsWith("In your current location"), outcome.message)
         assertEquals(1, calls.size)
         assertTrue(calls.single().contains("latitude=47.5000"), calls.single())
-        assertTrue(calls.single().contains("forecast_days=1"), calls.single())
+        assertTrue(calls.single().contains("forecast_days=3"), calls.single())
         assertEquals("your current location", outcome.data!!.jsonObject["place"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `the default forecast is three days and the request asks for three`() = runTest {
+        assertEquals(3, WeatherTools.DEFAULT_DAYS)
+        val calls = mutableListOf<String>()
+        val outcome = service(calls).call("weather", args("city" to "Budapest"))
+
+        assertTrue(outcome.ok, outcome.message)
+        assertTrue(calls.last().contains("forecast_days=3"), calls.last())
+        assertEquals(3, outcome.data!!.jsonObject["daily"]!!.jsonArray.size)
+    }
+
+    @Test
+    fun `a follow-up without a location reuses the last named city and says so`() = runTest {
+        val calls = mutableListOf<String>()
+        val weather = service(calls)
+        assertTrue(weather.call("weather", args("city" to "Budapest")).ok)
+
+        val followUp = weather.call("weather", JsonObject(emptyMap()))
+
+        assertTrue(followUp.ok, followUp.message)
+        assertTrue(followUp.message.startsWith("Using your last location, Budapest"), followUp.message)
+        assertEquals(1, calls.count { it.startsWith(geocodingUrl) })
+        assertEquals(3, calls.size)
+    }
+
+    @Test
+    fun `a follow-up after coordinates reuses them without a geocoding call`() = runTest {
+        val calls = mutableListOf<String>()
+        val weather = service(calls)
+        assertTrue(weather.call("weather", args("latitude" to 47.5, "longitude" to 19.0)).ok)
+
+        val followUp = weather.call("weather", JsonObject(emptyMap()))
+
+        assertTrue(followUp.ok, followUp.message)
+        assertTrue(followUp.message.startsWith("Using your last location:"), followUp.message)
+        assertEquals(2, calls.size)
+    }
+
+    @Test
+    fun `explicit out-of-range coordinates are still rejected when a place is remembered`() = runTest {
+        val weather = service()
+        assertTrue(weather.call("weather", args("city" to "Budapest")).ok)
+
+        val rejected = weather.call("weather", args("latitude" to 120.0, "longitude" to 19.0))
+
+        assertFalse(rejected.ok)
+        assertTrue(rejected.message.contains("latitude"), rejected.message)
+    }
+
+    @Test
+    fun `no remembered place and no location gives the guidance error without a request`() = runTest {
+        var calls = 0
+        val outcome = WeatherService {
+            calls++
+            forecastJson()
+        }.call("weather", JsonObject(emptyMap()))
+
+        assertFalse(outcome.ok)
+        assertTrue(outcome.message.contains("give a city name"), outcome.message)
+        assertEquals(0, calls)
     }
 
     @Test

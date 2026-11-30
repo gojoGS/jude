@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Car mode: two large targets, one status word, and no transcript. -->
+    <string name="car_mode_exit">Exit</string>
+    <string name="car_mode_talk">Talk</string>
+    <string name="car_mode_stop">Stop</string>
+    <string name="car_mode_silence">Silence</string>
+    <string name="car_mode_status_idle">Idle</string>
+    <string name="car_mode_status_listening">Listening</string>
+    <string name="car_mode_status_thinking">Thinking</string>
+    <string name="car_mode_status_speaking">Speaking</string>
+    <string name="car_mode_status_error">Error</string>
+    <string name="car_mode_mic_required">Microphone permission is needed to talk</string>
+</resources>

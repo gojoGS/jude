@@ -20,4 +20,6 @@
     <string name="voice_preview_error">Could not play the preview: %1$s</string>
     <string name="voice_preview_text_english">Hi, I\'m Jude. This is how I sound.</string>
     <string name="voice_preview_text_hungarian">Szia, Jude vagyok. Így fogok beszélni.</string>
+    <string name="settings_voice_hands_free_title">Hands-free</string>
+    <string name="settings_voice_hands_free_subtitle">After each reply the mic reopens for a follow-up, then closes after a few seconds of silence.</string>
 </resources>

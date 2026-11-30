@@ -48,6 +48,7 @@ fun VoiceSettingsScreen(
     onSpeedChange: (Float) -> Unit,
     onPreview: (String) -> Unit,
     onClearPreviewError: () -> Unit,
+    onContinuousMode: (Boolean) -> Unit,
 ) {
     var showDefaultVoice by remember { mutableStateOf(false) }
     var languagePicker by remember { mutableStateOf<String?>(null) }
@@ -66,6 +67,12 @@ fun VoiceSettingsScreen(
             subtitle = stringResource(R.string.settings_voice_wait_subtitle),
             checked = state.vadGate,
             onCheckedChange = onVadGate,
+        )
+        SwitchRow(
+            title = stringResource(R.string.settings_voice_hands_free_title),
+            subtitle = stringResource(R.string.settings_voice_hands_free_subtitle),
+            checked = state.continuousMode,
+            onCheckedChange = onContinuousMode,
         )
 
         SectionLabel(stringResource(R.string.section_replies))

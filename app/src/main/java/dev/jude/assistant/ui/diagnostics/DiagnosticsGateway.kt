@@ -13,6 +13,8 @@ import dev.jude.assistant.actions.PhoneAction
 import dev.jude.assistant.backend.AssistantSettings
 import dev.jude.assistant.backend.BackendConfig
 import dev.jude.assistant.backend.JudeBackend
+import dev.jude.assistant.backend.McpCatalogRow
+import dev.jude.assistant.backend.McpServersApi
 import dev.jude.assistant.diagnostics.DiagnosticEvent
 import dev.jude.assistant.diagnostics.DiagnosticLine
 import dev.jude.assistant.diagnostics.EventLog
@@ -39,6 +41,8 @@ internal interface DiagnosticsGateway {
     suspend fun health(): Result<HealthProbe>
 
     suspend fun settings(): Result<AssistantSettings>
+
+    suspend fun mcpCatalog(): Result<McpCatalogRow>
 }
 
 internal class DiagnosticsGatewayImpl @Inject constructor(
@@ -80,6 +84,18 @@ internal class DiagnosticsGatewayImpl @Inject constructor(
                 if (continuation.isActive) continuation.resume(result)
             }
         }
+
+    override suspend fun mcpCatalog(): Result<McpCatalogRow> {
+        val connection = BackendConfig(context).pairing?.connection()
+            ?: return Result.failure(
+                IllegalStateException(context.getString(R.string.diagnostics_not_paired)),
+            )
+        return suspendCancellableCoroutine { continuation ->
+            McpServersApi.catalog(connection) { result ->
+                if (continuation.isActive) continuation.resume(result)
+            }
+        }
+    }
 
     private fun capabilityLines(): List<DiagnosticLine> = listOf(
         DiagnosticLine(

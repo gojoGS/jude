@@ -32,6 +32,15 @@ internal class SpeechQueue(
         fun onState(state: AssistantState)
 
         fun onError(message: String)
+
+        /** TTS audio has actually reached the speaker, so barge-in may start listening. */
+        fun onSpeakingBegan()
+
+        /** Playback finished, failed, or was cancelled; barge-in must stop listening. */
+        fun onSpeakingStopped()
+
+        /** The queue drained after a complete reply: session may reopen the mic for hands-free. */
+        fun onReplySpoken()
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -108,6 +117,7 @@ internal class SpeechQueue(
                     handler.post {
                         if (disposed) return@post
                         if (!callbacks.isListening()) callbacks.onState(AssistantState.SPEAKING)
+                        callbacks.onSpeakingBegan()
                     }
                 }
 
@@ -115,6 +125,7 @@ internal class SpeechQueue(
                     handler.post {
                         if (disposed) return@post
                         queue.markIdle()
+                        callbacks.onSpeakingStopped()
                         onSpeechIdle()
                     }
                 }
@@ -124,6 +135,7 @@ internal class SpeechQueue(
                         if (disposed) return@post
                         queue.markIdle()
                         EventLog.add("TTS error: $message")
+                        callbacks.onSpeakingStopped()
                         onSpeechIdle()
                     }
                 }
@@ -154,18 +166,22 @@ internal class SpeechQueue(
             pump()
             return
         }
-        if (callbacks.isReplyComplete() &&
+        val complete = callbacks.isReplyComplete()
+        if (complete &&
             !callbacks.isListening() &&
             callbacks.currentState() == AssistantState.SPEAKING
         ) {
             callbacks.onState(AssistantState.IDLE)
         }
+        // Only a naturally drained queue reaches here; a cancel clears the queue and never does.
+        if (complete) callbacks.onReplySpoken()
     }
 
     /** Drops queued and prefetched speech, invalidating any key fetch already in flight. */
     fun cancel() {
         queue.cancel()
         tts.stop()
+        callbacks.onSpeakingStopped()
     }
 
     /** Plays a phrase without touching conversation state, so STT can listen to it. */

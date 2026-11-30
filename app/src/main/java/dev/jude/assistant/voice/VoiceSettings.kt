@@ -13,6 +13,7 @@ object VoiceSettings {
     private const val KEY_SPOKEN_REPLIES = "spoken_replies"
     private const val KEY_AUTO_SEND = "auto_send"
     private const val KEY_VAD_GATE = "vad_gate"
+    private const val KEY_CONTINUOUS_MODE = "continuous_mode"
     private const val KEY_VOICE = "voice"
     private const val KEY_SPEED = "speed"
     private const val KEY_VOICE_PREFIX = "voice_"
@@ -44,6 +45,17 @@ object VoiceSettings {
 
     fun setVadGate(context: Context, enabled: Boolean) {
         prefs(context).edit { putBoolean(KEY_VAD_GATE, enabled) }
+    }
+
+    /**
+     * Off (default): one tap per turn. On: after a spoken reply the mic reopens by itself so the
+     * user can ask a follow-up without tapping, and speaking over the reply interrupts it.
+     */
+    fun continuousMode(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CONTINUOUS_MODE, false)
+
+    fun setContinuousMode(context: Context, enabled: Boolean) {
+        prefs(context).edit { putBoolean(KEY_CONTINUOUS_MODE, enabled) }
     }
 
     /** Default voice used for every language without an explicit override. */

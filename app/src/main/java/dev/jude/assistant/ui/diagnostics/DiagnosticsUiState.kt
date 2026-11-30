@@ -3,6 +3,7 @@ package dev.jude.assistant.ui.diagnostics
 import dev.jude.assistant.diagnostics.DiagnosticEvent
 import dev.jude.assistant.diagnostics.DiagnosticLine
 import dev.jude.assistant.diagnostics.HealthProbe
+import dev.jude.assistant.backend.McpCatalogRow
 
 /** Everything read from this phone, already worded by the gateway that owns the resources. */
 internal data class DiagnosticsSnapshot(
@@ -31,6 +32,9 @@ internal sealed interface DiagnosticsUiState {
         val steps: Int? = null,
         val settingsError: String? = null,
         val settingsLoading: Boolean = false,
+        val catalog: McpCatalogRow? = null,
+        val catalogError: String? = null,
+        val catalogLoading: Boolean = false,
     ) : DiagnosticsUiState
 
     data class Failed(val message: String) : DiagnosticsUiState

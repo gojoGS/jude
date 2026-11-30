@@ -13,7 +13,11 @@ import dev.jude.assistant.briefing.BriefingStore
 import dev.jude.assistant.capture.ScreenSettings
 import dev.jude.assistant.devices.DevicesSummaryCache
 import dev.jude.assistant.diagnostics.EventLog
+import dev.jude.assistant.diagnostics.ReliabilityGrants
 import dev.jude.assistant.diagnostics.ReliabilityItem
+import dev.jude.assistant.diagnostics.ReliabilityWatchStore
+import dev.jude.assistant.diagnostics.currentReliabilityGrants
+import dev.jude.assistant.diagnostics.openReliabilityRegressions
 import dev.jude.assistant.diagnostics.reliabilityReadyCount
 import dev.jude.assistant.diagnostics.reliabilityState
 import dev.jude.assistant.platform.CapabilityState
@@ -57,7 +61,18 @@ data class HubMaintenance(
     val reliabilityReady: Int,
     val roleAvailable: Boolean,
     val roleHeld: Boolean,
+    /** Grants a boot check found missing after they had been verified; 0 when none regressed. */
+    val reliabilityRegressed: Int = 0,
 )
+
+/** Which subtitle the reliability row shows. A regression note wins over the ready count. */
+internal sealed interface ReliabilitySubtitle {
+    data class Ready(val ready: Int) : ReliabilitySubtitle
+    data object Regressed : ReliabilitySubtitle
+}
+
+internal fun reliabilitySubtitle(ready: Int, regressed: Boolean): ReliabilitySubtitle =
+    if (regressed) ReliabilitySubtitle.Regressed else ReliabilitySubtitle.Ready(ready)
 
 /** A readable seam over the stores the hub summarizes but does not own. */
 interface SettingsHubData {
@@ -80,6 +95,7 @@ class StoreSettingsHubData @Inject constructor(
         val automations = AutomationStore(context).all()
         val roles = context.getSystemService(RoleManager::class.java)
         val roleAvailable = roles?.isRoleAvailable(RoleManager.ROLE_ASSISTANT) == true
+        val grants = currentReliabilityGrants(context)
         return HubSnapshot(
             devices = HubDevices(
                 paired = pairing != null,
@@ -112,7 +128,11 @@ class StoreSettingsHubData @Inject constructor(
             maintenance = HubMaintenance(
                 historyCount = EventLog.actionHistory(context).size,
                 notificationRulesCount = NotificationRules(context).all().size,
-                reliabilityReady = reliabilityReady(),
+                reliabilityReady = reliabilityReady(grants),
+                reliabilityRegressed = openReliabilityRegressions(
+                    ReliabilityWatchStore(context).load(),
+                    grants,
+                ).size,
                 roleAvailable = roleAvailable,
                 roleHeld = roleAvailable && roles?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true,
             ),
@@ -131,21 +151,7 @@ class StoreSettingsHubData @Inject constructor(
         return missing
     }
 
-    private fun reliabilityReady(): Int = reliabilityReadyCount(
-        listOf(
-            reliabilityState(
-                ReliabilityItem.BATTERY,
-                CapabilityState.batteryOptimizationIgnored(context),
-            ),
-            reliabilityState(ReliabilityItem.AUTOSTART, granted = false),
-            reliabilityState(
-                ReliabilityItem.NOTIFICATIONS,
-                CapabilityState.notificationsEnabled(context),
-            ),
-            reliabilityState(
-                ReliabilityItem.EXACT_ALARMS,
-                CapabilityState.exactAlarmsAllowed(context),
-            ),
-        ),
+    private fun reliabilityReady(grants: ReliabilityGrants): Int = reliabilityReadyCount(
+        ReliabilityItem.entries.map { reliabilityState(it, grants.granted(it)) },
     )
 }

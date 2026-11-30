@@ -9,20 +9,16 @@ import dev.jude.assistant.backend.ChatAttachment
 import dev.jude.assistant.capture.ScreenCaptureResult
 import dev.jude.assistant.conversation.AssistantState
 import dev.jude.assistant.conversation.AttachmentMeta
-import dev.jude.assistant.conversation.Conversation
 import dev.jude.assistant.conversation.ConversationUiEvent
 import dev.jude.assistant.conversation.Message
 import dev.jude.assistant.conversation.RegenerateTargets
 import dev.jude.assistant.conversation.TurnContextBuilder
-import dev.jude.assistant.conversation.isLive
 import dev.jude.assistant.conversation.toMeta
 import dev.jude.assistant.data.ConversationRepository
 import dev.jude.assistant.data.SettingsRepository
-import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * The application-scoped owner of the assistant turn.
@@ -125,6 +120,27 @@ internal class AssistantSession internal constructor(
 
     private val speech: SpeechPort by lazy { deps.speech({ tokens }, speechCallbacks) }
 
+    private val handsFree = HandsFreeController(
+        scope = scope,
+        log = deps.log,
+        settings = deps.voiceInput,
+        snapshot = {
+            val current = state.value
+            HandsFreeSnapshot(
+                dictating = voice.dictating,
+                textMode = current.textMode,
+                error = current.assistantState == AssistantState.ERROR || current.error != null,
+                busy = busy,
+                backendReachable = current.backendReachable,
+                playbackComplete = !speech.active && !speech.hasPending,
+                speaking = current.assistantState == AssistantState.SPEAKING,
+            )
+        },
+        startTurn = { origin, preRoll -> voice.startTurn(origin, preRoll) },
+        cancelSpeech = { speech.cancel() },
+        bargeInFactory = deps::bargeIn,
+    )
+
     private val attachments: AttachmentPort by lazy {
         deps.attachments({ requireNotNull(backend.raw) { "backend not ready" } }, attachmentCallbacks)
     }
@@ -184,6 +200,7 @@ internal class AssistantSession internal constructor(
     }
 
     private val onVoiceSegment: (String, String) -> Unit = { text, language ->
+        handsFree.noteVoiceTurn()
         val attachment = attachments.pending
         val meta = attachment?.toMeta()
         val requestId = UUID.randomUUID().toString()
@@ -291,6 +308,14 @@ internal class AssistantSession internal constructor(
         override fun onState(state: AssistantState) = applyState(state)
 
         override fun onError(message: String) = showError(message)
+
+        /** Playback reached the speaker: hands-free may now listen for speech over it. */
+        override fun onSpeakingBegan() = handsFree.onSpeakingBegan()
+
+        override fun onSpeakingStopped() = handsFree.onSpeakingStopped()
+
+        /** The reply played out; a hands-free conversation reopens the mic for the follow-up. */
+        override fun onReplySpoken() = handsFree.onReplySpoken()
     }
 
     private val attachmentCallbacks = object : dev.jude.assistant.capture.AttachmentFlow.Callbacks {
@@ -332,7 +357,10 @@ internal class AssistantSession internal constructor(
         devTestsShownValue = true
     }
 
-    fun setActiveConversationId(id: String) = _state.update { it.copy(conversationId = id) }
+    fun setActiveConversationId(id: String) {
+        handsFree.invalidate()
+        _state.update { it.copy(conversationId = id) }
+    }
 
     fun setTextMode(text: Boolean, animate: Boolean = true) {
         _state.update { it.copy(textMode = text) }
@@ -359,11 +387,23 @@ internal class AssistantSession internal constructor(
     fun clearReachability() = _state.update { it.copy(backendReachable = null) }
 
     /** Returning from Settings with readback off: stop the sentence that is already playing. */
-    fun stopSpeech() = speech.cancel()
+    fun stopSpeech() {
+        handsFree.invalidate()
+        speech.cancel()
+    }
+
+    // ------------------------------------------------------------- hands-free
+
+    /**
+     * The conversation screen's resumed state. Hands-free only reopens the mic while the screen is
+     * in front, and it must never listen over playback in the background.
+     */
+    fun setConversationVisible(visible: Boolean) = handsFree.setConversationVisible(visible)
 
     // ------------------------------------------------------------ developer tests
 
     fun showError(message: String, offline: Boolean = false) {
+        handsFree.invalidate()
         voice.abort()
         reply.settle()
         speech.cancel()
@@ -438,11 +478,15 @@ internal class AssistantSession internal constructor(
 
     fun pauseListening() = voice.pauseListening()
 
-    fun cancelVoiceTurn() = voice.cancelTurn()
+    fun cancelVoiceTurn() {
+        handsFree.invalidate()
+        voice.cancelTurn()
+    }
 
     // -------------------------------------------------------------- composer
 
     fun startDictation(base: String) {
+        handsFree.invalidate()
         stopEverything()
         voice.startDictation(base)
     }
@@ -451,7 +495,10 @@ internal class AssistantSession internal constructor(
 
     fun cancelDictation() = voice.cancelDictation()
 
-    fun onCapturePause() = voice.onPauseCapture()
+    fun onCapturePause() {
+        handsFree.invalidate()
+        voice.onPauseCapture()
+    }
 
     fun canSend(text: String): Boolean = text.isNotBlank() || attachments.pending != null
 
@@ -478,6 +525,7 @@ internal class AssistantSession internal constructor(
         }
         voice.cancelDictation()
         speech.cancel()
+        handsFree.noteTypedTurn()
         replyPipeline.expectReplacement(assistantId, target.assistantOrdinalFromEnd)
         // Regenerating an old turn is not a new screen question; never leak a pending capture into it.
         screenInTurn = false
@@ -494,6 +542,7 @@ internal class AssistantSession internal constructor(
     fun sendTyped(text: String) {
         val attachment = attachments.pending
         voice.cancelDictation()
+        handsFree.noteTypedTurn()
         // A typed turn interrupts an in-flight voice turn or spoken reply, like tapping the orb.
         if (interruptsForTypedTurn(voice.listening, reply.awaiting, speech.active, speech.hasPending)) {
             stopEverything(setIdle = false)
@@ -550,6 +599,7 @@ internal class AssistantSession internal constructor(
 
     /** Interrupt: drop capture, speech, and the turn, keeping whatever text was streamed. */
     fun stopEverything(setIdle: Boolean = true) {
+        handsFree.invalidate()
         voice.stopCaptureForInterrupt()
         speech.cancel()
         speech.resetBuffer()
@@ -579,70 +629,5 @@ internal class AssistantSession internal constructor(
     fun retryQueued(requestId: String) = outbox.retry(requestId)
 
     // ---------------------------------------------------------------- helpers
-}
-
-private fun applySessionState(
-    flow: MutableStateFlow<AssistantUiState>,
-    newState: AssistantState,
-    strings: SessionStrings,
-) {
-    val busy = when (newState) {
-        AssistantState.SENDING -> strings.get(R.string.conversation_status_sending)
-        AssistantState.THINKING -> strings.get(R.string.conversation_status_thinking)
-        else -> flow.value.busyLabel
-    }
-    flow.update {
-        it.copy(
-            assistantState = newState,
-            error = null,
-            notice = null,
-            offlineBlocked = if (newState == AssistantState.IDLE) false else it.offlineBlocked,
-            busyLabel = busy,
-        )
-    }
-}
-
-private fun interruptsForTypedTurn(
-    listening: Boolean,
-    awaiting: Boolean,
-    speaking: Boolean,
-    hasPending: Boolean,
-): Boolean = listening || awaiting || speaking || hasPending
-
-/**
- * Typed messages have no STT language identification. The same hint pins the reply language and
- * picks the TTS voice: only English and Hungarian are supported, so any other system locale falls
- * back to English. Hungarian typing on an English phone reads back in English.
- */
-private fun typedLanguage(): String {
-    val language = Locale.getDefault().language
-    return if (language == "en" || language == "hu") language else "en"
-}
-
-private fun appendUserTurn(
-    conversations: ConversationRepository,
-    scope: CoroutineScope,
-    conversationId: String,
-    text: String,
-    attachment: AttachmentMeta?,
-    requestId: String,
-) {
-    scope.launch {
-        val updated = conversations.appendUser(conversationId, text, attachment, requestId)
-        conversations.push(updated)
-    }
-}
-
-private fun assistantIdAt(messages: List<Message>, ordinalFromEnd: Int): Long? {
-    if (ordinalFromEnd <= 0) return null
-    var remaining = ordinalFromEnd
-    for (position in messages.indices.reversed()) {
-        val message = messages[position]
-        if (!message.fromUser && message.chip == null) {
-            remaining--
-            if (remaining == 0) return message.id
-        }
-    }
-    return null
 }
 

@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.net.Uri
 import android.provider.CalendarContract
 import java.time.ZoneId
 
@@ -157,6 +158,105 @@ object CalendarWriter {
             null,
             null,
         )
+
+    /**
+     * Inserts one attendee row per address, each in its own provider call. A rejected row is
+     * reported, never rethrown, so the event that was already created is left intact.
+     */
+    fun insertAttendees(
+        context: Context,
+        eventId: Long,
+        attendees: List<CalendarAttendee>,
+    ): AttendeeWriteReport {
+        val stored = ArrayList<CalendarAttendee>()
+        val failed = ArrayList<CalendarAttendee>()
+        for (person in attendees) {
+            if (!person.hasEmail) continue
+            val row = runCatching { insertAttendee(context, eventId, person) }.getOrNull()
+            if (row != null) stored.add(person) else failed.add(person)
+        }
+        return AttendeeWriteReport(stored = stored, failed = failed)
+    }
+
+    private fun insertAttendee(context: Context, eventId: Long, person: CalendarAttendee): Uri? {
+        val values = ContentValues().apply {
+            put(CalendarContract.Attendees.EVENT_ID, eventId)
+            put(CalendarContract.Attendees.ATTENDEE_EMAIL, person.email)
+            if (person.name.isNotEmpty()) {
+                put(CalendarContract.Attendees.ATTENDEE_NAME, person.name)
+            }
+            put(
+                CalendarContract.Attendees.ATTENDEE_RELATIONSHIP,
+                CalendarContract.Attendees.RELATIONSHIP_ATTENDEE,
+            )
+            put(CalendarContract.Attendees.ATTENDEE_TYPE, CalendarContract.Attendees.TYPE_REQUIRED)
+            put(CalendarContract.Attendees.ATTENDEE_STATUS, CalendarContract.Attendees.ATTENDEE_STATUS_INVITED)
+        }
+        return context.contentResolver.insert(CalendarContract.Attendees.CONTENT_URI, values)
+    }
+
+    /**
+     * Writes one canceled exception row for [instanceStart] and returns its provider id, or -1
+     * when the provider kept nothing. The series event row is never touched.
+     */
+    fun cancelInstance(
+        context: Context,
+        event: CalendarEventSnapshot,
+        instanceStart: Long,
+        zone: ZoneId,
+    ): Long {
+        val length = (event.end - event.begin).coerceAtLeast(1L)
+        val values = ContentValues().apply {
+            put(CalendarContract.Events.DTSTART, instanceStart)
+            put(CalendarContract.Events.DTEND, instanceStart + length)
+            put(CalendarContract.Events.ALL_DAY, if (event.allDay) 1 else 0)
+            put(
+                CalendarContract.Events.EVENT_TIMEZONE,
+                if (event.allDay) "UTC" else event.timezone.ifEmpty { zone.id },
+            )
+            put(CalendarContract.Events.TITLE, event.title)
+            put(CalendarContract.Events.ORIGINAL_INSTANCE_TIME, instanceStart)
+            put(CalendarContract.Events.STATUS, CalendarContract.Events.STATUS_CANCELED)
+        }
+        val uri = ContentUris.withAppendedId(
+            CalendarContract.Events.CONTENT_EXCEPTION_URI,
+            event.eventId,
+        )
+        val inserted = context.contentResolver.insert(uri, values) ?: return -1L
+        return ContentUris.parseId(inserted)
+    }
+
+    /**
+     * True when Instances still shows an active occurrence of [eventId] starting at [begin]. A
+     * canceled exception stays in Instances with `STATUS_CANCELED`, so a row alone is not enough.
+     */
+    fun activeInstanceExists(context: Context, eventId: Long, begin: Long): Boolean {
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            .appendPath(begin.toString())
+            .appendPath((begin + 1).toString())
+            .build()
+        val projection = arrayOf(
+            CalendarContract.Instances._ID,
+            CalendarContract.Instances.STATUS,
+        )
+        return context.contentResolver.query(
+            uri,
+            projection,
+            "${CalendarContract.Instances.EVENT_ID} = ? AND ${CalendarContract.Instances.BEGIN} = ?",
+            arrayOf(eventId.toString(), begin.toString()),
+            null,
+        )?.use { cursor ->
+            val statusColumn = cursor.getColumnIndexOrThrow(CalendarContract.Instances.STATUS)
+            var active = false
+            while (cursor.moveToNext()) {
+                if (CalendarWrites.instanceActive(cursor.getInt(statusColumn))) {
+                    active = true
+                    break
+                }
+            }
+            active
+        } ?: false
+    }
 
     private fun textAt(cursor: Cursor, column: Int): String =
         if (column < 0 || cursor.isNull(column)) "" else cursor.getString(column).orEmpty()

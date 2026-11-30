@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jude.assistant.R
 import dev.jude.assistant.capture.ScreenTextRules
+import dev.jude.assistant.capture.ScreenTileHandoff
 import dev.jude.assistant.platform.CapabilityState
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import java.util.Locale
@@ -49,24 +50,29 @@ internal fun ScreenAwarenessRoute(
         ScreenTextRules.MAX_BLOCKED_APPS,
         ScreenTextRules.MAX_BLOCKED_APPS,
     )
+    val openAccessSettings: () -> Unit = {
+        runCatching {
+            context.startActivity(CapabilityState.accessibilitySettingsIntent())
+        }.onFailure {
+            Toast.makeText(
+                context,
+                noSettingsScreen,
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
     var showBlockedApps by remember { mutableStateOf(false) }
+    var tileNotice by remember { mutableStateOf<ScreenTileHandoff.Notice?>(null) }
     LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
         viewModel.refresh()
+        // A tile tap that could not capture lands here with its reason; consume it on resume so
+        // a tap while this screen is already open also shows the notice.
+        tileNotice = ScreenTileHandoff.consumeNotice() ?: tileNotice
     }
     ScreenAwarenessScreen(
         state = state,
         onBack = onBack,
-        onOpenAccessSettings = {
-            runCatching {
-                context.startActivity(CapabilityState.accessibilitySettingsIntent())
-            }.onFailure {
-                Toast.makeText(
-                    context,
-                    noSettingsScreen,
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
-        },
+        onOpenAccessSettings = openAccessSettings,
         onToggleEnabled = viewModel::setEnabled,
         onToggleAsk = viewModel::setAskEveryTime,
         onBlockedApps = { showBlockedApps = true },
@@ -86,6 +92,51 @@ internal fun ScreenAwarenessRoute(
                     ).show()
                 }
                 viewModel.setBlockedPackages(packages)
+            },
+        )
+    }
+    tileNotice?.let { notice ->
+        AlertDialog(
+            onDismissRequest = { tileNotice = null },
+            title = {
+                Text(
+                    stringResource(
+                        if (notice == ScreenTileHandoff.Notice.DISABLED) {
+                            R.string.screen_tile_off_title
+                        } else {
+                            R.string.screen_awareness_permission_title
+                        },
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (notice == ScreenTileHandoff.Notice.DISABLED) {
+                            R.string.screen_tile_off_message
+                        } else {
+                            R.string.screen_tile_no_access_message
+                        },
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        tileNotice = null
+                        if (notice == ScreenTileHandoff.Notice.NO_ACCESS) openAccessSettings()
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            if (notice == ScreenTileHandoff.Notice.NO_ACCESS) {
+                                R.string.screen_awareness_permission_open
+                            } else {
+                                R.string.close
+                            },
+                        ),
+                    )
+                }
             },
         )
     }

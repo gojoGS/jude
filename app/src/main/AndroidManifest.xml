@@ -269,6 +269,19 @@
             </intent-filter>
         </service>
 
+        <!-- Quick Settings tile: captures the app in front, then opens Jude with that text
+             attached to the next turn. Same one-shot, in-memory path as the Read screen action. -->
+        <service
+            android:name=".capture.ScreenCaptureTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_screen_tile"
+            android:label="@string/screen_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- Shizuku bridge: grants restricted permissions such as READ_SMS on a sideload. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

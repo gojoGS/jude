@@ -33,6 +33,10 @@ sealed interface JudeRoute {
     @Serializable
     data object Voice : JudeRoute
 
+    /** Big two-button driving layout with spoken replies and no transcript. */
+    @Serializable
+    data object CarMode : JudeRoute
+
     /** Model and tool-step limit. Values are owned by the backend. */
     @Serializable
     data object Assistant : JudeRoute

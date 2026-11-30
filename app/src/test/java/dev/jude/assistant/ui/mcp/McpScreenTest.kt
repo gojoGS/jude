@@ -29,6 +29,8 @@ class McpScreenTest {
         hasToken = true,
         connected = true,
         toolCount = 4,
+        toolNames = listOf("light_on", "light_off", "scene_apply", "climate_set"),
+        toolsKnown = true,
     )
 
     @Test
@@ -55,7 +57,25 @@ class McpScreenTest {
         }
         compose.onNodeWithText("Home Assistant").assertExists()
         compose.onNodeWithText("4 tools", substring = true).assertExists()
+        compose.onNodeWithText("light_on", substring = true).assertExists()
         compose.onNodeWithText("Add server").assertExists()
+    }
+
+    @Test
+    fun `a connected server without a catalog does not claim zero tools`() {
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                McpScreen(
+                    state = McpUiState.Ready(
+                        paired = true,
+                        servers = listOf(server.copy(toolsKnown = false, toolNames = emptyList())),
+                    ),
+                    onBack = {},
+                    actions = McpActions(),
+                )
+            }
+        }
+        compose.onNodeWithText("tool list unavailable", substring = true).assertExists()
     }
 
     @Test

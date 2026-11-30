@@ -624,10 +624,10 @@ object PhoneTools {
                     "Calendar app syncs, so it works without the laptop. Use it when the user asks to put " +
                     "something in their phone calendar or to block time. start is RFC3339 with an offset; " +
                     "give end or durationMinutes (default ${CalendarWriteLimits.DURATION_DEFAULT_MINUTES} " +
-                    "minutes), and all_day for a date-only event. The phone cannot send invitations: " +
-                    "attendee names are recorded in the description and no invite goes out, so say so if the " +
-                    "user expected one. A create runs without a confirmation sheet, but it needs Calendar " +
-                    "changes access on the phone. Returns the new event id, title, and time.",
+                    "minutes), and all_day for a date-only event. Attendees with an email become invitees " +
+                    "queued for the calendar app, which sends on its next sync; names without an email " +
+                    "only go into the description. No confirmation sheet, but it needs Calendar changes " +
+                    "access. Returns the new event id, title, and time.",
             inputSchema = Schemas.obj(
                 properties = mapOf(
                     "title" to Schemas.str(
@@ -680,8 +680,8 @@ object PhoneTools {
                     ),
                     "attendees" to Schemas.str(
                         description =
-                            "Optional names or addresses the event is for. No invitation is sent: the " +
-                                "phone records them in the event description.",
+                            "Optional people. \"Name <email>\" or a bare email becomes an invitee; a " +
+                                "name without an email is only recorded in the description.",
                         maxLength = CalendarWriteLimits.ATTENDEES_MAX,
                     ),
                 ),
@@ -736,11 +736,10 @@ object PhoneTools {
             name = "delete_event",
             description =
                 "Delete one event on the phone calendar by the id calendar_events returned. The phone shows " +
-                    "an Allow / Cancel sheet first, so do not call request_confirmation. The delete is " +
-                    "reversible for 24 hours with undo_event_delete. scope all (default) removes a whole " +
-                    "repeating series; scope single is accepted only for a one-off event, because the " +
-                    "Android provider cannot drop a single occurrence of a series. Returns the event id, " +
-                    "title, and the undo deadline.",
+                    "an Allow / Cancel sheet first. scope all (default) removes a whole repeating series; " +
+                    "scope single removes one occurrence and needs instanceStart, the startAt calendar_events " +
+                    "gave for it. A whole-event delete is reversible for 24 hours with undo_event_delete; a " +
+                    "single occurrence is not. Returns the event id, title, and the undo deadline.",
             inputSchema = Schemas.obj(
                 properties = mapOf(
                     "id" to Schemas.int(description = "Event id from calendar_events.", minimum = 1),
@@ -751,8 +750,9 @@ object PhoneTools {
                     "scope" to Schemas.str(
                         enum = listOf("all", "single"),
                         description =
-                            "Which occurrences to remove (default all). single is only for a one-off event.",
+                            "Which occurrences to remove (default all). single is one occurrence only.",
                     ),
+                    "instanceStart" to Schemas.int(description = "Occurrence startAt, epoch millis; single only."),
                 ),
                 required = listOf("id"),
             ),
@@ -764,7 +764,7 @@ object PhoneTools {
             description =
                 "Put back an event deleted by delete_event within the last 24 hours, using the id " +
                     "delete_event returned. The event is re-created on the same calendar with a new id; " +
-                    "invitations are not re-sent and attendees stay in the description. Runs without a " +
+                    "invitations are not re-sent and attendee rows are not restored. Runs without a " +
                     "confirmation sheet. Fails once the 24-hour window has passed.",
             inputSchema = Schemas.obj(
                 properties = mapOf(

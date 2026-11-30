@@ -6,6 +6,16 @@
     <string name="conversation_share_failed">No app can share this conversation.</string>
     <string name="conversation_regenerate">Regenerate reply</string>
 
+    <!-- In-turn memory suggestion chip: the offer, each state, and its screen-reader state -->
+    <string name="conversation_memory_suggestion">Remember \"%1$s\"?</string>
+    <string name="conversation_memory_saving">Saving \"%1$s\"…</string>
+    <string name="conversation_memory_remembered">Remembered \"%1$s\"</string>
+    <string name="conversation_memory_failed">Couldn\'t remember \"%1$s\" · tap to retry</string>
+    <string name="conversation_memory_state_pending">Not saved yet</string>
+    <string name="conversation_memory_state_saving">Saving</string>
+    <string name="conversation_memory_state_remembered">Saved to Knowledge</string>
+    <string name="conversation_memory_state_failed">Not saved</string>
+
     <!-- Reply usage line under an assistant bubble -->
 
     <!-- Developer voice tests: the phrases the panel speaks and loops back -->

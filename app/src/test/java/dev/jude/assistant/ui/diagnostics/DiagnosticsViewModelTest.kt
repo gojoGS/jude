@@ -1,6 +1,8 @@
 package dev.jude.assistant.ui.diagnostics
 
 import dev.jude.assistant.backend.AssistantSettings
+import dev.jude.assistant.backend.McpCatalogEntryRow
+import dev.jude.assistant.backend.McpCatalogRow
 import dev.jude.assistant.backend.ModelSelection
 import dev.jude.assistant.diagnostics.DiagnosticLine
 import dev.jude.assistant.diagnostics.HealthProbe
@@ -42,6 +44,7 @@ class DiagnosticsViewModelTest {
         assertNotNull(ready.health)
         assertEquals("gpt-5", ready.model)
         assertEquals(12, ready.steps)
+        assertEquals(3, ready.catalog?.totalTools)
     }
 
     @Test
@@ -128,6 +131,22 @@ class DiagnosticsViewModelTest {
                 steps = 12,
                 instructions = "",
                 models = emptyList(),
+            ),
+        )
+
+        override suspend fun mcpCatalog(): Result<McpCatalogRow> = Result.success(
+            McpCatalogRow(
+                servers = listOf(
+                    McpCatalogEntryRow(
+                        name = "phone",
+                        connected = true,
+                        builtIn = true,
+                        toolCount = 3,
+                        toolNames = listOf("set_alarm", "set_timer", "torch_on"),
+                        toolsKnown = true,
+                    ),
+                ),
+                totalTools = 3,
             ),
         )
     }

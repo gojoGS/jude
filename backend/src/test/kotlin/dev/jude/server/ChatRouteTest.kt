@@ -221,7 +221,7 @@ class ChatRouteTest {
     }
 
     @Test
-    fun `standing instructions and turn context sit before the user text`() = withApp {
+    fun `language, turn context, memory, and standing instructions precede the user text`() = withApp {
         builder, ctx, gateway, _ ->
         val saved = builder.client.put("/assistant/instructions") {
             authorize(this)
@@ -245,10 +245,10 @@ class ChatRouteTest {
         assertEquals(HttpStatusCode.OK, response.status)
 
         val sent = gateway.promptTexts.single()
-        assertTrue(sent.indexOf("[Language: reply in English.") < sent.indexOf("Standing instructions"), sent)
-        assertTrue(sent.indexOf("Standing instructions") < sent.indexOf("Long-term memory"), sent)
-        assertTrue(sent.indexOf("Long-term memory") < sent.indexOf("Current context"), sent)
-        assertTrue(sent.indexOf("Current context") < sent.indexOf("what is next"), sent)
+        assertTrue(sent.indexOf("[Language: reply in English.") < sent.indexOf("Current context"), sent)
+        assertTrue(sent.indexOf("Current context") < sent.indexOf("Long-term memory"), sent)
+        assertTrue(sent.indexOf("Long-term memory") < sent.indexOf("Standing instructions"), sent)
+        assertTrue(sent.indexOf("Standing instructions") < sent.indexOf("what is next"), sent)
         assertTrue(sent.contains("Call me Barth. Keep replies short."), sent)
         assertTrue(sent.contains("Next event: Dentist today 16:00-16:45."), sent)
     }

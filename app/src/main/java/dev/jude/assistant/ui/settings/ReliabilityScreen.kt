@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
+import dev.jude.assistant.diagnostics.ReliabilityGrants
+import dev.jude.assistant.diagnostics.ReliabilityItem
 import dev.jude.assistant.diagnostics.autostartGuide
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.InfoRow
@@ -19,7 +21,7 @@ import java.util.Locale
 
 @Suppress("LongParameterList")
 @Composable
-fun ReliabilityScreen(
+internal fun ReliabilityScreen(
     state: ReliabilityUiState,
     onBack: () -> Unit,
     onBattery: () -> Unit,
@@ -29,10 +31,16 @@ fun ReliabilityScreen(
     onStartSelfTest: () -> Unit,
     onConsumeScheduled: () -> Unit,
     onConsumeFailure: () -> Unit,
+    regressions: List<ReliabilityItem> = emptyList(),
+    onDismissRegressions: () -> Unit = {},
 ) {
     val snapshot = state.snapshot
     val time = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
-    val guide = remember(snapshot.manufacturer) { autostartGuide(snapshot.manufacturer) }
+    val grants = ReliabilityGrants(
+        batteryOptimizationIgnored = snapshot.batteryIgnored,
+        notificationsEnabled = snapshot.notificationsEnabled,
+        exactAlarmsAllowed = snapshot.exactAlarmsAllowed,
+    )
 
     JudeScreen(title = stringResource(R.string.background_reliability_title), onBack = onBack) {
         SectionLabel(stringResource(R.string.reliability_checklist))
@@ -40,47 +48,23 @@ fun ReliabilityScreen(
             stringResource(R.string.settings_background_reliability_ready, snapshot.readyCount) +
                 " " + stringResource(R.string.reliability_first_run_note),
         )
-        if (snapshot.batteryIgnored) {
-            InfoRow(
-                title = stringResource(R.string.reliability_battery_title),
-                subtitle = stringResource(R.string.reliability_battery_ready),
-            )
-        } else {
+        if (regressions.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.reliability_reset_section))
+            Paragraph(stringResource(R.string.reliability_reset_summary))
             ActionRow(
-                title = stringResource(R.string.reliability_battery_title),
-                subtitle = stringResource(R.string.reliability_battery_missing),
-                onClick = onBattery,
+                title = stringResource(R.string.reliability_reset_dismiss_title),
+                subtitle = stringResource(R.string.reliability_reset_dismiss_subtitle),
+                onClick = onDismissRegressions,
             )
         }
-        ActionRow(
-            title = stringResource(R.string.reliability_autostart_title),
-            subtitle = stringResource(R.string.reliability_autostart_manual, guide.label),
-            onClick = onAutostart,
+        ReliabilityChecklistRows(
+            grants = grants,
+            manufacturer = snapshot.manufacturer,
+            onBattery = onBattery,
+            onAutostart = onAutostart,
+            onNotifications = onNotifications,
+            onExactAlarms = onExactAlarms,
         )
-        if (snapshot.notificationsEnabled) {
-            InfoRow(
-                title = stringResource(R.string.reliability_notifications_title),
-                subtitle = stringResource(R.string.reliability_notifications_ready),
-            )
-        } else {
-            ActionRow(
-                title = stringResource(R.string.reliability_notifications_title),
-                subtitle = stringResource(R.string.reliability_notifications_missing),
-                onClick = onNotifications,
-            )
-        }
-        if (snapshot.exactAlarmsAllowed) {
-            InfoRow(
-                title = stringResource(R.string.reliability_exact_alarms_title),
-                subtitle = stringResource(R.string.reliability_exact_alarms_ready),
-            )
-        } else {
-            ActionRow(
-                title = stringResource(R.string.reliability_exact_alarms_title),
-                subtitle = stringResource(R.string.reliability_exact_alarms_missing),
-                onClick = onExactAlarms,
-            )
-        }
 
         SectionLabel(stringResource(R.string.reliability_self_test_section))
         Paragraph(stringResource(R.string.reliability_self_test_summary))
@@ -117,6 +101,64 @@ fun ReliabilityScreen(
                     Text(stringResource(R.string.close))
                 }
             },
+        )
+    }
+}
+
+/**
+ * The four rows, shared by the Settings screen and the first-run/reset prompt. Each row only says
+ * "ready" when [ReliabilityGrants] reports a grant the platform API actually returned; autostart
+ * stays a manual row with the vendor steps.
+ */
+@Composable
+internal fun ReliabilityChecklistRows(
+    grants: ReliabilityGrants,
+    manufacturer: String,
+    onBattery: () -> Unit,
+    onAutostart: () -> Unit,
+    onNotifications: () -> Unit,
+    onExactAlarms: () -> Unit,
+) {
+    val guide = remember(manufacturer) { autostartGuide(manufacturer) }
+    if (grants.batteryOptimizationIgnored) {
+        InfoRow(
+            title = stringResource(R.string.reliability_battery_title),
+            subtitle = stringResource(R.string.reliability_battery_ready),
+        )
+    } else {
+        ActionRow(
+            title = stringResource(R.string.reliability_battery_title),
+            subtitle = stringResource(R.string.reliability_battery_missing),
+            onClick = onBattery,
+        )
+    }
+    ActionRow(
+        title = stringResource(R.string.reliability_autostart_title),
+        subtitle = stringResource(R.string.reliability_autostart_manual, guide.label),
+        onClick = onAutostart,
+    )
+    if (grants.notificationsEnabled) {
+        InfoRow(
+            title = stringResource(R.string.reliability_notifications_title),
+            subtitle = stringResource(R.string.reliability_notifications_ready),
+        )
+    } else {
+        ActionRow(
+            title = stringResource(R.string.reliability_notifications_title),
+            subtitle = stringResource(R.string.reliability_notifications_missing),
+            onClick = onNotifications,
+        )
+    }
+    if (grants.exactAlarmsAllowed) {
+        InfoRow(
+            title = stringResource(R.string.reliability_exact_alarms_title),
+            subtitle = stringResource(R.string.reliability_exact_alarms_ready),
+        )
+    } else {
+        ActionRow(
+            title = stringResource(R.string.reliability_exact_alarms_title),
+            subtitle = stringResource(R.string.reliability_exact_alarms_missing),
+            onClick = onExactAlarms,
         )
     }
 }
