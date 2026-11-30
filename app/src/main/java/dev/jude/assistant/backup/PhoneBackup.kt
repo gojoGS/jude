@@ -71,14 +71,16 @@ object PhoneBackup {
     fun encode(files: Map<String, Map<String, Any?>>): JSONObject {
         val prefs = JSONObject()
         for (spec in SPECS) {
-            val values = files[spec.name] ?: continue
-            val encoded = JSONObject()
-            for ((key, value) in values) {
-                if (!spec.allows(key)) continue
-                val json = jsonValue(value) ?: continue
-                encoded.put(key, json)
+            val values = files[spec.name]
+            if (values != null) {
+                val encoded = JSONObject()
+                for ((key, value) in values) {
+                    if (spec.allows(key)) {
+                        jsonValue(value)?.let { encoded.put(key, it) }
+                    }
+                }
+                if (encoded.length() > 0) prefs.put(spec.name, encoded)
             }
-            if (encoded.length() > 0) prefs.put(spec.name, encoded)
         }
         return JSONObject()
             .put("formatVersion", FORMAT_VERSION)
@@ -102,14 +104,19 @@ object PhoneBackup {
                 val keys = incoming.keys()
                 while (keys.hasNext()) {
                     val key = keys.next()
-                    if (!spec.allows(key)) continue
-                    val restored = restoreValue(key, incoming.opt(key)) ?: continue
-                    val existing = current[key]
-                    when {
-                        !merge -> writeValue(this, key, restored)
-                        existing == null -> writeValue(this, key, restored)
-                        else -> mergedValue(key, existing, restored)
-                            ?.let { writeValue(this, key, it) }
+                    val restored = if (spec.allows(key)) {
+                        restoreValue(key, incoming.opt(key))
+                    } else {
+                        null
+                    }
+                    if (restored != null) {
+                        val existing = current[key]
+                        when {
+                            !merge -> writeValue(this, key, restored)
+                            existing == null -> writeValue(this, key, restored)
+                            else -> mergedValue(key, existing, restored)
+                                ?.let { writeValue(this, key, it) }
+                        }
                     }
                 }
             }
@@ -146,11 +153,12 @@ object PhoneBackup {
         }
         var added = false
         for (index in 0 until incoming.length()) {
-            val item = incoming.optJSONObject(index) ?: continue
-            val id = item.optLong("id", 0L)
-            if (id <= 0L || id in seen) continue
-            current.put(item)
-            added = true
+            val item = incoming.optJSONObject(index)
+            val id = item?.optLong("id", 0L) ?: 0L
+            if (item != null && id > 0L && id !in seen) {
+                current.put(item)
+                added = true
+            }
         }
         return if (added) current.toString() else null
     }

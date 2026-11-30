@@ -9,6 +9,7 @@ import android.util.Base64
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import dev.jude.assistant.BuildConfig
+import java.io.IOException
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -102,9 +103,7 @@ object SpotifyAuth {
      */
     @Throws(SpotifyAuthException::class)
     fun completeAuth(context: Context, code: String, state: String) {
-        if (code.isBlank() || state.isBlank()) {
-            throw SpotifyAuthException("Spotify did not return an authorization code.")
-        }
+        requireAuthorizationCode(code, state)
         val store = SpotifyTokenStore(context)
         val expectedState = store.get(KEY_PENDING_STATE)
         val verifier = store.get(KEY_PENDING_VERIFIER)
@@ -126,6 +125,12 @@ object SpotifyAuth {
         } finally {
             store.remove(KEY_PENDING_STATE)
             store.remove(KEY_PENDING_VERIFIER)
+        }
+    }
+
+    private fun requireAuthorizationCode(code: String, state: String) {
+        if (code.isBlank() || state.isBlank()) {
+            throw SpotifyAuthException("Spotify did not return an authorization code.")
         }
     }
 
@@ -197,43 +202,54 @@ object SpotifyAuth {
         refreshing: Boolean,
     ): String {
         val request = Request.Builder().url(TOKEN_URL).post(body).build()
-        val (httpCode, responseText) = try {
-            client.newCall(request).execute().use { response ->
-                response.code to response.body?.string().orEmpty()
-            }
-        } catch (e: Exception) {
-            throw SpotifyAuthException("Could not reach Spotify: ${e.javaClass.simpleName}.")
-        }
+        val (httpCode, responseText) = execute(request)
         val json = runCatching { JSONObject(responseText) }.getOrNull()
         if (httpCode !in 200..299 || json == null) {
             val error = json?.optString("error").orEmpty()
-            val description = json?.optString("error_description").orEmpty()
-            if (error == "invalid_grant" || error == "invalid_client") {
-                store.clear()
-                throw SpotifyAuthException(
-                    if (refreshing) {
-                        "Spotify sign-in expired. Open Settings, Integrations, and tap Connect Spotify."
-                    } else {
-                        "Spotify rejected the sign-in. Check the client ID and redirect URI, then try again."
-                    },
-                )
-            }
-            val reason = description.ifBlank { error }.ifBlank { "HTTP $httpCode" }
-            throw SpotifyAuthException(
-                "Spotify sign-in failed: ${reason.take(160)}",
-            )
+            if (error == "invalid_grant" || error == "invalid_client") store.clear()
+            throw SpotifyAuthException(tokenFailure(httpCode, json, refreshing))
         }
         val access = json.optString("access_token")
-        if (access.isBlank()) throw SpotifyAuthException("Spotify returned no access token.")
         val newRefresh = json.optString("refresh_token")
             .ifBlank { store.get(KEY_REFRESH).orEmpty() }
-        if (newRefresh.isBlank()) throw SpotifyAuthException("Spotify returned no refresh token.")
+        if (access.isBlank() || newRefresh.isBlank()) {
+            throw SpotifyAuthException(
+                if (access.isBlank()) {
+                    "Spotify returned no access token."
+                } else {
+                    "Spotify returned no refresh token."
+                },
+            )
+        }
         val expiresIn = json.optLong("expires_in", 3600L).coerceAtLeast(60L)
         store.put(KEY_ACCESS, access)
         store.put(KEY_REFRESH, newRefresh)
         store.put(KEY_EXPIRES, (System.currentTimeMillis() + expiresIn * 1000L).toString())
         store.put(KEY_SCOPE, json.optString("scope"))
         return access
+    }
+
+    /** Runs one token call; an unreachable host is the only failure folded in here. */
+    private fun execute(request: Request): Pair<Int, String> = try {
+        client.newCall(request).execute().use { response ->
+            response.code to response.body?.string().orEmpty()
+        }
+    } catch (e: IOException) {
+        throw SpotifyAuthException("Could not reach Spotify: ${e.javaClass.simpleName}.")
+    }
+
+    private fun tokenFailure(httpCode: Int, json: JSONObject?, refreshing: Boolean): String {
+        val error = json?.optString("error").orEmpty()
+        if (error == "invalid_grant" || error == "invalid_client") {
+            return if (refreshing) {
+                "Spotify sign-in expired. Open Settings, Integrations, and tap Connect Spotify."
+            } else {
+                "Spotify rejected the sign-in. Check the client ID and redirect URI, then try again."
+            }
+        }
+        val description = json?.optString("error_description").orEmpty()
+        val reason = description.ifBlank { error }.ifBlank { "HTTP $httpCode" }
+        return "Spotify sign-in failed: ${reason.take(160)}"
     }
 
     private fun randomToken(length: Int): String {

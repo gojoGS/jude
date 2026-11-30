@@ -166,9 +166,8 @@ internal object ScreenTextRules {
         for (raw in packages) {
             if (out.size >= MAX_BLOCKED_APPS) break
             val value = raw.trim().take(MAX_PACKAGE_CHARS)
-            if (value.isEmpty()) continue
-            if (!seen.add(value.lowercase(Locale.US))) continue
-            out += value
+            val key = value.lowercase(Locale.US)
+            if (value.isNotEmpty() && seen.add(key)) out += value
         }
         return out
     }

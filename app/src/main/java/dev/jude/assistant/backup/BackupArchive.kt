@@ -2,12 +2,14 @@ package dev.jude.assistant.backup
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -89,34 +91,25 @@ object BackupArchive {
                     zip.closeEntry()
                 }
             }
-        } catch (broken: Exception) {
+        } catch (_: IOException) {
             return ReadResult.Broken(MANIFEST_ENTRY)
         }
 
         val manifestRaw = entries[MANIFEST_ENTRY] ?: return ReadResult.MissingManifest
-        val manifest = try {
-            JSONObject(manifestRaw)
-        } catch (broken: Exception) {
-            return ReadResult.Broken(MANIFEST_ENTRY, parseError = true)
-        }
-        if (!manifest.has("formatVersion")) return ReadResult.Broken(MANIFEST_ENTRY)
+        val manifest = parseObject(manifestRaw)
+            ?: return ReadResult.Broken(MANIFEST_ENTRY, parseError = true)
         val version = manifest.optInt("formatVersion", -1)
-        if (version <= 0) return ReadResult.Broken(MANIFEST_ENTRY)
+        if (!manifest.has("formatVersion") || version <= 0) return ReadResult.Broken(MANIFEST_ENTRY)
         if (version > FORMAT_VERSION) return ReadResult.NewerFormat(version)
 
-        val backend = entries[BACKEND_ENTRY]?.let { raw ->
-            try {
-                JSONObject(raw)
-            } catch (broken: Exception) {
-                return ReadResult.Broken(BACKEND_ENTRY, parseError = true)
-            }
+        val backendRaw = entries[BACKEND_ENTRY]
+        val backend = backendRaw?.let { parseObject(it) }
+        if (backendRaw != null && backend == null) {
+            return ReadResult.Broken(BACKEND_ENTRY, parseError = true)
         }
-        val phoneRaw = entries[PHONE_ENTRY] ?: return ReadResult.Broken(PHONE_ENTRY)
-        val phone = try {
-            JSONObject(phoneRaw)
-        } catch (broken: Exception) {
-            return ReadResult.Broken(PHONE_ENTRY, parseError = true)
-        }
+        val phoneRaw = entries[PHONE_ENTRY]
+        val phone = phoneRaw?.let { parseObject(it) }
+        if (phone == null) return ReadResult.Broken(PHONE_ENTRY, parseError = phoneRaw != null)
 
         return ReadResult.Read(
             manifest = BackupManifest(
@@ -136,6 +129,13 @@ object BackupArchive {
             backend = backend,
             phone = phone,
         )
+    }
+
+    /** Null when the entry is not a JSON object; the caller maps that to a parse failure. */
+    private fun parseObject(raw: String): JSONObject? = try {
+        JSONObject(raw)
+    } catch (_: JSONException) {
+        null
     }
 
     /** How many of each kind a preview should show; absent keys read as zero. */

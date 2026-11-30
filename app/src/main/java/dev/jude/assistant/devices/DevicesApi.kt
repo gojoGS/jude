@@ -19,21 +19,17 @@ internal object DevicesJson {
     fun parse(raw: String): List<PairedDevice> {
         val root = JSONObject(raw)
         val array = root.optJSONArray("devices") ?: JSONArray()
-        return buildList {
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                val id = item.optString("id").trim()
-                if (id.isEmpty()) continue
-                add(
-                    PairedDevice(
-                        id = id,
-                        name = item.optString("name").trim().ifEmpty { id },
-                        createdAt = item.optString("createdAt").trim(),
-                        lastSeenAt = item.optString("lastSeenAt").trim().ifEmpty { null },
-                        revokedAt = item.optString("revokedAt").trim().ifEmpty { null },
-                    ),
-                )
-            }
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optString("id").trim()
+            if (id.isEmpty()) return@mapNotNull null
+            PairedDevice(
+                id = id,
+                name = item.optString("name").trim().ifEmpty { id },
+                createdAt = item.optString("createdAt").trim(),
+                lastSeenAt = item.optString("lastSeenAt").trim().ifEmpty { null },
+                revokedAt = item.optString("revokedAt").trim().ifEmpty { null },
+            )
         }
     }
 }

@@ -222,57 +222,62 @@ class SonioxSttEngine(
         if (!running) return
         val json = runCatching { JSONObject(text) }.getOrNull() ?: return
         if (json.has("error_code")) {
-            val msg = json.optString("error_message", "Soniox error ${json.optInt("error_code")}")
-            EventLog.add("SonioxStt error $msg")
-            listener.onError(msg)
-            close()
+            fail(json)
             return
         }
 
         val tokens = json.optJSONArray("tokens") ?: JSONArray()
         val nonFinal = StringBuilder()
-        var endpoint = false
-        for (i in 0 until tokens.length()) {
-            val token = tokens.optJSONObject(i) ?: continue
-            val word = token.optString("text")
-            if (word.startsWith("<") && word.endsWith(">")) {
-                // Soniox control tokens. <end> is endpoint detection: ignored by default so
-                // push-to-talk owns the turn, and opt-in auto-send ends it below. <fin> is our finalize.
-                if (word == "<fin>") deliverSegment()
-                if (word == "<end>") endpoint = true
-                continue
-            }
-            if (token.optBoolean("is_final", false)) {
-                val language = token.optString("language")
-                if (language.isNotEmpty() && language != "unknown") {
-                    languageCounts[language] = (languageCounts[language] ?: 0) + 1
-                }
-                finals.append(word)
-            } else {
-                nonFinal.append(word)
-            }
-        }
+        val endpoint = applyTokens(tokens, nonFinal)
 
         val partial = (finals.toString() + nonFinal).trim()
         if (partial.isNotEmpty()) {
             listener.onPartial(partial)
         }
 
-        if (json.optBoolean("finished", false)) {
-            deliverSegment()
-            close()
-            listener.onClosed()
-        } else if (autoEndpointEnabled && endpoint && finals.isNotBlank()) {
-            // Opt-in: the user paused after speaking, so deliver the segment and end the turn.
-            // A pause before any final text falls through and keeps the mic open.
-            deliverSegment()
-            close()
-            listener.onClosed()
-        } else if (finishing && nonFinal.isEmpty() && finals.isNotEmpty()) {
+        val finished = json.optBoolean("finished", false)
+        val paused = autoEndpointEnabled && endpoint && finals.isNotBlank()
+        val flushed = finishing && nonFinal.isEmpty() && finals.isNotEmpty()
+        if (finished || paused || flushed) {
+            // Opt-in auto-send and the finalize path end the turn the same way; a pause before any
+            // final text falls through and keeps the mic open.
             deliverSegment()
             close()
             listener.onClosed()
         }
+    }
+
+    private fun fail(json: JSONObject) {
+        val msg = json.optString("error_message", "Soniox error ${json.optInt("error_code")}")
+        EventLog.add("SonioxStt error $msg")
+        listener.onError(msg)
+        close()
+    }
+
+    /** Applies one token batch; true when Soniox reported an endpoint. */
+    private fun applyTokens(tokens: JSONArray, nonFinal: StringBuilder): Boolean {
+        var endpoint = false
+        for (i in 0 until tokens.length()) {
+            val token = tokens.optJSONObject(i)
+            val word = token?.optString("text").orEmpty()
+            if (word.startsWith("<") && word.endsWith(">")) {
+                // Soniox control tokens. <end> is endpoint detection: ignored by default so
+                // push-to-talk owns the turn, and opt-in auto-send ends it below. <fin> is our finalize.
+                if (word == "<fin>") deliverSegment()
+                if (word == "<end>") endpoint = true
+            } else if (token != null) {
+                if (token.optBoolean("is_final", false)) {
+                    val language = token.optString("language")
+                    if (language.isNotEmpty() && language != "unknown") {
+                        languageCounts[language] = (languageCounts[language] ?: 0) + 1
+                    }
+                    finals.append(word)
+                } else {
+                    nonFinal.append(word)
+                }
+            }
+        }
+        return endpoint
     }
 
     private fun deliverSegment() {

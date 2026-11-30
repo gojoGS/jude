@@ -127,74 +127,10 @@ class SystemActions(context: Context) {
     fun deviceStatus(): ActionResult {
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         val timezone = TimeZone.getDefault().id
-
-        var batteryPercent: Int? = null
-        var chargingNow: Boolean? = null
-        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        if (battery != null) {
-            val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-            val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-            batteryPercent = if (level >= 0 && scale > 0) (level * 100f / scale).roundToInt() else -1
-            val status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-            chargingNow = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                status == BatteryManager.BATTERY_STATUS_FULL
-        }
-
-        val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        val network = connectivity?.let { manager ->
-            val caps = manager.getNetworkCapabilities(manager.activeNetwork)
-            val transport = when {
-                caps == null -> "offline"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
-                else -> "other"
-            }
-            NetworkInfo(
-                transport = transport,
-                validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ?: false,
-            )
-        }
-
-        var volumes: VolumeLevels? = null
-        var ringerMode: String? = null
-        val audio = context.getSystemService(AudioManager::class.java)
-        if (audio != null) {
-            val levels = listOf(
-                "media" to AudioManager.STREAM_MUSIC,
-                "ring" to AudioManager.STREAM_RING,
-                "alarm" to AudioManager.STREAM_ALARM,
-                "notification" to AudioManager.STREAM_NOTIFICATION,
-            ).associate { (name, stream) ->
-                val max = audio.getStreamMaxVolume(stream)
-                val current = audio.getStreamVolume(stream)
-                name to if (max > 0) (current * 100f / max).roundToInt() else 0
-            }
-            volumes = VolumeLevels(
-                media = levels.getValue("media"),
-                ring = levels.getValue("ring"),
-                alarm = levels.getValue("alarm"),
-                notification = levels.getValue("notification"),
-            )
-            ringerMode = when (audio.ringerMode) {
-                AudioManager.RINGER_MODE_SILENT -> "silent"
-                AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
-                else -> "normal"
-            }
-        }
-
-        val notifications = context.getSystemService(NotificationManager::class.java)
-        var dndAccess: Boolean? = null
-        var dnd: String? = null
-        if (notifications != null) {
-            val access = notifications.isNotificationPolicyAccessGranted
-            dndAccess = access
-            if (access) {
-                dnd = dndMode(notifications.currentInterruptionFilter)
-            }
-        }
-
+        val (batteryPercent, chargingNow) = batteryState()
+        val network = networkInfo()
+        val (volumes, ringerMode) = audioState()
+        val (dndAccess, dnd) = dndState()
         val power = context.getSystemService(PowerManager::class.java)
         val data = DeviceStatusResult(
             time = time,
@@ -233,6 +169,69 @@ class SystemActions(context: Context) {
             data,
         )
     }
+
+    private fun batteryState(): Pair<Int?, Boolean?> {
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?: return null to null
+        val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        val percent = if (level >= 0 && scale > 0) (level * 100f / scale).roundToInt() else -1
+        val status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+        return percent to charging
+    }
+
+    private fun networkInfo(): NetworkInfo? {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+        val transport = when {
+            caps == null -> "offline"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
+            else -> "other"
+        }
+        return NetworkInfo(
+            transport = transport,
+            validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ?: false,
+        )
+    }
+
+    private fun audioState(): Pair<VolumeLevels?, String?> {
+        val audio = context.getSystemService(AudioManager::class.java) ?: return null to null
+        val levels = listOf(
+            "media" to AudioManager.STREAM_MUSIC,
+            "ring" to AudioManager.STREAM_RING,
+            "alarm" to AudioManager.STREAM_ALARM,
+            "notification" to AudioManager.STREAM_NOTIFICATION,
+        ).associate { (name, stream) ->
+            val max = audio.getStreamMaxVolume(stream)
+            val current = audio.getStreamVolume(stream)
+            name to if (max > 0) (current * 100f / max).roundToInt() else 0
+        }
+        val volumes = VolumeLevels(
+            media = levels.getValue("media"),
+            ring = levels.getValue("ring"),
+            alarm = levels.getValue("alarm"),
+            notification = levels.getValue("notification"),
+        )
+        val ringer = when (audio.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> "silent"
+            AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+            else -> "normal"
+        }
+        return volumes to ringer
+    }
+
+    private fun dndState(): Pair<Boolean?, String?> {
+        val notifications = context.getSystemService(NotificationManager::class.java)
+            ?: return null to null
+        val access = notifications.isNotificationPolicyAccessGranted
+        return access to if (access) dndMode(notifications.currentInterruptionFilter) else null
+    }
+
 
     private fun dndMode(filter: Int): String = when (filter) {
         NotificationManager.INTERRUPTION_FILTER_ALL -> "off"

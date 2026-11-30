@@ -513,6 +513,8 @@ class JudeSkin(val context: Context) {
  * A rounded rectangle with the small physical differences that make the five themes distinct:
  * fills, hairline or inked strokes, left rules, and hard offset shadows.
  */
+// Ten paint fields are the drawable's whole state; grouping them would only add indirection.
+@Suppress("LongParameterList")
 class JudeSurfaceDrawable(
     private val fill: Int,
     private val fillEnd: Int = fill,

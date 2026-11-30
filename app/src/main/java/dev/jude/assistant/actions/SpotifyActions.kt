@@ -152,21 +152,9 @@ class SpotifyActions(context: Context) {
         val isContext = type != "track" && type != "episode"
         SpotifyApi.play(context, uri, isContext)
         val playback = SpotifyApi.awaitPlayback(context, attempts = 3) { state ->
-            state != null && state.playing &&
-                (
-                    state.uri == uri ||
-                        state.contextUri == uri ||
-                        (!isContext && expectedName.isNotBlank() &&
-                            state.track.equals(expectedName, ignoreCase = true))
-                    )
+            matchesPlayback(state, uri, isContext, expectedName)
         }
-        val verified = playback != null && playback.playing &&
-            (
-                playback.uri == uri ||
-                    playback.contextUri == uri ||
-                    (!isContext && expectedName.isNotBlank() &&
-                        playback.track.equals(expectedName, ignoreCase = true))
-                )
+        val verified = matchesPlayback(playback, uri, isContext, expectedName)
         val data = playbackData(playback).copy(
             requestedUri = uri,
             requestedType = type,
@@ -194,83 +182,89 @@ class SpotifyActions(context: Context) {
 
     fun spotifyTransport(action: String): ActionResult {
         spotifyReady()?.let { return it }
-        val current = if (action == "pause" || action == "next" || action == "previous") {
-            SpotifyApi.playback(context)
-        } else {
-            null
-        }
-        if (action == "pause" && current != null && !current.playing) {
-            return ActionResult(
-                true,
-                if (current.track.isBlank()) "Spotify is already paused." else "Spotify is already paused on \"${current.track}\".",
-                playbackData(current).copy(action = action, verified = true),
-            )
-        }
-        if ((action == "next" || action == "previous") && current?.contextUri.isNullOrBlank()) {
-            return ActionResult(
-                false,
-                "Spotify is playing a single track. Open an album or playlist to ${if (action == "next") "skip" else "go back"}.",
-            )
-        }
-        val before = if (action == "pause") null else current
-        when (action) {
-            "pause" -> SpotifyApi.pause(context)
-            "next" -> SpotifyApi.next(context)
-            "previous" -> SpotifyApi.previous(context)
-            else -> return ActionResult(false, "Unknown Spotify transport action.")
-        }
-        val after = SpotifyApi.awaitPlayback(context, attempts = 3) { state ->
-            when (action) {
-                "pause" -> state != null && !state.playing
-                else -> state != null && (before == null || state.uri != before.uri)
-            }
-        }
-        val data = playbackData(after).copy(action = action)
         return when (action) {
-            "pause" -> when {
-                after == null -> ActionResult(
-                    false,
-                    "Spotify accepted pause, but no active device reports its state.",
-                    data.copy(verified = false),
-                )
-                !after.playing -> ActionResult(
-                    true,
-                    if (after.track.isBlank()) "Paused Spotify." else "Paused \"${after.track}\".",
-                    data.copy(verified = true),
-                )
-                else -> ActionResult(
-                    false,
-                    "Spotify still reports \"${after.track}\" as playing.",
-                    data.copy(verified = false),
-                )
-            }
-            else -> {
-                val verified = after != null && (before == null || after.uri != before.uri)
-                val verb = if (action == "next") "Skipped" else "Went back"
-                when {
-                    after == null -> ActionResult(
-                        false,
-                        "Spotify accepted the $action command, but no active device reports its state.",
-                        data.copy(verified = false),
-                    )
-                    verified -> ActionResult(
-                        true,
-                        if (after.track.isBlank()) {
-                            "Spotify $verb."
-                        } else {
-                            "$verb to \"${after.track}\"${byArtist(after)}."
-                        },
-                        data.copy(verified = true),
-                    )
-                    else -> ActionResult(
-                        false,
-                        "Spotify accepted the $action command, but still reports \"${after.track}\".",
-                        data.copy(verified = false),
-                    )
-                }
-            }
+            "pause" -> pausePlayback()
+            "next", "previous" -> skipPlayback(action)
+            else -> ActionResult(false, "Unknown Spotify transport action.")
         }
     }
+
+    private fun pausePlayback(): ActionResult {
+        val current = SpotifyApi.playback(context)
+        if (current != null && !current.playing) {
+            return ActionResult(
+                true,
+                if (current.track.isBlank()) {
+                    "Spotify is already paused."
+                } else {
+                    "Spotify is already paused on \"${current.track}\"."
+                },
+                playbackData(current).copy(action = "pause", verified = true),
+            )
+        }
+        SpotifyApi.pause(context)
+        val after = SpotifyApi.awaitPlayback(context, attempts = 3) { state ->
+            state != null && !state.playing
+        }
+        val data = playbackData(after).copy(action = "pause")
+        return when {
+            after == null -> ActionResult(
+                false,
+                "Spotify accepted pause, but no active device reports its state.",
+                data.copy(verified = false),
+            )
+            !after.playing -> ActionResult(
+                true,
+                if (after.track.isBlank()) "Paused Spotify." else "Paused \"${after.track}\".",
+                data.copy(verified = true),
+            )
+            else -> ActionResult(
+                false,
+                "Spotify still reports \"${after.track}\" as playing.",
+                data.copy(verified = false),
+            )
+        }
+    }
+
+    private fun skipPlayback(action: String): ActionResult {
+        val before = SpotifyApi.playback(context)
+        if (before?.contextUri.isNullOrBlank()) {
+            return ActionResult(
+                false,
+                "Spotify is playing a single track. Open an album or playlist to " +
+                    "${if (action == "next") "skip" else "go back"}.",
+            )
+        }
+        if (action == "next") SpotifyApi.next(context) else SpotifyApi.previous(context)
+        val after = SpotifyApi.awaitPlayback(context, attempts = 3) { state ->
+            state != null && (before == null || state.uri != before.uri)
+        }
+        val data = playbackData(after).copy(action = action)
+        val verified = after != null && (before == null || after.uri != before.uri)
+        val verb = if (action == "next") "Skipped" else "Went back"
+        return when {
+            after == null -> ActionResult(
+                false,
+                "Spotify accepted the $action command, but no active device reports its state.",
+                data.copy(verified = false),
+            )
+            verified -> ActionResult(
+                true,
+                if (after.track.isBlank()) {
+                    "Spotify $verb."
+                } else {
+                    "$verb to \"${after.track}\"${byArtist(after)}."
+                },
+                data.copy(verified = true),
+            )
+            else -> ActionResult(
+                false,
+                "Spotify accepted the $action command, but still reports \"${after.track}\".",
+                data.copy(verified = false),
+            )
+        }
+    }
+
 
     fun spotifyOpen(args: SpotifyOpenArgs): ActionResult {
         val query = args.query.trim()
@@ -331,6 +325,20 @@ class SpotifyActions(context: Context) {
         is SpotifySearchResult -> copy(opened = value)
         else -> this
     }
+
+    /** True when the reported state is the item this call asked Spotify to play. */
+    private fun matchesPlayback(
+        playback: SpotifyApi.Playback?,
+        uri: String,
+        isContext: Boolean,
+        expectedName: String,
+    ): Boolean = playback != null && playback.playing &&
+        (
+            playback.uri == uri ||
+                playback.contextUri == uri ||
+                (!isContext && expectedName.isNotBlank() &&
+                    playback.track.equals(expectedName, ignoreCase = true))
+            )
 
     private fun playbackData(playback: SpotifyApi.Playback?): SpotifyPlaybackResult =
         SpotifyPlaybackResult(

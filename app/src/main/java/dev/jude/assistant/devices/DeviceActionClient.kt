@@ -127,18 +127,22 @@ class DeviceActionClient(
                         try {
                             while (running && !call.isCanceled()) {
                                 val line = source.readUtf8Line() ?: break
-                                if (!line.startsWith("data:")) continue
-                                val raw = line.substring(5).trim()
-                                if (raw.isEmpty()) continue
-                                val frame = runCatching {
-                                    JudeJson.decodeFromString(
-                                        DeviceCallFrame.serializer(),
-                                        raw,
-                                    )
-                                }.getOrNull() ?: continue
-                                when (frame.type) {
-                                    DeviceCallFrame.CALL -> handleCall(frame)
-                                    DeviceCallFrame.HELLO -> Unit
+                                val frame = line.takeIf { it.startsWith("data:") }
+                                    ?.substring(5)?.trim()
+                                    ?.takeIf { it.isNotEmpty() }
+                                    ?.let { raw ->
+                                        runCatching {
+                                            JudeJson.decodeFromString(
+                                                DeviceCallFrame.serializer(),
+                                                raw,
+                                            )
+                                        }.getOrNull()
+                                    }
+                                if (frame != null) {
+                                    when (frame.type) {
+                                        DeviceCallFrame.CALL -> handleCall(frame)
+                                        DeviceCallFrame.HELLO -> Unit
+                                    }
                                 }
                             }
                         } catch (e: IOException) {

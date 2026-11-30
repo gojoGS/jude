@@ -129,8 +129,7 @@ class NotificationActions(context: Context) {
                 candidate.remoteInputs.orEmpty().any { it.allowFreeFormInput }
         } ?: return ActionResult(false, "$label does not offer a quick reply.")
         val remoteInput = action.remoteInputs.orEmpty()
-            .firstOrNull { it.allowFreeFormInput }
-            ?: return ActionResult(false, "$label does not offer a quick reply.")
+            .first { it.allowFreeFormInput }
         val intent = Intent()
         val results = Bundle().apply { putCharSequence(remoteInput.resultKey, reply.text) }
         return try {
@@ -159,15 +158,7 @@ class NotificationActions(context: Context) {
         val contact = args.contact.trim()
         val query = args.query.trim()
         val limit = args.limit ?: 10
-        if (contact.length > SmsInbox.MAX_FROM_CHARS) {
-            return ActionResult(false, "SMS contact filter can be at most ${SmsInbox.MAX_FROM_CHARS} characters.")
-        }
-        if (query.length > 100) {
-            return ActionResult(false, "SMS search can be at most 100 characters.")
-        }
-        if (limit !in 1..30) {
-            return ActionResult(false, "SMS limit must be between 1 and 30.")
-        }
+        smsProblem(contact, query, limit)?.let { return ActionResult(false, it) }
         val inboxAccess = SmsInboxReader.hasAccess(context)
         if (!inboxAccess && CapabilityState.notificationAccess(context)) {
             // Refresh from the notifications on screen: the fallback only knows what they carry.
@@ -183,7 +174,7 @@ class NotificationActions(context: Context) {
                 count = conversation.count,
             )
         }
-        var payload = SmsResult(
+        val payload = SmsResult(
             messages = emptyList(),
             conversations = conversations,
             matched = 0,
@@ -215,30 +206,59 @@ class NotificationActions(context: Context) {
                 time = smsTime(message.at),
             )
         }
+        return ActionResult(
+            true,
+            smsSummary(
+                matchedCount = matched.size,
+                shown = messages.size,
+                contact = contact,
+                query = query,
+                inboxAccess = inboxAccess,
+            ),
+            payload.copy(
+                messages = messages,
+                matched = matched.size,
+                shown = messages.size,
+                total = all.size,
+            ),
+        )
+    }
+
+    private fun smsProblem(contact: String, query: String, limit: Int): String? {
+        if (contact.length > SmsInbox.MAX_FROM_CHARS) {
+            return "SMS contact filter can be at most ${SmsInbox.MAX_FROM_CHARS} characters."
+        }
+        if (query.length > 100) return "SMS search can be at most 100 characters."
+        if (limit !in 1..30) return "SMS limit must be between 1 and 30."
+        return null
+    }
+
+    private fun smsSummary(
+        matchedCount: Int,
+        shown: Int,
+        contact: String,
+        query: String,
+        inboxAccess: Boolean,
+    ): String {
         val label = if (inboxAccess) "inbox texts" else "captured texts"
         val filtered = contact.isNotEmpty() || query.isNotEmpty()
-        val limitation = if (inboxAccess) "" else " SMS inbox access is not granted, so older texts are invisible."
-        val summary = when {
-            matched.isNotEmpty() && matched.size > messages.size ->
-                "Showing ${messages.size} of ${matched.size} " +
+        val limitation =
+            if (inboxAccess) "" else " SMS inbox access is not granted, so older texts are invisible."
+        return when {
+            matchedCount > 0 && matchedCount > shown ->
+                "Showing $shown of $matchedCount " +
                     (if (filtered) "matching " else "") +
                     "${if (inboxAccess) "inbox" else "captured"} " +
-                    "text${if (matched.size == 1) "" else "s"}, newest first.$limitation"
-            matched.isNotEmpty() ->
-                "Found ${matched.size} ${if (filtered) "matching " else ""}" +
-                    "text${if (matched.size == 1) "" else "s"}, newest first.$limitation"
+                    "text${if (matchedCount == 1) "" else "s"}, newest first.$limitation"
+            matchedCount > 0 ->
+                "Found $matchedCount ${if (filtered) "matching " else ""}" +
+                    "text${if (matchedCount == 1) "" else "s"}, newest first.$limitation"
             contact.isNotEmpty() && query.isNotEmpty() -> "No $label match that contact and keyword."
             contact.isNotEmpty() -> "No $label from ${ActionCopy.clip(contact, 60)}."
             else -> "No $label contain ${ActionCopy.clip(query, 60)}."
         }
-        payload = payload.copy(
-            messages = messages,
-            matched = matched.size,
-            shown = messages.size,
-            total = all.size,
-        )
-        return ActionResult(true, summary, payload)
     }
+
 
     /** A notification's title doubles as its sender for sender rules and MessagingStyle posts. */
     private fun notificationSender(notification: StatusBarNotification): String =

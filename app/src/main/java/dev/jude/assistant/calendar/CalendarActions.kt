@@ -54,17 +54,13 @@ class CalendarActions(context: Context) {
         }
         val calendars = try {
             CalendarReader.calendarCount(context)
-        } catch (e: SecurityException) {
-            return ActionResult(false, calendarAccessHint)
         } catch (e: Exception) {
-            return ActionResult(false, "Could not read the phone calendar: ${e.message}")
+            return calendarReadFailure(e)
         }
         val rows = try {
             CalendarReader.events(context, request.start, request.end)
-        } catch (e: SecurityException) {
-            return ActionResult(false, calendarAccessHint)
         } catch (e: Exception) {
-            return ActionResult(false, "Could not read the phone calendar: ${e.message}")
+            return calendarReadFailure(e)
         }
 
         val windowText = "${CalendarEvents.windowLabel(request.start, zone)} to " +
@@ -182,9 +178,8 @@ class CalendarActions(context: Context) {
             "No event with id ${args.id} is on this phone. List events with calendar_events first.",
         )
         val changes = when (val validated = CalendarWrites.update(args, current, zone)) {
-            is CalendarWrites.UpdateResult.Invalid -> return ActionResult(false, validated.message)
-            is CalendarWrites.UpdateResult.NoChange -> return ActionResult(false, validated.message)
             is CalendarWrites.UpdateResult.Ok -> validated.changes
+            is CalendarWrites.UpdateResult.Rejected -> return ActionResult(false, validated.message)
         }
         val values = CalendarWriter.updateValues(changes)
         val updated = when (
@@ -377,11 +372,21 @@ class CalendarActions(context: Context) {
         ""
     }.ifEmpty { "the phone calendar" }
 
+    /** One mapping for both read failures: a denied grant says how to fix it, anything else names the error. */
+    private fun calendarReadFailure(e: Exception): ActionResult =
+        if (e is SecurityException) {
+            ActionResult(false, calendarAccessHint)
+        } else {
+            ActionResult(false, "Could not read the phone calendar: ${e.message}")
+        }
+
     private fun writeBlockedReason(): String? = CalendarWrites.writeBlockedReason(
         writeGranted = CapabilityState.calendarWriteGranted(context),
         readGranted = CapabilityState.calendarGranted(context),
     )
 
+    // One parameter per result field; the caller passes what the calendar write returned.
+    @Suppress("LongParameterList")
     private fun writeData(
         action: String,
         eventId: Long,

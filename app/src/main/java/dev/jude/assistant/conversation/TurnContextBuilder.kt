@@ -71,6 +71,8 @@ internal object TurnContextBuilder {
      * Pure mapping from already-read values to the wire object. Null means "not known or not
      * granted" and produces no key at all.
      */
+    // The parameters are the environment the turn reports; a wrapper would only rename them.
+    @Suppress("LongParameterList")
     fun assemble(
         now: Long,
         timeZoneId: String?,
@@ -91,9 +93,7 @@ internal object TurnContextBuilder {
         charging?.let { json.put("charging", it) }
         screenOn?.let { json.put("screenOn", it) }
         network?.trim()?.takeIf { it.isNotEmpty() }?.let { json.put("network", it) }
-        if (latitude != null && longitude != null &&
-            latitude in -90.0..90.0 && longitude in -180.0..180.0
-        ) {
+        if (latitude != null && longitude != null && usableCoordinate(latitude, longitude)) {
             json.put("latitude", LocationReport.roundedCoordinate(latitude))
             json.put("longitude", LocationReport.roundedCoordinate(longitude))
         }
@@ -207,9 +207,12 @@ internal object TurnContextBuilder {
             return null
         }
         val fix = LocationReport.chooseLastKnown(candidates, highAccuracy = false) ?: return null
-        if (fix.latitude !in -90.0..90.0 || fix.longitude !in -180.0..180.0) return null
+        if (!usableCoordinate(fix.latitude, fix.longitude)) return null
         return fix.latitude to fix.longitude
     }
+
+    private fun usableCoordinate(latitude: Double, longitude: Double): Boolean =
+        latitude in -90.0..90.0 && longitude in -180.0..180.0
 
     /** The first instance that has not ended, from the cached provider query. */
     private fun nextEvent(context: Context, now: Long): NextEventValues? {

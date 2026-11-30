@@ -36,14 +36,15 @@ internal object AssistantSettingsJson {
                 val item = array.optJSONObject(index) ?: continue
                 val providerID = item.optString("providerID")
                 val id = item.optString("id")
-                if (providerID.isBlank() || id.isBlank()) continue
-                add(
-                    ModelOption(
-                        providerID = providerID,
-                        id = id,
-                        name = item.optString("name").ifBlank { id },
-                    ),
-                )
+                if (providerID.isNotBlank() && id.isNotBlank()) {
+                    add(
+                        ModelOption(
+                            providerID = providerID,
+                            id = id,
+                            name = item.optString("name").ifBlank { id },
+                        ),
+                    )
+                }
             }
         }
         return AssistantSettings(

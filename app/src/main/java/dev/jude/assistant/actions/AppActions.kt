@@ -30,18 +30,15 @@ class AppActions(context: Context) {
             return ActionResult(false, "No launchable apps are visible to Jude. Check package visibility.")
         }
         val needle = query.lowercase(Locale.US)
-        val exact = apps.filter { it.label.lowercase(Locale.US) == needle || it.packageName == query }
-        if (exact.size == 1) return launchApp(exact.first())
-        if (exact.size > 1) return chooseApp(query, exact)
-
-        val prefix = apps.filter { it.label.lowercase(Locale.US).startsWith(needle) }
-        if (prefix.size == 1) return launchApp(prefix.first())
-        if (prefix.size > 1) return chooseApp(query, prefix)
-
-        val contains = apps.filter { it.label.lowercase(Locale.US).contains(needle) }
-        if (contains.size == 1) return launchApp(contains.first())
-        if (contains.size > 1) return chooseApp(query, contains)
-
+        val stages = listOf(
+            apps.filter { it.label.lowercase(Locale.US) == needle || it.packageName == query },
+            apps.filter { it.label.lowercase(Locale.US).startsWith(needle) },
+            apps.filter { it.label.lowercase(Locale.US).contains(needle) },
+        )
+        for (stage in stages) {
+            if (stage.size == 1) return launchApp(stage.first())
+            if (stage.size > 1) return chooseApp(query, stage)
+        }
         return ActionResult(false, "No installed app matches \"$query\".")
     }
 

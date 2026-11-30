@@ -228,18 +228,10 @@ object SpotifyApi {
         url: String,
         body: JSONObject?,
     ): HttpResponse {
-        var token = try {
-            SpotifyAuth.accessToken(context)
-        } catch (e: SpotifyAuthException) {
-            throw ApiException(e.message ?: SpotifyAuth.NOT_CONNECTED_MESSAGE)
-        }
+        var token = requestToken(context, force = false)
         var response = send(method, url, body, token)
         if (response.code == 401) {
-            token = try {
-                SpotifyAuth.forceRefresh(context)
-            } catch (e: SpotifyAuthException) {
-                throw ApiException(e.message ?: SpotifyAuth.NOT_CONNECTED_MESSAGE)
-            }
+            token = requestToken(context, force = true)
             response = send(method, url, body, token)
             if (response.code == 401) {
                 SpotifyAuth.clearSession(context)
@@ -250,6 +242,13 @@ object SpotifyApi {
             throw ApiException(errorMessage(response))
         }
         return response
+    }
+
+    /** Fetches a token for the request, translating the auth error into this API's exception. */
+    private fun requestToken(context: Context, force: Boolean): String = try {
+        if (force) SpotifyAuth.forceRefresh(context) else SpotifyAuth.accessToken(context)
+    } catch (e: SpotifyAuthException) {
+        throw ApiException(e.message ?: SpotifyAuth.NOT_CONNECTED_MESSAGE)
     }
 
     private fun send(

@@ -75,14 +75,16 @@ class JudeNotificationListener : NotificationListenerService() {
             null
         } ?: return
         for (notification in active) {
-            if (!isSmsPackage(notification.packageName)) continue
-            val messages = smsMessages(notification)
-            if (messages.isEmpty()) continue
-            SmsMessageStore.addAll(
-                this,
-                messages,
-                collapseReposts = collapseRepostsFor(notification.packageName),
-            )
+            if (isSmsPackage(notification.packageName)) {
+                val messages = smsMessages(notification)
+                if (messages.isNotEmpty()) {
+                    SmsMessageStore.addAll(
+                        this,
+                        messages,
+                        collapseReposts = collapseRepostsFor(notification.packageName),
+                    )
+                }
+            }
         }
     }
 

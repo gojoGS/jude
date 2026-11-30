@@ -89,6 +89,11 @@ internal class SpeechQueueState {
  */
 internal class SentenceBuffer {
 
+    private companion object {
+        /** A spoken sentence can end at any of these; the ellipsis counts as an end too. */
+        const val SENTENCE_ENDS = ".!?\n…"
+    }
+
     private val buffer = StringBuilder()
 
     /** Appends streamed text and returns the sentences that are now complete. */
@@ -108,7 +113,7 @@ internal class SentenceBuffer {
         var start = 0
         for (i in text.indices) {
             val ch = text[i]
-            if (ch == '.' || ch == '!' || ch == '?' || ch == '\n' || ch == '…') {
+            if (ch in SENTENCE_ENDS) {
                 val sentence = text.substring(start, i + 1).trim()
                 if (sentence.count { it.isLetterOrDigit() } >= 2) {
                     sentences.add(sentence)

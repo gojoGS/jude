@@ -70,6 +70,8 @@ object AutomationValidation {
     fun title(raw: String): String? =
         raw.trim().takeIf { it.isNotEmpty() && it.length <= MAX_TITLE }
 
+    // One parameter per trigger field; the callers build this straight from the wire payload.
+    @Suppress("LongParameterList")
     fun trigger(
         kind: String,
         at: String = "",
@@ -94,60 +96,68 @@ object AutomationValidation {
     ): Result<AutomationTrigger> = when (kind.trim().lowercase(Locale.US)) {
         AutomationJson.KIND_TIME ->
             time(at, repeat, hour, minute, days, now, zone)
-        AutomationJson.KIND_NOTIFICATION -> {
-            val pkg = packageName.trim()
-            when {
-                pkg.isEmpty() -> failure("A notification trigger needs the app's package name, e.g. com.bank.app.")
-                pkg.length > MAX_PACKAGE -> failure("A package name can be at most $MAX_PACKAGE characters.")
-                text.trim().length > MAX_TEXT_MATCH ->
-                    failure("The notification text filter can be at most $MAX_TEXT_MATCH characters.")
-                else -> Result.success(
-                    AutomationTrigger.NotificationMatch(packageName = pkg, text = text.trim()),
-                )
-            }
-        }
-        AutomationJson.KIND_POWER -> {
-            val percent = percentAtMost ?: 0
-            if (percent !in 0..100) {
-                failure("A battery threshold must be between 1 and 100, or omitted.")
-            } else {
-                Result.success(
-                    AutomationTrigger.Power(plugged = plugged ?: true, percentAtMost = percent),
-                )
-            }
-        }
-        AutomationJson.KIND_WIFI -> {
-            val name = ssid.trim()
-            when {
-                name.isEmpty() -> failure("A Wi-Fi trigger needs the network name (SSID).")
-                name.length > MAX_SSID -> failure("A Wi-Fi name can be at most $MAX_SSID characters.")
-                else -> Result.success(
-                    AutomationTrigger.Wifi(ssid = name, connected = connected ?: true),
-                )
-            }
-        }
+        AutomationJson.KIND_NOTIFICATION -> notification(packageName, text)
+        AutomationJson.KIND_POWER -> power(plugged, percentAtMost)
+        AutomationJson.KIND_WIFI -> wifi(ssid, connected)
         AutomationJson.KIND_MANUAL -> Result.success(AutomationTrigger.Manual)
         // The id, the bearer token, and the enabled switch are the whole guard; no fields.
         AutomationJson.KIND_WEBHOOK -> Result.success(AutomationTrigger.Webhook)
-        AutomationJson.KIND_CALENDAR -> {
-            val clean = text.trim()
-            when {
-                leadMinutes !in MIN_LEAD_MINUTES..MAX_LEAD_MINUTES ->
-                    failure(
-                        "A calendar trigger needs a lead time from $MIN_LEAD_MINUTES to " +
-                            "$MAX_LEAD_MINUTES minutes.",
-                    )
-                clean.length > MAX_TEXT_MATCH ->
-                    failure("The calendar text filter can be at most $MAX_TEXT_MATCH characters.")
-                else -> Result.success(
-                    AutomationTrigger.CalendarEvent(leadMinutes = leadMinutes, text = clean),
-                )
-            }
-        }
+        AutomationJson.KIND_CALENDAR -> calendar(text, leadMinutes)
         AutomationJson.KIND_GEOFENCE -> geofence(latitude, longitude, radiusMeters, enter, label)
         else -> failure(
             "Trigger must be time, notification, power, wifi, calendar, geofence, webhook, or manual.",
         )
+    }
+
+    private fun notification(packageName: String, text: String): Result<AutomationTrigger> {
+        val pkg = packageName.trim()
+        return when {
+            pkg.isEmpty() -> failure("A notification trigger needs the app's package name, e.g. com.bank.app.")
+            pkg.length > MAX_PACKAGE -> failure("A package name can be at most $MAX_PACKAGE characters.")
+            text.trim().length > MAX_TEXT_MATCH ->
+                failure("The notification text filter can be at most $MAX_TEXT_MATCH characters.")
+            else -> Result.success(
+                AutomationTrigger.NotificationMatch(packageName = pkg, text = text.trim()),
+            )
+        }
+    }
+
+    private fun power(plugged: Boolean?, percentAtMost: Int?): Result<AutomationTrigger> {
+        val percent = percentAtMost ?: 0
+        return if (percent !in 0..100) {
+            failure("A battery threshold must be between 1 and 100, or omitted.")
+        } else {
+            Result.success(
+                AutomationTrigger.Power(plugged = plugged ?: true, percentAtMost = percent),
+            )
+        }
+    }
+
+    private fun wifi(ssid: String, connected: Boolean?): Result<AutomationTrigger> {
+        val name = ssid.trim()
+        return when {
+            name.isEmpty() -> failure("A Wi-Fi trigger needs the network name (SSID).")
+            name.length > MAX_SSID -> failure("A Wi-Fi name can be at most $MAX_SSID characters.")
+            else -> Result.success(
+                AutomationTrigger.Wifi(ssid = name, connected = connected ?: true),
+            )
+        }
+    }
+
+    private fun calendar(text: String, leadMinutes: Int): Result<AutomationTrigger> {
+        val clean = text.trim()
+        return when {
+            leadMinutes !in MIN_LEAD_MINUTES..MAX_LEAD_MINUTES ->
+                failure(
+                    "A calendar trigger needs a lead time from $MIN_LEAD_MINUTES to " +
+                        "$MAX_LEAD_MINUTES minutes.",
+                )
+            clean.length > MAX_TEXT_MATCH ->
+                failure("The calendar text filter can be at most $MAX_TEXT_MATCH characters.")
+            else -> Result.success(
+                AutomationTrigger.CalendarEvent(leadMinutes = leadMinutes, text = clean),
+            )
+        }
     }
 
     fun action(
@@ -233,78 +243,74 @@ object AutomationValidation {
      * tool call, so a bad row cannot reach the engine and fail at 3am.
      */
     fun validate(automation: Automation): Result<Automation> {
-        if (title(automation.title) == null) {
-            return failure("A title of 1 to $MAX_TITLE characters is required.")
-        }
-        when (val trigger = automation.trigger) {
-            is AutomationTrigger.Time -> {
-                if (trigger.repeat != AutomationRepeat.ONCE) {
-                    if (trigger.hour !in 0..23 || trigger.minute !in 0..59) {
-                        return failure("A time trigger needs an hour from 0 to 23 and a minute from 0 to 59.")
-                    }
-                    if (trigger.repeat == AutomationRepeat.WEEKLY &&
-                        trigger.days.none { it in 1..7 }
-                    ) {
-                        return failure("A weekly trigger needs at least one day (1=Sunday … 7=Saturday).")
-                    }
-                }
+        val problem = titleProblem(automation.title)
+            ?: triggerProblem(automation.trigger)
+            ?: actionProblem(automation.action)
+        return problem?.let { failure(it) } ?: Result.success(automation)
+    }
+
+    private fun titleProblem(raw: String): String? =
+        if (title(raw) == null) "A title of 1 to $MAX_TITLE characters is required." else null
+
+    private fun triggerProblem(trigger: AutomationTrigger): String? = when (trigger) {
+        is AutomationTrigger.Time -> timeProblem(trigger)
+        is AutomationTrigger.NotificationMatch ->
+            if (trigger.packageName.isBlank()) "A notification trigger needs a package name." else null
+        is AutomationTrigger.Power ->
+            if (trigger.percentAtMost !in 0..100) {
+                "A battery threshold must be between 1 and 100, or 0 for any level."
+            } else {
+                null
             }
-            is AutomationTrigger.NotificationMatch -> {
-                if (trigger.packageName.isBlank()) return failure("A notification trigger needs a package name.")
+        is AutomationTrigger.Wifi ->
+            if (trigger.ssid.isBlank()) "A Wi-Fi trigger needs a network name." else null
+        is AutomationTrigger.CalendarEvent -> calendarProblem(trigger)
+        is AutomationTrigger.Geofence -> geofenceProblem(trigger)
+        AutomationTrigger.Manual -> null
+        AutomationTrigger.Webhook -> null
+    }
+
+    private fun timeProblem(trigger: AutomationTrigger.Time): String? = when {
+        trigger.repeat == AutomationRepeat.ONCE -> null
+        trigger.hour !in 0..23 || trigger.minute !in 0..59 ->
+            "A time trigger needs an hour from 0 to 23 and a minute from 0 to 59."
+        trigger.repeat == AutomationRepeat.WEEKLY && trigger.days.none { it in 1..7 } ->
+            "A weekly trigger needs at least one day (1=Sunday · 7=Saturday)."
+        else -> null
+    }
+
+    private fun calendarProblem(trigger: AutomationTrigger.CalendarEvent): String? = when {
+        trigger.leadMinutes !in MIN_LEAD_MINUTES..MAX_LEAD_MINUTES ->
+            "A calendar lead time must be from $MIN_LEAD_MINUTES to $MAX_LEAD_MINUTES minutes."
+        trigger.text.trim().length > MAX_TEXT_MATCH ->
+            "The calendar text filter can be at most $MAX_TEXT_MATCH characters."
+        else -> null
+    }
+
+    private fun geofenceProblem(trigger: AutomationTrigger.Geofence): String? = when {
+        !validLatitude(trigger.latitude) || !validLongitude(trigger.longitude) ->
+            coordinateMessage()
+        trigger.radiusMeters !in MIN_RADIUS_METERS..MAX_RADIUS_METERS -> radiusMessage()
+        trigger.label.trim().length > MAX_GEOFENCE_LABEL ->
+            "The location label can be at most $MAX_GEOFENCE_LABEL characters."
+        else -> null
+    }
+
+    private fun actionProblem(action: AutomationAction): String? = when (action) {
+        is AutomationAction.Notify ->
+            if (action.title.isBlank() || action.title.length > MAX_TITLE) {
+                "A notification action needs a title of 1 to $MAX_TITLE characters."
+            } else {
+                null
             }
-            is AutomationTrigger.Power -> {
-                if (trigger.percentAtMost !in 0..100) {
-                    return failure("A battery threshold must be between 1 and 100, or 0 for any level.")
-                }
+        is AutomationAction.Prompt ->
+            if (action.prompt.isBlank() || action.prompt.length > MAX_PROMPT) {
+                "A prompt action needs 1 to $MAX_PROMPT characters."
+            } else {
+                null
             }
-            is AutomationTrigger.Wifi -> {
-                if (trigger.ssid.isBlank()) return failure("A Wi-Fi trigger needs a network name.")
-            }
-            is AutomationTrigger.CalendarEvent -> {
-                if (trigger.leadMinutes !in MIN_LEAD_MINUTES..MAX_LEAD_MINUTES) {
-                    return failure(
-                        "A calendar lead time must be from $MIN_LEAD_MINUTES to " +
-                            "$MAX_LEAD_MINUTES minutes.",
-                    )
-                }
-                if (trigger.text.trim().length > MAX_TEXT_MATCH) {
-                    return failure("The calendar text filter can be at most $MAX_TEXT_MATCH characters.")
-                }
-            }
-            is AutomationTrigger.Geofence -> {
-                if (!validLatitude(trigger.latitude) || !validLongitude(trigger.longitude)) {
-                    return failure(coordinateMessage())
-                }
-                if (trigger.radiusMeters !in MIN_RADIUS_METERS..MAX_RADIUS_METERS) {
-                    return failure(radiusMessage())
-                }
-                if (trigger.label.trim().length > MAX_GEOFENCE_LABEL) {
-                    return failure(
-                        "The location label can be at most $MAX_GEOFENCE_LABEL characters.",
-                    )
-                }
-            }
-            AutomationTrigger.Manual -> Unit
-            AutomationTrigger.Webhook -> Unit
-        }
-        when (val action = automation.action) {
-            is AutomationAction.Notify -> {
-                if (action.title.isBlank() || action.title.length > MAX_TITLE) {
-                    return failure("A notification action needs a title of 1 to $MAX_TITLE characters.")
-                }
-            }
-            is AutomationAction.Prompt -> {
-                if (action.prompt.isBlank() || action.prompt.length > MAX_PROMPT) {
-                    return failure("A prompt action needs 1 to $MAX_PROMPT characters.")
-                }
-            }
-            is AutomationAction.Phone -> {
-                if (phoneTool(action.tool) == null) {
-                    return failure("The phone action is not in the catalog.")
-                }
-            }
-        }
-        return Result.success(automation)
+        is AutomationAction.Phone ->
+            if (phoneTool(action.tool) == null) "The phone action is not in the catalog." else null
     }
 
     private fun time(

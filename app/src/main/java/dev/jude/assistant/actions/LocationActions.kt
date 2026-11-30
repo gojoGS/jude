@@ -46,39 +46,15 @@ class LocationActions(context: Context) {
                 LocationResult(available = false),
             )
         }
-        if (enabled.isEmpty()) {
-            return ActionResult(
-                false,
-                "Location is turned off. Turn it on in Android settings, then try again.",
-                LocationResult(available = false, locationEnabled = false),
-            )
-        }
         // Approximate permission cannot use GPS; network and passive providers still answer.
         val usable = if (CapabilityState.fineLocationGranted(context)) {
             enabled
         } else {
             enabled.filterNot { it.equals(LocationManager.GPS_PROVIDER, ignoreCase = true) }
         }
-        if (usable.isEmpty()) {
-            return ActionResult(
-                false,
-                "Precise location is not granted, and no approximate provider is enabled. " +
-                    "Open Jude settings, Actions, Access, and allow precise location.",
-                LocationResult(available = false, permission = true, precise = false),
-            )
-        }
         val providers = LocationReport.orderedProviders(usable, highAccuracy)
-        val lastKnown = ArrayList<LocationReport.Candidate>()
-        for (provider in providers) {
-            val last = try {
-                manager.getLastKnownLocation(provider)
-            } catch (e: SecurityException) {
-                return permissionMissing()
-            } catch (e: Exception) {
-                null
-            }
-            if (last != null && last.time > 0L) lastKnown.add(last.toCandidate(provider))
-        }
+        providerProblem(enabled, usable)?.let { return it }
+        val lastKnown = lastKnownFixes(manager, providers) ?: return permissionMissing()
 
         val now = System.currentTimeMillis()
         var chosen = LocationReport.chooseLastKnown(lastKnown, highAccuracy)
@@ -144,6 +120,45 @@ class LocationActions(context: Context) {
         "Location permission is missing. Open Jude settings, Actions, Access, and grant Location.",
         LocationResult(available = false, permission = false),
     )
+
+    /** Why no provider can answer, or null when at least one usable provider is enabled. */
+    private fun providerProblem(enabled: List<String>, usable: List<String>): ActionResult? {
+        if (enabled.isEmpty()) {
+            return ActionResult(
+                false,
+                "Location is turned off. Turn it on in Android settings, then try again.",
+                LocationResult(available = false, locationEnabled = false),
+            )
+        }
+        if (usable.isEmpty()) {
+            return ActionResult(
+                false,
+                "Precise location is not granted, and no approximate provider is enabled. " +
+                    "Open Jude settings, Actions, Access, and allow precise location.",
+                LocationResult(available = false, permission = true, precise = false),
+            )
+        }
+        return null
+    }
+
+    /** Every provider's last fix, or null when reading them needs the permission we do not have. */
+    private fun lastKnownFixes(
+        manager: LocationManager,
+        providers: List<String>,
+    ): List<LocationReport.Candidate>? {
+        val fixes = ArrayList<LocationReport.Candidate>()
+        for (provider in providers) {
+            val last = try {
+                manager.getLastKnownLocation(provider)
+            } catch (e: SecurityException) {
+                return null
+            } catch (e: Exception) {
+                null
+            }
+            if (last != null && last.time > 0L) fixes.add(last.toCandidate(provider))
+        }
+        return fixes
+    }
 
     private fun Location.toCandidate(fallbackProvider: String): LocationReport.Candidate =
         LocationReport.Candidate(

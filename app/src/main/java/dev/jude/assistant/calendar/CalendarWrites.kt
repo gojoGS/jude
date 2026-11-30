@@ -110,9 +110,13 @@ object CalendarWrites {
 
     sealed interface UpdateResult {
         data class Ok(val changes: UpdateChanges) : UpdateResult
-        data class Invalid(val message: String) : UpdateResult
+        /** A refusal that carries the reason shown to the caller. */
+        sealed interface Rejected : UpdateResult {
+            val message: String
+        }
+        data class Invalid(override val message: String) : Rejected
         /** Nothing changed: the caller sends no update and says why. */
-        data class NoChange(val message: String) : UpdateResult
+        data class NoChange(override val message: String) : Rejected
     }
 
     sealed interface CalendarChoice {
@@ -122,39 +126,20 @@ object CalendarWrites {
 
     fun create(args: CreateEventArgs, zone: ZoneId): DraftResult {
         val title = args.title.trim()
-        if (title.isEmpty()) return DraftResult.Invalid("A calendar event needs a title.")
-        if (title.length > MAX_TITLE) {
-            return DraftResult.Invalid("The event title can be at most $MAX_TITLE characters.")
-        }
         val location = args.location.trim()
-        if (location.length > MAX_LOCATION) {
-            return DraftResult.Invalid("The event location can be at most $MAX_LOCATION characters.")
-        }
         val startText = args.start.trim()
-        if (startText.isEmpty()) {
-            return DraftResult.Invalid(
-                "A calendar event needs a start time. Use RFC3339 with an offset, e.g. " +
-                    "2026-02-01T09:00:00+01:00, or a date for an all-day event.",
-            )
-        }
+        val endText = args.end.trim()
+        val duration = args.durationMinutes
+        val attendees = args.attendees.trim()
+        val calendarName = args.calendarName.trim()
+        val description = composeDescription(args.description, attendees)
+        val problem = draftTextProblem(args, description) ?: draftTimeProblem(args)
+        if (problem != null) return DraftResult.Invalid(problem)
         val startMillis = CalendarEvents.parseTime(startText, zone)
             ?: return DraftResult.Invalid(
                 "Could not read start \"$startText\". Use RFC3339 with an offset, e.g. " +
                     "2026-02-01T09:00:00+01:00, or a date for an all-day event.",
             )
-        val endText = args.end.trim()
-        val duration = args.durationMinutes
-        if (endText.isNotEmpty() && duration != null) {
-            return DraftResult.Invalid("Give end or durationMinutes, not both.")
-        }
-        if (duration != null && (duration < 1 || duration > MAX_DURATION_MINUTES)) {
-            return DraftResult.Invalid(
-                "durationMinutes must be between 1 and $MAX_DURATION_MINUTES.",
-            )
-        }
-        if (args.allDay && duration != null) {
-            return DraftResult.Invalid("An all-day event takes an end date, not durationMinutes.")
-        }
         val begin: Long
         val end: Long
         if (args.allDay) {
@@ -186,22 +171,6 @@ object CalendarWrites {
                 "An event can be at most ${MAX_DURATION_MINUTES / 1440} days long.",
             )
         }
-        val attendees = args.attendees.trim()
-        if (attendees.length > MAX_ATTENDEES) {
-            return DraftResult.Invalid("The attendees note can be at most $MAX_ATTENDEES characters.")
-        }
-        val calendarName = args.calendarName.trim()
-        if (calendarName.length > MAX_CALENDAR_NAME) {
-            return DraftResult.Invalid(
-                "The calendar name can be at most $MAX_CALENDAR_NAME characters.",
-            )
-        }
-        val description = composeDescription(args.description, attendees)
-        if (description.length > MAX_DESCRIPTION) {
-            return DraftResult.Invalid(
-                "The description plus the attendees note can be at most $MAX_DESCRIPTION characters.",
-            )
-        }
         return DraftResult.Ok(
             Draft(
                 title = title,
@@ -217,37 +186,58 @@ object CalendarWrites {
         )
     }
 
+    /** Why the text fields of a new event cannot be used, or null when they all pass. */
+    private fun draftTextProblem(args: CreateEventArgs, description: String): String? {
+        val title = args.title.trim()
+        if (title.isEmpty()) return "A calendar event needs a title."
+        if (title.length > MAX_TITLE) return "The event title can be at most $MAX_TITLE characters."
+        if (args.location.trim().length > MAX_LOCATION) {
+            return "The event location can be at most $MAX_LOCATION characters."
+        }
+        if (args.attendees.trim().length > MAX_ATTENDEES) {
+            return "The attendees note can be at most $MAX_ATTENDEES characters."
+        }
+        if (args.calendarName.trim().length > MAX_CALENDAR_NAME) {
+            return "The calendar name can be at most $MAX_CALENDAR_NAME characters."
+        }
+        if (description.length > MAX_DESCRIPTION) {
+            return "The description plus the attendees note can be at most $MAX_DESCRIPTION characters."
+        }
+        return null
+    }
+
+    /** Why the time fields of a new event cannot be used, or null when they all pass. */
+    private fun draftTimeProblem(args: CreateEventArgs): String? {
+        val duration = args.durationMinutes
+        if (args.start.trim().isEmpty()) {
+            return "A calendar event needs a start time. Use RFC3339 with an offset, e.g. " +
+                "2026-02-01T09:00:00+01:00, or a date for an all-day event."
+        }
+        if (args.end.trim().isNotEmpty() && duration != null) {
+            return "Give end or durationMinutes, not both."
+        }
+        if (duration != null && (duration < 1 || duration > MAX_DURATION_MINUTES)) {
+            return "durationMinutes must be between 1 and $MAX_DURATION_MINUTES."
+        }
+        if (args.allDay && duration != null) {
+            return "An all-day event takes an end date, not durationMinutes."
+        }
+        return null
+    }
+
     /**
      * Validates an edit against the event as it is now. A new start keeps the old duration unless
      * an end or a duration is also sent, so "move my 3pm to 4" does not silently shrink the event.
      */
     fun update(args: UpdateEventArgs, current: CalendarEventSnapshot, zone: ZoneId): UpdateResult {
         val title = args.title?.trim()
-        if (title != null) {
-            if (title.isEmpty()) {
-                return UpdateResult.Invalid("The title cannot be blank. Use delete_event to remove the event.")
-            }
-            if (title.length > MAX_TITLE) {
-                return UpdateResult.Invalid("The event title can be at most $MAX_TITLE characters.")
-            }
-        }
         val location = args.location?.trim()
-        if (location != null && location.length > MAX_LOCATION) {
-            return UpdateResult.Invalid("The event location can be at most $MAX_LOCATION characters.")
-        }
         val description = args.description?.trim()
-        if (description != null && description.length > MAX_DESCRIPTION) {
-            return UpdateResult.Invalid("The event description can be at most $MAX_DESCRIPTION characters.")
-        }
         val startText = args.start?.trim().orEmpty()
         val endText = args.end?.trim().orEmpty()
         val duration = args.durationMinutes
-        if (endText.isNotEmpty() && duration != null) {
-            return UpdateResult.Invalid("Give end or durationMinutes, not both.")
-        }
-        if (duration != null && (duration < 1 || duration > MAX_DURATION_MINUTES)) {
-            return UpdateResult.Invalid("durationMinutes must be between 1 and $MAX_DURATION_MINUTES.")
-        }
+        val problem = updateProblem(title, location, description, endText, duration)
+        if (problem != null) return UpdateResult.Invalid(problem)
         var begin: Long? = null
         var end: Long? = null
         if (startText.isNotEmpty()) {
@@ -267,7 +257,8 @@ object CalendarWrites {
             end = if (current.allDay) utcMidnight(parsed, zone) else parsed
         }
         val timeChanged = begin != null || end != null || duration != null
-        if (!timeChanged && title == null && location == null && description == null) {
+        val textChanged = title != null || location != null || description != null
+        if (!timeChanged && !textChanged) {
             return UpdateResult.NoChange(
                 "Nothing to update: send title, start, end, durationMinutes, location, or description.",
             )
@@ -275,21 +266,13 @@ object CalendarWrites {
         var changedBegin: Long? = null
         var changedEnd: Long? = null
         if (timeChanged) {
-            val newBegin = begin ?: current.begin
-            val newEnd = when {
-                end != null -> end
-                duration != null -> newBegin + duration * MINUTE_MS
-                begin != null -> newBegin + (current.end - current.begin)
-                else -> current.end
+            when (val time = timeChanges(begin, end, duration, current)) {
+                is TimeChange.Invalid -> return UpdateResult.Invalid(time.message)
+                is TimeChange.Changed -> {
+                    changedBegin = time.begin
+                    changedEnd = time.end
+                }
             }
-            if (newEnd <= newBegin) return UpdateResult.Invalid("The end must be after the start.")
-            if (newEnd - newBegin > MAX_DURATION_MS) {
-                return UpdateResult.Invalid(
-                    "An event can be at most ${MAX_DURATION_MINUTES / 1440} days long.",
-                )
-            }
-            if (newBegin != current.begin) changedBegin = newBegin
-            if (newEnd != current.end) changedEnd = newEnd
         }
         val changes = UpdateChanges(
             title = title?.takeIf { it != current.title },
@@ -302,6 +285,66 @@ object CalendarWrites {
             return UpdateResult.NoChange("The event already matches these values.")
         }
         return UpdateResult.Ok(changes)
+    }
+
+    /** The new bounds after an edit, or the reason the requested times cannot be used. */
+    private sealed interface TimeChange {
+        data class Invalid(val message: String) : TimeChange
+        data class Changed(val begin: Long?, val end: Long?) : TimeChange
+    }
+
+    private fun timeChanges(
+        begin: Long?,
+        end: Long?,
+        duration: Int?,
+        current: CalendarEventSnapshot,
+    ): TimeChange {
+        val newBegin = begin ?: current.begin
+        val newEnd = when {
+            end != null -> end
+            duration != null -> newBegin + duration * MINUTE_MS
+            begin != null -> newBegin + (current.end - current.begin)
+            else -> current.end
+        }
+        if (newEnd <= newBegin) return TimeChange.Invalid("The end must be after the start.")
+        if (newEnd - newBegin > MAX_DURATION_MS) {
+            return TimeChange.Invalid(
+                "An event can be at most ${MAX_DURATION_MINUTES / 1440} days long.",
+            )
+        }
+        return TimeChange.Changed(
+            begin = newBegin.takeIf { it != current.begin },
+            end = newEnd.takeIf { it != current.end },
+        )
+    }
+
+    /** Why the text fields of an edit cannot be used, or null when they all pass. */
+    private fun updateProblem(
+        title: String?,
+        location: String?,
+        description: String?,
+        endText: String,
+        duration: Int?,
+    ): String? {
+        if (title != null) {
+            if (title.isEmpty()) {
+                return "The title cannot be blank. Use delete_event to remove the event."
+            }
+            if (title.length > MAX_TITLE) {
+                return "The event title can be at most $MAX_TITLE characters."
+            }
+        }
+        if (location != null && location.length > MAX_LOCATION) {
+            return "The event location can be at most $MAX_LOCATION characters."
+        }
+        if (description != null && description.length > MAX_DESCRIPTION) {
+            return "The event description can be at most $MAX_DESCRIPTION characters."
+        }
+        if (endText.isNotEmpty() && duration != null) return "Give end or durationMinutes, not both."
+        if (duration != null && (duration < 1 || duration > MAX_DURATION_MINUTES)) {
+            return "durationMinutes must be between 1 and $MAX_DURATION_MINUTES."
+        }
+        return null
     }
 
     /** The draft a restore inserts: same fields, same calendar, a fresh provider id. */
@@ -374,40 +417,42 @@ object CalendarWrites {
      */
     fun chooseCalendar(options: List<CalendarOption>, id: Long?, name: String): CalendarChoice {
         val label = name.trim()
-        if (id != null) {
-            val match = options.firstOrNull { it.id == id }
-                ?: return CalendarChoice.Invalid("No calendar with id $id is on this phone.")
-            if (!match.writable) {
-                return CalendarChoice.Invalid(
-                    "The calendar \"${match.name}\" is read-only for Jude. Pick another one.",
-                )
-            }
-            return CalendarChoice.Ok(match)
+        return when {
+            id != null -> optionById(options, id)
+            label.isNotEmpty() -> optionByName(options, label)
+            else -> preferredCalendar(options)
         }
-        if (label.isNotEmpty()) {
-            val matches = options.filter { it.name.equals(label, ignoreCase = true) }
-            if (matches.isEmpty()) {
-                val available = options.sortedBy { it.name.lowercase(Locale.US) }
-                    .joinToString(", ") { it.name }
-                    .ifEmpty { "none" }
-                return CalendarChoice.Invalid(
-                    "No calendar named \"$label\" is on this phone. Available: $available.",
-                )
-            }
-            if (matches.size > 1) {
-                val ids = matches.joinToString(", ") { "${it.name} (id ${it.id})" }
-                return CalendarChoice.Invalid(
-                    "More than one calendar is named \"$label\": $ids. Send calendarId instead.",
-                )
-            }
-            val match = matches.single()
-            if (!match.writable) {
-                return CalendarChoice.Invalid(
-                    "The calendar \"${match.name}\" is read-only for Jude. Pick another one.",
-                )
-            }
-            return CalendarChoice.Ok(match)
+    }
+
+    private fun optionById(options: List<CalendarOption>, id: Long): CalendarChoice {
+        val match = options.firstOrNull { it.id == id }
+            ?: return CalendarChoice.Invalid("No calendar with id $id is on this phone.")
+        if (!match.writable) return readOnly(match)
+        return CalendarChoice.Ok(match)
+    }
+
+    private fun optionByName(options: List<CalendarOption>, label: String): CalendarChoice {
+        val matches = options.filter { it.name.equals(label, ignoreCase = true) }
+        if (matches.isEmpty()) {
+            val available = options.sortedBy { it.name.lowercase(Locale.US) }
+                .joinToString(", ") { it.name }
+                .ifEmpty { "none" }
+            return CalendarChoice.Invalid(
+                "No calendar named \"$label\" is on this phone. Available: $available.",
+            )
         }
+        if (matches.size > 1) {
+            val ids = matches.joinToString(", ") { "${it.name} (id ${it.id})" }
+            return CalendarChoice.Invalid(
+                "More than one calendar is named \"$label\": $ids. Send calendarId instead.",
+            )
+        }
+        val match = matches.single()
+        if (!match.writable) return readOnly(match)
+        return CalendarChoice.Ok(match)
+    }
+
+    private fun preferredCalendar(options: List<CalendarOption>): CalendarChoice {
         val writable = options.filter { it.writable }
         val preferred = writable.firstOrNull { it.primary }
             ?: writable.sortedBy { it.name.lowercase(Locale.US) }.firstOrNull()
@@ -416,6 +461,10 @@ object CalendarWrites {
             )
         return CalendarChoice.Ok(preferred)
     }
+
+    private fun readOnly(match: CalendarOption): CalendarChoice = CalendarChoice.Invalid(
+        "The calendar \"${match.name}\" is read-only for Jude. Pick another one.",
+    )
 
     /**
      * The body stored in the event. The phone has no invitation path, so attendee names are

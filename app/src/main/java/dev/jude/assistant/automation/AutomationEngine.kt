@@ -295,17 +295,18 @@ class AutomationEngine(context: Context) {
         )
         val interrupt = ruleMode == NotificationRuleMode.INTERRUPT
         for (automation in store.all()) {
-            if (!automation.enabled) continue
-            val trigger = automation.trigger as? AutomationTrigger.NotificationMatch ?: continue
-            if (!AutomationMatch.notification(trigger, event)) continue
+            val trigger = automation.trigger as? AutomationTrigger.NotificationMatch
+            val matches = automation.enabled && trigger != null &&
+                AutomationMatch.notification(trigger, event)
+            if (!matches) continue
             if (quiet && !interrupt && automation.action.interrupts()) {
                 store.setOutcome(automation.id, AutomationPolicy.STATUS_SKIPPED_QUIET, at = now)
                 EventLog.add(
                     "Automation \"${automation.title}\" skipped: quiet hours",
                 )
-                continue
+            } else {
+                attempt(automation.id, now)
             }
-            attempt(automation.id, now)
         }
     }
 
@@ -319,10 +320,10 @@ class AutomationEngine(context: Context) {
     fun onPower(plugged: Boolean, now: Long = System.currentTimeMillis()) {
         val percent = batteryPercent()
         for (automation in store.all()) {
-            if (!automation.enabled) continue
-            val trigger = automation.trigger as? AutomationTrigger.Power ?: continue
-            if (!AutomationMatch.power(trigger, plugged, percent)) continue
-            attempt(automation.id, now)
+            val trigger = automation.trigger as? AutomationTrigger.Power
+            val matches = automation.enabled && trigger != null &&
+                AutomationMatch.power(trigger, plugged, percent)
+            if (matches) attempt(automation.id, now)
         }
     }
 
@@ -334,10 +335,10 @@ class AutomationEngine(context: Context) {
     ) {
         if (previousSsid == null && currentSsid == null) return
         for (automation in store.all()) {
-            if (!automation.enabled) continue
-            val trigger = automation.trigger as? AutomationTrigger.Wifi ?: continue
-            if (!AutomationMatch.wifi(trigger, previousSsid, currentSsid)) continue
-            attempt(automation.id, now)
+            val trigger = automation.trigger as? AutomationTrigger.Wifi
+            val matches = automation.enabled && trigger != null &&
+                AutomationMatch.wifi(trigger, previousSsid, currentSsid)
+            if (matches) attempt(automation.id, now)
         }
     }
 

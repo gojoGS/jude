@@ -370,6 +370,8 @@ class JudeBackend(
         }
     }
 
+    // One parameter per field of the chat request; callers use named arguments.
+    @Suppress("LongParameterList")
     private fun sendChat(
         generation: Int,
         conversationId: String,
@@ -443,56 +445,10 @@ class JudeBackend(
         try {
             while (!call.isCanceled()) {
                 val line = source.readUtf8Line() ?: break
-                if (!line.startsWith("data:")) continue
-                val raw = line.substring(5).trim()
-                if (raw.isEmpty()) continue
-                val event = runCatching { JudeJson.decodeFromString(TurnEvent.serializer(), raw) }
-                    .getOrNull() ?: continue
-                when (event) {
-                    is TurnEvent.Start -> listener.onStart()
-                    is TurnEvent.Delta -> if (event.text.isNotEmpty()) {
-                        full.append(event.text)
-                        listener.onDelta(event.text)
-                    }
-                    is TurnEvent.Tool -> if (event.name.isNotEmpty()) {
-                        listener.onTool(event.name, event.phase != WireEvents.FINISHED)
-                    }
-                    is TurnEvent.Notice -> if (event.text.isNotEmpty()) {
-                        listener.onNotice(event.text)
-                    }
-                    is TurnEvent.Recall -> listener.onRecall(
-                        event.conversationId,
-                        event.title,
-                        event.updatedAt,
-                        event.snippet,
-                    )
-                    is TurnEvent.CardEvent -> listener.onCard(event.card)
-                    is TurnEvent.ActionLog -> if (event.tool.isNotEmpty()) {
-                        listener.onActionLog(event.tool, event.summary, event.ok)
-                    }
-                    is TurnEvent.Usage -> listener.onUsage(
-                        TurnUsage(
-                            costUsd = event.costUsd.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
-                            inputTokens = event.inputTokens.coerceAtLeast(0L),
-                            outputTokens = event.outputTokens.coerceAtLeast(0L),
-                            cachedInputTokens = event.cachedInputTokens.coerceAtLeast(0L),
-                        ),
-                    )
-                    is TurnEvent.Done -> {
-                        sawTerminal = true
-                        listener.onDone(event.text.ifEmpty { full.toString() })
-                        return
-                    }
-                    is TurnEvent.Cancelled -> {
-                        sawTerminal = true
-                        listener.onCancelled(event.text.ifEmpty { full.toString() })
-                        return
-                    }
-                    is TurnEvent.Failed -> {
-                        sawTerminal = true
-                        listener.onError(event.message.ifEmpty { "backend error" })
-                        return
-                    }
+                val event = decodeEvent(line)
+                if (event != null && dispatch(event, full, listener)) {
+                    sawTerminal = true
+                    return
                 }
             }
         } catch (e: IOException) {
@@ -506,6 +462,81 @@ class JudeBackend(
             listener.onDone(full.toString())
         }
     }
+
+    private fun decodeEvent(line: String): TurnEvent? = line.takeIf { it.startsWith("data:") }
+        ?.substring(5)?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { raw ->
+            runCatching { JudeJson.decodeFromString(TurnEvent.serializer(), raw) }.getOrNull()
+        }
+
+    /** Forwards one event; true when it ends the turn. */
+    private fun dispatch(event: TurnEvent, full: StringBuilder, listener: Listener): Boolean =
+        when (event) {
+            is TurnEvent.Start -> {
+                listener.onStart()
+                false
+            }
+            is TurnEvent.Delta -> {
+                if (event.text.isNotEmpty()) {
+                    full.append(event.text)
+                    listener.onDelta(event.text)
+                }
+                false
+            }
+            is TurnEvent.Tool -> {
+                if (event.name.isNotEmpty()) {
+                    listener.onTool(event.name, event.phase != WireEvents.FINISHED)
+                }
+                false
+            }
+            is TurnEvent.Notice -> {
+                if (event.text.isNotEmpty()) listener.onNotice(event.text)
+                false
+            }
+            is TurnEvent.Recall -> {
+                listener.onRecall(
+                    event.conversationId,
+                    event.title,
+                    event.updatedAt,
+                    event.snippet,
+                )
+                false
+            }
+            is TurnEvent.CardEvent -> {
+                listener.onCard(event.card)
+                false
+            }
+            is TurnEvent.ActionLog -> {
+                if (event.tool.isNotEmpty()) {
+                    listener.onActionLog(event.tool, event.summary, event.ok)
+                }
+                false
+            }
+            is TurnEvent.Usage -> {
+                listener.onUsage(
+                    TurnUsage(
+                        costUsd = event.costUsd.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+                        inputTokens = event.inputTokens.coerceAtLeast(0L),
+                        outputTokens = event.outputTokens.coerceAtLeast(0L),
+                        cachedInputTokens = event.cachedInputTokens.coerceAtLeast(0L),
+                    ),
+                )
+                false
+            }
+            is TurnEvent.Done -> {
+                listener.onDone(event.text.ifEmpty { full.toString() })
+                true
+            }
+            is TurnEvent.Cancelled -> {
+                listener.onCancelled(event.text.ifEmpty { full.toString() })
+                true
+            }
+            is TurnEvent.Failed -> {
+                listener.onError(event.message.ifEmpty { "backend error" })
+                true
+            }
+        }
 
     override fun cancel(conversationId: String) {
         chatGeneration++
