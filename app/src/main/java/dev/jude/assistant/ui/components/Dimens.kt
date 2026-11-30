@@ -3,8 +3,8 @@ package dev.jude.assistant.ui.components
 import androidx.annotation.DimenRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
@@ -15,9 +15,9 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 internal fun textSizeResource(@DimenRes id: Int): TextUnit {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val density = LocalDensity.current
-    return remember(id, density) {
-        (context.resources.getDimension(id) / density.density / density.fontScale).sp
+    return remember(id, density, resources) {
+        (resources.getDimension(id) / density.density / density.fontScale).sp
     }
 }

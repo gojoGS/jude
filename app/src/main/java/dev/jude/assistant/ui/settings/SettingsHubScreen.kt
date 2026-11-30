@@ -1,7 +1,6 @@
 package dev.jude.assistant.ui.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.BuildConfig
@@ -246,8 +245,7 @@ private fun connectionSummary(state: HubConnectionState): String {
 private fun devicesSummary(state: HubDevices): String {
     if (!state.paired) return stringResource(R.string.settings_devices_not_paired)
     if (!state.loaded) return stringResource(R.string.settings_devices_unloaded)
-    val context = LocalContext.current
-    val countText = context.resources.getQuantityString(
+    val countText = pluralStringResource(
         R.plurals.settings_devices_count,
         state.count,
         state.count,
@@ -273,7 +271,6 @@ private fun briefingsSummary(state: HubBriefings): String = when {
 @Composable
 private fun automationsSummary(state: HubAutomations): String {
     if (state.total == 0) return stringResource(R.string.automations_settings_summary_empty)
-    val context = LocalContext.current
     val paused = state.enabledCount == 0
     val count = if (paused) state.total else state.enabledCount
     val plural = if (paused) {
@@ -281,7 +278,7 @@ private fun automationsSummary(state: HubAutomations): String {
     } else {
         R.plurals.automations_settings_summary_enabled
     }
-    return context.resources.getQuantityString(plural, count, count)
+    return pluralStringResource(plural, count, count)
 }
 
 @Composable
@@ -295,17 +292,16 @@ private fun spotifySummary(state: HubSpotify): String = stringResource(
 
 @Composable
 private fun actionSummary(state: HubAccess): String {
-    val context = LocalContext.current
     val access = if (state.missing == 0) {
         stringResource(R.string.settings_access_all)
     } else {
-        context.resources.getQuantityString(
+        pluralStringResource(
             R.plurals.settings_access_missing_items,
             state.missing,
             state.missing,
         )
     }
-    val tools = context.resources.getQuantityString(
+    val tools = pluralStringResource(
         R.plurals.settings_tools_enabled,
         state.enabledTools,
         state.enabledTools,
@@ -326,13 +322,11 @@ private fun screenAwarenessSummary(state: HubScreen): String = stringResource(
 @Composable
 private fun notificationRulesSummary(count: Int): String {
     if (count == 0) return stringResource(R.string.notif_rules_settings_summary_none)
-    val context = LocalContext.current
-    return context.resources.getQuantityString(R.plurals.notif_rules_summary_count, count, count)
+    return pluralStringResource(R.plurals.notif_rules_summary_count, count, count)
 }
 
 @Composable
 private fun historySummary(count: Int): String {
     if (count == 0) return stringResource(R.string.settings_history_empty)
-    val context = LocalContext.current
-    return context.resources.getQuantityString(R.plurals.settings_history_summary, count, count)
+    return pluralStringResource(R.plurals.settings_history_summary, count, count)
 }

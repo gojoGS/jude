@@ -4,7 +4,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
 import dev.jude.assistant.ui.components.ActionRow
@@ -105,8 +105,7 @@ private fun accessSummary(access: ScreenAwarenessAccess): String {
 @Composable
 private fun blockedSummary(count: Int): String {
     if (count == 0) return stringResource(R.string.screen_awareness_blocked_none)
-    val context = LocalContext.current
-    return context.resources.getQuantityString(
+    return pluralStringResource(
         R.plurals.screen_awareness_blocked_count,
         count,
         count,

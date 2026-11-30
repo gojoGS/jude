@@ -28,9 +28,9 @@ import dev.jude.assistant.ui.settings.settingsGraph
 fun JudeNavHost(
     navController: NavHostController,
     startEntry: ConversationEntry,
+    modifier: Modifier = Modifier,
     startRoute: JudeRoute? = null,
     onStartEntryConsumed: () -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     // The entry can be consumed after the first composition; the destination must not change.
     val startDestination = remember {

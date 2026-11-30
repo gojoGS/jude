@@ -22,8 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -141,7 +141,6 @@ private fun HistoryRow(entry: HistoryItem, time: SimpleDateFormat) {
 @Composable
 private fun ClearRow(count: Int, onClick: () -> Unit) {
     val theme = LocalJudeTheme.current
-    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -155,7 +154,7 @@ private fun ClearRow(count: Int, onClick: () -> Unit) {
             color = theme.colors.danger,
         )
         Text(
-            text = context.resources.getQuantityString(
+            text = pluralStringResource(
                 R.plurals.action_history_clear_summary,
                 count,
                 count,

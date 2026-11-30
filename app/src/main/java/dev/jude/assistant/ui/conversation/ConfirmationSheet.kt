@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -151,7 +153,9 @@ private fun SheetHandle(color: Color) {
 @Composable
 private fun SheetBody(request: ConfirmationRequest) {
     val theme = LocalJudeTheme.current
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val screenHeight = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.height.toDp()
+    }
     val maxHeightInset = dimensionResource(R.dimen.confirmation_sheet_max_height_inset)
     val minHeight = dimensionResource(R.dimen.confirmation_sheet_min_height)
     val maxBodyHeight = (screenHeight - maxHeightInset).coerceAtLeast(minHeight)

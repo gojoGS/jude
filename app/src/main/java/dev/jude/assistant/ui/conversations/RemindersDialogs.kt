@@ -33,8 +33,11 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val dateFormat = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())
-private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+private fun dateFormat(): DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())
+
+private fun timeFormat(): DateTimeFormatter =
+    DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
 
 /** The reminder editor, its date/time/repeat pickers, and the delete confirmation. */
 @Composable
@@ -74,11 +77,11 @@ private fun ReminderEditorDialog(editor: ReminderEditor, actions: RemindersActio
             multiline = true,
         )
         ReminderPickerRow(
-            text = stringResource(R.string.reminder_date_row, date.format(dateFormat)),
+            text = stringResource(R.string.reminder_date_row, date.format(dateFormat())),
             onClick = { actions.openPicker(ReminderPicker.Date) },
         )
         ReminderPickerRow(
-            text = stringResource(R.string.reminder_time_row, time.format(timeFormat)),
+            text = stringResource(R.string.reminder_time_row, time.format(timeFormat())),
             onClick = { actions.openPicker(ReminderPicker.Time) },
         )
         ReminderPickerRow(
