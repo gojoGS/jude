@@ -47,10 +47,10 @@ class BriefingScheduler(context: Context) {
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
             }
             ScheduleResult(true, triggerAt, exact)
-        } catch (e: SecurityException) {
+        } catch (_: SecurityException) {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
             ScheduleResult(true, triggerAt, false)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             ScheduleResult(false, triggerAt, false)
         }
     }

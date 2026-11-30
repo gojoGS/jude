@@ -45,7 +45,10 @@ class ActionEventBus(private val onError: (Throwable) -> Unit = {}) {
         for (listener in listeners.toTypedArray()) {
             try {
                 listener(event)
-            } catch (e: Exception) {
+            } catch (
+                // A listener is third-party code: anything it throws is reported, never rethrown.
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
                 onError(e)
             }
         }

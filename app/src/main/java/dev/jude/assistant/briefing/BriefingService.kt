@@ -385,9 +385,9 @@ class BriefingService : Service() {
                     Intent(context, BriefingService::class.java)
                         .putExtra(BriefingReceiver.EXTRA_ID, briefing.id),
                 )
-            } catch (e: Exception) {
+            } catch (expected: Exception) {
                 EventLog.add(
-                    "Briefing service start refused: ${e.javaClass.simpleName}: ${e.message}",
+                    "Briefing service start refused: ${expected.javaClass.simpleName}: ${expected.message}",
                 )
                 BriefingStore(context).setRun(
                     briefing.id,

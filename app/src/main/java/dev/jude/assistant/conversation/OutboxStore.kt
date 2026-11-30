@@ -149,7 +149,7 @@ internal object OutboxFiles {
     fun write(filesDir: File, id: String, bytes: ByteArray): File? {
         if (!AttachmentLimits.withinCap(bytes.size.toLong())) return null
         val target = file(filesDir, id)
-        return try {
+        return runCatching {
             target.parentFile?.mkdirs()
             val temp = File(target.parentFile, target.name + ".part")
             temp.writeBytes(bytes)
@@ -159,11 +159,10 @@ internal object OutboxFiles {
                 if (!temp.renameTo(target)) error("rename failed")
             }
             target
-        } catch (e: Exception) {
+        }.onFailure {
             target.delete()
             File(target.parentFile, target.name + ".part").delete()
-            null
-        }
+        }.getOrNull()
     }
 
     fun delete(file: File?) {

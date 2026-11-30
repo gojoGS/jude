@@ -92,6 +92,7 @@ class ScreenCaptureService : Service() {
         }
 
         var target: File? = null
+        @Suppress("TooGenericExceptionCaught") // Any failure must still release the frame and finish.
         val saved: File = try {
             val bitmap = image.toBitmap()
             if (bitmap == null) {
@@ -135,12 +136,9 @@ class ScreenCaptureService : Service() {
             return null
         }
 
-        val created = try {
-            manager.getMediaProjection(resultCode, data)
-        } catch (e: Throwable) {
-            Log.w(TAG, "MediaProjection refused", e)
-            null
-        }
+        val created = runCatching { manager.getMediaProjection(resultCode, data) }
+            .onFailure { Log.w(TAG, "MediaProjection refused", it) }
+            .getOrNull()
         if (created == null) {
             finish(receiver, null, "Another app may be recording the screen. Nothing was attached.")
             return null
@@ -164,16 +162,16 @@ class ScreenCaptureService : Service() {
             return null
         }
 
-        val imageReader = try {
+        val imageReader = runCatching {
             ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-        } catch (e: Throwable) {
-            Log.w(TAG, "ImageReader failed", e)
-            finish(receiver, null, "Could not start screen capture: ${e.message}")
+        }.onFailure {
+            Log.w(TAG, "ImageReader failed", it)
+            finish(receiver, null, "Could not start screen capture: ${it.message}")
             return null
-        }
+        }.getOrNull() ?: return null
         reader = imageReader
 
-        val display = try {
+        val display = runCatching {
             created.createVirtualDisplay(
                 "jude-screenshot",
                 width,
@@ -184,11 +182,11 @@ class ScreenCaptureService : Service() {
                 null,
                 handler,
             )
-        } catch (e: Throwable) {
-            Log.w(TAG, "VirtualDisplay failed", e)
-            finish(receiver, null, "Could not start screen capture: ${e.message}")
+        }.onFailure {
+            Log.w(TAG, "VirtualDisplay failed", it)
+            finish(receiver, null, "Could not start screen capture: ${it.message}")
             return null
-        }
+        }.getOrNull() ?: return null
         virtualDisplay = display
         // Give the mirror one or two frames to settle so the first frame is not stale.
         SystemClock.sleep(180)
@@ -200,7 +198,7 @@ class ScreenCaptureService : Service() {
         while (SystemClock.uptimeMillis() < deadline) {
             val image = try {
                 imageReader.acquireLatestImage()
-            } catch (e: IllegalStateException) {
+            } catch (_: IllegalStateException) {
                 null
             }
             if (image != null) return image
@@ -232,11 +230,9 @@ class ScreenCaptureService : Service() {
             if (file != null) putString(KEY_PATH, file.path)
             if (error != null) putString(KEY_ERROR, error)
         }
-        try {
+        runCatching {
             receiver?.send(if (file != null) Activity.RESULT_OK else Activity.RESULT_CANCELED, data)
-        } catch (e: Throwable) {
-            Log.w(TAG, "Could not deliver capture result", e)
-        }
+        }.onFailure { Log.w(TAG, "Could not deliver capture result", it) }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

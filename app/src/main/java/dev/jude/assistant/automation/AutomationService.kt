@@ -160,8 +160,8 @@ class AutomationService : Service() {
                 if (AutomationStore(this).lastSsid() == null) {
                     AutomationStore(this).setLastSsid(currentSsid())
                 }
-            } catch (e: Exception) {
-                EventLog.add("Automation watcher register failed: ${e.message}")
+            } catch (expected: Exception) {
+                EventLog.add("Automation watcher register failed: ${expected.message}")
             }
         } else {
             unregisterWatchers()
@@ -199,9 +199,9 @@ class AutomationService : Service() {
                 name == "<unknown ssid>" -> null
                 else -> name
             }
-        } catch (e: SecurityException) {
+        } catch (_: SecurityException) {
             null
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
@@ -292,8 +292,8 @@ class AutomationService : Service() {
                         }
                     },
                 )
-            } catch (e: Exception) {
-                handler.post { fail(e.message ?: e.javaClass.simpleName) }
+            } catch (expected: Exception) {
+                handler.post { fail(expected.message ?: expected.javaClass.simpleName) }
             }
         }
     }
@@ -416,9 +416,9 @@ class AutomationService : Service() {
             if (prompt != null) intent.putExtra(EXTRA_PROMPT, prompt)
             ContextCompat.startForegroundService(context, intent)
             true
-        } catch (e: Exception) {
+        } catch (expected: Exception) {
             EventLog.add(
-                "Automation service start refused: ${e.javaClass.simpleName}: ${e.message}",
+                "Automation service start refused: ${expected.javaClass.simpleName}: ${expected.message}",
             )
             false
         }

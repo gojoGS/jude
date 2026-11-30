@@ -120,8 +120,8 @@ class DeviceBridgeService : Service() {
                     context,
                     Intent(context, DeviceBridgeService::class.java).setAction(ACTION_START),
                 )
-            } catch (e: Exception) {
-                EventLog.add("Could not start bridge service: ${e.javaClass.simpleName}: ${e.message}")
+            } catch (expected: Exception) {
+                EventLog.add("Could not start bridge service: ${expected.javaClass.simpleName}: ${expected.message}")
             }
         }
 

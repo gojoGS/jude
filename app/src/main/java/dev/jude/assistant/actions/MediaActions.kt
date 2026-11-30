@@ -125,11 +125,9 @@ class MediaActions(context: Context) {
 
     private fun activeMediaSessions(): List<MediaController>? {
         val manager = context.getSystemService(MediaSessionManager::class.java) ?: return null
-        return try {
+        return runCatching {
             manager.getActiveSessions(CapabilityState.listenerComponent(context))
-        } catch (e: Exception) {
-            null
-        }
+        }.getOrNull()
     }
 
     private fun mediaControls(controller: MediaController): MediaControls {

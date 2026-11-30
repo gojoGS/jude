@@ -53,11 +53,8 @@ internal class AttachmentFlow(
 
     /** Opens the system picker; the screen supplies the launcher, which only it can register. */
     fun choose(launch: (Array<String>) -> Unit) {
-        try {
-            launch(MIME_TYPES)
-        } catch (e: Exception) {
-            callbacks.onError("No file picker available")
-        }
+        runCatching { launch(MIME_TYPES) }
+            .onFailure { callbacks.onError("No file picker available") }
     }
 
     fun clear() {
@@ -198,7 +195,7 @@ internal class AttachmentFlow(
         EventLog.add("Opening attachment ${AttachmentCache.displayName(attachment)}")
         try {
             activity.startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
+        } catch (_: ActivityNotFoundException) {
             callbacks.onError("No app can open this file")
         }
     }

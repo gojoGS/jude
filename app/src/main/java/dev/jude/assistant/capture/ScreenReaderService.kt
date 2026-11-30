@@ -55,11 +55,7 @@ class ScreenReaderService : AccessibilityService() {
      * active third-party window wins, otherwise the first visible one behind Jude does.
      */
     private fun targetWindow(ownPackage: String): AccessibilityWindowInfo? {
-        val available = try {
-            windows ?: return null
-        } catch (e: Exception) {
-            return null
-        }
+        val available = runCatching { windows }.getOrNull() ?: return null
         val candidates = available.filter { window ->
             window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
                 windowPackage(window)?.let { it != ownPackage } == true
@@ -67,11 +63,9 @@ class ScreenReaderService : AccessibilityService() {
         return candidates.firstOrNull { it.isActive } ?: candidates.firstOrNull()
     }
 
-    private fun windowPackage(window: AccessibilityWindowInfo): String? = try {
+    private fun windowPackage(window: AccessibilityWindowInfo): String? = runCatching {
         window.root?.packageName?.toString()
-    } catch (e: Exception) {
-        null
-    }
+    }.getOrNull()
 
     /**
      * Copies the accessibility tree into the pure model. Hidden and password subtrees are cut here
@@ -108,10 +102,8 @@ class ScreenReaderService : AccessibilityService() {
         fun connected(): Boolean = instance != null
 
         /** Returns an EMPTY result when the service is not connected; never throws into the UI. */
-        internal fun captureCurrent(): ScreenCaptureResult = try {
+        internal fun captureCurrent(): ScreenCaptureResult = runCatching {
             instance?.captureNow() ?: ScreenCaptureResult(ScreenCaptureStatus.EMPTY)
-        } catch (e: Exception) {
-            ScreenCaptureResult(ScreenCaptureStatus.EMPTY)
-        }
+        }.getOrDefault(ScreenCaptureResult(ScreenCaptureStatus.EMPTY))
     }
 }

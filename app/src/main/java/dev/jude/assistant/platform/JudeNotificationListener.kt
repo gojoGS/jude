@@ -69,11 +69,7 @@ class JudeNotificationListener : NotificationListenerService() {
 
     /** Copies what is on screen now, so a fresh install does not start with an empty inbox. */
     private fun seedActiveSms() {
-        val active = try {
-            activeNotifications?.toList()
-        } catch (e: Exception) {
-            null
-        } ?: return
+        val active = runCatching { activeNotifications?.toList() }.getOrNull() ?: return
         for (notification in active) {
             if (isSmsPackage(notification.packageName)) {
                 val messages = smsMessages(notification)
@@ -103,21 +99,17 @@ class JudeNotificationListener : NotificationListenerService() {
      */
     private fun isSmsPackage(packageName: String): Boolean {
         if (BuildConfig.DEBUG && packageName == SHELL_TEST_PACKAGE) return true
-        return try {
+        return runCatching {
             packageName == Telephony.Sms.getDefaultSmsPackage(this)
-        } catch (e: Exception) {
-            false
-        }
+        }.getOrDefault(false)
     }
 
     /** Sender, body, and time for every incoming message in a MessagingStyle notification. */
     private fun smsMessages(notification: StatusBarNotification): List<SmsMessage> {
         // The framework extractor is hidden from the public SDK; AndroidX reads the same extras.
-        val style = try {
+        val style = runCatching {
             NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification.notification)
-        } catch (e: Exception) {
-            null
-        } ?: return emptyList()
+        }.getOrNull() ?: return emptyList()
         val fallbackSender = style.conversationTitle?.toString()?.takeIf { it.isNotBlank() }
             ?: notification.notification.extras
                 ?.getCharSequence(Notification.EXTRA_TITLE)
@@ -218,24 +210,16 @@ class JudeNotificationListener : NotificationListenerService() {
         /** Null when access is missing or the system has not bound the listener yet. */
         fun activeNotifications(): List<StatusBarNotification>? {
             val service = instance ?: return null
-            return try {
-                service.activeNotifications?.toList()
-            } catch (e: SecurityException) {
-                null
-            } catch (e: Exception) {
-                null
-            }
+            return runCatching { service.activeNotifications?.toList() }.getOrNull()
         }
 
         /** True only when the service is bound and the system accepted the cancel. */
         fun cancelNotification(key: String): Boolean {
             val service = instance ?: return false
-            return try {
+            return runCatching {
                 service.cancelNotification(key)
                 true
-            } catch (e: Exception) {
-                false
-            }
+            }.getOrDefault(false)
         }
 
         /**
@@ -253,8 +237,8 @@ class JudeNotificationListener : NotificationListenerService() {
             try {
                 NotificationListenerService.requestRebind(component)
                 EventLog.add("Requested notification listener rebind")
-            } catch (e: Exception) {
-                EventLog.add("Notification listener rebind failed: ${e.message}")
+            } catch (expected: Exception) {
+                EventLog.add("Notification listener rebind failed: ${expected.message}")
             }
         }
     }

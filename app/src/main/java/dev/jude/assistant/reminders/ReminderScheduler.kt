@@ -54,8 +54,8 @@ class ReminderScheduler(context: Context) {
             Log.w(TAG, "Exact alarm rejected; falling back to inexact for reminder ${reminder.id}", e)
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, operation)
             ScheduleResult(true, false)
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not schedule reminder ${reminder.id}", e)
+        } catch (expected: Exception) {
+            Log.w(TAG, "Could not schedule reminder ${reminder.id}", expected)
             ScheduleResult(false, false)
         }
     }

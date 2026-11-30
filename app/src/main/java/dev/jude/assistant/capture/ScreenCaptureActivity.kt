@@ -42,11 +42,7 @@ class ScreenCaptureActivity : AppCompatActivity() {
             return
         }
         val manager = getSystemService(MediaProjectionManager::class.java)
-        val request = try {
-            manager?.createScreenCaptureIntent()
-        } catch (e: Exception) {
-            null
-        }
+        val request = runCatching { manager?.createScreenCaptureIntent() }.getOrNull()
         if (request == null) {
             Toast.makeText(this, "Screen capture is not available on this phone.", Toast.LENGTH_LONG).show()
             finish()
@@ -54,7 +50,7 @@ class ScreenCaptureActivity : AppCompatActivity() {
         }
         try {
             consent.launch(request)
-        } catch (e: ActivityNotFoundException) {
+        } catch (_: ActivityNotFoundException) {
             Toast.makeText(this, "Screen capture is not available on this phone.", Toast.LENGTH_LONG).show()
             finish()
         }
@@ -79,7 +75,10 @@ class ScreenCaptureActivity : AppCompatActivity() {
         }
         try {
             ScreenCaptureService.start(this, resultCode, data, receiver)
-        } catch (e: Exception) {
+        } catch (
+            // Android may refuse the projection between consent and the start call.
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
             Toast.makeText(this, "Could not start screen capture: ${e.message}", Toast.LENGTH_LONG).show()
             finish()
         }

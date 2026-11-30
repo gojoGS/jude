@@ -48,8 +48,8 @@ object ShizukuAccess {
         val code = process.waitFor()
         val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
         if (code == 0) null else output.ifEmpty { "pm grant exited with $code" }
-    } catch (e: Exception) {
-        e.message ?: e.javaClass.simpleName
+    } catch (expected: Exception) {
+        expected.message ?: expected.javaClass.simpleName
     }
 
     fun command(packageName: String): String =

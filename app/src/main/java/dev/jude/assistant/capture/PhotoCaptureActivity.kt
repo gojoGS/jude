@@ -57,15 +57,15 @@ class PhotoCaptureActivity : AppCompatActivity() {
         photoPath = file.path
         try {
             camera.launch(uri)
-        } catch (e: ActivityNotFoundException) {
+        } catch (_: ActivityNotFoundException) {
             file.delete()
             photoPath = null
             Toast.makeText(this, "No camera app is available.", Toast.LENGTH_LONG).show()
             finish()
-        } catch (e: Exception) {
+        } catch (expected: Exception) {
             file.delete()
             photoPath = null
-            Toast.makeText(this, "Could not open the camera: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Could not open the camera: ${expected.message}", Toast.LENGTH_LONG).show()
             finish()
         }
     }
