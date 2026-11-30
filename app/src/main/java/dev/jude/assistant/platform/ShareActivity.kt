@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
+import dev.jude.assistant.R
 import dev.jude.assistant.capture.AttachmentLimits
 import dev.jude.assistant.capture.CaptureFiles
 import dev.jude.assistant.conversation.ConversationLaunch
@@ -37,7 +38,7 @@ class ShareActivity : AppCompatActivity() {
             streams = multiple?.map { it.toString() },
         )
         if (content.isEmpty) {
-            Toast.makeText(this, "Nothing to share with Jude.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.share_nothing_to_share), Toast.LENGTH_SHORT).show()
             finish()
             return
         }

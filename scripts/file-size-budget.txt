@@ -1,0 +1,11 @@
+# Main sources at or above 600 lines. The count only goes down;
+# a new file this size must be split instead of budgeted.
+app/src/main/java/dev/jude/assistant/automation/AutomationEngine.kt 625
+app/src/main/java/dev/jude/assistant/backend/JudeBackend.kt 693
+app/src/main/java/dev/jude/assistant/data/ConversationRepository.kt 601
+app/src/main/java/dev/jude/assistant/session/AssistantSession.kt 648
+app/src/main/java/dev/jude/assistant/theme/JudeSkin.kt 772
+backend/src/main/kotlin/dev/jude/server/Database.kt 1693
+backend/src/main/kotlin/dev/jude/server/Http.kt 1039
+contracts/src/main/kotlin/dev/jude/contracts/PhoneTools.kt 1099
+contracts/src/main/kotlin/dev/jude/contracts/ToolPayloads.kt 961

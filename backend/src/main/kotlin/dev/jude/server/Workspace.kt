@@ -42,14 +42,20 @@ object Workspace {
         val workspace = try {
             Files.createDirectories(requested)
             requested.toRealPath()
-        } catch (err: Exception) {
+        } catch (
+            // The workspace path fails through filesystem permissions and path resolution.
+            @Suppress("TooGenericExceptionCaught") err: Exception,
+        ) {
             throw IllegalStateException("workspace unavailable at $requested: ${err.message}", err)
         }
         try {
             val marker = markerId(workspace, log)
             writeConfig(config, workspace, log)
             log.info("workspace ready at {} (marker id {})", workspace, marker)
-        } catch (err: Exception) {
+        } catch (
+            // Marker and config writing span IO, JSON, and resource loading.
+            @Suppress("TooGenericExceptionCaught") err: Exception,
+        ) {
             throw IllegalStateException("workspace unavailable at $workspace: ${err.message}", err)
         }
     }
@@ -58,7 +64,10 @@ object Workspace {
     fun write(config: ServerConfig, log: Logger) {
         val workspace = try {
             config.workspace.toRealPath()
-        } catch (err: Exception) {
+        } catch (
+            // Resolving the workspace fails through filesystem permissions and path resolution.
+            @Suppress("TooGenericExceptionCaught") err: Exception,
+        ) {
             throw IllegalStateException("workspace unavailable at ${config.workspace}: ${err.message}", err)
         }
         writeConfig(config, workspace, log)
@@ -124,7 +133,7 @@ object Workspace {
     /** The checked-in template; a missing or malformed resource is a startup error. */
     internal fun template(): JsonObject {
         val stream = Workspace::class.java.getResourceAsStream(TEMPLATE)
-            ?: throw IllegalStateException("agent template missing from the backend jar: $TEMPLATE")
+            ?: error("agent template missing from the backend jar: $TEMPLATE")
         return stream.use { input ->
             runCatching {
                 JudeJson.decodeFromString<JsonObject>(input.bufferedReader().readText())
@@ -196,7 +205,10 @@ object Workspace {
             } catch (_: AtomicMoveNotSupportedException) {
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
             }
-        } catch (err: Exception) {
+        } catch (
+            // Deleting the temp file must happen before any write failure escapes.
+            @Suppress("TooGenericExceptionCaught") err: Exception,
+        ) {
             runCatching { Files.deleteIfExists(temp) }
             throw err
         }

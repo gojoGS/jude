@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import dev.jude.assistant.R
 import dev.jude.assistant.conversation.ConversationLaunch
 import java.io.File
 
@@ -22,7 +23,7 @@ class PhotoCaptureActivity : AppCompatActivity() {
         val file = photoPath?.let { File(it) }
         if (!saved || file == null || !file.isFile) {
             file?.delete()
-            Toast.makeText(this, "Photo cancelled. Nothing was attached.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.photo_capture_cancelled), Toast.LENGTH_SHORT).show()
             finish()
             return@registerForActivityResult
         }
@@ -50,7 +51,7 @@ class PhotoCaptureActivity : AppCompatActivity() {
             FileProvider.getUriForFile(this, "$packageName.files", file)
         } catch (e: IllegalArgumentException) {
             file.delete()
-            Toast.makeText(this, "Camera output is not configured: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.photo_capture_output_invalid, e.message), Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -60,12 +61,15 @@ class PhotoCaptureActivity : AppCompatActivity() {
         } catch (_: ActivityNotFoundException) {
             file.delete()
             photoPath = null
-            Toast.makeText(this, "No camera app is available.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.photo_capture_no_camera), Toast.LENGTH_LONG).show()
             finish()
-        } catch (expected: Exception) {
+        } catch (
+            // The camera intent can fail in vendor-specific ways after the target is created.
+            @Suppress("TooGenericExceptionCaught") expected: Exception,
+        ) {
             file.delete()
             photoPath = null
-            Toast.makeText(this, "Could not open the camera: ${expected.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.photo_capture_failed, expected.message), Toast.LENGTH_LONG).show()
             finish()
         }
     }

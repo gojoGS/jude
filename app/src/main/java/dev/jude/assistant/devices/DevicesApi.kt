@@ -71,7 +71,10 @@ object DevicesApi {
                         },
                     )
                 }
-            } catch (expected: Exception) {
+            } catch (
+                // The IO callback reports any failure to its caller as Result.failure.
+                @Suppress("TooGenericExceptionCaught") expected: Exception,
+            ) {
                 callback(Result.failure(expected))
             }
         }

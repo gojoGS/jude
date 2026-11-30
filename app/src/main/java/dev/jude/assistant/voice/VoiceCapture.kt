@@ -89,7 +89,10 @@ class VoiceCapture(
                 AudioFormat.ENCODING_PCM_16BIT,
                 bufferBytes,
             )
-        } catch (expected: Exception) {
+        } catch (
+            // AudioRecord construction fails with vendor-specific runtime exceptions.
+            @Suppress("TooGenericExceptionCaught") expected: Exception,
+        ) {
             EventLog.add("VoiceCapture AudioRecord failed: ${expected.message}")
             listener.onError("Microphone unavailable")
             return false
@@ -200,7 +203,10 @@ class VoiceCapture(
                     speechDurationMs = 100,
                     silenceDurationMs = 600,
                 ).also { vad = it }
-            } catch (expected: Throwable) {
+            } catch (
+                // The native VAD reports failures through Throwable, including linker errors.
+                @Suppress("TooGenericExceptionCaught") expected: Throwable,
+            ) {
                 EventLog.add("VoiceCapture VAD init failed: ${expected.javaClass.simpleName}: ${expected.message}")
                 null
             }
@@ -224,7 +230,10 @@ class VoiceCapture(
                     deliver(chunk, samples, read, localVad)
                 }
             }
-        } catch (expected: Exception) {
+        } catch (
+            // The capture loop must report and stop, whatever the audio stack throws.
+            @Suppress("TooGenericExceptionCaught") expected: Exception,
+        ) {
             EventLog.add("VoiceCapture audio error: ${expected.javaClass.simpleName}: ${expected.message}")
             notifyError("Microphone error")
         } finally {
@@ -265,7 +274,10 @@ class VoiceCapture(
         val speech = try {
             // The library expects exactly one 512-sample frame; partial reads wait for the next.
             localVad?.isSpeech(samples) ?: false
-        } catch (expected: Throwable) {
+        } catch (
+            // The native VAD reports failures through Throwable, including linker errors.
+            @Suppress("TooGenericExceptionCaught") expected: Throwable,
+        ) {
             EventLog.add("VoiceCapture VAD failed: ${expected.javaClass.simpleName}: ${expected.message}")
             openGate("VAD inference failed")
             return

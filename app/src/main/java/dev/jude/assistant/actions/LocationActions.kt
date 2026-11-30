@@ -39,7 +39,10 @@ class LocationActions(context: Context) {
             manager.getProviders(true)
         } catch (_: SecurityException) {
             return permissionMissing()
-        } catch (expected: Exception) {
+        } catch (
+            // LocationManager throws vendor runtime exceptions besides SecurityException.
+            @Suppress("TooGenericExceptionCaught") expected: Exception,
+        ) {
             return ActionResult(
                 false,
                 "Could not read the location providers: ${expected.message}",

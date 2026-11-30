@@ -95,7 +95,7 @@ object FeedbackTools {
         ),
     )
 
-    val instructions: String =
+    const val instructions: String =
         "This tool files bug reports and feature requests as GitHub issues on the Jude repository. " +
             "The user must allow each issue on the phone; file nothing after a decline. Only claim an " +
             "issue was filed when ok is true, and use the returned issue URL or number."

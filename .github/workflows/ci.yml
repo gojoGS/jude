@@ -13,7 +13,10 @@ jobs:
       GITHUB_ACTOR: ${{ github.actor }}
       GITHUB_TOKEN: ${{ secrets.GH__PKG_READ_TOKEN }}
     steps:
+      # Full history: the budget ratchet compares against origin/main.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -33,8 +36,30 @@ jobs:
       - name: Pattern budget
         run: bash scripts/check-patterns.sh
 
+      # The analyzer caches per-file facts in the per-user cache directory. Restore the newest set
+      # and save this run's: an unchanged source file keeps its facts even when the branch moves.
+      # Must run before verify, which now includes :app:patternsCheck.
+      - name: Restore analyzer cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/kotlin-patterns
+          key: patterns-${{ runner.os }}-${{ hashFiles('app/src/main/**', 'patterns/**', 'gradle/**', '**/*.gradle.kts') }}
+          restore-keys: |
+            patterns-${{ runner.os }}-
+
+      # Tests, lint, detekt, and the AST pattern gates.
       - name: Tests, lint, and static analysis
         run: gradle verify --continue --console=plain
+
+      # Baselines, suppressions, budget increases, and gate settings. Reads the lint report
+      # written by verify, so it runs after it.
+      - name: Gate integrity
+        run: bash scripts/check-gates.sh
+
+      # A surviving mutant is a test that would not notice the bug. Scoped to the server's pure
+      # logic in backend/build.gradle.kts; the thresholds there are the measured floor.
+      - name: Mutation testing
+        run: gradle :server:pitest --console=plain
 
       # The release variant is the only one with R8 and resource shrinking, so it is the only
       # build that can prove proguard-rules.pro still keeps what reflection needs.
@@ -44,20 +69,3 @@ jobs:
       # Build context is the repository root; see backend/Dockerfile.
       - name: Backend image
         run: docker build -f backend/Dockerfile -t jude-backend:ci .
-
-      # The analyzer caches per-file facts in the per-user cache directory. Restore the newest set
-      # and save this run's: an unchanged source file keeps its facts even when the branch moves.
-      - name: Restore analyzer cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/kotlin-patterns
-          key: patterns-${{ runner.os }}-${{ hashFiles('app/src/main/**', 'patterns/**', 'gradle/**', '**/*.gradle.kts') }}
-          restore-keys: |
-            patterns-${{ runner.os }}-
-
-      # Report only while the text gates still own the budget; the task exits 0 on findings because
-      # app/build.gradle.kts sets allowFindings. A host error still fails the job.
-      # --refresh-dependencies: the analyzer is a SNAPSHOT, and a restored Gradle cache must not pin
-      # an older build of the plugin that the build script now depends on.
-      - name: AST patterns
-        run: gradle :app:patternsCheck --console=plain --refresh-dependencies

@@ -70,12 +70,18 @@ class JudeSession(context: Context) : VoiceInteractionSession(context) {
         try {
             startAssistantActivity(intent)
             EventLog.add("VISession.startAssistantActivity ok")
-        } catch (expected: Exception) {
+        } catch (
+            // Activity launch failures are platform-internal; log and try the fallback.
+            @Suppress("TooGenericExceptionCaught") expected: Exception,
+        ) {
             EventLog.add("VISession.startAssistantActivity failed: ${expected.javaClass.simpleName}: ${expected.message}")
             try {
                 context.startActivity(intent)
                 EventLog.add("VISession.startActivity fallback ok")
-            } catch (expectedFallback: Exception) {
+            } catch (
+                // The fallback has nothing further to try.
+                @Suppress("TooGenericExceptionCaught") expectedFallback: Exception,
+            ) {
                 EventLog.add(
                     "VISession.startActivity fallback failed: " +
                         "${expectedFallback.javaClass.simpleName}: ${expectedFallback.message}",

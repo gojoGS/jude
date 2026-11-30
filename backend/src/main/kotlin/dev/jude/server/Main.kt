@@ -18,11 +18,17 @@ import java.nio.file.Files
  * Process entry point: config -> database -> HTTP. OpenCode supervision and the device channel
  * attach to the same AppContext scope as they land, so shutdown stays a single ordered sequence.
  */
+// Startup is one ordered sequence: config, workspace, stores, MCP endpoints, then the bridge. The
+// length is the order itself, and shutdown mirrors it.
+@Suppress("LongMethod")
 fun main(args: Array<String>) {
     val log = LoggerFactory.getLogger("jude.main")
     val config = try {
         ServerConfig.load(args.firstOrNull())
-    } catch (err: Throwable) {
+    } catch (
+        // Config loading fails through IO, JSON, and validation; startup reports and exits.
+        @Suppress("TooGenericExceptionCaught") err: Throwable,
+    ) {
         log.error("configuration error: {}", err.message)
         kotlin.system.exitProcess(1)
     }
@@ -32,7 +38,10 @@ fun main(args: Array<String>) {
     // A backend without a usable workspace can only serve 404s, so it must not start at all.
     try {
         Workspace.prepare(config, log)
-    } catch (err: Exception) {
+    } catch (
+        // Preparing the workspace spans filesystem, template, and config errors.
+        @Suppress("TooGenericExceptionCaught") err: Exception,
+    ) {
         log.error("workspace unavailable: {}", err.message)
         kotlin.system.exitProcess(1)
     }

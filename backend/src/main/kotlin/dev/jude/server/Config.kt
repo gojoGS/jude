@@ -92,6 +92,8 @@ data class ServerConfig(
          * layouts. [homeOverride] exists only for deterministic tests; production resolves the home
          * from the environment.
          */
+        // The complexity is the precedence chain: every `?:` is one documented fallback.
+        @Suppress("CyclomaticComplexMethod")
         fun load(explicit: String? = null, homeOverride: Path? = null): ServerConfig {
             val home = (homeOverride ?: defaultHome()).toAbsolutePath().normalize()
             val requested = explicit

@@ -115,13 +115,16 @@ class AutomationEngine(context: Context) {
                     handedOff = true
                     attempt(id, now, onDone)
                 }
-            } catch (expected: Exception) {
-                EventLog.add(
-                    "Automation \"${automation.title}\" calendar check failed: ${expected.message}",
-                )
-            } finally {
-                if (!handedOff) onDone?.invoke()
-            }
+        } catch (
+            // The calendar provider throws vendor-specific runtime exceptions; the worker logs any.
+            @Suppress("TooGenericExceptionCaught") expected: Exception,
+        ) {
+            EventLog.add(
+                "Automation \"${automation.title}\" calendar check failed: ${expected.message}",
+            )
+        } finally {
+            if (!handedOff) onDone?.invoke()
+        }
         }
     }
 
@@ -151,7 +154,10 @@ class AutomationEngine(context: Context) {
         CALENDAR_WORKER.execute {
             try {
                 armNext(current, trigger, calendarEvents(from), from)
-            } catch (expected: Exception) {
+            } catch (
+                // The calendar provider throws vendor-specific runtime exceptions.
+                @Suppress("TooGenericExceptionCaught") expected: Exception,
+            ) {
                 EventLog.add(
                     "Automation \"${current.title}\" could not read the calendar: ${expected.message}",
                 )

@@ -90,7 +90,7 @@ object MemoryTools {
         ),
     )
 
-    val instructions: String =
+    const val instructions: String =
         "These tools keep durable user facts and preferences across conversations. Only remember what " +
             "the user explicitly asks you to remember, and never store passwords, one-time codes, card " +
             "numbers, API keys, tokens, or other secrets. Use memory_suggest for a durable fact or " +

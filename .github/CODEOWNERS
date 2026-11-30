@@ -1,0 +1,13 @@
+# Changing a gate changes what "passing" means. These paths decide pass/fail, so the
+# owner of the quality gates must review any change to them.
+/config/            @gojoGS
+/scripts/           @gojoGS
+/patterns/          @gojoGS
+/.github/           @gojoGS
+/.gitattributes     @gojoGS
+/build.gradle.kts   @gojoGS
+/settings.gradle.kts @gojoGS
+/gradle.properties  @gojoGS
+/app/build.gradle.kts @gojoGS
+/backend/build.gradle.kts @gojoGS
+/contracts/build.gradle.kts @gojoGS

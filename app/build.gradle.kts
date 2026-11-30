@@ -112,9 +112,9 @@ patterns {
     classpath.from(configurations.matching { it.name == "debugCompileClasspath" })
     classpath.from(androidJar)
     configFile = rootProject.layout.projectDirectory.file("patterns/gates.yaml")
-    // Pilot: the findings are not yet a gate. CI runs the task to exercise the analyzer and its
-    // cache; flip this off when the text gates retire.
-    allowFindings = true
+    // A finding fails the build. The gate starts green: a new JSON boundary, a new theme read, or
+    // a blocking wait needs an explicit exclude in patterns/, reviewed as a gate change.
+    allowFindings = false
 }
 
 // The BuildConfig reads resolve against the generated source, so it must exist first.

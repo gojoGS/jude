@@ -11,6 +11,7 @@ import android.os.ResultReceiver
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import dev.jude.assistant.R
 import dev.jude.assistant.conversation.ConversationLaunch
 
 
@@ -27,7 +28,7 @@ class ScreenCaptureActivity : AppCompatActivity() {
 
     private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK || result.data == null) {
-            Toast.makeText(this, "Screen capture cancelled. Nothing was attached.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.screen_capture_cancelled), Toast.LENGTH_LONG).show()
             finish()
             return@registerForActivityResult
         }
@@ -44,14 +45,14 @@ class ScreenCaptureActivity : AppCompatActivity() {
         val manager = getSystemService(MediaProjectionManager::class.java)
         val request = runCatching { manager?.createScreenCaptureIntent() }.getOrNull()
         if (request == null) {
-            Toast.makeText(this, "Screen capture is not available on this phone.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.screen_capture_unavailable), Toast.LENGTH_LONG).show()
             finish()
             return
         }
         try {
             consent.launch(request)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "Screen capture is not available on this phone.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.screen_capture_unavailable), Toast.LENGTH_LONG).show()
             finish()
         }
     }
@@ -79,7 +80,7 @@ class ScreenCaptureActivity : AppCompatActivity() {
             // Android may refuse the projection between consent and the start call.
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
-            Toast.makeText(this, "Could not start screen capture: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.screen_capture_failed, e.message), Toast.LENGTH_LONG).show()
             finish()
         }
     }

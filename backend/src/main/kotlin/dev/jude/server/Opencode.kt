@@ -298,9 +298,13 @@ class OpencodeBridge(
                         .onFailure { log.warn("event handler failed for {}: {}", type, it.message) }
                 }
                 throw IOException("event stream ended")
-            } catch (err: Exception) {
+            } catch (
+                // The event stream fails through the HTTP client, JSON, and the handler itself.
+                @Suppress("TooGenericExceptionCaught") err: Exception,
+            ) {
                 if (gen == generation) readiness.events.set(false)
-                if (stopping || gen != generation) break
+                // Same condition as the loop: leaving here is a return, not a plain break.
+                if (stopping || gen != generation) return
                 log.warn("event stream error: {}; reconnecting in 2s", err.message)
                 delay(2_000)
             }

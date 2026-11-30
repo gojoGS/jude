@@ -2,6 +2,7 @@ plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("io.gitlab.arturbosch.detekt")
+    id("info.solidsoft.pitest")
     application
 }
 
@@ -62,4 +63,27 @@ tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
         html.required.set(true)
         sarif.required.set(true)
     }
+}
+
+// Mutation testing: a surviving mutant is a test that would not notice the bug. Run on CI as its
+// own job (it is slow); the threshold is the measured floor and may only go up.
+pitest {
+    targetClasses.set(
+        listOf(
+            "dev.jude.server.OpencodeParse*",
+            "dev.jude.server.RateLimiter*",
+            "dev.jude.server.ReplyLanguage*",
+            "dev.jude.server.Backup*",
+            "dev.jude.server.TurnContext*",
+            "dev.jude.server.Weather*",
+        ),
+    )
+    targetTests.set(listOf("dev.jude.server.*"))
+    // Measured floor on the current suite (79% mutation coverage, 94% line coverage). Raise both
+    // as the tests improve; never lower them to make a build pass.
+    mutationThreshold.set(78)
+    coverageThreshold.set(90)
+    outputFormats.set(listOf("HTML", "XML"))
+    timestampedReports.set(false)
+    threads.set(4)
 }

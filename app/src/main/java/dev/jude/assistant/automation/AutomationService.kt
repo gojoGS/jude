@@ -142,7 +142,7 @@ class AutomationService : Service() {
                 addAction(Intent.ACTION_POWER_DISCONNECTED)
             }
             val wifi = IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION)
-            try {
+            runCatching {
                 ContextCompat.registerReceiver(
                     this,
                     powerReceiver,
@@ -160,8 +160,8 @@ class AutomationService : Service() {
                 if (AutomationStore(this).lastSsid() == null) {
                     AutomationStore(this).setLastSsid(currentSsid())
                 }
-            } catch (expected: Exception) {
-                EventLog.add("Automation watcher register failed: ${expected.message}")
+            }.onFailure {
+                EventLog.add("Automation watcher register failed: ${it.message}")
             }
         } else {
             unregisterWatchers()
@@ -266,7 +266,7 @@ class AutomationService : Service() {
             val client = JudeBackend(connection) { TurnContextBuilder.build(this@AutomationService) }
             backend = client
             handler.postDelayed(timeout, TIMEOUT_MS)
-            try {
+            runCatching {
                 client.chat(
                     conversationId,
                     effective,
@@ -292,8 +292,8 @@ class AutomationService : Service() {
                         }
                     },
                 )
-            } catch (expected: Exception) {
-                handler.post { fail(expected.message ?: expected.javaClass.simpleName) }
+            }.onFailure {
+                handler.post { fail(it.message ?: it.javaClass.simpleName) }
             }
         }
     }
@@ -409,18 +409,18 @@ class AutomationService : Service() {
         private val ACTIVE = AtomicBoolean(false)
 
         /** Starts one prompt firing, optionally with a hook's text in place of the stored prompt. */
-        fun startPrompt(context: Context, id: Long, prompt: String? = null): Boolean = try {
-            val intent = Intent(context, AutomationService::class.java)
-                .setAction(ACTION_RUN)
-                .putExtra(EXTRA_ID, id)
-            if (prompt != null) intent.putExtra(EXTRA_PROMPT, prompt)
-            ContextCompat.startForegroundService(context, intent)
-            true
-        } catch (expected: Exception) {
-            EventLog.add(
-                "Automation service start refused: ${expected.javaClass.simpleName}: ${expected.message}",
-            )
-            false
-        }
+        fun startPrompt(context: Context, id: Long, prompt: String? = null): Boolean =
+            runCatching {
+                val intent = Intent(context, AutomationService::class.java)
+                    .setAction(ACTION_RUN)
+                    .putExtra(EXTRA_ID, id)
+                if (prompt != null) intent.putExtra(EXTRA_PROMPT, prompt)
+                ContextCompat.startForegroundService(context, intent)
+                true
+            }.onFailure {
+                EventLog.add(
+                    "Automation service start refused: ${it.javaClass.simpleName}: ${it.message}",
+                )
+            }.getOrDefault(false)
     }
 }

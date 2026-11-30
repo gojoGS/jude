@@ -22,6 +22,8 @@ import kotlinx.serialization.json.longOrNull
 internal object Cards {
 
     /** Null when the tool has no card shape, failed, or returned no structured data. */
+    // One branch per tool card; each guard returns "no card" instead of nesting the whole table.
+    @Suppress("CyclomaticComplexMethod", "ReturnCount")
     fun forTool(name: String, args: JsonObject, outcome: ToolOutcome): Card? {
         if (!outcome.ok) return null
         return when (name) {

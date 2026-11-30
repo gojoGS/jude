@@ -250,7 +250,10 @@ class SonioxTtsEngine {
                 }
             } catch (e: InterruptedException) {
                 EventLog.add("SonioxTts writer interrupted")
-            } catch (expected: Exception) {
+            } catch (
+                // AudioTrack fails through vendor runtime exceptions while streaming.
+                @Suppress("TooGenericExceptionCaught") expected: Exception,
+            ) {
                 EventLog.add("SonioxTts writer error: ${expected.javaClass.simpleName}: ${expected.message}")
             } finally {
                 if (current === utterance) {
@@ -298,7 +301,7 @@ class SonioxTtsEngine {
             AudioFormat.CHANNEL_OUT_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
         )
-        val t = try {
+        val t = runCatching {
             AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -316,10 +319,10 @@ class SonioxTtsEngine {
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setBufferSizeInBytes(maxOf(minBuf * 2, SAMPLE_RATE / 2))
                 .build()
-        } catch (expected: Exception) {
-            EventLog.add("SonioxTts AudioTrack failed: ${expected.message}")
+        }.onFailure {
+            EventLog.add("SonioxTts AudioTrack failed: ${it.message}")
             return null
-        }
+        }.getOrNull() ?: return null
         if (t.state != AudioTrack.STATE_INITIALIZED) {
             EventLog.add("SonioxTts AudioTrack state=${t.state}")
             t.release()
