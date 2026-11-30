@@ -25,6 +25,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
 import dev.jude.assistant.R
 import java.io.File
 
@@ -161,7 +162,7 @@ class ScreenCaptureService : Service() {
             target = CaptureFiles.newScreenshotFile(this)
             target.outputStream().use { output ->
                 if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
-                    throw IllegalStateException("PNG encoding failed")
+                    error("PNG encoding failed")
                 }
             }
             bitmap.recycle()
@@ -177,7 +178,7 @@ class ScreenCaptureService : Service() {
 
         if (!AttachmentLimits.withinCap(saved.length())) {
             saved.delete()
-            finish(receiver, null, AttachmentLimits.tooLargeMessage())
+            finish(receiver, null, AttachmentLimits.TOO_LARGE_MESSAGE)
             return
         }
         finish(receiver, saved, null)
@@ -204,7 +205,7 @@ class ScreenCaptureService : Service() {
         if (pixelStride <= 0 || rowStride <= 0) return null
         val rowPadding = rowStride - pixelStride * width
         val paddedWidth = width + rowPadding / pixelStride
-        val padded = Bitmap.createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888)
+        val padded = createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888)
         val buffer = plane.buffer
         buffer.rewind()
         padded.copyPixelsFromBuffer(buffer)

@@ -7,7 +7,6 @@
 
     <string name="assistant_loading">Loading the model list from OpenCode…</string>
     <string name="assistant_unavailable_title">Settings unavailable</string>
-    <string name="assistant_unavailable_body">The backend is not configured.</string>
     <string name="assistant_retry">Retry</string>
     <string name="assistant_retry_subtitle">Ask the backend again</string>
     <string name="assistant_load_failed">could not reach the backend</string>
@@ -31,13 +30,22 @@
     <string name="assistant_instructions_hint">For example: call me Barth, keep replies under two sentences</string>
     <string name="assistant_instructions_count">%1$d / %2$d</string>
     <string name="assistant_save_instructions">Save instructions</string>
-    <string name="assistant_save_instructions_subtitle">Applies from your next reply; up to %1$d characters.</string>
+    <plurals name="assistant_save_instructions_subtitle">
+        <item quantity="one">Applies from your next reply; up to %1$d character.</item>
+        <item quantity="other">Applies from your next reply; up to %1$d characters.</item>
+    </plurals>
     <string name="assistant_clear_instructions">Clear instructions</string>
     <string name="assistant_clear_instructions_subtitle">Return Jude to the shipped persona for the next reply.</string>
-    <string name="assistant_instructions_too_long">Instructions must be at most %1$d characters.</string>
+    <plurals name="assistant_instructions_too_long">
+        <item quantity="one">Instructions must be at most %1$d character.</item>
+        <item quantity="other">Instructions must be at most %1$d characters.</item>
+    </plurals>
 
     <string name="assistant_steps_title">Tool steps per turn</string>
-    <string name="assistant_steps_value">%1$d steps</string>
+    <plurals name="assistant_steps_value">
+        <item quantity="one">%1$d step</item>
+        <item quantity="other">%1$d steps</item>
+    </plurals>
     <string name="assistant_steps_default">OpenCode\'s default (not set in the agent config)</string>
     <string name="assistant_steps_change">Change step limit</string>
     <string name="assistant_steps_change_subtitle">1–50. Applies to new sessions; OpenCode reloads the workspace config.</string>

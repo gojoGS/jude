@@ -15,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
@@ -335,11 +336,11 @@ private fun DeleteRuleDialog(row: NotificationRuleRow, callbacks: NotificationRu
 private fun editorErrorText(error: RuleEditorError): String = when (error) {
     RuleEditorError.PACKAGE_REQUIRED -> stringResource(R.string.notif_rules_app_required)
     RuleEditorError.SENDER_TOO_LONG ->
-        stringResource(R.string.notif_rules_sender_too_long, MAX_RULE_SENDER)
+        pluralStringResource(R.plurals.notif_rules_sender_too_long, MAX_RULE_SENDER, MAX_RULE_SENDER)
     RuleEditorError.NOTE_TOO_LONG ->
-        stringResource(R.string.notif_rules_note_too_long, MAX_RULE_NOTE)
+        pluralStringResource(R.plurals.notif_rules_note_too_long, MAX_RULE_NOTE, MAX_RULE_NOTE)
     RuleEditorError.CAP_REACHED ->
-        stringResource(R.string.notif_rules_cap, NotificationRuleMatch.MAX_RULES)
+        pluralStringResource(R.plurals.notif_rules_cap, NotificationRuleMatch.MAX_RULES, NotificationRuleMatch.MAX_RULES)
     RuleEditorError.SAVE_FAILED -> stringResource(R.string.notif_rules_save_failed)
 }
 

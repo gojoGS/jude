@@ -6,6 +6,8 @@ import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import dev.jude.assistant.BuildConfig
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -50,7 +52,7 @@ object SpotifyAuth {
         "user-read-currently-playing",
     )
 
-    private val PKCE_CHARS =
+    private const val PKCE_CHARS =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
 
     private val random = SecureRandom()
@@ -66,23 +68,23 @@ object SpotifyAuth {
 
     fun isConnected(context: Context): Boolean = SpotifyTokenStore(context).hasSession()
 
-    fun notConfiguredMessage(): String =
+    const val NOT_CONFIGURED_MESSAGE =
         "Spotify is not configured: add spotify.clientId to local.properties and rebuild Jude."
 
-    fun notConnectedMessage(): String =
+    const val NOT_CONNECTED_MESSAGE =
         "Spotify is not connected: open Jude, More, Settings, Integrations, and tap Connect Spotify."
 
     /** Opens the Spotify consent page. The redirect returns to [SpotifyCallbackActivity]. */
     @Throws(SpotifyAuthException::class)
     fun authIntent(context: Context): Intent {
-        if (!configured()) throw SpotifyAuthException(notConfiguredMessage())
+        if (!configured()) throw SpotifyAuthException(NOT_CONFIGURED_MESSAGE)
         val verifier = randomToken(64)
         val state = randomToken(32)
         val store = SpotifyTokenStore(context)
         store.put(KEY_PENDING_VERIFIER, verifier)
         store.put(KEY_PENDING_STATE, state)
 
-        val url = Uri.parse(AUTHORIZE_URL).buildUpon()
+        val url = AUTHORIZE_URL.toUri().buildUpon()
             .appendQueryParameter("client_id", BuildConfig.SPOTIFY_CLIENT_ID.trim())
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("redirect_uri", REDIRECT_URI)
@@ -153,14 +155,14 @@ object SpotifyAuth {
         if (!access.isNullOrEmpty() && System.currentTimeMillis() < expiresAt - 60_000L) {
             return access
         }
-        return refresh(context, store, force = false)
+        return refresh(store, force = false)
     }
 
     /** One forced refresh, used after a 401 from the Web API. */
     @Throws(SpotifyAuthException::class)
     fun forceRefresh(context: Context): String {
         val store = SpotifyTokenStore(context)
-        return refresh(context, store, force = true)
+        return refresh(store, force = true)
     }
 
     /** Called when Spotify rejects a freshly refreshed token; the session cannot be recovered. */
@@ -169,7 +171,7 @@ object SpotifyAuth {
     }
 
     @Throws(SpotifyAuthException::class)
-    private fun refresh(context: Context, store: SpotifyTokenStore, force: Boolean): String =
+    private fun refresh(store: SpotifyTokenStore, force: Boolean): String =
         synchronized(lock) {
             if (!force) {
                 val current = store.get(KEY_ACCESS)
@@ -179,7 +181,7 @@ object SpotifyAuth {
                 }
             }
             val refreshToken = store.get(KEY_REFRESH)
-                ?: throw SpotifyAuthException(notConnectedMessage())
+                ?: throw SpotifyAuthException(NOT_CONNECTED_MESSAGE)
             val body = FormBody.Builder()
                 .add("client_id", BuildConfig.SPOTIFY_CLIENT_ID.trim())
                 .add("grant_type", "refresh_token")
@@ -294,21 +296,21 @@ private class SpotifyTokenStore(context: Context) {
             cipher.init(Cipher.ENCRYPT_MODE, key())
             val ciphertext = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
             val packed = cipher.iv + ciphertext
-            prefs.edit()
-                .putString(name, Base64.encodeToString(packed, Base64.NO_WRAP))
-                .apply()
+            prefs.edit {
+                putString(name, Base64.encodeToString(packed, Base64.NO_WRAP))
+            }
         } catch (e: Exception) {
             // No encrypted storage means no usable session; fail closed instead of storing plaintext.
-            prefs.edit().remove(name).apply()
+            prefs.edit { remove(name) }
         }
     }
 
     fun remove(name: String) {
-        prefs.edit().remove(name).apply()
+        prefs.edit { remove(name) }
     }
 
     fun clear() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
     }
 
     private fun key(): SecretKey {

@@ -1,6 +1,7 @@
 package dev.jude.assistant.diagnostics
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * The pending background self-test. It lives beside the reminder store so the screen can compare
@@ -19,14 +20,14 @@ internal class SelfTestStore(context: Context) {
     }
 
     fun save(record: SelfTestRecord) {
-        prefs.edit()
-            .putLong(KEY_ID, record.reminderId)
-            .putLong(KEY_AT, record.scheduledAt)
-            .apply()
+        prefs.edit {
+            putLong(KEY_ID, record.reminderId)
+            putLong(KEY_AT, record.scheduledAt)
+        }
     }
 
     fun clear() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
     }
 
     private companion object {

@@ -3,6 +3,7 @@ package dev.jude.assistant.actions
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import dev.jude.assistant.platform.CapabilityState
 import dev.jude.contracts.CallContactArgs
 import dev.jude.contracts.CallResult
@@ -13,7 +14,6 @@ import dev.jude.contracts.ContactsResult
 import dev.jude.contracts.RecipientCandidate
 import dev.jude.contracts.RecipientCandidatesResult
 import dev.jude.contracts.SearchContactsArgs
-
 
 /** Contact lookup plus the two actions that need a resolved person: calling and pre-filled texts. */
 class ContactActions(context: Context) {
@@ -67,7 +67,7 @@ class ContactActions(context: Context) {
                 "Jude does not have phone-call permission. Open Jude settings, Actions, Access, and allow Phone.",
             )
         }
-        val uri = Uri.parse("tel:" + dialableNumber(target.number))
+        val uri = ("tel:" + dialableNumber(target.number)).toUri()
         return ActionLaunch.open(context, listOf(Intent(Intent.ACTION_CALL, uri)), "Calling ${target.name}.", {
             CallResult(name = target.name, number = target.number)
         })
@@ -88,7 +88,7 @@ class ContactActions(context: Context) {
                 is Recipient.One -> recipient = resolved.number
             }
         }
-        val uri = Uri.parse("smsto:" + dialableNumber(recipient))
+        val uri = ("smsto:" + dialableNumber(recipient)).toUri()
         val intent = Intent(Intent.ACTION_SENDTO, uri)
             .putExtra("sms_body", body)
         return ActionLaunch.open(context, listOf(intent), "Opened the message composer.", {

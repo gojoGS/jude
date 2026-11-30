@@ -121,7 +121,7 @@ internal class AutomationsViewModel @Inject constructor(
         AutomationRow(
             id = automation.id,
             title = automation.title,
-            summary = AutomationText.summary(automation, now, zone),
+            summary = AutomationText.summary(automation, zone),
             lastRun = AutomationText.lastRun(automation, now, zone),
             enabled = automation.enabled,
         )

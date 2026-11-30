@@ -1,6 +1,7 @@
 package dev.jude.assistant.automation
 
 import android.content.Context
+import androidx.core.content.edit
 import dev.jude.assistant.data.LocalJson
 import java.util.Locale
 import kotlinx.serialization.KSerializer
@@ -206,7 +207,7 @@ class NotificationRules(context: Context) {
         mode(packageName, sender) == NotificationRuleMode.INTERRUPT
 
     private fun save(rules: List<NotificationRule>) {
-        prefs.edit().putString(NotificationRulesJson.KEY, NotificationRulesJson.encode(rules)).apply()
+        prefs.edit { putString(NotificationRulesJson.KEY, NotificationRulesJson.encode(rules)) }
     }
 
     private companion object {

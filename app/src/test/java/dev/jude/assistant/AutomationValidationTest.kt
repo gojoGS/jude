@@ -319,55 +319,49 @@ class AutomationValidationTest {
             action = AutomationAction.Notify("Hello"),
             createdAt = now,
         )
-        assertTrue(AutomationValidation.validate(good, now).isSuccess)
+        assertTrue(AutomationValidation.validate(good).isSuccess)
 
-        assertTrue(AutomationValidation.validate(good.copy(title = ""), now).isFailure)
+        assertTrue(AutomationValidation.validate(good.copy(title = "")).isFailure)
         assertTrue(
-            AutomationValidation.validate(good.copy(trigger = AutomationTrigger.Wifi("")), now)
+            AutomationValidation.validate(good.copy(trigger = AutomationTrigger.Wifi("")))
                 .isFailure,
         )
         assertTrue(
             AutomationValidation.validate(
                 good.copy(trigger = AutomationTrigger.Time(AutomationRepeat.WEEKLY, hour = 7, minute = 0)),
-                now,
             ).isFailure,
         )
         assertTrue(
-            AutomationValidation.validate(good.copy(action = AutomationAction.Phone("nope")), now)
+            AutomationValidation.validate(good.copy(action = AutomationAction.Phone("nope")))
                 .isFailure,
         )
         assertTrue(
-            AutomationValidation.validate(good.copy(trigger = AutomationTrigger.CalendarEvent(0)), now)
+            AutomationValidation.validate(good.copy(trigger = AutomationTrigger.CalendarEvent(0)))
                 .isFailure,
         )
         assertTrue(
             AutomationValidation.validate(
                 good.copy(trigger = AutomationTrigger.CalendarEvent(1441)),
-                now,
             ).isFailure,
         )
         assertTrue(
             AutomationValidation.validate(
                 good.copy(trigger = AutomationTrigger.CalendarEvent(10, "Dentist")),
-                now,
             ).isSuccess,
         )
         assertTrue(
             AutomationValidation.validate(
                 good.copy(trigger = AutomationTrigger.Geofence(52.52, 13.405, 200)),
-                now,
             ).isSuccess,
         )
         assertTrue(
             AutomationValidation.validate(
                 good.copy(trigger = AutomationTrigger.Geofence(52.52, 13.405, 49)),
-                now,
             ).isFailure,
         )
         assertTrue(
             AutomationValidation.validate(
                 good.copy(trigger = AutomationTrigger.Geofence(91.0, 13.405, 200)),
-                now,
             ).isFailure,
         )
     }
@@ -390,7 +384,7 @@ class AutomationValidationTest {
             action = AutomationAction.Notify("Done"),
             createdAt = now,
         )
-        assertTrue(AutomationValidation.validate(record, now).isSuccess)
+        assertTrue(AutomationValidation.validate(record).isSuccess)
 
         assertEquals("Build 7", AutomationValidation.hookText("  Build 7  ").getOrThrow())
         assertEquals("", AutomationValidation.hookText("   ").getOrThrow())

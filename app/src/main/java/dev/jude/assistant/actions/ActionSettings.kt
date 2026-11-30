@@ -1,6 +1,7 @@
 package dev.jude.assistant.actions
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * User-facing capability controls, stored locally. The agent never sees these switches; disabled
@@ -21,14 +22,14 @@ object ActionSettings {
         prefs(context).getBoolean(KEY_ENABLED, true)
 
     fun setActionsEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+        prefs(context).edit { putBoolean(KEY_ENABLED, enabled) }
     }
 
     fun backgroundEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_BACKGROUND, true)
 
     fun setBackgroundEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_BACKGROUND, enabled).apply()
+        prefs(context).edit { putBoolean(KEY_BACKGROUND, enabled) }
     }
 
     fun isToolEnabled(context: Context, tool: String): Boolean =
@@ -37,14 +38,14 @@ object ActionSettings {
     fun setToolEnabled(context: Context, tool: String, enabled: Boolean) {
         val current = prefs(context).getStringSet(KEY_DISABLED_TOOLS, emptySet()).orEmpty().toMutableSet()
         if (enabled) current.remove(tool) else current.add(tool)
-        prefs(context).edit().putStringSet(KEY_DISABLED_TOOLS, current).apply()
+        prefs(context).edit { putStringSet(KEY_DISABLED_TOOLS, current) }
     }
 
     fun blockedPackages(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_BLOCKED_PACKAGES, emptySet()).orEmpty().toSet()
 
     fun setBlockedPackages(context: Context, packages: Set<String>) {
-        prefs(context).edit().putStringSet(KEY_BLOCKED_PACKAGES, packages).apply()
+        prefs(context).edit { putStringSet(KEY_BLOCKED_PACKAGES, packages) }
     }
 
     fun isPackageBlocked(context: Context, packageName: String): Boolean =

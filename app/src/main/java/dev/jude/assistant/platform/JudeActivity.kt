@@ -1,9 +1,9 @@
 package dev.jude.assistant.platform
 
-import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import dev.jude.assistant.automation.AutomationWatcher
 import dev.jude.assistant.theme.JudePalette
@@ -35,7 +35,7 @@ open class JudeActivity : AppCompatActivity() {
         setTheme(theme.styleRes)
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.setBackgroundDrawable(ColorDrawable(judePalette.bg))
+        window.setBackgroundDrawable(judePalette.bg.toDrawable())
     }
 
     override fun onResume() {

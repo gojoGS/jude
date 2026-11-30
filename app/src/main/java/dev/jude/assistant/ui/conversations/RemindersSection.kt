@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -87,15 +88,15 @@ internal fun LazyListScope.remindersSection(
 @Composable
 private fun remindersSummary(state: RemindersUiState): String = when {
     state.total == 0 -> stringResource(R.string.reminder_summary_zero)
-    state.open == 0 -> stringResource(R.string.reminder_summary_done, state.total)
-    else -> stringResource(R.string.reminder_summary_open, state.open)
+    state.open == 0 -> pluralStringResource(R.plurals.reminder_summary_done, state.total, state.total)
+    else -> pluralStringResource(R.plurals.reminder_summary_open, state.open, state.open)
 }
 
 @Composable
 private fun timersSummary(running: Int): String = if (running == 0) {
     stringResource(R.string.reminder_timers_zero)
 } else {
-    stringResource(R.string.reminder_timers_running, running)
+    pluralStringResource(R.plurals.reminder_timers_running, running, running)
 }
 
 @Composable

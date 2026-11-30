@@ -171,10 +171,10 @@ internal fun PermissionsRoute(
         },
         onToggleTool = viewModel::setToolEnabled,
         onRequestNotifications = {
-            openSettings(CapabilityState.notificationAccessIntent(context))
+            openSettings(CapabilityState.notificationAccessIntent())
         },
         onRequestDnd = {
-            openSettings(CapabilityState.dndAccessIntent(context))
+            openSettings(CapabilityState.dndAccessIntent())
         },
         onRequestFullScreen = {
             openSettings(CapabilityState.fullScreenIntentAccessIntent(context))

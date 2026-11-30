@@ -49,7 +49,7 @@ object BriefingSchedule {
      * The next instant the quiet window ends, used to deliver a briefing that would otherwise fire
      * inside it. Only meaningful while the window is active; afterwards it returns a future end.
      */
-    fun quietHoursEnd(at: Long, start: Int, end: Int, zone: ZoneId): Long {
+    fun quietHoursEnd(at: Long, end: Int, zone: ZoneId): Long {
         val now = Instant.ofEpochMilli(at).atZone(zone)
         val endTime = LocalTime.of((end / 60) % 24, end % 60)
         var candidate = ZonedDateTime.of(now.toLocalDate(), endTime, zone)

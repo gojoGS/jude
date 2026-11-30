@@ -1,6 +1,7 @@
 package dev.jude.assistant.data
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import dev.jude.contracts.JudeJson
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
@@ -35,7 +36,7 @@ internal object LocalJson {
 
     /** Records [version] as the store's current shape. Call it after a successful migration. */
     fun stampVersion(prefs: SharedPreferences, store: String, version: Int) {
-        prefs.edit().putInt(versionKey(store), version).apply()
+        prefs.edit { putInt(versionKey(store), version) }
     }
 
     /** Stamps [version] the first time a store is opened by a build that knows it. */

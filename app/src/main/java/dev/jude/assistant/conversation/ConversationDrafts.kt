@@ -2,7 +2,7 @@ package dev.jude.assistant.conversation
 
 import android.content.Context
 import android.content.SharedPreferences
-
+import androidx.core.content.edit
 
 /**
  * Composer drafts kept on this phone only, in SharedPreferences (file `jude_drafts`).
@@ -35,13 +35,13 @@ object ConversationDrafts {
         if (conversationId.isBlank()) return
         synchronized(lock) {
             val kept = text.take(MAX_CHARS)
-            val editor = prefs(context).edit()
-            if (kept.isBlank()) {
-                editor.remove(conversationId)
-            } else {
-                editor.putString(conversationId, kept)
+            prefs(context).edit {
+                if (kept.isBlank()) {
+                    remove(conversationId)
+                } else {
+                    putString(conversationId, kept)
+                }
             }
-            editor.apply()
         }
     }
 

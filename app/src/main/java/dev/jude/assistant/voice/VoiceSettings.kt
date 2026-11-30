@@ -1,6 +1,7 @@
 package dev.jude.assistant.voice
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Voice and input preferences, stored locally. Reply readback starts on to keep the original
@@ -23,7 +24,7 @@ object VoiceSettings {
         prefs(context).getBoolean(KEY_SPOKEN_REPLIES, true)
 
     fun setSpokenReplies(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_SPOKEN_REPLIES, enabled).apply()
+        prefs(context).edit { putBoolean(KEY_SPOKEN_REPLIES, enabled) }
     }
 
     /** Off keeps push-to-talk: the user taps the orb to send. */
@@ -31,7 +32,7 @@ object VoiceSettings {
         prefs(context).getBoolean(KEY_AUTO_SEND, false)
 
     fun setAutoSend(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_AUTO_SEND, enabled).apply()
+        prefs(context).edit { putBoolean(KEY_AUTO_SEND, enabled) }
     }
 
     /**
@@ -42,7 +43,7 @@ object VoiceSettings {
         prefs(context).getBoolean(KEY_VAD_GATE, true)
 
     fun setVadGate(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_VAD_GATE, enabled).apply()
+        prefs(context).edit { putBoolean(KEY_VAD_GATE, enabled) }
     }
 
     /** Default voice used for every language without an explicit override. */
@@ -53,7 +54,7 @@ object VoiceSettings {
 
     fun setDefaultVoice(context: Context, voice: String) {
         val safe = voice.takeIf { VoiceProfile.known(it) } ?: VoiceProfile.DEFAULT_VOICE
-        prefs(context).edit().putString(KEY_VOICE, safe).apply()
+        prefs(context).edit { putString(KEY_VOICE, safe) }
     }
 
     /** Null means "same as the default voice" for this language. */
@@ -64,9 +65,9 @@ object VoiceSettings {
 
     fun setLanguageVoice(context: Context, language: String, voice: String?) {
         val key = KEY_VOICE_PREFIX + code(language)
-        prefs(context).edit().apply {
+        prefs(context).edit {
             if (voice.isNullOrBlank()) remove(key) else putString(key, voice)
-        }.apply()
+        }
     }
 
     /** Every stored per-language override, keyed by language code. */
@@ -86,7 +87,7 @@ object VoiceSettings {
         VoiceProfile.clampSpeed(prefs(context).getFloat(KEY_SPEED, 1f))
 
     fun setSpeed(context: Context, speed: Float) {
-        prefs(context).edit().putFloat(KEY_SPEED, VoiceProfile.clampSpeed(speed)).apply()
+        prefs(context).edit { putFloat(KEY_SPEED, VoiceProfile.clampSpeed(speed)) }
     }
 
     private fun code(language: String): String =

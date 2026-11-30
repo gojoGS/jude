@@ -5,12 +5,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.net.toUri
 import dev.jude.assistant.capture.AttachmentLimits
 import dev.jude.assistant.capture.CaptureFiles
 import dev.jude.assistant.conversation.ConversationLaunch
 import java.io.File
 import java.io.IOException
-
 
 /**
  * System share target. Copies the shared images into Jude's cache with the same 8 MB cap the
@@ -51,7 +51,7 @@ class ShareActivity : AppCompatActivity() {
             val copied = mutableListOf<String>()
             val now = System.currentTimeMillis()
             for ((index, raw) in content.imageUris.withIndex()) {
-                val file = runCatching { copyImage(Uri.parse(raw), now, index, declaredType) }.getOrNull()
+                val file = runCatching { copyImage(raw.toUri(), now, index, declaredType) }.getOrNull()
                 if (file != null) copied.add(file.path)
             }
             runOnUiThread {
@@ -104,7 +104,7 @@ class ShareActivity : AppCompatActivity() {
                         if (read < 0) break
                         total += read
                         if (AttachmentLimits.tooLarge(total)) {
-                            throw IOException(AttachmentLimits.tooLargeMessage())
+                            throw IOException(AttachmentLimits.TOO_LARGE_MESSAGE)
                         }
                         output.write(buffer, 0, read)
                     }

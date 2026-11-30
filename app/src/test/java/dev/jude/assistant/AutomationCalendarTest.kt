@@ -118,13 +118,12 @@ class AutomationCalendarTest {
             "10 min before \"Dentist\"",
             AutomationText.trigger(
                 AutomationTrigger.CalendarEvent(10, "Dentist"),
-                now,
                 ZoneId.of("UTC"),
             ),
         )
         assertEquals(
             "5 min before your next event",
-            AutomationText.trigger(AutomationTrigger.CalendarEvent(5), now, ZoneId.of("UTC")),
+            AutomationText.trigger(AutomationTrigger.CalendarEvent(5), ZoneId.of("UTC")),
         )
     }
 }

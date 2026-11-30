@@ -116,7 +116,7 @@ private fun LazyListScope.suggestionsSection(
     item(key = "suggested:header") {
         KnowledgeSectionHeader(
             title = stringResource(R.string.knowledge_section_suggested),
-            summary = stringResource(R.string.knowledge_summary_pending, suggestions.size),
+            summary = pluralStringResource(R.plurals.knowledge_summary_pending, suggestions.size, suggestions.size),
         )
     }
     if (suggestions.isEmpty()) {
@@ -139,7 +139,7 @@ private fun LazyListScope.memoriesSection(
     item(key = "memories:header") {
         KnowledgeSectionHeader(
             title = stringResource(R.string.knowledge_section_memories),
-            summary = stringResource(R.string.knowledge_summary_saved, memories.size),
+            summary = pluralStringResource(R.plurals.knowledge_summary_saved, memories.size, memories.size),
         )
     }
     if (memories.isEmpty()) {
@@ -236,7 +236,7 @@ private fun listsSummary(lists: List<ListDto>): String {
     val detail = if (remaining == 0) {
         stringResource(R.string.knowledge_lists_all_done)
     } else {
-        stringResource(R.string.knowledge_lists_left, remaining)
+        pluralStringResource(R.plurals.knowledge_lists_left, remaining, remaining)
     }
     return countText + stringResource(R.string.knowledge_summary_separator) + detail
 }
@@ -356,8 +356,9 @@ private fun ListHeaderRow(list: ListDto, actions: KnowledgeActions) {
             overflow = TextOverflow.Ellipsis,
         )
         if (list.items.isNotEmpty()) {
+            val left = list.items.count { !it.done }
             Text(
-                text = stringResource(R.string.knowledge_lists_left, list.items.count { !it.done }),
+                text = pluralStringResource(R.plurals.knowledge_lists_left, left, left),
                 modifier = Modifier.padding(start = dimensionResource(R.dimen.space_8)),
                 style = theme.type.meta,
                 color = theme.colors.textMuted,

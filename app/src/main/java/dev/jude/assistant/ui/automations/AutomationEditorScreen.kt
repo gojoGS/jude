@@ -32,6 +32,7 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import dev.jude.assistant.R
 import dev.jude.assistant.automation.AutomationRepeat
 import dev.jude.assistant.automation.AutomationText

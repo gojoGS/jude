@@ -231,14 +231,14 @@ object SpotifyApi {
         var token = try {
             SpotifyAuth.accessToken(context)
         } catch (e: SpotifyAuthException) {
-            throw ApiException(e.message ?: SpotifyAuth.notConnectedMessage())
+            throw ApiException(e.message ?: SpotifyAuth.NOT_CONNECTED_MESSAGE)
         }
         var response = send(method, url, body, token)
         if (response.code == 401) {
             token = try {
                 SpotifyAuth.forceRefresh(context)
             } catch (e: SpotifyAuthException) {
-                throw ApiException(e.message ?: SpotifyAuth.notConnectedMessage())
+                throw ApiException(e.message ?: SpotifyAuth.NOT_CONNECTED_MESSAGE)
             }
             response = send(method, url, body, token)
             if (response.code == 401) {

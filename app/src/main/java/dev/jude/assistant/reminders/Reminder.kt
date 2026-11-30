@@ -1,6 +1,7 @@
 package dev.jude.assistant.reminders
 
 import android.content.Context
+import androidx.core.content.edit
 import dev.jude.assistant.data.LocalJson
 import dev.jude.assistant.platform.JudeWidgetProvider
 import kotlin.random.Random
@@ -82,7 +83,7 @@ class ReminderStore(context: Context) {
 
     private fun save(reminders: List<Reminder>) {
         // The prefs file and key are unchanged: an older build still reads this array.
-        prefs.edit().putString(KEY, ReminderJson.encode(reminders)).apply()
+        prefs.edit { putString(KEY, ReminderJson.encode(reminders)) }
         // The home-screen widget shows the next reminder, so a save from any path (agent tool,
         // notification action, Knowledge edit, boot reschedule) must redraw it.
         JudeWidgetProvider.requestUpdate(appContext)

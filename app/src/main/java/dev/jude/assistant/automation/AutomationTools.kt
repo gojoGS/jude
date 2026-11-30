@@ -69,7 +69,7 @@ class AutomationTools(context: Context) {
             action = action,
             createdAt = now,
         )
-        AutomationValidation.validate(automation, now)
+        AutomationValidation.validate(automation)
             .getOrElse { return fail(it.message ?: "Invalid automation.") }
 
         if (!store.add(automation)) {
@@ -78,10 +78,10 @@ class AutomationTools(context: Context) {
             )
         }
         applyScheduling(automation)
-        EventLog.add("Automation \"$title\" created (${AutomationText.summary(automation, now, zone)})")
+        EventLog.add("Automation \"$title\" created (${AutomationText.summary(automation, zone)})")
         return ActionResult(
             true,
-            "Created \"$title\": ${AutomationText.summary(automation, now, zone)}.",
+            "Created \"$title\": ${AutomationText.summary(automation, zone)}.",
             change(automation),
         )
     }
@@ -158,7 +158,7 @@ class AutomationTools(context: Context) {
             updated = updated.copy(action = action, consecutiveFailures = 0)
         }
         if (updated == current) return fail("Nothing to update.")
-        AutomationValidation.validate(updated, now)
+        AutomationValidation.validate(updated)
             .getOrElse { return fail(it.message ?: "Invalid automation.") }
 
         store.update(updated)
@@ -166,7 +166,7 @@ class AutomationTools(context: Context) {
         EventLog.add("Automation \"${updated.title}\" updated")
         return ActionResult(
             true,
-            "Updated \"${updated.title}\": ${AutomationText.summary(updated, now, zone)}.",
+            "Updated \"${updated.title}\": ${AutomationText.summary(updated, zone)}.",
             change(updated),
         )
     }
@@ -226,7 +226,7 @@ class AutomationTools(context: Context) {
             id = automation.id,
             title = automation.title,
             enabled = automation.enabled,
-            trigger = AutomationText.trigger(automation.trigger, now, zone),
+            trigger = AutomationText.trigger(automation.trigger, zone),
             action = AutomationText.action(automation.action),
             lastRunAt = automation.lastRunAt,
             lastStatus = AutomationText.status(automation),

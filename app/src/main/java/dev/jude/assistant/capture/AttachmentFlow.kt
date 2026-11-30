@@ -122,13 +122,13 @@ internal class AttachmentFlow(
                 if (read < 0) break
                 total += read
                 if (AttachmentLimits.tooLarge(total.toLong())) {
-                    throw IllegalArgumentException(AttachmentLimits.tooLargeMessage())
+                    throw IllegalArgumentException(AttachmentLimits.TOO_LARGE_MESSAGE)
                 }
                 out.write(buffer, 0, read)
             }
             out.toByteArray()
         }
-        if (bytes.isEmpty()) throw IllegalArgumentException("The selected file is empty")
+        require(bytes.isNotEmpty()) { "The selected file is empty" }
         return ChatAttachment(
             name = name.take(120),
             mime = mime,

@@ -3,6 +3,7 @@ package dev.jude.assistant.actions
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import dev.jude.assistant.BuildConfig
 import dev.jude.assistant.backend.SpotifyApi
 import dev.jude.assistant.backend.SpotifyAuth
@@ -17,7 +18,6 @@ import dev.jude.contracts.SpotifySearchResult
 import dev.jude.contracts.SpotifyStatusResult
 import dev.jude.contracts.ToolResult
 import java.util.Locale
-
 
 /**
  * Spotify tools. Playback goes through the Web API and is verified against the reported state;
@@ -36,12 +36,12 @@ class SpotifyActions(context: Context) {
         if (!SpotifyAuth.configured()) {
             return ActionResult(
                 true,
-                "${SpotifyAuth.notConfiguredMessage()} Spotify search can still open the app.",
+                "${SpotifyAuth.NOT_CONFIGURED_MESSAGE} Spotify search can still open the app.",
                 data,
             )
         }
         if (!SpotifyAuth.isConnected(context)) {
-            return ActionResult(true, SpotifyAuth.notConnectedMessage(), data)
+            return ActionResult(true, SpotifyAuth.NOT_CONNECTED_MESSAGE, data)
         }
         return ActionFailure.wrapWithPayload("spotify_status", BuildConfig.DEBUG, data) {
             val playback = SpotifyApi.playback(context)
@@ -283,14 +283,14 @@ class SpotifyActions(context: Context) {
 
     /** Playback tools never fall back to the app: they either work or say exactly what is missing. */
     private fun spotifyReady(): ActionResult? = when {
-        !SpotifyAuth.configured() -> ActionResult(false, SpotifyAuth.notConfiguredMessage())
-        !SpotifyAuth.isConnected(context) -> ActionResult(false, SpotifyAuth.notConnectedMessage())
+        !SpotifyAuth.configured() -> ActionResult(false, SpotifyAuth.NOT_CONFIGURED_MESSAGE)
+        !SpotifyAuth.isConnected(context) -> ActionResult(false, SpotifyAuth.NOT_CONNECTED_MESSAGE)
         else -> null
     }
 
     private fun openSpotifyApp(): ActionResult {
         val intent = context.packageManager.getLaunchIntentForPackage(SPOTIFY_PACKAGE)
-            ?: Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage(SPOTIFY_PACKAGE)
+            ?: Intent(Intent.ACTION_VIEW, "spotify:".toUri()).setPackage(SPOTIFY_PACKAGE)
         return startSpotifyIntent(
             intent,
             "Opened Spotify.",
@@ -299,7 +299,7 @@ class SpotifyActions(context: Context) {
     }
 
     private fun openSpotifySearch(query: String, note: String): ActionResult {
-        val uri = Uri.parse("spotify:search:" + Uri.encode(query))
+        val uri = ("spotify:search:" + Uri.encode(query)).toUri()
         val intent = Intent(Intent.ACTION_VIEW, uri).setPackage(SPOTIFY_PACKAGE)
         val message = "Opened Spotify search for \"$query\"." + if (note.isBlank()) "" else " $note"
         return startSpotifyIntent(

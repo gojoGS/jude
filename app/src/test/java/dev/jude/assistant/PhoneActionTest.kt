@@ -10,7 +10,7 @@ import org.junit.Test
  * Pins the reminder tool ids to the contracts catalog. ContractLinkTest checks the whole surface;
  * this keeps the reminder ids and their read-only flag from drifting silently.
  */
-class ToolCatalogTest {
+class PhoneActionTest {
 
     @Test
     fun `the reminder and task tools keep their ids`() {

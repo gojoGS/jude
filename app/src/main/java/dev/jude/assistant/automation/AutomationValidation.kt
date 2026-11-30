@@ -232,7 +232,7 @@ object AutomationValidation {
      * Final check before a record is stored. A manually edited record gets the same rules as a
      * tool call, so a bad row cannot reach the engine and fail at 3am.
      */
-    fun validate(automation: Automation, now: Long): Result<Automation> {
+    fun validate(automation: Automation): Result<Automation> {
         if (title(automation.title) == null) {
             return failure("A title of 1 to $MAX_TITLE characters is required.")
         }

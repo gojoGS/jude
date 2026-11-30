@@ -2,6 +2,7 @@ package dev.jude.assistant.ui.backup
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.net.toUri
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -154,7 +155,7 @@ internal class BackupGatewayImpl @Inject constructor(
     override suspend fun readBytes(uri: String): Result<ByteArray> =
         withContext(Dispatchers.IO) {
             runCatching {
-                context.contentResolver.openInputStream(Uri.parse(uri))
+                context.contentResolver.openInputStream(uri.toUri())
                     ?.use { it.readBytes() }
                     ?: throw IOException(context.getString(R.string.backup_file_unreadable))
             }
@@ -163,12 +164,12 @@ internal class BackupGatewayImpl @Inject constructor(
     override suspend fun write(uri: String, path: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                context.contentResolver.openOutputStream(Uri.parse(uri), "wt")?.use { output ->
+                context.contentResolver.openOutputStream(uri.toUri(), "wt")?.use { output ->
                     File(path).inputStream().use { input -> input.copyTo(output) }
                 } ?: throw IOException(context.getString(R.string.backup_target_unreadable))
                 Unit
             }.onFailure {
-                runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) }
+                runCatching { context.contentResolver.delete(uri.toUri(), null, null) }
             }
         }
 
@@ -198,7 +199,7 @@ internal class BackupGatewayImpl @Inject constructor(
 
     private fun folderLabel(): String? {
         val raw = BackupScheduleStore.folder(context) ?: return null
-        val parsed = runCatching { Uri.parse(raw) }.getOrNull()
+        val parsed = runCatching { raw.toUri() }.getOrNull()
         val name = parsed?.lastPathSegment
             ?.substringAfterLast(':')
             ?.takeIf { it.isNotBlank() }

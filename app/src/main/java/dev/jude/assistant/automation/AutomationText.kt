@@ -11,8 +11,8 @@ import java.util.Locale
  */
 object AutomationText {
 
-    fun trigger(trigger: AutomationTrigger, now: Long, zone: ZoneId): String = when (trigger) {
-        is AutomationTrigger.Time -> timeTrigger(trigger, now, zone)
+    fun trigger(trigger: AutomationTrigger, zone: ZoneId): String = when (trigger) {
+        is AutomationTrigger.Time -> timeTrigger(trigger, zone)
         is AutomationTrigger.NotificationMatch -> buildString {
             append("When ${trigger.packageName.trim()} notifies")
             val text = trigger.text.trim()
@@ -37,8 +37,8 @@ object AutomationText {
         is AutomationAction.Phone -> "Run phone action ${action.tool}"
     }
 
-    fun summary(automation: Automation, now: Long, zone: ZoneId): String =
-        "${trigger(automation.trigger, now, zone)} → ${action(automation.action)}"
+    fun summary(automation: Automation, zone: ZoneId): String =
+        "${trigger(automation.trigger, zone)} → ${action(automation.action)}"
 
     /** The last-run line: the stored status plus the local stamp, or Never run. */
     fun lastRun(automation: Automation, now: Long, zone: ZoneId): String {
@@ -58,7 +58,6 @@ object AutomationText {
 
     private fun timeTrigger(
         trigger: AutomationTrigger.Time,
-        now: Long,
         zone: ZoneId,
     ): String = when (trigger.repeat) {
         AutomationRepeat.ONCE -> "Once on ${dateTime(trigger.at, zone)}"
