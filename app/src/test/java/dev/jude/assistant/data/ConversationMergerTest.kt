@@ -69,6 +69,26 @@ class ConversationMergerTest {
     }
 
     @Test
+    fun `a merge keeps exactly the rows the backend returned`() = runTest {
+        val remote = Conversation(
+            id = "conv-long",
+            title = "Backend",
+            updatedAt = 20L,
+            messages = (0 until 205).map { index ->
+                StoredMessage(fromUser = index % 2 == 0, text = "m$index")
+            },
+        )
+
+        assertTrue(merger.merge(listOf(remote)))
+
+        val stored = database.conversationDao().load("conv-long")
+        val texts = stored?.messages?.sortedBy { it.position }?.map { it.text }
+        assertEquals(205, texts?.size)
+        assertEquals("m0", texts?.first())
+        assertEquals("m204", texts?.last())
+    }
+
+    @Test
     fun `a newer remote transcript replaces the turns and keeps local intent`() = runTest {
         store(local(updatedAt = 10L))
         val remote = Conversation(

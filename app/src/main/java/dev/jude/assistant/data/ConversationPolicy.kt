@@ -7,12 +7,11 @@ import dev.jude.assistant.conversation.ConversationCodec
  * Pure transcript rules that are the same whatever the storage engine is.
  *
  * Keeping them here, free of Room and Android, pins the one behavior a user can notice: which
- * empty thread is a leftover stub. Conversation count is deliberately unbounded — the phone keeps
- * every thread it is given, and nothing is dropped to make room.
+ * empty thread is a leftover stub. Transcript depth is not a phone rule: the backend keeps what it
+ * keeps, and the store mirrors it, so nothing here deletes a row.
  */
 object ConversationPolicy {
 
-    const val MAX_MESSAGES = ConversationCodec.MAX_MESSAGES
     const val INITIAL_TITLE = ConversationCodec.INITIAL_TITLE
 
     /**

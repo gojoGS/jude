@@ -10,8 +10,13 @@ private const val MAX_CHIP_CHARS = 400
 private const val MAX_CONVERSATION_ID_CHARS = 128
 
 /**
- * Mirrors the phone's own caps, so a pull can never restore more than the app itself keeps. Unknown
- * fields are already ignored by the serializer; this bounds size and drops empty messages.
+ * The backend owns transcript depth.
+ *
+ * Every write path — a snapshot push and a backup restore — passes through here, so what is stored
+ * is already trimmed to [SnapshotLimits.MAX_MESSAGES]. The phone does not apply that rule itself:
+ * it keeps what it stores and mirrors whatever a pull returns.
+ *
+ * Unknown fields are already ignored by the serializer; this bounds size and drops empty messages.
  */
 fun normalizeSnapshot(raw: ConversationSnapshot): Database.Snapshot {
     require(raw.updatedAt > 0) { "updatedAt required" }

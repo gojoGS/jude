@@ -2,13 +2,16 @@ package dev.jude.assistant.data
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import dev.jude.assistant.conversation.ActionDetail
 import dev.jude.assistant.conversation.Conversation
 import dev.jude.assistant.conversation.DetailFact
 import dev.jude.assistant.conversation.MessageDelivery
+import dev.jude.assistant.conversation.StoredMessage
 import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.data.db.JudeDatabase
+import dev.jude.assistant.data.db.toEntity
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -116,6 +119,29 @@ class ConversationRepositoryTest {
 
         assertEquals(0, summary.rowCount)
         assertEquals(false, summary.hasRows)
+    }
+
+    @Test
+    fun `appending past the old depth limit deletes nothing locally`() = runTest(timeout = 20.seconds) {
+        val conversation = repository.create()
+        val seeded = (0 until 200).map { index ->
+            StoredMessage(fromUser = index % 2 == 0, text = "seed $index")
+        }
+        database.withTransaction {
+            database.messageDao().insertMessages(
+                seeded.mapIndexed { index, message ->
+                    message.toEntity(conversation.id, index.toLong())
+                },
+            )
+        }
+
+        repeat(5) { index ->
+            repository.appendUser(conversation.id, "new $index", null, "req-$index")
+        }
+
+        val stored = repository.observe(conversation.id).first()
+        assertEquals(205, stored?.messages?.size)
+        assertEquals("seed 0", stored?.messages?.first()?.text)
     }
 
     @Test

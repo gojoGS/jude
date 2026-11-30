@@ -102,7 +102,7 @@ class ConversationCodecTest {
     }
 
     @Test
-    fun `message cap keeps the newest 200 entries`() {
+    fun `the push payload keeps the newest 200 entries`() {
         val messages = (0 until 205).map { index ->
             StoredMessage(fromUser = index % 2 == 0, text = "m$index")
         }
@@ -116,7 +116,7 @@ class ConversationCodecTest {
     }
 
     @Test
-    fun `decode also caps a legacy value that exceeded the message cap`() {
+    fun `decode keeps every stored entry because depth is the backend's rule`() {
         val messages = (0 until 260).joinToString(",") {
             """{"fromUser":false,"text":"m$it"}"""
         }
@@ -124,8 +124,8 @@ class ConversationCodecTest {
 
         val decoded = ConversationCodec.decode(raw)
 
-        assertEquals(200, decoded?.messages?.size)
-        assertEquals("m60", decoded?.messages?.first()?.text)
+        assertEquals(260, decoded?.messages?.size)
+        assertEquals("m0", decoded?.messages?.first()?.text)
     }
 
     @Test

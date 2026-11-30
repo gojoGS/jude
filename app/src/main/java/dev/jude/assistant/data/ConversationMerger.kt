@@ -76,7 +76,6 @@ class ConversationMerger @Inject constructor(
                 messages.deleteMessages(conversation.id)
                 messages.insertMessages(
                     conversation.messages
-                        .takeLast(ConversationPolicy.MAX_MESSAGES)
                         .mapIndexed { index, message -> message.toEntity(conversation.id, index.toLong()) },
                 )
                 changed = true
