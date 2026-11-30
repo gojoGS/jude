@@ -1,6 +1,7 @@
 package dev.jude.assistant.calendar
 
 import android.content.Context
+import androidx.core.content.edit
 import dev.jude.assistant.data.LocalJson
 
 /**
@@ -61,11 +62,11 @@ object CalendarUndoStore {
         )
 
     private fun write(context: Context, records: List<CalendarEventSnapshot>) {
-        prefs(context).edit()
-            .putString(
+        prefs(context).edit {
+            putString(
                 KEY_DELETES,
                 LocalJson.encodeEach(CalendarEventSnapshot.serializer(), records),
             )
-            .apply()
+        }
     }
 }

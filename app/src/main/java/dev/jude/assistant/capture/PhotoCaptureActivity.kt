@@ -28,7 +28,7 @@ class PhotoCaptureActivity : AppCompatActivity() {
         }
         if (!AttachmentLimits.withinCap(file.length())) {
             file.delete()
-            Toast.makeText(this, AttachmentLimits.tooLargeMessage(), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, AttachmentLimits.TOO_LARGE_MESSAGE, Toast.LENGTH_LONG).show()
             finish()
             return@registerForActivityResult
         }

@@ -2,6 +2,7 @@ package dev.jude.assistant.ui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.BuildConfig
 import dev.jude.assistant.R
@@ -263,10 +264,10 @@ private fun devicesSummary(state: HubDevices): String {
 @Composable
 private fun briefingsSummary(state: HubBriefings): String = when {
     state.total == 0 -> stringResource(R.string.settings_briefings_empty)
-    !state.masterEnabled -> stringResource(R.string.settings_briefings_paused, state.enabledCount)
+    !state.masterEnabled -> pluralStringResource(R.plurals.settings_briefings_paused, state.enabledCount, state.enabledCount)
     state.enabledCount == 0 -> stringResource(R.string.settings_briefings_all_off)
     state.enabledCount == 1 -> stringResource(R.string.settings_briefings_one)
-    else -> stringResource(R.string.settings_briefings_many, state.enabledCount)
+    else -> pluralStringResource(R.plurals.settings_briefings_many, state.enabledCount, state.enabledCount)
 }
 
 @Composable

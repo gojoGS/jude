@@ -1,6 +1,7 @@
 package dev.jude.assistant.actions
 
 import android.content.Context
+import androidx.core.content.edit
 import dev.jude.assistant.data.LocalJson
 
 /**
@@ -67,8 +68,8 @@ object SmsMessageStore {
             .mapNotNull { SmsInbox.message(it.from, it.text, it.at) }
 
     private fun write(context: Context, messages: List<SmsMessage>) {
-        prefs(context).edit()
-            .putString(KEY_MESSAGES, LocalJson.encodeEach(SmsMessage.serializer(), messages))
-            .apply()
+        prefs(context).edit {
+            putString(KEY_MESSAGES, LocalJson.encodeEach(SmsMessage.serializer(), messages))
+        }
     }
 }

@@ -27,7 +27,6 @@ class TokenProvider(
     private val connection: BackendConnection?,
 ) {
 
-    private val backendUrl = connection?.url.orEmpty()
     private val backendToken = connection?.token.orEmpty()
 
     /**

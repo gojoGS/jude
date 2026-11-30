@@ -94,7 +94,7 @@ internal data class AutomationDraft(
             consecutiveFailures = if (changed || enabled) 0 else base?.consecutiveFailures ?: 0,
             createdAt = base?.createdAt ?: now,
         )
-        return AutomationValidation.validate(record, now).fold(
+        return AutomationValidation.validate(record).fold(
             onSuccess = { AutomationDraftResult.Valid(it) },
             onFailure = { failure ->
                 AutomationDraftResult.Invalid(

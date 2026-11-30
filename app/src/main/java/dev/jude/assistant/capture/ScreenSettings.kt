@@ -1,7 +1,7 @@
 package dev.jude.assistant.capture
 
 import android.content.Context
-
+import androidx.core.content.edit
 
 /**
  * Local opt-in and opt-outs for screen awareness. Only switches and package names are stored here;
@@ -23,14 +23,14 @@ object ScreenSettings {
     fun enabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+        prefs(context).edit { putBoolean(KEY_ENABLED, enabled) }
     }
 
     fun askEveryTime(context: Context): Boolean =
         prefs(context).getBoolean(KEY_ASK_EVERY_TIME, true)
 
     fun setAskEveryTime(context: Context, ask: Boolean) {
-        prefs(context).edit().putBoolean(KEY_ASK_EVERY_TIME, ask).apply()
+        prefs(context).edit { putBoolean(KEY_ASK_EVERY_TIME, ask) }
     }
 
     fun blockedPackages(context: Context): Set<String> =
@@ -39,9 +39,9 @@ object ScreenSettings {
         )
 
     fun setBlockedPackages(context: Context, packages: Set<String>) {
-        prefs(context).edit()
-            .putStringSet(KEY_BLOCKED_PACKAGES, ScreenTextRules.sanitizePackages(packages))
-            .apply()
+        prefs(context).edit {
+            putStringSet(KEY_BLOCKED_PACKAGES, ScreenTextRules.sanitizePackages(packages))
+        }
     }
 
     fun isBlocked(context: Context, packageName: String): Boolean =

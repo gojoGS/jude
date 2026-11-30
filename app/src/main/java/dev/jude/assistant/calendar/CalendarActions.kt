@@ -50,19 +50,19 @@ class CalendarActions(context: Context) {
             )
         }
         if (!CapabilityState.calendarGranted(context)) {
-            return ActionResult(false, calendarAccessHint())
+            return ActionResult(false, calendarAccessHint)
         }
         val calendars = try {
             CalendarReader.calendarCount(context)
         } catch (e: SecurityException) {
-            return ActionResult(false, calendarAccessHint())
+            return ActionResult(false, calendarAccessHint)
         } catch (e: Exception) {
             return ActionResult(false, "Could not read the phone calendar: ${e.message}")
         }
         val rows = try {
             CalendarReader.events(context, request.start, request.end)
         } catch (e: SecurityException) {
-            return ActionResult(false, calendarAccessHint())
+            return ActionResult(false, calendarAccessHint)
         } catch (e: Exception) {
             return ActionResult(false, "Could not read the phone calendar: ${e.message}")
         }
@@ -355,7 +355,7 @@ class CalendarActions(context: Context) {
     private inline fun <T> providerWrite(block: () -> T): ProviderWrite<T> = try {
         ProviderWrite.Ok(block())
     } catch (e: SecurityException) {
-        ProviderWrite.Failed(ActionResult(false, calendarAccessHint()))
+        ProviderWrite.Failed(ActionResult(false, calendarAccessHint))
     } catch (e: Exception) {
         ProviderWrite.Failed(ActionResult(false, "Could not change the phone calendar: ${e.message}"))
     }
@@ -444,6 +444,6 @@ class CalendarActions(context: Context) {
             id = event.id,
         )
 
-    private fun calendarAccessHint(): String =
+    private val calendarAccessHint =
         "Calendar access is missing. Grant Calendar in Action permissions, then try again."
 }

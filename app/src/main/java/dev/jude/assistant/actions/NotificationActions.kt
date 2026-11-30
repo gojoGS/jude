@@ -43,7 +43,7 @@ class NotificationActions(context: Context) {
             return ActionResult(false, "Notification limit must be between 1 and 20.")
         }
         if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, CapabilityState.notificationAccessHint())
+            return ActionResult(false, CapabilityState.NOTIFICATION_ACCESS_HINT)
         }
         if (!JudeNotificationListener.ensureConnected(context)) {
             return ActionResult(false, listenerNotConnectedMessage)
@@ -77,7 +77,7 @@ class NotificationActions(context: Context) {
             return ActionResult(false, "A notification key is required.")
         }
         if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, CapabilityState.notificationAccessHint())
+            return ActionResult(false, CapabilityState.NOTIFICATION_ACCESS_HINT)
         }
         if (!JudeNotificationListener.ensureConnected(context)) {
             return ActionResult(false, listenerNotConnectedMessage)
@@ -111,7 +111,7 @@ class NotificationActions(context: Context) {
             is NotificationReply.Validation.Valid -> validation
         }
         if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, CapabilityState.notificationAccessHint())
+            return ActionResult(false, CapabilityState.NOTIFICATION_ACCESS_HINT)
         }
         if (!JudeNotificationListener.ensureConnected(context)) {
             return ActionResult(false, listenerNotConnectedMessage)

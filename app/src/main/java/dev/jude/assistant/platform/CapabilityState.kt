@@ -10,9 +10,9 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import dev.jude.assistant.capture.ScreenReaderService
 import dev.jude.assistant.capture.ScreenSettings
-
 
 /**
  * Android permission and special-access state. This is deliberately separate from
@@ -119,7 +119,7 @@ object CapabilityState {
      */
     fun batteryOptimizationRequestIntent(context: Context): android.content.Intent =
         android.content.Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-            .setData(android.net.Uri.parse("package:${context.packageName}"))
+            .setData("package:${context.packageName}".toUri())
 
     /** Fallback list of apps with a battery exemption, for when the direct request is refused. */
     fun batteryOptimizationSettingsIntent(): android.content.Intent =
@@ -133,27 +133,28 @@ object CapabilityState {
     /** Exact-alarm access. With USE_EXACT_ALARM this is normally already granted. */
     fun exactAlarmSettingsIntent(context: Context): android.content.Intent =
         android.content.Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-            .setData(android.net.Uri.parse("package:${context.packageName}"))
+            .setData("package:${context.packageName}".toUri())
 
     fun listenerComponent(context: Context): ComponentName =
         ComponentName(context.applicationContext, JudeNotificationListener::class.java)
 
     /** What to tell the user when notification access is missing. */
-    fun notificationAccessHint(): String =
-        "Notification access is not granted. Open Jude settings, Actions, Access, and turn on notification access for Jude."
+    const val NOTIFICATION_ACCESS_HINT =
+        "Notification access is not granted. Open Jude settings, Actions, Access, and turn on " +
+            "notification access for Jude."
 
     /** Opens the system screen where the user enables Jude's notification listener. */
-    fun notificationAccessIntent(context: Context): android.content.Intent =
+    fun notificationAccessIntent(): android.content.Intent =
         android.content.Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
 
     /** Opens the system screen where the user grants Do Not Disturb policy access. */
-    fun dndAccessIntent(context: Context): android.content.Intent =
+    fun dndAccessIntent(): android.content.Intent =
         android.content.Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
 
     /** Opens this app's full-screen intent grant, where Android 14+ lists the access switch. */
     fun fullScreenIntentAccessIntent(context: Context): android.content.Intent =
         android.content.Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
-            .setData(android.net.Uri.parse("package:${context.packageName}"))
+            .setData("package:${context.packageName}".toUri())
 
     /**
      * This app's entry in system Settings. A runtime permission the user denied for good can only
@@ -162,7 +163,7 @@ object CapabilityState {
      */
     fun appSettingsIntent(context: Context): android.content.Intent =
         android.content.Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            .setData(android.net.Uri.parse("package:${context.packageName}"))
+            .setData("package:${context.packageName}".toUri())
 
     fun dndManager(context: Context): NotificationManager? =
         context.applicationContext.getSystemService(NotificationManager::class.java)

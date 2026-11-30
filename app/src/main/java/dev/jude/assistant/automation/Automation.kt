@@ -1,30 +1,31 @@
 package dev.jude.assistant.automation
 
 import android.content.Context
+import androidx.core.content.edit
 import dev.jude.assistant.data.LocalJson
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.random.Random
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.json.JsonDecoder
-import kotlinx.serialization.json.JsonEncoder
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 
 /** How a time trigger repeats. A one-shot keeps its instant in [AutomationTrigger.Time.at]. */
 @Serializable(with = AutomationRepeatSerializer::class)
@@ -415,15 +416,15 @@ class AutomationStore(context: Context) {
     fun lastSsid(): String? = prefs.getString(KEY_LAST_SSID, null)?.takeIf { it.isNotBlank() }
 
     fun setLastSsid(ssid: String?) {
-        prefs.edit().apply {
+        prefs.edit {
             if (ssid.isNullOrBlank()) remove(KEY_LAST_SSID) else putString(KEY_LAST_SSID, ssid)
-        }.apply()
+        }
     }
 
     // ------------------------------------------------------------- storage
 
     private fun save(automations: List<Automation>) {
-        prefs.edit().putString(KEY_AUTOMATIONS, AutomationJson.encode(automations)).apply()
+        prefs.edit { putString(KEY_AUTOMATIONS, AutomationJson.encode(automations)) }
     }
 
     private fun readRuns(): Map<String, RunCount> {
@@ -433,7 +434,7 @@ class AutomationStore(context: Context) {
 
     private fun writeRuns(runs: Map<String, RunCount>) {
         val kept = runs.filterValues { it.count > 0 }
-        prefs.edit().putString(KEY_RUNS, LocalJson.encode(RUNS_SERIALIZER, kept)).apply()
+        prefs.edit { putString(KEY_RUNS, LocalJson.encode(RUNS_SERIALIZER, kept)) }
     }
 
     @Serializable

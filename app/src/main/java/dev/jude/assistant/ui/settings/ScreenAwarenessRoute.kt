@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -43,8 +44,9 @@ internal fun ScreenAwarenessRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val noSettingsScreen = stringResource(R.string.toast_no_settings_screen)
-    val blockedCapped = stringResource(
-        R.string.screen_awareness_blocked_capped,
+    val blockedCapped = pluralStringResource(
+        R.plurals.screen_awareness_blocked_capped,
+        ScreenTextRules.MAX_BLOCKED_APPS,
         ScreenTextRules.MAX_BLOCKED_APPS,
     )
     var showBlockedApps by remember { mutableStateOf(false) }

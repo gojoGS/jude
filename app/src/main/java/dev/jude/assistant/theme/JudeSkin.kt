@@ -18,13 +18,14 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
-import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 import androidx.core.view.WindowCompat
 import kotlin.math.max
 
@@ -421,16 +422,6 @@ class JudeSkin(val context: Context) {
         radii = radii(50f, 50f, 50f, 50f),
     )
 
-    fun chip(expanded: Boolean): Drawable = JudeSurfaceDrawable(
-        fill = palette.surfaceHigh,
-        radii = radii(18f, 18f, 18f, 18f),
-        strokeColor = palette.stroke,
-        strokeWidth = px(if (theme == JudeTheme.SUBMARINE) 2f else 1f),
-        shadowColor = if (theme == JudeTheme.SUBMARINE) inkShadow(120) else Color.TRANSPARENT,
-        shadowDx = if (theme == JudeTheme.SUBMARINE) px(2f) else 0f,
-        shadowDy = if (theme == JudeTheme.SUBMARINE) px(2f) else 0f,
-    )
-
     private fun ripple(content: Drawable): Drawable =
         RippleDrawable(ColorStateList.valueOf(palette.ripple), content, null)
 
@@ -440,10 +431,8 @@ class JudeSkin(val context: Context) {
         val window = activity.window
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isStatusBarContrastEnforced = false
-            window.isNavigationBarContrastEnforced = false
-        }
+        window.isStatusBarContrastEnforced = false
+        window.isNavigationBarContrastEnforced = false
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !theme.isDark
             isAppearanceLightNavigationBars = !theme.isDark
@@ -487,10 +476,6 @@ class JudeSkin(val context: Context) {
         }
     }
 
-    fun styleChip(view: TextView, expanded: Boolean) {
-        view.background = chip(expanded)
-    }
-
     /**
      * AppCompat AlertDialogs are built from platform layouts, so their window background stays
      * Material grey unless the surface is replaced after show(). The inset keeps the panel at a
@@ -500,10 +485,8 @@ class JudeSkin(val context: Context) {
         val window = dialog.window ?: return
         val inset = px(16f).toInt()
         window.setBackgroundDrawable(InsetDrawable(dialog(), inset, inset, inset, inset))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isStatusBarContrastEnforced = false
-            window.isNavigationBarContrastEnforced = false
-        }
+        window.isStatusBarContrastEnforced = false
+        window.isNavigationBarContrastEnforced = false
         (window.decorView as? ViewGroup)?.let { applyDialogType(it) }
     }
 
@@ -594,10 +577,9 @@ class JudeSurfaceDrawable(
             paint.isAntiAlias = true
             paint.style = Paint.Style.FILL
             paint.color = shadowColor
-            canvas.save()
-            canvas.translate(shadowDx, shadowDy)
-            canvas.drawPath(path, paint)
-            canvas.restore()
+            canvas.withTranslation(shadowDx, shadowDy) {
+                drawPath(path, paint)
+            }
         }
 
         if (Color.alpha(fill) != 0) {
@@ -614,10 +596,9 @@ class JudeSurfaceDrawable(
             paint.isAntiAlias = true
             paint.style = Paint.Style.FILL
             paint.color = leftRuleColor
-            canvas.save()
-            canvas.clipPath(path)
-            canvas.drawRect(boundsF.left, boundsF.top, boundsF.left + leftRuleWidth, boundsF.bottom, paint)
-            canvas.restore()
+            canvas.withClip(path) {
+                drawRect(boundsF.left, boundsF.top, boundsF.left + leftRuleWidth, boundsF.bottom, paint)
+            }
         }
 
         if (Color.alpha(strokeColor) != 0 && strokeWidth > 0f) {

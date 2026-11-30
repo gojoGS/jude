@@ -1,16 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#07070B</color>
-    <color name="bg_glow">#1C1533</color>
     <color name="surface">#14141B</color>
-    <color name="surface_high">#1D1D27</color>
     <color name="stroke">#262635</color>
     <color name="text_primary">#F4F4F8</color>
     <color name="text_secondary">#9C9CAB</color>
     <color name="text_muted">#6C6C7A</color>
-    <color name="accent_start">#7C5CFF</color>
-    <color name="accent_end">#4EA1FF</color>
     <color name="accent_soft">#2A2740</color>
-    <color name="danger">#FF6B6B</color>
-    <color name="scrim">#B307070B</color>
 </resources>

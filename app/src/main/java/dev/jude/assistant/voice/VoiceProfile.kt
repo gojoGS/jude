@@ -1,5 +1,7 @@
 package dev.jude.assistant.voice
 
+import java.util.Locale
+
 /**
  * Voice choices for Soniox TTS. Every Soniox voice speaks every supported language, so a single
  * default voice is the norm; per-language overrides only exist for users who want a different
@@ -71,5 +73,6 @@ object VoiceProfile {
     }
 
     /** "1.00×" stays compact in a settings subtitle. */
-    fun speedLabel(value: Float): String = String.format("%.2f×", clampSpeed(value))
+    fun speedLabel(value: Float): String =
+        String.format(Locale.getDefault(), "%.2f×", clampSpeed(value))
 }

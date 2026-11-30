@@ -31,10 +31,16 @@
 
     <!-- Knowledge sections -->
     <string name="knowledge_section_suggested">SUGGESTED</string>
-    <string name="knowledge_summary_pending">%1$d pending</string>
+    <plurals name="knowledge_summary_pending">
+        <item quantity="one">%1$d pending</item>
+        <item quantity="other">%1$d pending</item>
+    </plurals>
     <string name="knowledge_empty_suggestions">No suggestions waiting. Jude adds one when it hears a fact worth keeping.</string>
     <string name="knowledge_section_memories">MEMORIES</string>
-    <string name="knowledge_summary_saved">%1$d saved</string>
+    <plurals name="knowledge_summary_saved">
+        <item quantity="one">%1$d saved</item>
+        <item quantity="other">%1$d saved</item>
+    </plurals>
     <string name="knowledge_empty_memories">Nothing remembered yet.</string>
     <string name="knowledge_section_notes">NOTES</string>
     <plurals name="knowledge_note_count">
@@ -49,7 +55,10 @@
         <item quantity="other">%1$d lists</item>
     </plurals>
     <string name="knowledge_lists_all_done">all done</string>
-    <string name="knowledge_lists_left">%1$d left</string>
+    <plurals name="knowledge_lists_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
     <string name="knowledge_summary_separator">" · "</string>
     <string name="knowledge_empty_lists">No lists yet.</string>
     <string name="knowledge_empty_list_items">This list is empty.</string>
@@ -83,10 +92,19 @@
     <string name="reminder_section">REMINDERS &amp; TASKS</string>
     <string name="reminder_section_timers">TIMERS</string>
     <string name="reminder_summary_zero">0</string>
-    <string name="reminder_summary_open">%1$d open</string>
-    <string name="reminder_summary_done">%1$d done</string>
+    <plurals name="reminder_summary_open">
+        <item quantity="one">%1$d open</item>
+        <item quantity="other">%1$d open</item>
+    </plurals>
+    <plurals name="reminder_summary_done">
+        <item quantity="one">%1$d done</item>
+        <item quantity="other">%1$d done</item>
+    </plurals>
     <string name="reminder_timers_zero">0 running</string>
-    <string name="reminder_timers_running">%1$d running</string>
+    <plurals name="reminder_timers_running">
+        <item quantity="one">%1$d running</item>
+        <item quantity="other">%1$d running</item>
+    </plurals>
     <string name="reminder_add">Add</string>
     <string name="reminder_empty">No reminders or tasks.</string>
     <string name="reminder_empty_timers">No running timers.</string>
@@ -107,8 +125,14 @@
     <string name="reminder_repeat_title">Repeat</string>
     <string name="reminder_repeat_done">Done</string>
     <string name="reminder_title_missing">A reminder needs a title.</string>
-    <string name="reminder_title_too_long">Keep the reminder under %1$d characters.</string>
-    <string name="reminder_note_too_long">Keep the note under %1$d characters.</string>
+    <plurals name="reminder_title_too_long">
+        <item quantity="one">Keep the reminder under %1$d character.</item>
+        <item quantity="other">Keep the reminder under %1$d characters.</item>
+    </plurals>
+    <plurals name="reminder_note_too_long">
+        <item quantity="one">Keep the note under %1$d character.</item>
+        <item quantity="other">Keep the note under %1$d characters.</item>
+    </plurals>
     <string name="reminder_delete_title">Delete reminder?</string>
     <string name="reminder_delete_message">\"%1$s\" will be removed. This cannot be undone.</string>
     <string name="reminder_delete_fallback">This reminder</string>

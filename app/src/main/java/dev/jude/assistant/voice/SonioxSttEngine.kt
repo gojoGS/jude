@@ -195,7 +195,15 @@ class SonioxSttEngine(
         put("context", JSONObject().apply {
             put("general", JSONArray().apply {
                 put(JSONObject().put("key", "assistant").put("value", "Jude personal voice assistant"))
-                put(JSONObject().put("key", "domain").put("value", "Android phone control, Spotify playback, Google Calendar, Gmail, contacts, drive"))
+                put(
+                    JSONObject()
+                        .put("key", "domain")
+                        .put(
+                            "value",
+                            "Android phone control, Spotify playback, Google Calendar, Gmail, " +
+                                "contacts, drive",
+                        ),
+                )
             })
             put("terms", JSONArray().apply {
                 put("Jude")

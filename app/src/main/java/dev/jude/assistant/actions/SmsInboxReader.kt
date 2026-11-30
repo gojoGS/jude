@@ -4,8 +4,8 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.ContactsContract
+import androidx.core.net.toUri
 import dev.jude.assistant.platform.CapabilityState
-
 
 /**
  * Reads the device SMS inbox through the Telephony provider.
@@ -20,7 +20,7 @@ object SmsInboxReader {
     /** Newest-first bound; the executor applies its own smaller limit after filtering. */
     private const val MAX_ROWS = 500
 
-    private val inboxUri: Uri = Uri.parse("content://sms/inbox")
+    private val inboxUri: Uri = "content://sms/inbox".toUri()
 
     fun hasAccess(context: Context): Boolean = CapabilityState.smsGranted(context)
 

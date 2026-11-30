@@ -82,7 +82,7 @@ class AutomationHookTest {
     fun `the trigger row says a webhook fires it`() {
         assertEquals(
             "When a webhook fires",
-            AutomationText.trigger(AutomationTrigger.Webhook, 0L, ZoneId.of("UTC")),
+            AutomationText.trigger(AutomationTrigger.Webhook, ZoneId.of("UTC")),
         )
     }
 

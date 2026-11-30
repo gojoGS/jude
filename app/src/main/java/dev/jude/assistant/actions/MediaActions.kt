@@ -20,10 +20,10 @@ class MediaActions(context: Context) {
 
     fun mediaStatus(): ActionResult {
         if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, CapabilityState.notificationAccessHint())
+            return ActionResult(false, CapabilityState.NOTIFICATION_ACCESS_HINT)
         }
         val sessions = activeMediaSessions()
-            ?: return ActionResult(false, CapabilityState.notificationAccessHint())
+            ?: return ActionResult(false, CapabilityState.NOTIFICATION_ACCESS_HINT)
         if (sessions.isEmpty()) {
             return ActionResult(
                 true,
@@ -73,10 +73,10 @@ class MediaActions(context: Context) {
             else -> return ActionResult(false, "Media action must be play, pause, next, previous, or stop.")
         }
         if (!CapabilityState.notificationAccess(context)) {
-            return ActionResult(false, CapabilityState.notificationAccessHint())
+            return ActionResult(false, CapabilityState.NOTIFICATION_ACCESS_HINT)
         }
         val sessions = activeMediaSessions()
-            ?: return ActionResult(false, CapabilityState.notificationAccessHint())
+            ?: return ActionResult(false, CapabilityState.NOTIFICATION_ACCESS_HINT)
         if (sessions.isEmpty()) {
             return ActionResult(false, "Nothing is playing, so there is no media session to control.")
         }

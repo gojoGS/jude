@@ -153,10 +153,10 @@ internal object OutboxFiles {
             target.parentFile?.mkdirs()
             val temp = File(target.parentFile, target.name + ".part")
             temp.writeBytes(bytes)
-            if (temp.length() != bytes.size.toLong()) throw IllegalStateException("short write")
+            if (temp.length() != bytes.size.toLong()) error("short write")
             if (!temp.renameTo(target)) {
                 target.delete()
-                if (!temp.renameTo(target)) throw IllegalStateException("rename failed")
+                if (!temp.renameTo(target)) error("rename failed")
             }
             target
         } catch (e: Exception) {

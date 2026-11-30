@@ -129,7 +129,6 @@ class BriefingScheduleTest {
             local(
                 BriefingSchedule.quietHoursEnd(
                     at("2026-08-10T06:00:00+02:00"),
-                    22 * 60,
                     7 * 60,
                     zone,
                 ),
@@ -144,7 +143,6 @@ class BriefingScheduleTest {
             local(
                 BriefingSchedule.quietHoursEnd(
                     at("2026-08-10T23:30:00+02:00"),
-                    22 * 60,
                     7 * 60,
                     zone,
                 ),

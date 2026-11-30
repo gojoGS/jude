@@ -2,13 +2,13 @@ package dev.jude.assistant.briefing
 
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.edit
 import dev.jude.assistant.data.LocalJson
 import dev.jude.assistant.platform.JudeWidgetProvider
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-
 
 /** Same-process ping so an open Briefings screen redraws after a run finishes. */
 const val BRIEFING_RUN_ACTION = "dev.jude.assistant.action.BRIEFING_RUN"
@@ -118,7 +118,7 @@ class BriefingStore(context: Context) {
     fun enabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false)
 
     fun setEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
+        prefs.edit { putBoolean(KEY_ENABLED, enabled) }
         // The widget's briefing line is "Off" while paused and a time otherwise.
         JudeWidgetProvider.requestUpdate(appContext)
     }
@@ -129,10 +129,10 @@ class BriefingStore(context: Context) {
 
     /** Equal bounds mean no quiet hours; the settings screen says so. */
     fun setQuietHours(startMinutes: Int, endMinutes: Int) {
-        prefs.edit()
-            .putInt(KEY_QUIET_START, startMinutes.coerceIn(0, 24 * 60 - 1))
-            .putInt(KEY_QUIET_END, endMinutes.coerceIn(0, 24 * 60 - 1))
-            .apply()
+        prefs.edit {
+            putInt(KEY_QUIET_START, startMinutes.coerceIn(0, 24 * 60 - 1))
+            putInt(KEY_QUIET_END, endMinutes.coerceIn(0, 24 * 60 - 1))
+        }
     }
 
     // ----------------------------------------------------------- last run
@@ -151,7 +151,7 @@ class BriefingStore(context: Context) {
     }
 
     private fun save(briefings: List<Briefing>) {
-        prefs.edit().putString(KEY_BRIEFINGS, BriefingJson.encode(briefings)).apply()
+        prefs.edit { putString(KEY_BRIEFINGS, BriefingJson.encode(briefings)) }
         // The home-screen widget shows the next briefing time.
         JudeWidgetProvider.requestUpdate(appContext)
     }
@@ -162,7 +162,7 @@ class BriefingStore(context: Context) {
     }
 
     private fun writeRuns(runs: Map<String, BriefingRun>) {
-        prefs.edit().putString(KEY_RUNS, LocalJson.encode(RUNS_SERIALIZER, runs)).apply()
+        prefs.edit { putString(KEY_RUNS, LocalJson.encode(RUNS_SERIALIZER, runs)) }
     }
 
     private companion object {

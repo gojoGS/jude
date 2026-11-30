@@ -6,6 +6,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
+import androidx.core.content.edit
 import dev.jude.assistant.BuildConfig
 import dev.jude.assistant.conversation.OutboxScheduler
 import dev.jude.assistant.diagnostics.EventLog
@@ -14,7 +15,6 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-
 
 sealed interface BackendSaveResult {
     data class Saved(val connection: BackendConnection) : BackendSaveResult
@@ -107,19 +107,18 @@ class BackendConfig(context: Context) {
                 val encrypted = encrypt(token) ?: return BackendSaveResult.MissingToken
                 val previousUrl = prefs.getString(KEY_URL, null)
                 val sameHost = previousUrl != null && previousUrl == url.url
-                val editor = prefs.edit()
-                    .putString(KEY_URL, url.url)
-                    .putString(KEY_TOKEN_CIPHER, encrypted.first)
-                    .putString(KEY_TOKEN_IV, encrypted.second)
-                    .putBoolean(KEY_MIGRATED, true)
-                if (!sameHost) {
-                    editor
-                        .remove(KEY_FINGERPRINT)
-                        .putString(KEY_DEVICE_ID, "")
-                        .putString(KEY_SERVER_NAME, "Jude")
-                        .putString(KEY_DEVICE_NAME, "This phone")
+                prefs.edit {
+                    putString(KEY_URL, url.url)
+                    putString(KEY_TOKEN_CIPHER, encrypted.first)
+                    putString(KEY_TOKEN_IV, encrypted.second)
+                    putBoolean(KEY_MIGRATED, true)
+                    if (!sameHost) {
+                        remove(KEY_FINGERPRINT)
+                        putString(KEY_DEVICE_ID, "")
+                        putString(KEY_SERVER_NAME, "Jude")
+                        putString(KEY_DEVICE_NAME, "This phone")
+                    }
                 }
-                editor.apply()
                 generationCounter++
                 // A pairing can be what unblocks a queue that was waiting with no endpoint.
                 OutboxScheduler(appContext).armNext()
@@ -137,17 +136,17 @@ class BackendConfig(context: Context) {
         val fingerprint = state.tlsFingerprint?.let {
             PairingLogic.formatFingerprint(it) ?: return false
         }
-        prefs.edit()
-            .putString(KEY_URL, state.baseUrl)
-            .putString(KEY_DEVICE_ID, state.deviceId)
-            .putString(KEY_SERVER_NAME, state.serverName)
-            .putString(KEY_DEVICE_NAME, state.deviceName)
-            .putString(KEY_FINGERPRINT, fingerprint)
-            .putString(KEY_TOKEN_CIPHER, encrypted.first)
-            .putString(KEY_TOKEN_IV, encrypted.second)
-            .remove(KEY_TOKEN)
-            .putBoolean(KEY_MIGRATED, true)
-            .apply()
+        prefs.edit {
+            putString(KEY_URL, state.baseUrl)
+            putString(KEY_DEVICE_ID, state.deviceId)
+            putString(KEY_SERVER_NAME, state.serverName)
+            putString(KEY_DEVICE_NAME, state.deviceName)
+            putString(KEY_FINGERPRINT, fingerprint)
+            putString(KEY_TOKEN_CIPHER, encrypted.first)
+            putString(KEY_TOKEN_IV, encrypted.second)
+            remove(KEY_TOKEN)
+            putBoolean(KEY_MIGRATED, true)
+        }
         generationCounter++
         OutboxScheduler(appContext).armNext()
         return true
@@ -168,10 +167,10 @@ class BackendConfig(context: Context) {
     }
 
     fun clear() {
-        prefs.edit()
-            .clear()
-            .putBoolean(KEY_MIGRATED, true)
-            .apply()
+        prefs.edit {
+            clear()
+            putBoolean(KEY_MIGRATED, true)
+        }
         generationCounter++
     }
 
@@ -201,11 +200,11 @@ class BackendConfig(context: Context) {
             clear()
             return null
         }
-        prefs.edit()
-            .putString(KEY_TOKEN_CIPHER, encrypted.first)
-            .putString(KEY_TOKEN_IV, encrypted.second)
-            .remove(KEY_TOKEN)
-            .apply()
+        prefs.edit {
+            putString(KEY_TOKEN_CIPHER, encrypted.first)
+            putString(KEY_TOKEN_IV, encrypted.second)
+            remove(KEY_TOKEN)
+        }
         return legacy
     }
 
@@ -223,21 +222,21 @@ class BackendConfig(context: Context) {
         if (!legacyUrl.isNullOrBlank() && legacyCipher != null && legacyIv != null) {
             val token = decrypt(legacyCipher, legacyIv)
             if (token != null) {
-                prefs.edit()
-                    .putString(KEY_URL, legacyUrl)
-                    .putString(KEY_DEVICE_ID, legacy.getString(LEGACY_DEVICE_ID, "").orEmpty())
-                    .putString(KEY_SERVER_NAME, legacy.getString(LEGACY_SERVER_NAME, "Jude").orEmpty())
-                    .putString(KEY_DEVICE_NAME, legacy.getString(LEGACY_DEVICE_NAME, "").orEmpty())
-                    .putString(KEY_FINGERPRINT, legacy.getString(LEGACY_FINGERPRINT, null))
-                    .putString(KEY_TOKEN_CIPHER, legacyCipher)
-                    .putString(KEY_TOKEN_IV, legacyIv)
-                    .putBoolean(KEY_MIGRATED, true)
-                    .apply()
+                prefs.edit {
+                    putString(KEY_URL, legacyUrl)
+                    putString(KEY_DEVICE_ID, legacy.getString(LEGACY_DEVICE_ID, "").orEmpty())
+                    putString(KEY_SERVER_NAME, legacy.getString(LEGACY_SERVER_NAME, "Jude").orEmpty())
+                    putString(KEY_DEVICE_NAME, legacy.getString(LEGACY_DEVICE_NAME, "").orEmpty())
+                    putString(KEY_FINGERPRINT, legacy.getString(LEGACY_FINGERPRINT, null))
+                    putString(KEY_TOKEN_CIPHER, legacyCipher)
+                    putString(KEY_TOKEN_IV, legacyIv)
+                    putBoolean(KEY_MIGRATED, true)
+                }
                 EventLog.add("Migrated the old pairing store into the backend connection")
                 return
             }
             EventLog.add("Stored pairing could not be decrypted; pairing cleared. Pair the phone again.")
-            prefs.edit().clear().putBoolean(KEY_MIGRATED, true).apply()
+            prefs.edit { clear().putBoolean(KEY_MIGRATED, true) }
             return
         }
 
@@ -256,22 +255,22 @@ class BackendConfig(context: Context) {
                 ?: BuildConfig.BACKEND_URL.trimEnd('/')
             val encrypted = encrypt(BuildConfig.BACKEND_TOKEN)
             if (encrypted != null) {
-                prefs.edit()
-                    .putString(KEY_URL, baseUrl)
-                    .putString(KEY_DEVICE_ID, "legacy")
-                    .putString(KEY_SERVER_NAME, "Jude (build config)")
-                    .putString(KEY_DEVICE_NAME, "This phone")
-                    .putString(KEY_TOKEN_CIPHER, encrypted.first)
-                    .putString(KEY_TOKEN_IV, encrypted.second)
-                    .putBoolean(KEY_MIGRATED, true)
-                    .apply()
+                prefs.edit {
+                    putString(KEY_URL, baseUrl)
+                    putString(KEY_DEVICE_ID, "legacy")
+                    putString(KEY_SERVER_NAME, "Jude (build config)")
+                    putString(KEY_DEVICE_NAME, "This phone")
+                    putString(KEY_TOKEN_CIPHER, encrypted.first)
+                    putString(KEY_TOKEN_IV, encrypted.second)
+                    putBoolean(KEY_MIGRATED, true)
+                }
                 EventLog.add("Migrated BACKEND_URL and BACKEND_TOKEN into the connection store")
             }
             // Do not mark migration done when encryption failed: the build-config token must not
             // be lost because the Keystore was temporarily unavailable. The next call retries.
             return
         }
-        prefs.edit().putBoolean(KEY_MIGRATED, true).apply()
+        prefs.edit { putBoolean(KEY_MIGRATED, true) }
     }
 
     // ------------------------------------------------------------------ crypto

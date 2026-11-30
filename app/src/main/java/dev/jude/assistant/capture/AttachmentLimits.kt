@@ -17,5 +17,5 @@ object AttachmentLimits {
 
     fun tooLarge(bytes: Long): Boolean = bytes > MAX_BYTES
 
-    fun tooLargeMessage(): String = "Attachment is too large (max 8 MB)"
+    const val TOO_LARGE_MESSAGE = "Attachment is too large (max 8 MB)"
 }

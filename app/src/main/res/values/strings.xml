@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Jude</string>
-    <string name="mic_channel">Jude mic probe</string>
     <string name="copy_message">Copy message</string>
     <string name="message_copied">Message copied</string>
-    <string name="back">Back</string>
     <string name="backend_settings_title">Backend connection</string>
     <string name="backend_settings_saved">Backend connection saved.</string>
     <string name="backend_settings_missing_token">Enter the backend token, or clear both fields to use the build default.</string>
@@ -24,14 +22,12 @@
     <string name="conversation_greeting_afternoon">Good afternoon.</string>
     <string name="conversation_greeting_evening">Good evening.</string>
     <string name="conversation_empty_subtitle">Tap the orb, or swipe up to type.</string>
-    <string name="conversation_missing">That conversation is no longer on this phone.</string>
     <string name="conversation_status_thinking">Thinking</string>
     <string name="conversation_status_sending">Sending</string>
     <string name="conversation_status_transcribing">Transcribing</string>
     <string name="conversation_status_connecting">Connecting</string>
     <string name="conversation_status_speaking">Speaking</string>
     <!-- Busy label plus a growing run of dots; the dots are the second argument. -->
-    <string name="conversation_status_with_progress">%1$s%2$s</string>
     <string name="conversation_hint_tap_to_speak">Tap to speak</string>
     <string name="conversation_hint_speak_cancel">Speak · tap to cancel</string>
     <string name="conversation_hint_tap_cancel">Tap to cancel</string>
@@ -60,10 +56,8 @@
     <string name="conversation_dictation_hint">Listening… tap stop to finish</string>
     <string name="conversation_dictation_finishing">Finishing dictation</string>
     <string name="conversation_send">Send message</string>
-    <string name="conversation_error_voice_key">Voice key: %1$s</string>
     <string name="conversation_error_backend_missing">Backend not configured. Add the URL and token in Settings &gt; Integrations.</string>
     <string name="conversation_error_laptop_offline_type">Laptop offline — start the backend, or swipe up to type</string>
-    <string name="conversation_error_dictation_offline">Laptop offline — dictation needs the backend</string>
     <string name="conversation_error_mic_required">Microphone permission is required.</string>
     <string name="conversation_read_screen">Read screen</string>
     <string name="conversation_screen_reading">Reading the screen…</string>
@@ -124,7 +118,6 @@
 
     <!-- Action history -->
     <string name="action_history_title">Action history</string>
-    <string name="action_history_subtitle">LAST 50 ACTIONS</string>
     <string name="action_history_empty_title">No actions yet.</string>
     <string name="action_history_empty_subtitle">Timers, alarms, flashlight, and other phone actions will appear here after Jude runs them.</string>
     <string name="action_history_clear">Clear action history</string>
@@ -140,17 +133,11 @@
     </plurals>
 
     <!-- Transcript item -->
-    <string name="action_chip_show_detail">Show what was approved</string>
     <string name="attachment_show_details">Show attachment details</string>
     <string name="attachment_open_file">Open file</string>
 
     <!-- Confirmation sheet -->
-    <string name="confirmation_phone_action">Phone action</string>
-    <string name="confirmation_title_default">Allow this action?</string>
     <string name="confirmation_cancel">Cancel</string>
-    <string name="confirmation_allow">Allow</string>
-    <string name="field_label">Label</string>
-    <string name="field_value">Value</string>
 
     <!-- Action permissions -->
     <string name="action_permissions_title">Action permissions</string>
@@ -193,7 +180,10 @@
         <item quantity="one">%1$d app opted out</item>
         <item quantity="other">%1$d apps opted out</item>
     </plurals>
-    <string name="screen_awareness_blocked_capped">Only the first %1$d apps are kept.</string>
+    <plurals name="screen_awareness_blocked_capped">
+        <item quantity="one">Only the first %1$d app is kept.</item>
+        <item quantity="other">Only the first %1$d apps are kept.</item>
+    </plurals>
     <string name="screen_awareness_permission_title">Accessibility access needed</string>
     <string name="screen_awareness_permission_message">Screen awareness needs Jude\'s accessibility service. Android shows a warning because accessibility services are powerful; Jude reads text only when you tap Read screen, and never in the background.</string>
     <string name="screen_awareness_permission_open">Open settings</string>
@@ -404,7 +394,6 @@
 
     <!-- Diagnostics screen -->
     <string name="diagnostics_title">Diagnostics</string>
-    <string name="diagnostics_subtitle">READ-ONLY SNAPSHOT</string>
     <string name="diagnostics_copy">Copy report</string>
     <string name="diagnostics_copy_subtitle">Plain text for a chat. The token is never included.</string>
     <string name="diagnostics_copied">Diagnostics report copied.</string>
@@ -437,7 +426,6 @@
     <string name="diagnostics_no">no</string>
     <string name="diagnostics_unavailable">Unavailable · %1$s</string>
     <string name="diagnostics_events_empty">No events recorded yet.</string>
-    <string name="diagnostics_event_row">%1$s · %2$s</string>
     <string name="diagnostics_state_granted">Granted</string>
     <string name="diagnostics_state_missing">Missing</string>
     <string name="diagnostics_state_manual">Manual check</string>
@@ -456,7 +444,6 @@
 
     <!-- Devices screen and its Settings row -->
     <string name="devices_title">Devices</string>
-    <string name="devices_subtitle">PAIRED PHONES</string>
     <string name="devices_section_list">PAIRED DEVICES</string>
     <string name="devices_section_admin">ADMIN</string>
     <string name="devices_loading">Loading devices…</string>
@@ -499,7 +486,6 @@
     <string name="settings_mcp_title">Tools</string>
     <string name="settings_mcp_summary">MCP servers · add, switch off, restart</string>
     <string name="mcp_title">MCP servers</string>
-    <string name="mcp_subtitle">REMOTE TOOLS</string>
     <string name="mcp_section_servers">SERVERS</string>
     <string name="mcp_section_restart">RESTART</string>
     <string name="mcp_loading">Loading servers…</string>
@@ -551,7 +537,6 @@
 
     <!-- Background reliability screen -->
     <string name="background_reliability_title">Background reliability</string>
-    <string name="background_reliability_subtitle">CHECKLIST AND SELF-TEST</string>
     <string name="reliability_checklist">CHECKLIST</string>
     <string name="reliability_self_test_section">SELF-TEST</string>
     <string name="reliability_battery_title">Battery optimization</string>
@@ -565,9 +550,6 @@
     <string name="reliability_exact_alarms_title">Exact alarms</string>
     <string name="reliability_exact_alarms_ready">Allowed. Reminders fire at the set minute.</string>
     <string name="reliability_exact_alarms_missing">Not allowed. Reminders still arrive, but Android may delay them.</string>
-    <string name="reliability_state_ready">READY</string>
-    <string name="reliability_state_needs_action">ACTION NEEDED</string>
-    <string name="reliability_state_manual">MANUAL CHECK</string>
     <string name="reliability_autostart_steps_title">Autostart steps</string>
     <string name="reliability_autostart_open">Open vendor settings</string>
     <string name="reliability_self_test_title">Reminder self-test</string>
@@ -598,8 +580,6 @@
     <string name="automations_editor_edit">Edit automation</string>
     <string name="automations_field_name">NAME</string>
     <string name="automations_field_name_hint">Morning brief</string>
-    <string name="automations_row_trigger">Trigger · %1$s</string>
-    <string name="automations_row_action">Action · %1$s</string>
     <string name="automations_row_enabled">Enabled</string>
     <string name="automations_run_now">Run now</string>
     <string name="automations_save">Save</string>
@@ -820,10 +800,19 @@
     <string name="notif_rules_delete">Delete</string>
     <string name="notif_rules_delete_title">Delete rule?</string>
     <string name="notif_rules_delete_message">This rule for %1$s will be removed from this phone.</string>
-    <string name="notif_rules_cap">This phone holds at most %1$d rules. Delete one first.</string>
+    <plurals name="notif_rules_cap">
+        <item quantity="one">This phone holds at most %1$d rule. Delete one first.</item>
+        <item quantity="other">This phone holds at most %1$d rules. Delete one first.</item>
+    </plurals>
     <string name="notif_rules_app_required">Choose an app or enter its package name.</string>
-    <string name="notif_rules_sender_too_long">The sender filter can be at most %1$d characters.</string>
-    <string name="notif_rules_note_too_long">The note can be at most %1$d characters.</string>
+    <plurals name="notif_rules_sender_too_long">
+        <item quantity="one">The sender filter can be at most %1$d character.</item>
+        <item quantity="other">The sender filter can be at most %1$d characters.</item>
+    </plurals>
+    <plurals name="notif_rules_note_too_long">
+        <item quantity="one">The note can be at most %1$d character.</item>
+        <item quantity="other">The note can be at most %1$d characters.</item>
+    </plurals>
     <string name="notif_rules_edited">Rule saved</string>
     <string name="notif_rules_deleted">Rule deleted</string>
     <string name="notif_rules_quiet_hours">Quiet hours</string>

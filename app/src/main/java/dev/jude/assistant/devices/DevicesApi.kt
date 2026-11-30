@@ -1,6 +1,7 @@
 package dev.jude.assistant.devices
 
 import android.content.Context
+import androidx.core.content.edit
 import dev.jude.assistant.backend.BackendConnection
 import dev.jude.assistant.backend.BackendHttp
 import java.io.IOException
@@ -109,10 +110,10 @@ object DevicesSummaryCache {
         val latest = DevicesView.latestSeen(devices) ?: -1L
         context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_COUNT, active)
-            .putLong(KEY_LAST_SEEN, latest)
-            .apply()
+            .edit {
+                putInt(KEY_COUNT, active)
+                putLong(KEY_LAST_SEEN, latest)
+            }
     }
 
     /** Null until the screen has loaded at least once on this phone. */

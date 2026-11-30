@@ -2,6 +2,7 @@ package dev.jude.assistant.diagnostics
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import dev.jude.assistant.actions.ActionCopy
 import dev.jude.assistant.data.LocalJson
 import kotlinx.serialization.Serializable
@@ -117,17 +118,17 @@ object EventLog {
         LocalJson.decodeEach(prefs(context).getString(KEY_ACTIONS, null), ActionLogEntry.serializer())
 
     private fun writeActions(context: Context, entries: List<ActionLogEntry>) {
-        prefs(context).edit()
-            .putString(KEY_ACTIONS, LocalJson.encodeEach(ActionLogEntry.serializer(), entries))
-            .apply()
+        prefs(context).edit {
+            putString(KEY_ACTIONS, LocalJson.encodeEach(ActionLogEntry.serializer(), entries))
+        }
     }
 
     private fun readEvents(context: Context): List<EventLogEntry> =
         LocalJson.decodeEach(prefs(context).getString(KEY_EVENTS, null), EventLogEntry.serializer())
 
     private fun writeEvents(context: Context, entries: List<EventLogEntry>) {
-        prefs(context).edit()
-            .putString(KEY_EVENTS, LocalJson.encodeEach(EventLogEntry.serializer(), entries))
-            .apply()
+        prefs(context).edit {
+            putString(KEY_EVENTS, LocalJson.encodeEach(EventLogEntry.serializer(), entries))
+        }
     }
 }

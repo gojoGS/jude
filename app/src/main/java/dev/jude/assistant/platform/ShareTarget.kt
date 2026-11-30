@@ -71,7 +71,7 @@ object ShareTarget {
         val images = when (action) {
             ACTION_SEND -> {
                 val single = stream?.trim()
-                if (single != null && isReadableUri(single) && imageMimeOrUnknown(type, single)) {
+                if (single != null && isReadableUri(single) && imageMimeOrUnknown(type)) {
                     listOf(single)
                 } else {
                     emptyList()
@@ -99,6 +99,6 @@ object ShareTarget {
      * A share intent without a MIME type still usually has an image stream; let the content
      * resolver reject anything that is not actually an image.
      */
-    private fun imageMimeOrUnknown(type: String?, stream: String): Boolean =
+    private fun imageMimeOrUnknown(type: String?): Boolean =
         isImageMime(type) || type.isNullOrBlank() || type == "*/*"
 }

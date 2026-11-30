@@ -35,24 +35,23 @@ class AutomationGeofenceTest {
 
     @Test
     fun `the row summary names the place or falls back to coordinates`() {
-        val now = 1_800_000_000_000L
         val zone = ZoneId.of("UTC")
 
         assertEquals(
             "When I arrive at \"Gym\"",
-            AutomationText.trigger(berlin, now, zone),
+            AutomationText.trigger(berlin, zone),
         )
         assertEquals(
             "When I leave \"Gym\"",
-            AutomationText.trigger(berlin.copy(enter = false), now, zone),
+            AutomationText.trigger(berlin.copy(enter = false), zone),
         )
         assertEquals(
             "When I arrive at 52.5200, 13.4050",
-            AutomationText.trigger(berlin.copy(label = ""), now, zone),
+            AutomationText.trigger(berlin.copy(label = ""), zone),
         )
         assertEquals(
             "When I leave 52.5200, 13.4050",
-            AutomationText.trigger(berlin.copy(label = "", enter = false), now, zone),
+            AutomationText.trigger(berlin.copy(label = "", enter = false), zone),
         )
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -245,7 +246,7 @@ private fun SpeedDialog(
     onPreview: (Float) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var speed by remember { mutableStateOf(initial) }
+    var speed by remember { mutableFloatStateOf(initial) }
     val theme = LocalJudeTheme.current
     val hint = when {
         speed < 1f -> stringResource(R.string.voice_speed_hint_slower)

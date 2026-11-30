@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -105,7 +106,7 @@ private fun AssistantReady(state: AssistantUiState.Ready, actions: AssistantActi
     SectionLabel(stringResource(R.string.assistant_section_steps))
     InfoRow(
         title = stringResource(R.string.assistant_steps_title),
-        subtitle = settings.steps?.let { stringResource(R.string.assistant_steps_value, it) }
+        subtitle = settings.steps?.let { pluralStringResource(R.plurals.assistant_steps_value, it, it) }
             ?: stringResource(R.string.assistant_steps_default),
     )
     ActionRow(
@@ -196,7 +197,11 @@ private fun InstructionsSection(state: AssistantUiState.Ready, actions: Assistan
     )
     ActionRow(
         title = stringResource(R.string.assistant_save_instructions),
-        subtitle = stringResource(R.string.assistant_save_instructions_subtitle, ASSISTANT_MAX_INSTRUCTIONS),
+        subtitle = pluralStringResource(
+            R.plurals.assistant_save_instructions_subtitle,
+            ASSISTANT_MAX_INSTRUCTIONS,
+            ASSISTANT_MAX_INSTRUCTIONS,
+        ),
         onClick = { actions.saveInstructions(value) },
     )
     if (state.settings.instructions.isNotEmpty() || value.isNotEmpty()) {
@@ -300,7 +305,7 @@ private fun assistantNoticeText(notice: AssistantNotice): String = when (notice)
 @Composable
 private fun instructionsErrorText(error: AssistantFormError): String = when (error) {
     is AssistantFormError.InstructionsTooLong ->
-        stringResource(R.string.assistant_instructions_too_long, error.max)
+        pluralStringResource(R.plurals.assistant_instructions_too_long, error.max, error.max)
     is AssistantFormError.Message -> error.text
         ?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.assistant_notice_instructions_failed)

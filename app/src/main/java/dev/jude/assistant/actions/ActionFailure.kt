@@ -100,7 +100,8 @@ object ActionFailure {
         tool == "set_dnd" ->
             "Android blocked Do Not Disturb. Open Jude settings, Actions, Access, and grant DND access."
         tool == "read_sms" ->
-            "Android blocked SMS access. Grant READ_SMS with Shizuku or adb, or turn on notification access in Jude settings, Actions, Access."
+            "Android blocked SMS access. Grant READ_SMS with Shizuku or adb, or turn on " +
+                "notification access in Jude settings, Actions, Access."
         tool in notificationTools ->
             "Android blocked notification access. Open Jude settings, Actions, Access, and turn on notification access for Jude."
         tool == "control_torch" ->

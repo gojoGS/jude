@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -193,9 +194,9 @@ private fun ReminderProblemText(problem: ReminderProblem?) {
     val text = when (problem) {
         ReminderProblem.TitleMissing -> stringResource(R.string.reminder_title_missing)
         ReminderProblem.TitleTooLong ->
-            stringResource(R.string.reminder_title_too_long, ReminderLogic.MAX_TEXT)
+            pluralStringResource(R.plurals.reminder_title_too_long, ReminderLogic.MAX_TEXT, ReminderLogic.MAX_TEXT)
         ReminderProblem.NoteTooLong ->
-            stringResource(R.string.reminder_note_too_long, ReminderLogic.MAX_NOTE)
+            pluralStringResource(R.plurals.reminder_note_too_long, ReminderLogic.MAX_NOTE, ReminderLogic.MAX_NOTE)
     }
     Text(
         text = text,

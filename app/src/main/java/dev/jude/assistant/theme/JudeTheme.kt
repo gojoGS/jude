@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.TypedArray
 import android.graphics.Color
 import androidx.annotation.StyleRes
+import androidx.core.content.edit
 import dev.jude.assistant.R
 
 /**
@@ -97,9 +98,9 @@ object ThemeStore {
 
     fun set(context: Context, theme: JudeTheme) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_THEME, theme.id)
-            .apply()
+            .edit {
+                putString(KEY_THEME, theme.id)
+            }
     }
 }
 

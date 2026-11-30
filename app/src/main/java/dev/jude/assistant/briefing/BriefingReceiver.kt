@@ -47,7 +47,7 @@ class BriefingReceiver : BroadcastReceiver() {
         val minutes = BriefingSchedule.minuteOfDay(now, zone)
         if (BriefingSchedule.inQuietHours(minutes, quietStart, quietEnd)) {
             // Deliver at the end of the window instead of ringing through the night.
-            val at = BriefingSchedule.quietHoursEnd(now, quietStart, quietEnd, zone)
+            val at = BriefingSchedule.quietHoursEnd(now, quietEnd, zone)
             val label = BriefingPolicy.timeLabel((quietEnd / 60) % 24, quietEnd % 60)
             store.setRun(
                 id,

@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import dev.jude.contracts.ComposeEmailArgs
 import dev.jude.contracts.ComposeEmailResult
 import dev.jude.contracts.MapsResult
@@ -13,7 +14,6 @@ import dev.jude.contracts.OpenMapsArgs
 import dev.jude.contracts.OpenUrlArgs
 import dev.jude.contracts.OpenUrlResult
 import java.util.Locale
-
 
 /** Intents that open another app: launcher entries, links, email composer and maps. */
 class AppActions(context: Context) {
@@ -48,7 +48,7 @@ class AppActions(context: Context) {
     fun openUrl(args: OpenUrlArgs): ActionResult {
         val raw = args.url.trim()
         if (raw.isEmpty()) return ActionResult(false, "URL is required.")
-        val uri = Uri.parse(raw)
+        val uri = raw.toUri()
         val scheme = uri.scheme?.lowercase(Locale.US)
         if (scheme != "http" && scheme != "https") {
             return ActionResult(false, "Only http and https URLs can be opened.")
@@ -67,11 +67,9 @@ class AppActions(context: Context) {
         val body = args.body.trim()
         if (subject.length > 200) return ActionResult(false, "Email subject can be at most 200 characters.")
         if (body.length > 2000) return ActionResult(false, "Email body can be at most 2000 characters.")
-        val uri = Uri.parse(
-            "mailto:" + Uri.encode(to) +
-                "?subject=" + Uri.encode(subject) +
-                "&body=" + Uri.encode(body),
-        )
+        val uri = ("mailto:" + Uri.encode(to) +
+            "?subject=" + Uri.encode(subject) +
+            "&body=" + Uri.encode(body)).toUri()
         return ActionLaunch.open(context, listOf(Intent(Intent.ACTION_SENDTO, uri)), "Opened the email composer.", {
             ComposeEmailResult(
                 to = to,
@@ -92,7 +90,7 @@ class AppActions(context: Context) {
             return ActionResult(false, "Travel mode must be driving, walking, cycling, or transit.")
         }
         if (!navigate) {
-            val uri = Uri.parse("geo:0,0?q=" + Uri.encode(query))
+            val uri = ("geo:0,0?q=" + Uri.encode(query)).toUri()
             return ActionLaunch.open(context, listOf(Intent(Intent.ACTION_VIEW, uri)), "Opened maps for \"$query\".", {
                 MapsResult(query = query)
             })
@@ -164,7 +162,7 @@ class AppActions(context: Context) {
             else -> null
         }
         if (appMode != null) {
-            val uri = Uri.parse("google.navigation:q=$encoded&mode=$appMode")
+            val uri = ("google.navigation:q=$encoded&mode=$appMode").toUri()
             intents.add(Intent(Intent.ACTION_VIEW, uri).setPackage(GOOGLE_MAPS_PACKAGE))
         }
         val travelMode = when (mode) {
@@ -173,10 +171,8 @@ class AppActions(context: Context) {
             "transit" -> "transit"
             else -> "driving"
         }
-        val route = Uri.parse(
-            "https://www.google.com/maps/dir/?api=1&destination=$encoded" +
-                "&travelmode=$travelMode&dir_action=navigate",
-        )
+        val route = ("https://www.google.com/maps/dir/?api=1&destination=$encoded" +
+            "&travelmode=$travelMode&dir_action=navigate").toUri()
         intents.add(Intent(Intent.ACTION_VIEW, route).setPackage(GOOGLE_MAPS_PACKAGE))
         // If Google Maps is missing or disabled, let any maps app or browser open the route.
         intents.add(Intent(Intent.ACTION_VIEW, route))
