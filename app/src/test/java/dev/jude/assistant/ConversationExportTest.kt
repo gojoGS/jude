@@ -1,5 +1,10 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.conversation.ActionDetail
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.ConversationExport
+import dev.jude.assistant.conversation.StoredChip
+import dev.jude.assistant.conversation.StoredMessage
 import java.util.Locale
 import java.util.TimeZone
 import org.junit.Assert.assertEquals

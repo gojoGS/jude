@@ -22,7 +22,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.jude.assistant.BRIEFING_RUN_ACTION
+import dev.jude.assistant.briefing.BRIEFING_RUN_ACTION
 
 @Composable
 internal fun BriefingsRoute(

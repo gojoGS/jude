@@ -1,5 +1,9 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.automation.AutomationMatch
+import dev.jude.assistant.automation.AutomationNotificationEvent
+import dev.jude.assistant.automation.AutomationTrigger
+import dev.jude.assistant.automation.CalendarAutomationEvent
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

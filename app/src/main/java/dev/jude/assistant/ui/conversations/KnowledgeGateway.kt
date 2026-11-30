@@ -2,9 +2,9 @@ package dev.jude.assistant.ui.conversations
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.BackendConfig
-import dev.jude.assistant.KnowledgeApi
-import dev.jude.assistant.KnowledgeSnapshot
+import dev.jude.assistant.backend.BackendConfig
+import dev.jude.assistant.backend.KnowledgeApi
+import dev.jude.assistant.backend.KnowledgeSnapshot
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -12,7 +12,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 /**
  * The Knowledge reads and writes the tab performs, as suspending calls.
  *
- * [dev.jude.assistant.KnowledgeApi] reports through callbacks on OkHttp threads; this gateway
+ * [dev.jude.assistant.backend.KnowledgeApi] reports through callbacks on OkHttp threads; this gateway
  * bridges each one into a coroutine so the ViewModel never sees a callback.
  */
 internal interface KnowledgeGateway {

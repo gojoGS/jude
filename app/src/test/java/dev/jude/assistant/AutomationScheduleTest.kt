@@ -1,10 +1,14 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.automation.Automation
+import dev.jude.assistant.automation.AutomationRepeat
+import dev.jude.assistant.automation.AutomationSchedule
+import dev.jude.assistant.automation.AutomationTrigger
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZonedDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

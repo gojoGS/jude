@@ -1,5 +1,12 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.diagnostics.DiagnosticEvent
+import dev.jude.assistant.diagnostics.DiagnosticLine
+import dev.jude.assistant.diagnostics.DiagnosticsReport
+import dev.jude.assistant.diagnostics.HealthJson
+import dev.jude.assistant.diagnostics.HealthProbe
+import dev.jude.assistant.diagnostics.HealthSnapshot
+import dev.jude.assistant.diagnostics.formatDiagnosticsReport
 import java.util.Locale
 import java.util.TimeZone
 import org.junit.Assert.assertEquals

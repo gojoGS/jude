@@ -3,9 +3,9 @@ package dev.jude.assistant.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.StoredMessage
-import dev.jude.assistant.TurnUsage
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.StoredMessage
+import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.data.db.JudeDatabase
 import dev.jude.assistant.data.db.toEntity
 import dev.jude.assistant.data.db.toMessageEntities

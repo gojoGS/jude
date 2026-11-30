@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.reminders.ReminderAlarmMode
+import dev.jude.assistant.reminders.reminderAlarmMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

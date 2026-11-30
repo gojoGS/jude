@@ -1,7 +1,7 @@
 package dev.jude.assistant.ui.briefings
 
-import dev.jude.assistant.Briefing
-import dev.jude.assistant.BriefingRun
+import dev.jude.assistant.briefing.Briefing
+import dev.jude.assistant.briefing.BriefingRun
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

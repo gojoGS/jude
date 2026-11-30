@@ -23,7 +23,7 @@ class JudeSemanticPatterns : SemanticPatternProvider {
                 ownerType("dev.jude.assistant.BuildConfig")
                 nameStartsWith("BACKEND_")
             }
-            exclude { enclosingClass("dev.jude.assistant.BackendConfig") }
+            exclude { enclosingClass("dev.jude.assistant.backend.BackendConfig") }
             report("Backend configuration belongs in BackendConfig.")
         }
 
@@ -50,7 +50,7 @@ class JudeSemanticPatterns : SemanticPatternProvider {
             call { callee.symbol("java.util.concurrent.locks.Condition.await") }
             call { callee.symbol("java.util.concurrent.CountDownLatch.await") }
             call { callee.symbol("java.util.concurrent.TimeUnit.sleep") }
-            reachableFrom("dev.jude.assistant.DeviceActionClient.handleCall")
+            reachableFrom("dev.jude.assistant.devices.DeviceActionClient.handleCall")
             report("Do not block the device-action listener thread.")
         }
     }

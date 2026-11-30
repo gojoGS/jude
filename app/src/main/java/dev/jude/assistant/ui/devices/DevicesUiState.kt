@@ -1,6 +1,6 @@
 package dev.jude.assistant.ui.devices
 
-import dev.jude.assistant.DeviceRowView
+import dev.jude.assistant.devices.DeviceRowView
 
 /** What the devices screen can show. [Ready.paired] keeps the unpaired instructions in one state. */
 internal sealed interface DevicesUiState {

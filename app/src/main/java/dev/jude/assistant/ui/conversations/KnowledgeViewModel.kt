@@ -3,7 +3,7 @@ package dev.jude.assistant.ui.conversations
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jude.assistant.KnowledgeSnapshot
+import dev.jude.assistant.backend.KnowledgeSnapshot
 import dev.jude.contracts.ListDto
 import dev.jude.contracts.ListItemDto
 import dev.jude.contracts.MemoryDto

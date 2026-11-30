@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.actions.PhoneAction
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,7 +35,7 @@ class DeviceActionsDispatchTest {
     private fun deviceActionsSource(): String {
         var directory: File? = File("").absoluteFile
         while (directory != null) {
-            val file = File(directory, "app/src/main/java/dev/jude/assistant/DeviceActions.kt")
+            val file = File(directory, "app/src/main/java/dev/jude/assistant/devices/DeviceActions.kt")
             if (file.isFile) return file.readText()
             directory = directory.parentFile
         }

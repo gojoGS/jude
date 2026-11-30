@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.conversation.TurnContextBuilder
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

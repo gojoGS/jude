@@ -2,8 +2,8 @@ package dev.jude.assistant.ui.devices
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import dev.jude.assistant.DeviceRowView
 import dev.jude.assistant.R
+import dev.jude.assistant.devices.DeviceRowView
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.ErrorState
 import dev.jude.assistant.ui.components.InfoRow

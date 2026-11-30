@@ -2,7 +2,7 @@ package dev.jude.assistant.ui.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import dev.jude.assistant.EventLog
+import dev.jude.assistant.diagnostics.EventLog
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule

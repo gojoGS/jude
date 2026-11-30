@@ -1,6 +1,6 @@
 package dev.jude.assistant.ui.automations
 
-/** One automation as the list draws it; the summary wording lives in [dev.jude.assistant.AutomationText]. */
+/** One automation as the list draws it; the summary wording lives in [dev.jude.assistant.automation.AutomationText]. */
 internal data class AutomationRow(
     val id: Long,
     val title: String,

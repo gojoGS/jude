@@ -7,14 +7,14 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
-import dev.jude.assistant.ActionDetail
-import dev.jude.assistant.AttachmentMeta
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.DetailFact
-import dev.jude.assistant.MessageDelivery
-import dev.jude.assistant.StoredChip
-import dev.jude.assistant.StoredMessage
-import dev.jude.assistant.TurnUsage
+import dev.jude.assistant.conversation.ActionDetail
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.DetailFact
+import dev.jude.assistant.conversation.MessageDelivery
+import dev.jude.assistant.conversation.StoredChip
+import dev.jude.assistant.conversation.StoredMessage
+import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.contracts.Card
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -263,7 +263,7 @@ internal fun Conversation.toEntity(): ConversationEntity = ConversationEntity(
 internal fun Conversation.toMessageEntities(): List<MessageEntity> =
     messages.mapIndexed { index, message -> message.toEntity(id, index.toLong()) }
 
-internal fun dev.jude.assistant.OutboxEntry.toEntity(): OutboxEntity = OutboxEntity(
+internal fun dev.jude.assistant.conversation.OutboxEntry.toEntity(): OutboxEntity = OutboxEntity(
     id = id,
     conversationId = conversationId,
     text = text,
@@ -279,14 +279,14 @@ internal fun dev.jude.assistant.OutboxEntry.toEntity(): OutboxEntity = OutboxEnt
     manualRetry = manualRetry,
 )
 
-internal fun OutboxEntity.toModel(): dev.jude.assistant.OutboxEntry =
-    dev.jude.assistant.OutboxEntry(
+internal fun OutboxEntity.toModel(): dev.jude.assistant.conversation.OutboxEntry =
+    dev.jude.assistant.conversation.OutboxEntry(
         id = id,
         conversationId = conversationId,
         text = text,
         language = language?.takeIf { it.isNotBlank() },
         attachment = attachmentPath?.takeIf { it.isNotBlank() }?.let { path ->
-            dev.jude.assistant.OutboxAttachment(
+            dev.jude.assistant.conversation.OutboxAttachment(
                 name = attachmentName?.ifBlank { "attachment" } ?: "attachment",
                 mime = attachmentMime?.ifBlank { "application/octet-stream" }
                     ?: "application/octet-stream",

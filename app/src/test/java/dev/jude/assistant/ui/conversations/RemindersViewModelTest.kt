@@ -2,8 +2,8 @@ package dev.jude.assistant.ui.conversations
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import dev.jude.assistant.Reminder
-import dev.jude.assistant.ReminderLogic
+import dev.jude.assistant.reminders.Reminder
+import dev.jude.assistant.reminders.ReminderLogic
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals

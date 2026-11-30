@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.briefing.BriefingPolicy
+import dev.jude.assistant.reminders.ReminderActions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

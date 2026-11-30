@@ -1,5 +1,12 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.automation.Automation
+import dev.jude.assistant.automation.AutomationAction
+import dev.jude.assistant.automation.AutomationJson
+import dev.jude.assistant.automation.AutomationPolicy
+import dev.jude.assistant.automation.AutomationRepeat
+import dev.jude.assistant.automation.AutomationTrigger
+import dev.jude.assistant.automation.AutomationValidation
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

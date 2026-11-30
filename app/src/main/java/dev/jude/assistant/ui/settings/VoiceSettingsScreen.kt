@@ -26,13 +26,13 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
-import dev.jude.assistant.VoiceProfile
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.SwitchRow
 import dev.jude.assistant.ui.theme.LocalJudeTheme
+import dev.jude.assistant.voice.VoiceProfile
 
 @Suppress("LongParameterList")
 @Composable

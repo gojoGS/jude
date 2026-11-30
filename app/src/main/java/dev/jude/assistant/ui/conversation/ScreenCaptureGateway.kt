@@ -1,10 +1,10 @@
 package dev.jude.assistant.ui.conversation
 
 import android.content.Context
-import dev.jude.assistant.ScreenCaptureResult
-import dev.jude.assistant.ScreenCaptureStatus
-import dev.jude.assistant.ScreenReaderService
-import dev.jude.assistant.ScreenSettings
+import dev.jude.assistant.capture.ScreenCaptureResult
+import dev.jude.assistant.capture.ScreenCaptureStatus
+import dev.jude.assistant.capture.ScreenReaderService
+import dev.jude.assistant.capture.ScreenSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

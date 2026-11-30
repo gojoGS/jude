@@ -5,12 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.ConversationDrafts
-import dev.jude.assistant.ConversationExport
-import dev.jude.assistant.ConversationListEntry
-import dev.jude.assistant.ConversationListModel
 import dev.jude.assistant.R
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationDrafts
+import dev.jude.assistant.conversation.ConversationExport
+import dev.jude.assistant.conversation.ConversationListEntry
+import dev.jude.assistant.conversation.ConversationListModel
 import dev.jude.assistant.data.ConversationPolicy
 import dev.jude.assistant.data.ConversationRepository
 import java.time.Instant

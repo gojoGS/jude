@@ -1,6 +1,6 @@
 package dev.jude.assistant.ui.mcp
 
-import dev.jude.assistant.McpServerRow
+import dev.jude.assistant.backend.McpServerRow
 
 /** Callbacks grouped so the screen has one parameter instead of a dozen. */
 internal data class McpActions(

@@ -17,10 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import dev.jude.assistant.BriefingPolicy
-import dev.jude.assistant.NotificationRuleMatch
-import dev.jude.assistant.NotificationRuleMode
 import dev.jude.assistant.R
+import dev.jude.assistant.automation.NotificationRuleMatch
+import dev.jude.assistant.automation.NotificationRuleMode
+import dev.jude.assistant.briefing.BriefingPolicy
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeDialog

@@ -19,12 +19,16 @@ compute() {
     non_test_bangbang)
       { grep -rn '!!' $all_main | grep -v 'Test.kt' || true; } | wc -l ;;
     deviceactions_catch)
-      { for f in DeviceActions AppLabel ReminderActions SystemActions MediaActions \
-          NotificationActions SpotifyActions ContactActions AppActions ConfirmationActions; do
+      { for f in \
+          "devices/DeviceActions" \
+          "actions/AppLabel" "actions/SystemActions" "actions/MediaActions" \
+          "actions/NotificationActions" "actions/SpotifyActions" "actions/ContactActions" \
+          "actions/AppActions" "actions/ConfirmationActions" \
+          "reminders/ReminderActions"; do
           cat "$app/dev/jude/assistant/$f.kt"
         done | grep -c "catch (" || true; } ;;
     deviceactions_loc)
-      { wc -l < "$app/dev/jude/assistant/DeviceActions.kt" || true; } ;;
+      { wc -l < "$app/dev/jude/assistant/devices/DeviceActions.kt" || true; } ;;
     dp_literals)
       { grep -rnE "dp\([0-9]" $app || true; } | wc -l ;;
     dp_layout_literals)
@@ -43,18 +47,18 @@ compute() {
       { grep -c "ConversationSync" "$app/dev/jude/assistant/ConversationStore.kt" || true; } ;;
     tool_json_reads)
       { grep -nE "optString\(|optInt\(|optLong\(|optBoolean\(|has\(|optJSONObject\(" \
-        "$app/dev/jude/assistant/DeviceActions.kt" \
-        "$app/dev/jude/assistant/ActionEvents.kt" \
-        "$app/dev/jude/assistant/DeviceActionClient.kt" || true; } | wc -l ;;
+        "$app/dev/jude/assistant/devices/DeviceActions.kt" \
+        "$app/dev/jude/assistant/actions/ActionEvents.kt" \
+        "$app/dev/jude/assistant/devices/DeviceActionClient.kt" || true; } | wc -l ;;
     deviceactions_confirmation_literals)
       { awk '/val confirmation = ToolPayloads.args\("request_confirmation"/,/if \(message.isEmpty\(\) && fields.isEmpty\(\)\)/' \
-        "$app/dev/jude/assistant/ConfirmationActions.kt" | grep -oE '\b(80|24|300|200|160|8)\b' || true; } | wc -l ;;
+        "$app/dev/jude/assistant/actions/ConfirmationActions.kt" | grep -oE '\b(80|24|300|200|160|8)\b' || true; } | wc -l ;;
     listener_blocking_waits)
       { grep -rnE "awaitNanos|Thread\.sleep" \
-        "$app/dev/jude/assistant/JudeNotificationListener.kt" \
-        "$app/dev/jude/assistant/ListenerConnection.kt" \
-        "$app/dev/jude/assistant/DeviceActions.kt" \
-        "$app/dev/jude/assistant/DeviceActionClient.kt" || true; } | wc -l ;;
+        "$app/dev/jude/assistant/platform/JudeNotificationListener.kt" \
+        "$app/dev/jude/assistant/voice/ListenerConnection.kt" \
+        "$app/dev/jude/assistant/devices/DeviceActions.kt" \
+        "$app/dev/jude/assistant/devices/DeviceActionClient.kt" || true; } | wc -l ;;
     *)
       echo "unknown pattern: $1" >&2; exit 2 ;;
   esac

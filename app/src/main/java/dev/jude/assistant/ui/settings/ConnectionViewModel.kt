@@ -5,10 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.BackendPairingState
-import dev.jude.assistant.DeviceBridgeService
-import dev.jude.assistant.PairingLogic
+import dev.jude.assistant.backend.BackendPairingState
+import dev.jude.assistant.backend.PairingLogic
 import dev.jude.assistant.data.SettingsRepository
+import dev.jude.assistant.devices.DeviceBridgeService
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted

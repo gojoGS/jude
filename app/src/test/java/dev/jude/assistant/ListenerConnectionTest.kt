@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.voice.ListenerConnection
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

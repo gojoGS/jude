@@ -2,8 +2,8 @@ package dev.jude.assistant.ui.rules
 
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jude.assistant.NotificationRule
-import dev.jude.assistant.NotificationRuleMode
+import dev.jude.assistant.automation.NotificationRule
+import dev.jude.assistant.automation.NotificationRuleMode
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

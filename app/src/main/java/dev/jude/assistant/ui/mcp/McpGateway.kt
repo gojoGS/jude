@@ -6,11 +6,11 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import dev.jude.assistant.BackendConfig
-import dev.jude.assistant.BackendConnection
-import dev.jude.assistant.McpServerRow
-import dev.jude.assistant.McpServersApi
 import dev.jude.assistant.R
+import dev.jude.assistant.backend.BackendConfig
+import dev.jude.assistant.backend.BackendConnection
+import dev.jude.assistant.backend.McpServerRow
+import dev.jude.assistant.backend.McpServersApi
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine

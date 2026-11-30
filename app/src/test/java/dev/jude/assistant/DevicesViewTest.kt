@@ -1,8 +1,11 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.devices.DevicesJson
+import dev.jude.assistant.devices.DevicesView
+import dev.jude.assistant.devices.PairedDevice
 import java.time.Instant
-import java.time.ZonedDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

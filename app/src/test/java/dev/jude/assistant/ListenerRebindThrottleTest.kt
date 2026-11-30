@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.voice.ListenerRebindThrottle
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

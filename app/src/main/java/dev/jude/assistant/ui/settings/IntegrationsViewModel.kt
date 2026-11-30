@@ -3,7 +3,7 @@ package dev.jude.assistant.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jude.assistant.BackendSource
+import dev.jude.assistant.backend.BackendSource
 import dev.jude.assistant.data.SettingsRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow

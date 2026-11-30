@@ -3,8 +3,8 @@ package dev.jude.assistant.ui.assistant
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jude.assistant.ModelOption
-import dev.jude.assistant.ModelSelection
+import dev.jude.assistant.backend.ModelOption
+import dev.jude.assistant.backend.ModelSelection
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow

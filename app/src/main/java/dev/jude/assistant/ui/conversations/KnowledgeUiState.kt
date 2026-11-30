@@ -1,7 +1,7 @@
 package dev.jude.assistant.ui.conversations
 
 import androidx.compose.runtime.Immutable
-import dev.jude.assistant.KnowledgeSnapshot
+import dev.jude.assistant.backend.KnowledgeSnapshot
 
 /** Why the Knowledge tab could not show the backend's content. */
 internal enum class KnowledgeError { Unpaired, Unreachable }

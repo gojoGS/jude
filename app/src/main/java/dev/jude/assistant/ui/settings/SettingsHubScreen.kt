@@ -1,11 +1,11 @@
 package dev.jude.assistant.ui.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.BuildConfig
-import dev.jude.assistant.DevicesView
 import dev.jude.assistant.R
+import dev.jude.assistant.devices.DevicesView
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen

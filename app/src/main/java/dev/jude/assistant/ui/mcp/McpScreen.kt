@@ -7,8 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import dev.jude.assistant.McpServerRow
 import dev.jude.assistant.R
+import dev.jude.assistant.backend.McpServerRow
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.ErrorState
 import dev.jude.assistant.ui.components.InfoRow

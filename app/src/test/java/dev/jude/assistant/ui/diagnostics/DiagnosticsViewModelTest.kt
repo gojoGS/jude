@@ -1,10 +1,10 @@
 package dev.jude.assistant.ui.diagnostics
 
-import dev.jude.assistant.AssistantSettings
-import dev.jude.assistant.DiagnosticLine
-import dev.jude.assistant.HealthProbe
-import dev.jude.assistant.HealthSnapshot
-import dev.jude.assistant.ModelSelection
+import dev.jude.assistant.backend.AssistantSettings
+import dev.jude.assistant.backend.ModelSelection
+import dev.jude.assistant.diagnostics.DiagnosticLine
+import dev.jude.assistant.diagnostics.HealthProbe
+import dev.jude.assistant.diagnostics.HealthSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle

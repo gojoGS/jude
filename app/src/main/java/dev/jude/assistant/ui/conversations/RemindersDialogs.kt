@@ -24,7 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import dev.jude.assistant.R
-import dev.jude.assistant.ReminderLogic
+import dev.jude.assistant.reminders.ReminderLogic
 import dev.jude.assistant.ui.components.JudeDialog
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import java.time.LocalDate

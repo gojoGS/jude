@@ -57,7 +57,7 @@
         device-to-device transfer; a few OEM migration tools can still copy app files.
     -->
     <application
-        android:name=".JudeApplication"
+        android:name=".platform.JudeApplication"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -66,7 +66,7 @@
         android:theme="@style/AppTheme">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".platform.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:showWhenLocked="true"
@@ -83,7 +83,7 @@
 
         <!-- Fired alarms: full-screen intent target and notification tap target. -->
         <activity
-            android:name=".AlarmActivity"
+            android:name=".reminders.AlarmActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
@@ -93,14 +93,14 @@
 
         <!-- Invisible system-camera launcher for phone_take_photo; stages an unsent draft. -->
         <activity
-            android:name=".PhotoCaptureActivity"
+            android:name=".capture.PhotoCaptureActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@style/Theme.Jude.Capture" />
 
         <!-- Screen-capture consent dialog for phone_screenshot. -->
         <activity
-            android:name=".ScreenCaptureActivity"
+            android:name=".capture.ScreenCaptureActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -108,7 +108,7 @@
 
         <!-- Share target. Copied images and text are staged in the composer, never auto-sent. -->
         <activity
-            android:name=".ShareActivity"
+            android:name=".platform.ShareActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:excludeFromRecents="true"
             android:exported="true"
@@ -130,7 +130,7 @@
 
         <!-- OAuth redirect for Spotify Authorization Code + PKCE. -->
         <activity
-            android:name=".SpotifyCallbackActivity"
+            android:name=".backend.SpotifyCallbackActivity"
             android:exported="true"
             android:launchMode="singleTask">
             <intent-filter>
@@ -156,7 +156,7 @@
 
         <!-- Keeps the action bridge alive with the screen off. -->
         <service
-            android:name=".DeviceBridgeService"
+            android:name=".devices.DeviceBridgeService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -166,12 +166,12 @@
 
         <!-- One-shot MediaProjection capture; releases the projection after a single frame. -->
         <service
-            android:name=".ScreenCaptureService"
+            android:name=".capture.ScreenCaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
         <receiver
-            android:name=".BootReceiver"
+            android:name=".platform.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -180,40 +180,40 @@
         </receiver>
 
         <receiver
-            android:name=".ReminderReceiver"
+            android:name=".reminders.ReminderReceiver"
             android:exported="false" />
 
         <!-- Fires user-scheduled briefings; one alarm per briefing, re-armed after firing. -->
         <receiver
-            android:name=".BriefingReceiver"
+            android:name=".briefing.BriefingReceiver"
             android:exported="false" />
 
         <!-- Fires one time-triggered automation; the engine re-arms before running. -->
         <receiver
-            android:name=".AutomationReceiver"
+            android:name=".automation.AutomationReceiver"
             android:exported="false" />
 
         <!-- Weekly backup; re-armed on boot and after the switch or folder changes. -->
         <receiver
-            android:name=".BackupReceiver"
+            android:name=".backup.BackupReceiver"
             android:exported="false" />
 
         <!-- Retries the offline outbox after its backoff. One alarm for the whole queue. -->
         <receiver
-            android:name=".OutboxReceiver"
+            android:name=".conversation.OutboxReceiver"
             android:exported="false" />
 
         <!-- One proximity transition from the system's location service. The fence itself belongs
              to LocationManager, so delivery needs no foreground service; the engine applies the
              usual caps when the broadcast arrives. -->
         <receiver
-            android:name=".AutomationGeofenceReceiver"
+            android:name=".automation.AutomationGeofenceReceiver"
             android:exported="false" />
 
         <!-- Runs one briefing: a chat turn plus an optional opt-in readback. Exact alarms may
              start it from the background; the type states that it is the user's own request. -->
         <service
-            android:name=".BriefingService"
+            android:name=".briefing.BriefingService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -224,7 +224,7 @@
         <!-- Watches charging and Wi-Fi for user-enabled automations and runs one prompt firing.
              The watcher notification is low importance and only exists while one is enabled. -->
         <service
-            android:name=".AutomationService"
+            android:name=".automation.AutomationService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -235,7 +235,7 @@
         <!-- One outbox retry at foreground importance: the user's own queued turn to their own
              backend, delivered after the laptop came back. Stops itself when the pass ends. -->
         <service
-            android:name=".OutboxService"
+            android:name=".conversation.OutboxService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -245,7 +245,7 @@
 
         <!-- Home-screen widget: name plus a mic button into the voice entry. -->
         <receiver
-            android:name=".JudeWidgetProvider"
+            android:name=".platform.JudeWidgetProvider"
             android:exported="true"
             android:label="@string/app_name">
             <intent-filter>
@@ -258,7 +258,7 @@
 
         <!-- Quick Settings tile: a tap enters the same voice turn as the assistant gesture. -->
         <service
-            android:name=".JudeTileService"
+            android:name=".platform.JudeTileService"
             android:exported="true"
             android:icon="@drawable/ic_voice_entry"
             android:label="@string/app_name"
@@ -280,7 +280,7 @@
         <!-- On-demand screen text only. Connected as a grant, but no capture happens without a
              user tap in the conversation; no events are handled and nothing is stored. -->
         <service
-            android:name=".ScreenReaderService"
+            android:name=".capture.ScreenReaderService"
             android:exported="true"
             android:label="@string/screen_awareness_title"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -294,7 +294,7 @@
 
         <!-- User-enabled notification access: notification list/dismiss and media transport. -->
         <service
-            android:name=".JudeNotificationListener"
+            android:name=".platform.JudeNotificationListener"
             android:exported="false"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
@@ -305,7 +305,7 @@
 
         <!-- Spike: can a third-party app be the default digital assistant? -->
         <service
-            android:name=".JudeVoiceInteractionService"
+            android:name=".voice.JudeVoiceInteractionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION">
             <meta-data
@@ -317,7 +317,7 @@
         </service>
 
         <service
-            android:name=".JudeSessionService"
+            android:name=".voice.JudeSessionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION">
             <intent-filter>
@@ -326,7 +326,7 @@
         </service>
 
         <service
-            android:name=".JudeRecognitionService"
+            android:name=".voice.JudeRecognitionService"
             android:exported="true"
             android:permission="android.permission.BIND_SPEECH_RECOGNITION">
             <meta-data

@@ -1,7 +1,7 @@
 package dev.jude.assistant.data
 
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.ConversationCodec
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationCodec
 
 /**
  * Pure transcript rules that are the same whatever the storage engine is.

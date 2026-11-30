@@ -14,9 +14,9 @@ import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.jude.assistant.BackupArchive
-import dev.jude.assistant.BackupScheduleStore
 import dev.jude.assistant.R
+import dev.jude.assistant.backup.BackupArchive
+import dev.jude.assistant.backup.BackupScheduleStore
 import java.io.File
 
 @Composable

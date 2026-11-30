@@ -12,8 +12,8 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import dev.jude.assistant.ModelOption
 import dev.jude.assistant.R
+import dev.jude.assistant.backend.ModelOption
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeDialog

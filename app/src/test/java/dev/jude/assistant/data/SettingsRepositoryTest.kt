@@ -2,7 +2,7 @@ package dev.jude.assistant.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import dev.jude.assistant.JudeTheme
+import dev.jude.assistant.theme.JudeTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first

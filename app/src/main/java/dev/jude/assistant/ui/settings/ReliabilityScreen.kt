@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
-import dev.jude.assistant.autostartGuide
+import dev.jude.assistant.diagnostics.autostartGuide
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen

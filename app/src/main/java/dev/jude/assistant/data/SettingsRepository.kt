@@ -2,17 +2,17 @@ package dev.jude.assistant.data
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.ActionSettings
-import dev.jude.assistant.AssistantSettings
-import dev.jude.assistant.BackendConfig
-import dev.jude.assistant.BackendConnection
-import dev.jude.assistant.BackendPairingState
-import dev.jude.assistant.BackendSaveResult
-import dev.jude.assistant.JudeBackend
-import dev.jude.assistant.JudeTheme
-import dev.jude.assistant.ModelSelection
-import dev.jude.assistant.ThemeStore
-import dev.jude.assistant.VoiceSettings
+import dev.jude.assistant.actions.ActionSettings
+import dev.jude.assistant.backend.AssistantSettings
+import dev.jude.assistant.backend.BackendConfig
+import dev.jude.assistant.backend.BackendConnection
+import dev.jude.assistant.backend.BackendPairingState
+import dev.jude.assistant.backend.BackendSaveResult
+import dev.jude.assistant.backend.JudeBackend
+import dev.jude.assistant.backend.ModelSelection
+import dev.jude.assistant.theme.JudeTheme
+import dev.jude.assistant.theme.ThemeStore
+import dev.jude.assistant.voice.VoiceSettings
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.channels.BufferOverflow
@@ -35,7 +35,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 @Singleton
 class SettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
-) {
+) : ConversationSettings {
 
     private val backendConfig = BackendConfig(context)
 
@@ -119,7 +119,7 @@ class SettingsRepository @Inject constructor(
         invalidate()
     }
 
-    fun autoSend(): Boolean = VoiceSettings.autoSend(context)
+    override fun autoSend(): Boolean = VoiceSettings.autoSend(context)
 
     fun observeAutoSend(): Flow<Boolean> = observeStore { autoSend() }
 

@@ -17,11 +17,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.jude.assistant.AutostartGuide
-import dev.jude.assistant.CapabilityState
-import dev.jude.assistant.EventLog
 import dev.jude.assistant.R
-import dev.jude.assistant.autostartGuide
+import dev.jude.assistant.diagnostics.AutostartGuide
+import dev.jude.assistant.diagnostics.EventLog
+import dev.jude.assistant.diagnostics.autostartGuide
+import dev.jude.assistant.platform.CapabilityState
 
 @Suppress("TooGenericExceptionCaught")
 @Composable

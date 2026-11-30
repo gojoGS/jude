@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.backend.PairingLogic
 import java.io.IOException
 import java.security.cert.CertificateException
 import java.util.concurrent.TimeoutException

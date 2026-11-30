@@ -30,12 +30,11 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import dev.jude.assistant.AttachmentMeta
-import dev.jude.assistant.ConfirmationGate
-import dev.jude.assistant.ConfirmationRequest
 import dev.jude.assistant.R
-import dev.jude.assistant.ReminderTools
-import dev.jude.assistant.VoiceSettings
+import dev.jude.assistant.actions.ConfirmationGate
+import dev.jude.assistant.actions.ConfirmationRequest
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.reminders.ReminderTools
 import dev.jude.assistant.ui.navigation.JudeRoute
 import dev.jude.contracts.CancelReminderArgs
 import kotlinx.coroutines.delay
@@ -130,8 +129,8 @@ internal fun ConversationRoute(
         onDispose { ConfirmationGate.detach(host) }
     }
 
-    LaunchedEffect(viewModel, context) {
-        viewModel.setAutoSend(VoiceSettings.autoSend(context))
+    LaunchedEffect(viewModel) {
+        viewModel.applyAutoSend()
         viewModel.showStartupError(startupError)
     }
     LaunchedEffect(entry) {

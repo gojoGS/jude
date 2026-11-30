@@ -7,21 +7,22 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.ActionChip
-import dev.jude.assistant.AssistantState
-import dev.jude.assistant.AttachmentMeta
-import dev.jude.assistant.CaptureStaging
-import dev.jude.assistant.ConfirmationRequest
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.ConversationExport
-import dev.jude.assistant.ConversationListModel
-import dev.jude.assistant.ConversationUiEvent
-import dev.jude.assistant.Message
-import dev.jude.assistant.RegenerateTargets
-import dev.jude.assistant.ScreenCaptureResult
-import dev.jude.assistant.ScreenCaptureStatus
-import dev.jude.assistant.StoredMessage
+import dev.jude.assistant.actions.ActionChip
+import dev.jude.assistant.actions.ConfirmationRequest
+import dev.jude.assistant.capture.CaptureStaging
+import dev.jude.assistant.capture.ScreenCaptureResult
+import dev.jude.assistant.capture.ScreenCaptureStatus
+import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationExport
+import dev.jude.assistant.conversation.ConversationListModel
+import dev.jude.assistant.conversation.ConversationUiEvent
+import dev.jude.assistant.conversation.Message
+import dev.jude.assistant.conversation.RegenerateTargets
+import dev.jude.assistant.conversation.StoredMessage
 import dev.jude.assistant.data.ConversationRepository
+import dev.jude.assistant.data.ConversationSettings
 import dev.jude.assistant.session.AssistantSession
 import dev.jude.assistant.session.AssistantUiState
 import dev.jude.contracts.Card
@@ -352,6 +353,7 @@ internal class ConversationViewModel(
     private val repository: ConversationRepository,
     private val screenCapture: ScreenCaptureGateway = ScreenCaptureGateway.Unavailable,
     private val gateway: ConversationGateway = ConversationGateway.Noop,
+    private val settings: ConversationSettings = ConversationSettings.Off,
 ) : ViewModel() {
 
     @Inject
@@ -360,11 +362,13 @@ internal class ConversationViewModel(
         repository: ConversationRepository,
         @ApplicationContext context: Context,
         gateway: ConversationGatewayImpl,
+        settings: ConversationSettings,
     ) : this(
         session = AssistantSessionPort(session),
         repository = repository,
         screenCapture = AndroidScreenCaptureGateway(context),
         gateway = gateway,
+        settings = settings,
     )
 
     private val viewState = MutableStateFlow(
@@ -706,8 +710,9 @@ internal class ConversationViewModel(
 
     // ---------------------------------------------------------------- host bits
 
-    fun setAutoSend(autoSend: Boolean) {
-        viewState.update { it.copy(autoSend = autoSend) }
+    /** Applies the stored voice input mode; the route calls this once on entry. */
+    fun applyAutoSend() {
+        viewState.update { it.copy(autoSend = settings.autoSend()) }
     }
 
     /** One `/health` probe; the route repeats this every 15 s while the screen is visible. */

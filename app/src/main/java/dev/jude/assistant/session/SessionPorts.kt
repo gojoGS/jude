@@ -2,22 +2,22 @@ package dev.jude.assistant.session
 
 import android.app.Activity
 import android.net.Uri
-import dev.jude.assistant.AttachmentFlow
-import dev.jude.assistant.AttachmentMeta
-import dev.jude.assistant.BackendConnection
-import dev.jude.assistant.ChatAttachment
-import dev.jude.assistant.ChatTransport
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.JudeBackend
-import dev.jude.assistant.OutboxEntry
-import dev.jude.assistant.OutboxQueueResult
-import dev.jude.assistant.ReplyTurn
-import dev.jude.assistant.SpeechQueue
-import dev.jude.assistant.TokenProvider
-import dev.jude.assistant.TurnContextBuilder
-import dev.jude.assistant.TurnUsage
-import dev.jude.assistant.VoiceTurnController
+import dev.jude.assistant.backend.BackendConnection
+import dev.jude.assistant.backend.ChatAttachment
+import dev.jude.assistant.backend.JudeBackend
+import dev.jude.assistant.backend.TokenProvider
+import dev.jude.assistant.capture.AttachmentFlow
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.ChatTransport
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.OutboxEntry
+import dev.jude.assistant.conversation.OutboxQueueResult
+import dev.jude.assistant.conversation.ReplyTurn
+import dev.jude.assistant.conversation.TurnContextBuilder
+import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.data.ConversationRepository
+import dev.jude.assistant.voice.SpeechQueue
+import dev.jude.assistant.voice.VoiceTurnController
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 

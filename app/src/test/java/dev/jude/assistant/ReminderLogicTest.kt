@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.reminders.Reminder
+import dev.jude.assistant.reminders.ReminderLogic
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset

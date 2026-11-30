@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.voice.SentenceBuffer
+import dev.jude.assistant.voice.SpeechQueueState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

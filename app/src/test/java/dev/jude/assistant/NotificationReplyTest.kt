@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.actions.NotificationReply
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

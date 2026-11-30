@@ -1,9 +1,9 @@
 package dev.jude.assistant.ui.automations
 
-import dev.jude.assistant.Automation
-import dev.jude.assistant.AutomationAction
-import dev.jude.assistant.AutomationRepeat
-import dev.jude.assistant.AutomationTrigger
+import dev.jude.assistant.automation.Automation
+import dev.jude.assistant.automation.AutomationAction
+import dev.jude.assistant.automation.AutomationRepeat
+import dev.jude.assistant.automation.AutomationTrigger
 import dev.jude.assistant.ui.settings.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

@@ -1,5 +1,8 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.capture.ScreenCaptureStatus
+import dev.jude.assistant.capture.ScreenNode
+import dev.jude.assistant.capture.ScreenTextRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

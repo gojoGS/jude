@@ -1,8 +1,8 @@
 package dev.jude.assistant.ui.assistant
 
-import dev.jude.assistant.AssistantSettings
-import dev.jude.assistant.ModelOption
-import dev.jude.assistant.ModelSelection
+import dev.jude.assistant.backend.AssistantSettings
+import dev.jude.assistant.backend.ModelOption
+import dev.jude.assistant.backend.ModelSelection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle

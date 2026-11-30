@@ -15,8 +15,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import dev.jude.assistant.AssistantState
-import dev.jude.assistant.JudeTheme as JudeThemeId
+import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.theme.JudeTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

@@ -3,7 +3,7 @@ package dev.jude.assistant.ui.mcp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jude.assistant.McpServerRow
+import dev.jude.assistant.backend.McpServerRow
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -3,9 +3,9 @@ package dev.jude.assistant.ui.briefings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jude.assistant.Briefing
-import dev.jude.assistant.BriefingPolicy
-import dev.jude.assistant.BriefingRun
+import dev.jude.assistant.briefing.Briefing
+import dev.jude.assistant.briefing.BriefingPolicy
+import dev.jude.assistant.briefing.BriefingRun
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

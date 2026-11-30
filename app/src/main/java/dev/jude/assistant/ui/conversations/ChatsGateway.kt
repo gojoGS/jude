@@ -2,10 +2,10 @@ package dev.jude.assistant.ui.conversations
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.BackendConfig
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.ConversationSync
-import dev.jude.assistant.JudeBackend
+import dev.jude.assistant.backend.BackendConfig
+import dev.jude.assistant.backend.JudeBackend
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationSync
 import dev.jude.assistant.data.ConversationRepository
 import javax.inject.Inject
 import kotlin.coroutines.resume

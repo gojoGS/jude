@@ -2,8 +2,8 @@ package dev.jude.assistant.ui.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import dev.jude.assistant.JudeTheme
 import dev.jude.assistant.data.SettingsRepository
+import dev.jude.assistant.theme.JudeTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before

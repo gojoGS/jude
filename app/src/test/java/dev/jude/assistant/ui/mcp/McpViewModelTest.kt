@@ -1,6 +1,6 @@
 package dev.jude.assistant.ui.mcp
 
-import dev.jude.assistant.McpServerRow
+import dev.jude.assistant.backend.McpServerRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle

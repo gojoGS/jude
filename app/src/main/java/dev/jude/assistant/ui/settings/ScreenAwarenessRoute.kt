@@ -29,9 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.jude.assistant.CapabilityState
 import dev.jude.assistant.R
-import dev.jude.assistant.ScreenTextRules
+import dev.jude.assistant.capture.ScreenTextRules
+import dev.jude.assistant.platform.CapabilityState
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import java.util.Locale
 

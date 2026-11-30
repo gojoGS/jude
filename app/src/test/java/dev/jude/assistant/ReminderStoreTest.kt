@@ -1,5 +1,7 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.reminders.Reminder
+import dev.jude.assistant.reminders.ReminderJson
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

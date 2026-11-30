@@ -2,9 +2,9 @@ package dev.jude.assistant.ui.conversation
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.AppVisibility
-import dev.jude.assistant.ConversationSync
-import dev.jude.assistant.OutboxWorker
+import dev.jude.assistant.conversation.ConversationSync
+import dev.jude.assistant.conversation.OutboxWorker
+import dev.jude.assistant.platform.AppVisibility
 import javax.inject.Inject
 import javax.inject.Singleton
 

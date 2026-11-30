@@ -4,20 +4,20 @@ import android.app.Activity
 import android.content.Context
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.AssistantState
-import dev.jude.assistant.AttachmentMeta
-import dev.jude.assistant.ChatAttachment
-import dev.jude.assistant.Conversation
-import dev.jude.assistant.ConversationUiEvent
-import dev.jude.assistant.Message
 import dev.jude.assistant.R
-import dev.jude.assistant.RegenerateTargets
-import dev.jude.assistant.ScreenCaptureResult
-import dev.jude.assistant.TurnContextBuilder
+import dev.jude.assistant.backend.ChatAttachment
+import dev.jude.assistant.capture.ScreenCaptureResult
+import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationUiEvent
+import dev.jude.assistant.conversation.Message
+import dev.jude.assistant.conversation.RegenerateTargets
+import dev.jude.assistant.conversation.TurnContextBuilder
+import dev.jude.assistant.conversation.isLive
+import dev.jude.assistant.conversation.toMeta
 import dev.jude.assistant.data.ConversationRepository
 import dev.jude.assistant.data.SettingsRepository
-import dev.jude.assistant.isLive
-import dev.jude.assistant.toMeta
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
@@ -233,7 +233,7 @@ internal class AssistantSession internal constructor(
         return stored
     }
 
-    private val voiceCallbacks = object : dev.jude.assistant.VoiceTurnController.Callbacks {
+    private val voiceCallbacks = object : dev.jude.assistant.voice.VoiceTurnController.Callbacks {
         override fun onState(state: AssistantState) = applyState(state)
 
         override fun onLevel(level: Float) {
@@ -281,7 +281,7 @@ internal class AssistantSession internal constructor(
         override fun isReplyBusy(): Boolean = reply.awaiting || speech.active
     }
 
-    private val speechCallbacks = object : dev.jude.assistant.SpeechQueue.Callbacks {
+    private val speechCallbacks = object : dev.jude.assistant.voice.SpeechQueue.Callbacks {
         override fun isListening(): Boolean = voice.listening
 
         override fun isReplyComplete(): Boolean = reply.complete
@@ -293,7 +293,7 @@ internal class AssistantSession internal constructor(
         override fun onError(message: String) = showError(message)
     }
 
-    private val attachmentCallbacks = object : dev.jude.assistant.AttachmentFlow.Callbacks {
+    private val attachmentCallbacks = object : dev.jude.assistant.capture.AttachmentFlow.Callbacks {
         override fun onPendingChanged() {
             _state.update { it.copy(attachment = attachments.pending?.toMeta()) }
             _events.tryEmit(ConversationUiEvent.PendingAttachmentChanged)

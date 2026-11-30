@@ -4,10 +4,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import dev.jude.assistant.AssistantSettings
-import dev.jude.assistant.JudeTheme as JudeThemeId
-import dev.jude.assistant.ModelOption
-import dev.jude.assistant.ModelSelection
+import dev.jude.assistant.backend.AssistantSettings
+import dev.jude.assistant.backend.ModelOption
+import dev.jude.assistant.backend.ModelSelection
+import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.theme.JudeTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule

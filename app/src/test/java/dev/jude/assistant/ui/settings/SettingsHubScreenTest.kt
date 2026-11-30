@@ -4,7 +4,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import dev.jude.assistant.JudeTheme as JudeThemeId
+import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.navigation.JudeRoute
 import dev.jude.assistant.ui.theme.JudeTheme
 import org.junit.Assert.assertEquals

@@ -1,13 +1,13 @@
 package dev.jude.assistant.ui.conversation
 
 import androidx.compose.runtime.Immutable
-import dev.jude.assistant.ActionDetail
-import dev.jude.assistant.AssistantState
-import dev.jude.assistant.AttachmentMeta
-import dev.jude.assistant.ConfirmationRequest
-import dev.jude.assistant.MessageDelivery
-import dev.jude.assistant.StoredMessage
-import dev.jude.assistant.TurnUsage
+import dev.jude.assistant.actions.ConfirmationRequest
+import dev.jude.assistant.conversation.ActionDetail
+import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.conversation.MessageDelivery
+import dev.jude.assistant.conversation.StoredMessage
+import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.contracts.Card
 
 /** One stored transcript entry, prepared for the list. [id] is the message index. */
