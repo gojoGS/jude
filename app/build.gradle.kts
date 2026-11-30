@@ -4,7 +4,11 @@ plugins {
     id("com.android.application")
     // Resolved from Maven Local; see settings.gradle.kts. Runs :patterns:patternsCheck.
     id("io.github.gojogs.patterns") version "0.3.0-SNAPSHOT"
+    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+    id("com.google.dagger.hilt.android")
     id("io.gitlab.arturbosch.detekt")
 }
 
@@ -35,7 +39,13 @@ android {
 
     buildFeatures {
         buildConfig = true
-        viewBinding = true
+        viewBinding = false
+        compose = true
+    }
+
+    testOptions {
+        // Compose UI tests run on the JVM through Robolectric; resources must be packaged for that.
+        unitTests.isIncludeAndroidResources = true
     }
 
     lint {
@@ -48,6 +58,12 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
     }
 
     buildTypes {
@@ -106,6 +122,12 @@ tasks.named("patternsCheck") {
     dependsOn("generateDebugBuildConfig")
 }
 
+// Room writes its schema snapshots here; they are the source of truth for migrations.
+configure<com.google.devtools.ksp.gradle.KspExtension> {
+    arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.generateKotlin", "true")
+}
+
 // Static analysis over the hand-written sources; generated BuildConfig output is excluded.
 detekt {
     buildUponDefaultConfig = true
@@ -136,8 +158,38 @@ dependencies {
     implementation("com.github.gkonovalov.android-vad:silero:2.0.10")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+
+    // Compose is the presentation layer. Versions are pinned instead of a BOM because the
+    // newest BOM requires compileSdk 37; these are the newest releases that compile against 36.
+    implementation("androidx.compose.ui:ui:1.11.4")
+    implementation("androidx.compose.ui:ui-graphics:1.11.4")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.11.4")
+    implementation("androidx.compose.foundation:foundation:1.11.4")
+    implementation("androidx.compose.material3:material3:1.4.0")
+    implementation("androidx.activity:activity-compose:1.12.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
+    implementation("androidx.navigation:navigation-compose:2.9.8")
+
+    debugImplementation("androidx.compose.ui:ui-tooling:1.11.4")
+    // Declares the ComponentActivity createComposeRule launches; Robolectric reads the debug manifest.
+    debugImplementation("androidx.compose.ui:ui-test-manifest:1.11.4")
+
+    implementation("com.google.dagger:hilt-android:2.60.1")
+    ksp("com.google.dagger:hilt-compiler:2.60.1")
+    implementation("androidx.hilt:hilt-navigation-compose:1.3.0")
+
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
+    testImplementation("androidx.room:room-testing:2.8.5")
 
     testImplementation("junit:junit:4.13.2")
     // Real org.json for JVM tests; the Android stub throws on every method.
     testImplementation("org.json:json:20240303")
+    testImplementation("androidx.compose.ui:ui-test-junit4:1.11.4")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("androidx.test.ext:junit:1.3.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }

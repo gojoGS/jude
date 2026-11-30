@@ -95,59 +95,6 @@ class ConversationCodecTest {
     }
 
     @Test
-    fun `legacy array splits into one key per conversation`() {
-        val legacy = """
-            [
-              {"id":"conv-a","title":"Alpha","updatedAt":10,"messages":[
-                {"fromUser":true,"text":"hi"}
-              ]},
-              {"id":"conv-b","title":"Beta","updatedAt":20,"messages":[]}
-            ]
-        """.trimIndent()
-
-        val split = ConversationCodec.splitLegacy(legacy, "conv-b")
-
-        assertEquals(setOf("conv_conv-a", "conv_conv-b"), split.conversations.keys)
-        assertEquals("conv-b", split.activeId)
-        val alpha = ConversationCodec.decode(split.conversations["conv_conv-a"])
-        assertEquals("Alpha", alpha?.title)
-        assertEquals("hi", alpha?.messages?.single()?.text)
-    }
-
-    @Test
-    fun `legacy split falls back to the first conversation for a stale active id`() {
-        val legacy = """
-            [
-              {"id":"conv-a","title":"Alpha","updatedAt":10,"messages":[]},
-              {"id":"conv-b","title":"Beta","updatedAt":20,"messages":[]}
-            ]
-        """.trimIndent()
-
-        assertEquals("conv-a", ConversationCodec.splitLegacy(legacy, "gone").activeId)
-    }
-
-    @Test
-    fun `second migration is a no-op once the legacy key is gone`() {
-        val legacy = """
-            [
-              {"id":"conv-a","title":"Alpha","updatedAt":10,"messages":[]},
-              {"id":"conv-b","title":"Beta","updatedAt":20,"messages":[]}
-            ]
-        """.trimIndent()
-
-        val first = ConversationCodec.planLegacyMigration(
-            mapOf("conversations" to legacy, "active_id" to "conv-b"),
-        )
-        requireNotNull(first)
-        assertEquals(setOf("conv_conv-a", "conv_conv-b"), first.conversations.keys)
-
-        // What the store leaves behind: per-conversation values, active id, no legacy array.
-        val after = first.conversations + mapOf("active_id" to first.activeId)
-        assertNull(ConversationCodec.planLegacyMigration(after))
-        assertNull(ConversationCodec.planLegacyMigration(emptyMap()))
-    }
-
-    @Test
     fun `message cap keeps the newest 200 entries`() {
         val messages = (0 until 205).map { index ->
             StoredMessage(fromUser = index % 2 == 0, text = "m$index")

@@ -7,8 +7,8 @@ import android.content.Intent
 
 /**
  * The one explicit voice-entry contract shared by the Quick Settings tile, the home-screen widget
- * and the launcher shortcut. Every entry lands in [ConversationActivity] with this action, so the
- * conversation screen runs the same [ConversationActivity.beginVoiceEntry] path as the system
+ * and the launcher shortcut. Every entry lands in [MainActivity] with this action, so the
+ * conversation screen runs the same voice-entry path as the system
  * assistant gesture instead of a second listening setup.
  */
 object VoiceEntry {
@@ -29,9 +29,8 @@ object VoiceEntry {
 
     /** A fresh intent per launch, so no extras leak between entry points. */
     fun intent(context: Context): Intent =
-        Intent(context, ConversationActivity::class.java)
+        ConversationLaunch.intent(context, voiceEntry = true)
             .setAction(ACTION_TALK)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun pendingIntent(context: Context, requestCode: Int): PendingIntent =
         PendingIntent.getActivity(

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_connection_title">Connection</string>
+    <string name="settings_connection_unpaired">Not paired. Tap to enter your laptop\'s host and a pairing code.</string>
+    <string name="settings_connection_paired">%1$s · %2$s</string>
+    <string name="settings_briefings_empty">Off · add a briefing to get a notification at a set time</string>
+    <string name="settings_briefings_paused">Paused · %1$d scheduled</string>
+    <string name="settings_briefings_all_off">On · every briefing is switched off</string>
+    <string name="settings_briefings_one">On · 1 briefing scheduled</string>
+    <string name="settings_briefings_many">On · %1$d briefings scheduled</string>
+</resources>

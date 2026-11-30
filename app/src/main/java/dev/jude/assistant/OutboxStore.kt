@@ -1,7 +1,5 @@
 package dev.jude.assistant
 
-import android.content.Context
-import android.content.SharedPreferences
 import java.io.File
 import kotlinx.serialization.Serializable
 
@@ -80,23 +78,10 @@ internal class OutboxPass(entries: List<OutboxEntry>, now: Long) {
 
 /**
  * Pure queue rules, kept free of Android types so the order, the cap, and the retry transition are
- * unit tested without a device. [OutboxStore] is the persistence half.
+ * unit tested without a device. `OutboxRepository` is the persistence half.
  */
 internal object OutboxLogic {
     const val MAX_ENTRIES = 20
-
-    /** FIFO append. A full queue keeps the oldest entries and refuses the new one. */
-    fun append(entries: List<OutboxEntry>, entry: OutboxEntry): List<OutboxEntry>? =
-        if (entries.size >= MAX_ENTRIES) null else entries + entry
-
-    /** The remaining list plus the removed entry, so its attachment file can be deleted. */
-    fun removeEntry(
-        entries: List<OutboxEntry>,
-        id: String,
-    ): Pair<List<OutboxEntry>, OutboxEntry?> {
-        val removed = entries.firstOrNull { it.id == id } ?: return entries to null
-        return entries.filterNot { it.id == id } to removed
-    }
 
     /** Entries this pass may attempt, in insertion order. Manual-only failures are skipped. */
     fun due(entries: List<OutboxEntry>, now: Long): List<OutboxEntry> =
@@ -184,16 +169,8 @@ internal object OutboxFiles {
     }
 }
 
-/** JSON shape of the persisted queue; string-in/string-out so it round-trips in a plain test. */
+/** Legacy queue JSON, read once by the Room import; string-in/string-out so it is testable. */
 internal object OutboxCodec {
-
-    const val PREFS = "jude_outbox"
-
-    /** Bump when the stored row changes shape; the store stamps it once. */
-    const val SCHEMA_VERSION = 1
-
-    fun encode(entries: List<OutboxEntry>): String =
-        LocalJson.encodeEach(OutboxEntry.serializer(), entries.mapNotNull(::sanitized))
 
     fun decode(raw: String?): List<OutboxEntry> =
         LocalJson.decodeEach(raw, OutboxEntry.serializer()).mapNotNull(::sanitized)
@@ -227,106 +204,4 @@ sealed interface OutboxQueueResult {
 
     /** The attachment bytes could not be stored within the existing limit. */
     data object AttachmentFailed : OutboxQueueResult
-}
-
-/**
- * The persisted queue in SharedPreferences `jude_outbox`, one JSON array in insertion order.
- *
- * [enqueue] stores the attachment bytes before writing the entry, so an entry always names a file
- * that exists. Every mutation is synchronous and returns what changed; the worker owns retries.
- */
-object OutboxStore {
-
-    private const val KEY_ENTRIES = "entries"
-
-    private val lock = Any()
-
-    fun entries(context: Context): List<OutboxEntry> = synchronized(lock) { read(context) }
-
-    fun get(context: Context, id: String): OutboxEntry? =
-        entries(context).firstOrNull { it.id == id }
-
-    fun enqueue(
-        context: Context,
-        entry: OutboxEntry,
-        bytes: ByteArray?,
-    ): OutboxQueueResult = synchronized(lock) {
-        val current = read(context)
-        if (OutboxLogic.append(current, entry) == null) return OutboxQueueResult.Full
-        val stored = if (entry.attachment == null) {
-            entry
-        } else {
-            val file = bytes?.let { OutboxFiles.write(context.filesDir, entry.id, it) }
-                ?: return OutboxQueueResult.AttachmentFailed
-            val attachment = entry.attachment.copy(
-                size = bytes.size.toLong(),
-                path = file.absolutePath,
-            )
-            entry.copy(attachment = attachment)
-        }
-        write(context, current + stored)
-        OutboxQueueResult.Queued(stored)
-    }
-
-    /** Removes the entry and its attachment file; null when the id was already gone. */
-    fun remove(context: Context, id: String): OutboxEntry? = synchronized(lock) {
-        val (remaining, removed) = OutboxLogic.removeEntry(read(context), id)
-        if (removed == null) return null
-        write(context, remaining)
-        removed.attachment?.let { OutboxFiles.delete(File(it.path)) }
-        removed
-    }
-
-    fun update(context: Context, entry: OutboxEntry): OutboxEntry? = synchronized(lock) {
-        val current = read(context)
-        if (current.none { it.id == entry.id }) return null
-        write(context, current.map { if (it.id == entry.id) entry else it })
-        entry
-    }
-
-    fun recordFailure(
-        context: Context,
-        id: String,
-        failure: OutboxFailure,
-        now: Long,
-        message: String?,
-    ): OutboxEntry? = synchronized(lock) {
-        val current = read(context)
-        val entry = current.firstOrNull { it.id == id } ?: return null
-        val updated = OutboxLogic.recordFailure(entry, failure, now, message)
-        write(context, current.map { if (it.id == id) updated else it })
-        updated
-    }
-
-    fun resetBackoff(context: Context): List<OutboxEntry> = synchronized(lock) {
-        val current = read(context)
-        val reset = OutboxLogic.resetBackoff(current)
-        if (reset != current) write(context, reset)
-        reset
-    }
-
-    fun markForRetry(context: Context, id: String): OutboxEntry? = synchronized(lock) {
-        val current = read(context)
-        val entry = current.firstOrNull { it.id == id } ?: return null
-        val updated = OutboxLogic.markForRetry(entry)
-        write(context, current.map { if (it.id == id) updated else it })
-        updated
-    }
-
-    /** Absolute target for an entry's attachment; also used by the tests via [OutboxFiles]. */
-    fun attachmentFile(context: Context, id: String): File =
-        OutboxFiles.file(context.filesDir, id)
-
-    private fun prefs(context: Context): SharedPreferences =
-        context.applicationContext.getSharedPreferences(OutboxCodec.PREFS, Context.MODE_PRIVATE)
-            .also {
-                LocalJson.ensureVersion(it, OutboxCodec.PREFS, OutboxCodec.SCHEMA_VERSION)
-            }
-
-    private fun read(context: Context): List<OutboxEntry> =
-        OutboxCodec.decode(prefs(context).getString(KEY_ENTRIES, null))
-
-    private fun write(context: Context, entries: List<OutboxEntry>) {
-        prefs(context).edit().putString(KEY_ENTRIES, OutboxCodec.encode(entries)).apply()
-    }
 }

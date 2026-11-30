@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * Captured texts in SharedPreferences (file `jude_sms`), newest first. SharedPreferences keeps the
- * small list across process death without a database or extra dependency, like [ConversationStore].
+ * small list across process death without a database or extra dependency.
  *
  * Only the notification listener writes here. Reads go through [SmsInbox], so filtering and grouping
  * stay pure; the file is capped at [SmsInbox.MAX_MESSAGES] so it cannot grow without bound.

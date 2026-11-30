@@ -67,7 +67,7 @@ class ScreenCaptureActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return
                 val path = resultData?.getString(ScreenCaptureService.KEY_PATH)
                 if (resultCode == Activity.RESULT_OK && !path.isNullOrBlank()) {
-                    startActivity(ConversationActivity.stagedIntent(this@ScreenCaptureActivity, null, listOf(path)))
+                    ConversationLaunch.start(this@ScreenCaptureActivity, stagedImages = listOf(path))
                 } else {
                     val error = resultData?.getString(ScreenCaptureService.KEY_ERROR)
                         ?: "Screen capture failed. Nothing was attached."

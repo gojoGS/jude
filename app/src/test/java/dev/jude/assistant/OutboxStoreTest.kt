@@ -36,14 +36,6 @@ class OutboxStoreTest {
     )
 
     @Test
-    fun fifoOrderSurvivesSerialization() {
-        val original = listOf(entry("a", createdAt = 1L), entry("b", createdAt = 2L), entry("c", createdAt = 3L))
-        val decoded = OutboxCodec.decode(OutboxCodec.encode(original))
-        assertEquals(listOf("a", "b", "c"), decoded.map { it.id })
-        assertEquals(listOf("a", "b", "c"), OutboxLogic.due(decoded, now = 10L).map { it.id })
-    }
-
-    @Test
     fun queuedTranscriptStateSurvivesEncodingButIsNotPushedToTheBackend() {
         val conversation = Conversation(
             id = "conv-a",
@@ -69,19 +61,20 @@ class OutboxStoreTest {
     }
 
     @Test
-    fun capKeepsTheOldestAndRefusesTheNewest() {
-        var entries = emptyList<OutboxEntry>()
-        for (index in 1..OutboxLogic.MAX_ENTRIES) {
-            entries = OutboxLogic.append(entries, entry("id-$index"))!!
-        }
-        assertEquals(OutboxLogic.MAX_ENTRIES, entries.size)
-        assertEquals("id-1", entries.first().id)
-        assertNull(OutboxLogic.append(entries, entry("overflow")))
-        assertEquals("id-1", entries.first().id)
+    fun legacyQueueJsonDecodesInInsertionOrder() {
+        val raw = LocalJson.encodeEach(
+            OutboxEntry.serializer(),
+            listOf(entry("a", createdAt = 1L), entry("b", createdAt = 2L), entry("c", createdAt = 3L)),
+        )
+
+        val decoded = OutboxCodec.decode(raw)
+
+        assertEquals(listOf("a", "b", "c"), decoded.map { it.id })
+        assertEquals(listOf("a", "b", "c"), OutboxLogic.due(decoded, now = 10L).map { it.id })
     }
 
     @Test
-    fun serializationRoundTripKeepsEveryField() {
+    fun legacyQueueJsonKeepsEveryField() {
         val attachment = OutboxAttachment(
             name = "scan.pdf",
             mime = "application/pdf",
@@ -96,7 +89,9 @@ class OutboxStoreTest {
             manualRetry = true,
             attachment = attachment,
         ).copy(lastError = "backend HTTP 500")
-        val decoded = OutboxCodec.decode(OutboxCodec.encode(listOf(original))).single()
+        val raw = LocalJson.encodeEach(OutboxEntry.serializer(), listOf(original))
+
+        val decoded = OutboxCodec.decode(raw).single()
 
         assertEquals(original, decoded)
         assertEquals(attachment, decoded.attachment)
@@ -150,18 +145,6 @@ class OutboxStoreTest {
     fun httpResponsesAreDefinitiveAndTransportLossesAreNot() {
         assertEquals(OutboxFailure.DEFINITIVE, OutboxFailure.of(hasHttpResponse = true))
         assertEquals(OutboxFailure.TRANSPORT, OutboxFailure.of(hasHttpResponse = false))
-    }
-
-    @Test
-    fun cancelRemovesOnlyTheMatchingEntry() {
-        val first = entry("first")
-        val second = entry("second")
-        val (remaining, removed) = OutboxLogic.removeEntry(listOf(first, second), "second")
-
-        assertEquals(listOf("first"), remaining.map { it.id })
-        assertEquals(second, removed)
-        assertEquals(listOf(first), OutboxLogic.removeEntry(listOf(first), "missing").first)
-        assertNull(OutboxLogic.removeEntry(listOf(first), "missing").second)
     }
 
     @Test

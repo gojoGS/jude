@@ -209,9 +209,7 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 
     /** Notification tap and the Open action land in the app, not on the alarm screen. */
-    private fun openAppIntent(context: Context): Intent =
-        Intent(context, ConversationActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    private fun openAppIntent(context: Context): Intent = ConversationLaunch.intent(context)
 
     private fun alarmIntent(context: Context, reminder: Reminder): Intent =
         Intent(context, AlarmActivity::class.java)

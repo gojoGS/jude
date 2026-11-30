@@ -82,8 +82,7 @@ class DeviceBridgeService : Service() {
         val openApp = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, ConversationActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            ConversationLaunch.intent(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(

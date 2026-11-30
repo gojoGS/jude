@@ -8,17 +8,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 
 /**
- * Storage shape and size caps for local transcripts, encoded with [LocalJson].
+ * Wire shape, size caps, and pre-Room preference decoding for transcripts.
  *
  * A conversation is one JSON object with the same shape the backend expects on
- * `PUT /conversations/:id`: `{id, title, updatedAt, messages[]}`. The store keeps one such object
- * per preference key (`conv_<id>`) instead of one array holding every transcript. Chips and
- * attachments stay flat because that is the shape the backend sanitizer reads.
+ * `PUT /conversations/:id`: `{id, title, updatedAt, messages[]}`. Chips and attachments stay
+ * flat because that is the shape the backend sanitizer reads. [ConversationSync] encodes a push,
+ * and [dev.jude.assistant.data.LegacyStoresImport] decodes the old preference values once.
  */
 internal object ConversationCodec {
-
-    /** Bumped when a stored conversation changes shape; see `ConversationStore`. */
-    const val SCHEMA_VERSION = 2
 
     const val INITIAL_TITLE = "New conversation"
     const val MAX_CONVERSATIONS = 50
@@ -88,36 +85,6 @@ internal object ConversationCodec {
                 cachedInputTokens = remote.cachedInputTokens,
             )
         }
-    }
-
-    /** Per-conversation preference values plus the active id, produced by the legacy split. */
-    data class LegacySplit(
-        val conversations: Map<String, String>,
-        val activeId: String?,
-    )
-
-    /**
-     * Splits the legacy whole-store array into one encoded value per conversation. A missing or
-     * malformed legacy value yields an empty split, which makes a repeated migration a no-op.
-     */
-    fun splitLegacy(raw: String?, storedActiveId: String?): LegacySplit {
-        val conversations = parseLegacy(raw)
-        val activeId = storedActiveId?.takeIf { candidate ->
-            conversations.any { it.id == candidate }
-        } ?: conversations.firstOrNull()?.id
-        return LegacySplit(
-            conversations = conversations.associate { conversationKey(it.id) to encode(it) },
-            activeId = activeId,
-        )
-    }
-
-    /**
-     * Plans the one-shot legacy migration from a preference snapshot: null when the legacy key is
-     * already gone (the idempotent case), otherwise the values to write and the active id to keep.
-     */
-    fun planLegacyMigration(entries: Map<String, String?>): LegacySplit? {
-        if (!entries.containsKey(KEY_LEGACY)) return null
-        return splitLegacy(entries[KEY_LEGACY], entries[KEY_ACTIVE])
     }
 
     /** Local first-message title: one line, at most [MAX_TITLE_CHARS] characters plus an ellipsis. */

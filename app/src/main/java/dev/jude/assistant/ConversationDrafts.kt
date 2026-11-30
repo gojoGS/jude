@@ -30,10 +30,6 @@ object ConversationDrafts {
         prefs(context).getString(conversationId, null)?.takeIf { it.isNotBlank() }
     }
 
-    /** True when this conversation has a non-blank composer draft. */
-    fun hasDraft(context: Context, conversationId: String): Boolean =
-        draft(context, conversationId) != null
-
     /** Keeps the composer text for this conversation; blank (or whitespace-only) text clears it. */
     fun save(context: Context, conversationId: String, text: String) {
         if (conversationId.isBlank()) return

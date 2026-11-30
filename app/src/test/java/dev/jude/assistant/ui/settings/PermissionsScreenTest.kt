@@ -1,0 +1,112 @@
+package dev.jude.assistant.ui.settings
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import dev.jude.assistant.JudeTheme as JudeThemeId
+import dev.jude.assistant.ui.theme.JudeTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class PermissionsScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun state() = PermissionsUiState(
+        actionsEnabled = true,
+        backgroundEnabled = true,
+        access = AccessState(),
+        tools = listOf(
+            ToolAccess(
+                id = "set_timer",
+                label = "Timers",
+                description = "Countdowns, with a notification when they finish.",
+                enabled = true,
+            ),
+        ),
+        blockedCount = 0,
+    )
+
+    @Test
+    fun `missing access and empty blocked list are shown`() {
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                PermissionsScreen(
+                    state = state(),
+                    onBack = {},
+                    onToggleActions = {},
+                    onToggleBackground = {},
+                    onToggleTool = { _, _ -> },
+                    onRequestNotifications = {},
+                    onRequestDnd = {},
+                    onRequestFullScreen = {},
+                    onRequestContacts = {},
+                    onRequestLocation = {},
+                    onRequestCalendarRead = {},
+                    onRequestCalendarWrite = {},
+                    onRequestSms = {},
+                    onBlockedApps = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Allow actions").assertExists()
+        compose.onNodeWithText("Timers").assertExists()
+        compose.onNodeWithText("MISSING · Tap to enable Jude in system notification access.")
+            .assertExists()
+        compose.onNodeWithText("No apps blocked. Blocked apps cannot be opened by Jude.")
+            .performScrollTo()
+            .assertExists()
+    }
+
+    @Test
+    fun `tool switch reports the capability id`() {
+        var toggledId: String? = null
+        var toggledValue: Boolean? = null
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                var current by remember { mutableStateOf(state()) }
+                PermissionsScreen(
+                    state = current,
+                    onBack = {},
+                    onToggleActions = {},
+                    onToggleBackground = {},
+                    onToggleTool = { id, enabled ->
+                        toggledId = id
+                        toggledValue = enabled
+                        current = current.copy(
+                            tools = current.tools.map {
+                                if (it.id == id) it.copy(enabled = enabled) else it
+                            },
+                        )
+                    },
+                    onRequestNotifications = {},
+                    onRequestDnd = {},
+                    onRequestFullScreen = {},
+                    onRequestContacts = {},
+                    onRequestLocation = {},
+                    onRequestCalendarRead = {},
+                    onRequestCalendarWrite = {},
+                    onRequestSms = {},
+                    onBlockedApps = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Timers").performScrollTo()
+        compose.onAllNodes(isToggleable())[2].performClick()
+        assertEquals("set_timer", toggledId)
+        assertEquals(false, toggledValue)
+    }
+}

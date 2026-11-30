@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tabs, search, and the chat rows -->
+    <string name="conversations_tab_chats">Chats</string>
+    <string name="conversations_tab_knowledge">Knowledge</string>
+    <string name="conversations_search_hint">Search conversations</string>
+    <string name="conversations_search_clear">Clear search</string>
+    <string name="conversations_pinned">Pinned</string>
+    <string name="conversations_rename">Rename</string>
+    <string name="conversations_pin">Pin</string>
+    <string name="conversations_unpin">Unpin</string>
+    <string name="conversations_share">Share transcript</string>
+    <string name="conversations_delete">Delete</string>
+    <string name="conversations_rename_title">Rename conversation</string>
+    <string name="conversations_save">Save</string>
+    <string name="conversations_no_matches_title">No conversations match \"%1$s\".</string>
+    <string name="conversations_no_matches_body">Try another word, or clear the search to see every conversation.</string>
+    <string name="conversations_clear_search">Clear search</string>
+    <string name="conversations_empty_title">No conversations yet</string>
+    <string name="conversations_empty_body">Start a conversation and it will appear here.</string>
+
+    <!-- Knowledge tab chrome -->
+    <string name="knowledge_title">Knowledge</string>
+    <string name="knowledge_loading">Loading knowledge…</string>
+    <string name="knowledge_failed_title">Knowledge is unavailable</string>
+    <string name="knowledge_unpaired">Not paired. Open Settings → Connection to pair with your laptop.</string>
+    <string name="knowledge_unreachable">Can\'t reach the laptop. Check the connection, then retry.</string>
+    <string name="knowledge_retry">Retry</string>
+    <string name="knowledge_save_failed">Couldn\'t save the change: %1$s</string>
+    <string name="knowledge_save_failed_unknown">the laptop did not answer</string>
+
+    <!-- Knowledge sections -->
+    <string name="knowledge_section_suggested">SUGGESTED</string>
+    <string name="knowledge_summary_pending">%1$d pending</string>
+    <string name="knowledge_empty_suggestions">No suggestions waiting. Jude adds one when it hears a fact worth keeping.</string>
+    <string name="knowledge_section_memories">MEMORIES</string>
+    <string name="knowledge_summary_saved">%1$d saved</string>
+    <string name="knowledge_empty_memories">Nothing remembered yet.</string>
+    <string name="knowledge_section_notes">NOTES</string>
+    <plurals name="knowledge_note_count">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
+    <string name="knowledge_add_note">Add note</string>
+    <string name="knowledge_empty_notes">No notes yet.</string>
+    <string name="knowledge_section_lists">LISTS</string>
+    <plurals name="knowledge_list_count">
+        <item quantity="one">%1$d list</item>
+        <item quantity="other">%1$d lists</item>
+    </plurals>
+    <string name="knowledge_lists_all_done">all done</string>
+    <string name="knowledge_lists_left">%1$d left</string>
+    <string name="knowledge_summary_separator">" · "</string>
+    <string name="knowledge_empty_lists">No lists yet.</string>
+    <string name="knowledge_empty_list_items">This list is empty.</string>
+    <string name="knowledge_add_item">Add item</string>
+    <string name="knowledge_remove">Remove</string>
+    <string name="knowledge_mark_done">Mark %1$s done</string>
+    <string name="knowledge_mark_undone">Mark %1$s undone</string>
+
+    <!-- Knowledge actions and dialogs -->
+    <string name="knowledge_accept">Accept</string>
+    <string name="knowledge_edit">Edit</string>
+    <string name="knowledge_dismiss">Dismiss</string>
+    <string name="knowledge_delete">Delete</string>
+    <string name="knowledge_edit_memory">Edit memory</string>
+    <string name="knowledge_edit_suggestion">Edit suggestion</string>
+    <string name="knowledge_value_hint">Value</string>
+    <string name="knowledge_required">This can\'t be empty.</string>
+    <string name="knowledge_new_note">New note</string>
+    <string name="knowledge_edit_note">Edit note</string>
+    <string name="knowledge_note_title_hint">Title</string>
+    <string name="knowledge_note_body_hint">Note</string>
+    <string name="knowledge_note_required">A note needs a title and a body.</string>
+    <string name="knowledge_add_to_list">Add to %1$s</string>
+    <string name="knowledge_item_hint">Item</string>
+    <string name="knowledge_delete_memory_title">Delete memory?</string>
+    <string name="knowledge_delete_memory_message">\"%1$s\" will no longer be remembered.</string>
+    <string name="knowledge_delete_note_title">Delete note?</string>
+    <string name="knowledge_delete_note_message">\"%1$s\" will be removed. This cannot be undone.</string>
+
+    <!-- Reminders and timers -->
+    <string name="reminder_section">REMINDERS &amp; TASKS</string>
+    <string name="reminder_section_timers">TIMERS</string>
+    <string name="reminder_summary_zero">0</string>
+    <string name="reminder_summary_open">%1$d open</string>
+    <string name="reminder_summary_done">%1$d done</string>
+    <string name="reminder_timers_zero">0 running</string>
+    <string name="reminder_timers_running">%1$d running</string>
+    <string name="reminder_add">Add</string>
+    <string name="reminder_empty">No reminders or tasks.</string>
+    <string name="reminder_empty_timers">No running timers.</string>
+    <string name="reminder_bucket_today">TODAY</string>
+    <string name="reminder_bucket_upcoming">UPCOMING</string>
+    <string name="reminder_bucket_overdue">OVERDUE</string>
+    <string name="reminder_bucket_done">DONE</string>
+    <string name="reminder_kind_task">Task</string>
+    <string name="reminder_kind_reminder">Reminder</string>
+    <string name="reminder_timer_subtitle">Timer · %1$s</string>
+    <string name="reminder_new_title">New reminder</string>
+    <string name="reminder_edit_title">Edit reminder</string>
+    <string name="reminder_title_hint">What do you need to do?</string>
+    <string name="reminder_note_hint">Note</string>
+    <string name="reminder_date_row">Date · %1$s</string>
+    <string name="reminder_time_row">Time · %1$s</string>
+    <string name="reminder_repeat_row">Repeat · %1$s</string>
+    <string name="reminder_repeat_title">Repeat</string>
+    <string name="reminder_repeat_done">Done</string>
+    <string name="reminder_title_missing">A reminder needs a title.</string>
+    <string name="reminder_title_too_long">Keep the reminder under %1$d characters.</string>
+    <string name="reminder_note_too_long">Keep the note under %1$d characters.</string>
+    <string name="reminder_delete_title">Delete reminder?</string>
+    <string name="reminder_delete_message">\"%1$s\" will be removed. This cannot be undone.</string>
+    <string name="reminder_delete_fallback">This reminder</string>
+    <string-array name="reminder_days">
+        <item>Sun</item>
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+    </string-array>
+</resources>

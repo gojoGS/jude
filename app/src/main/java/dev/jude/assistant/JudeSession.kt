@@ -1,7 +1,6 @@
 package dev.jude.assistant
 
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.service.voice.VoiceInteractionSession
 import android.view.ViewGroup
@@ -63,10 +62,7 @@ class JudeSession(context: Context) : VoiceInteractionSession(context) {
         if (launched) return
         launched = true
 
-        val intent = Intent(context, ConversationActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            putExtra(ConversationActivity.EXTRA_VOICE_ENTRY, true)
-        }
+        val intent = ConversationLaunch.intent(context, voiceEntry = true)
         try {
             startAssistantActivity(intent)
             EventLog.add("VISession.startAssistantActivity ok")

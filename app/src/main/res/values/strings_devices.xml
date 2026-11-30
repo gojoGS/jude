@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="devices_status_title">Status</string>
+    <string name="devices_dot_separator">" · "</string>
+</resources>
+

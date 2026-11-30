@@ -3,7 +3,7 @@ package dev.jude.assistant
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
-import dev.jude.assistant.databinding.ActivityAlarmBinding
+import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -15,7 +15,6 @@ import java.util.Locale
  */
 class AlarmActivity : JudeActivity() {
 
-    private lateinit var binding: ActivityAlarmBinding
     private var reminderId = -1L
     private var kind = ReminderLogic.KIND_ALARM
     private var label = ""
@@ -27,14 +26,13 @@ class AlarmActivity : JudeActivity() {
         setFinishOnTouchOutside(false)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        binding = ActivityAlarmBinding.inflate(layoutInflater)
-        setContentView(binding.root)
+        setContentView(R.layout.activity_alarm)
 
-        binding.done.setOnClickListener {
+        findViewById<TextView>(R.id.done).setOnClickListener {
             send(ReminderActions.ACTION_DONE)
             finish()
         }
-        binding.snooze.setOnClickListener {
+        findViewById<TextView>(R.id.snooze).setOnClickListener {
             send(ReminderActions.ACTION_SNOOZE)
             finish()
         }
@@ -61,13 +59,14 @@ class AlarmActivity : JudeActivity() {
         val note = intent.getStringExtra(ReminderReceiver.EXTRA_NOTE).orEmpty()
         val triggerAt = intent.getLongExtra(ReminderReceiver.EXTRA_TRIGGER_AT, System.currentTimeMillis())
 
-        binding.kind.text = when (kind) {
+        findViewById<TextView>(R.id.kind).text = when (kind) {
             ReminderLogic.KIND_TIMER -> "TIMER FINISHED"
             ReminderLogic.KIND_TASK -> "REMINDER"
             else -> "ALARM"
         }
-        binding.time.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(triggerAt))
-        binding.label.text = when {
+        findViewById<TextView>(R.id.time).text =
+            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(triggerAt))
+        findViewById<TextView>(R.id.label).text = when {
             label.isNotBlank() && note.isNotBlank() -> "$label\n$note"
             label.isNotBlank() -> label
             kind == ReminderLogic.KIND_TIMER -> "Your timer is done."

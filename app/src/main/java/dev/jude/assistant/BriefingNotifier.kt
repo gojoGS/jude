@@ -120,9 +120,7 @@ object BriefingNotifier {
         )
 
     private fun openIntent(context: Context, conversationId: String): Intent =
-        Intent(context, ConversationActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .putExtra(ConversationActivity.EXTRA_CONVERSATION_ID, conversationId)
+        ConversationLaunch.intent(context, conversationId = conversationId)
 
     private fun manager(context: Context): NotificationManager? =
         context.applicationContext.getSystemService(NotificationManager::class.java)

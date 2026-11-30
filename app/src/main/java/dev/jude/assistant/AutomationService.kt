@@ -15,7 +15,15 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import dagger.hilt.android.AndroidEntryPoint
+import dev.jude.assistant.data.ConversationRepository
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * The foreground-safe half of the automation engine.
@@ -25,7 +33,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  * prompt automation's single chat turn ([ACTION_RUN]) with the same path a briefing uses. Notification
  * and phone actions are cheap and run inline in the engine, so they never need this service.
  */
+@AndroidEntryPoint
 class AutomationService : Service() {
+
+    @Inject
+    lateinit var conversations: ConversationRepository
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -94,6 +108,7 @@ class AutomationService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        scope.cancel()
         unregisterWatchers()
         // Pausing the last watcher (or Android stopping the service) can cut a turn short; record it
         // instead of leaving the row at Running forever.
@@ -230,44 +245,50 @@ class AutomationService : Service() {
         }
         val effective = promptOverride ?: prompt
         val title = AutomationPolicy.conversationTitle(target.title, prompt)
-        ConversationStore.ensureConversation(this, conversationId, title)
-        if (ConversationMetaStore.titleOverride(this, conversationId) == null) {
-            ConversationMetaStore.setTitleOverride(this, conversationId, title)
-        }
-        ConversationStore.appendUser(this, conversationId, effective)
-        EventLog.add("Automation \"${target.title}\" prompt started")
+        scope.launch {
+            val started = runCatching {
+                conversations.ensureConversation(conversationId, title)
+                conversations.appendUser(conversationId, effective, null, "")
+            }
+            val failure = started.exceptionOrNull()
+            if (failure != null) {
+                fail(failure.message ?: "Could not open the automation conversation")
+                return@launch
+            }
+            EventLog.add("Automation \"${target.title}\" prompt started")
 
-        val client = JudeBackend(connection) { TurnContextBuilder.build(this) }
-        backend = client
-        handler.postDelayed(timeout, TIMEOUT_MS)
-        try {
-            client.chat(
-                conversationId,
-                effective,
-                attachment = null,
-                language = null,
-                listener = object : JudeBackend.Listener {
-                    override fun onStart() {
-                        handler.post { updateOngoing(getString(R.string.automations_thinking)) }
-                    }
+            val client = JudeBackend(connection) { TurnContextBuilder.build(this@AutomationService) }
+            backend = client
+            handler.postDelayed(timeout, TIMEOUT_MS)
+            try {
+                client.chat(
+                    conversationId,
+                    effective,
+                    attachment = null,
+                    language = null,
+                    listener = object : JudeBackend.Listener {
+                        override fun onStart() {
+                            handler.post { updateOngoing(getString(R.string.automations_thinking)) }
+                        }
 
-                    override fun onDelta(delta: String) = Unit
+                        override fun onDelta(delta: String) = Unit
 
-                    override fun onDone(text: String) {
-                        handler.post { deliver(text) }
-                    }
+                        override fun onDone(text: String) {
+                            handler.post { deliver(text) }
+                        }
 
-                    override fun onCancelled(text: String) {
-                        handler.post { fail("Cancelled") }
-                    }
+                        override fun onCancelled(text: String) {
+                            handler.post { fail("Cancelled") }
+                        }
 
-                    override fun onError(message: String) {
-                        handler.post { fail(message) }
-                    }
-                },
-            )
-        } catch (e: Exception) {
-            handler.post { fail(e.message ?: e.javaClass.simpleName) }
+                        override fun onError(message: String) {
+                            handler.post { fail(message) }
+                        }
+                    },
+                )
+            } catch (e: Exception) {
+                handler.post { fail(e.message ?: e.javaClass.simpleName) }
+            }
         }
     }
 
@@ -275,16 +296,26 @@ class AutomationService : Service() {
         if (finished) return
         val target = automation ?: return
         finished = true
+        // The reply is in hand: a service teardown during the transcript write must not report
+        // the automation as failed.
+        runningPrompt = false
         handler.removeCallbacksAndMessages(null)
 
         val clean = text.trim()
-        if (clean.isNotEmpty()) {
-            ConversationStore.upsertAssistant(this, conversationId, clean)
+        // The transcript write must finish before finishPrompt stops the service and cancels scope.
+        scope.launch {
+            if (clean.isNotEmpty()) {
+                runCatching {
+                    conversations.upsertAssistant(conversationId, clean, null, null)
+                }.onFailure {
+                    EventLog.add("Automation reply not stored: ${it.message}")
+                }
+            }
+            engine.promptSucceeded(target.id)
+            EventLog.add("Automation \"${target.title}\" ran (${clean.length} chars)")
+            AutomationNotifier.postPrompt(this@AutomationService, target, clean)
+            finishPrompt()
         }
-        engine.promptSucceeded(target.id)
-        EventLog.add("Automation \"${target.title}\" ran (${clean.length} chars)")
-        AutomationNotifier.postPrompt(this, target, clean)
-        finishPrompt()
     }
 
     private fun fail(reason: String) {
@@ -328,8 +359,7 @@ class AutomationService : Service() {
         val open = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, ConversationActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            ConversationLaunch.intent(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, ACTIVE_CHANNEL_ID)

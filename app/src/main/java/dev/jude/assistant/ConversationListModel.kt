@@ -22,15 +22,18 @@ object ConversationListModel {
         subtitle: (Conversation) -> String = { "" },
     ): List<ConversationListEntry> = conversations
         .sortedWith(
-            compareByDescending<Conversation> { it.id in pinned }
+            compareByDescending<Conversation> { it.pinned || it.id in pinned }
                 .thenByDescending { it.updatedAt },
         )
         .map { conversation ->
             ConversationListEntry(
                 conversation = conversation,
-                title = resolveTitle(conversation.title, titles[conversation.id]),
+                title = resolveTitle(
+                    conversation.title,
+                    titles[conversation.id] ?: conversation.titleOverride,
+                ),
                 subtitle = subtitle(conversation),
-                pinned = conversation.id in pinned,
+                pinned = conversation.pinned || conversation.id in pinned,
             )
         }
 
