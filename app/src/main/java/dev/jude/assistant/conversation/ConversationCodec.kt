@@ -9,12 +9,16 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 
 /**
- * Wire shape, size caps, and pre-Room preference decoding for transcripts.
+ * Wire shape, the push payload cap, and pre-Room preference decoding for transcripts.
  *
  * A conversation is one JSON object with the same shape the backend expects on
  * `PUT /conversations/:id`: `{id, title, updatedAt, messages[]}`. Chips and attachments stay
  * flat because that is the shape the backend sanitizer reads. [ConversationSync] encodes a push,
  * and [dev.jude.assistant.data.LegacyStoresImport] decodes the old preference values once.
+ *
+ * Depth is the backend's rule, not the phone's: decoding a remote or stored snapshot keeps whatever
+ * it holds, and the local store never deletes a row to stay under a limit. The only place
+ * [MAX_MESSAGES] applies is an outbound push, as the request size the endpoint accepts.
  */
 internal object ConversationCodec {
 
@@ -33,7 +37,8 @@ internal object ConversationCodec {
         key.startsWith(KEY_PREFIX) && key.length > KEY_PREFIX.length
 
     /**
-     * Serializes one conversation. The message cap is applied here so no write can exceed it.
+     * Serializes one conversation for a push. [MAX_MESSAGES] bounds the request, not the store:
+     * the backend decides how much of a transcript it keeps, and the phone mirrors what it returns.
      * [includeQueued] is false for a backend push: a waiting, failed, or cancelled turn is not part
      * of the shared history until it actually went through.
      */
@@ -78,7 +83,7 @@ internal object ConversationCodec {
                 id = remote.id,
                 title = remote.title?.takeIf { it.isNotBlank() } ?: INITIAL_TITLE,
                 updatedAt = remote.updatedAt,
-                messages = remote.messages.takeLast(MAX_MESSAGES).map(::toModel),
+                messages = remote.messages.map(::toModel),
                 costUsd = remote.costUsd,
                 inputTokens = remote.inputTokens,
                 outputTokens = remote.outputTokens,
@@ -101,7 +106,7 @@ internal object ConversationCodec {
         id = conversation.id,
         title = conversation.title,
         updatedAt = conversation.updatedAt,
-        messages = conversation.messages.takeLast(MAX_MESSAGES).map(::toStored),
+        messages = conversation.messages.map(::toStored),
         costUsd = conversation.costUsd,
         inputTokens = conversation.inputTokens,
         outputTokens = conversation.outputTokens,
@@ -112,7 +117,7 @@ internal object ConversationCodec {
         id = stored.id,
         title = stored.title.ifBlank { INITIAL_TITLE },
         updatedAt = stored.updatedAt,
-        messages = stored.messages.takeLast(MAX_MESSAGES).mapNotNull(::toModel),
+        messages = stored.messages.mapNotNull(::toModel),
         costUsd = stored.costUsd.takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
         inputTokens = stored.inputTokens.coerceAtLeast(0L),
         outputTokens = stored.outputTokens.coerceAtLeast(0L),

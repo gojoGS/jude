@@ -326,7 +326,6 @@ class RoomConversationRepository @Inject constructor(
             messages.insertMessage(
                 message.toEntity(conversationId, messages.maxPosition(conversationId) + 1),
             )
-            messages.trim(conversationId, ConversationPolicy.MAX_MESSAGES)
             loadModel(conversationId) ?: error("Conversation $conversationId disappeared")
         }
     }
@@ -352,7 +351,6 @@ class RoomConversationRepository @Inject constructor(
                 message.toEntity(conversationId, messages.maxPosition(conversationId) + 1),
             )
             dao.touch(conversationId, stamp(row))
-            messages.trim(conversationId, ConversationPolicy.MAX_MESSAGES)
             loadModel(conversationId) ?: error("Conversation $conversationId disappeared")
         }
     }
@@ -394,7 +392,6 @@ class RoomConversationRepository @Inject constructor(
                 messages.insertMessage(message.toEntity(conversationId, insertAt))
             }
             dao.touch(conversationId, stamp(row))
-            messages.trim(conversationId, ConversationPolicy.MAX_MESSAGES)
             loadModel(conversationId) ?: error("Conversation $conversationId disappeared")
         }
     }
@@ -455,7 +452,6 @@ class RoomConversationRepository @Inject constructor(
             val message = StoredMessage(fromUser = false, text = trimmed, usage = usage)
             messages.insertMessage(message.toEntity(conversationId, insertAt))
             dao.touch(conversationId, stamp(row))
-            messages.trim(conversationId, ConversationPolicy.MAX_MESSAGES)
             loadModel(conversationId)
         }
     }

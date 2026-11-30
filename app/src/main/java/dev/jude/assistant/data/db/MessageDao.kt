@@ -33,19 +33,6 @@ interface MessageDao {
     @Query("DELETE FROM messages WHERE conversation_id = :conversationId")
     suspend fun deleteMessages(conversationId: String)
 
-    /** Keeps the newest [keep] rows and drops the rest, matching the transcript cap. */
-    @Query(
-        """
-        DELETE FROM messages WHERE conversation_id = :conversationId AND row_id NOT IN (
-            SELECT row_id FROM messages
-            WHERE conversation_id = :conversationId
-            ORDER BY position DESC, row_id DESC
-            LIMIT :keep
-        )
-        """,
-    )
-    suspend fun trim(conversationId: String, keep: Int)
-
     @Query(
         """
         UPDATE messages SET position = position + 1
