@@ -16,7 +16,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:letterSpacing="0.16"
-        android:text="ALARM"
+        android:text="@string/alarm_kind"
         android:textColor="?attr/judeTextMuted"
         android:textSize="11sp" />
 
@@ -27,7 +27,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:text="07:00"
+        android:text="@string/alarm_time_placeholder"
         android:textSize="64sp" />
 
     <TextView
@@ -39,7 +39,7 @@
         android:layout_marginTop="12dp"
         android:gravity="center"
         android:lineSpacingMultiplier="1.2"
-        android:text="It is time."
+        android:text="@string/alarm_body"
         android:textColor="?attr/judeTextSecondary"
         android:textSize="16sp" />
 
@@ -60,7 +60,7 @@
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:text="Done"
+            android:text="@string/alarm_done"
             android:textColor="?attr/judeTextPrimary"
             android:textSize="15sp" />
 
@@ -76,7 +76,7 @@
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:text="Snooze 10 min"
+            android:text="@string/alarm_snooze"
             android:textColor="?attr/judeTextPrimary"
             android:textSize="15sp" />
     </LinearLayout>

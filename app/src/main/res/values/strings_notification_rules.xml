@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification rule rows and editor pieces that the legacy copy in strings.xml does not cover. -->
+        <string name="notif_rules_summary_format">%1$s · %2$s%3$s</string>
+    <string name="notif_rules_note_suffix">\u0020· %1$s</string>
+    <string name="notif_rules_editor_app_value">%1$s\n%2$s</string>
+    <string name="notif_rules_mode_row">%1$s · %2$s</string>
+    <string name="notif_rules_picker_row">%1$s · %2$s</string>
+    <string name="notif_rules_save_failed">The rule could not be saved.</string>
+</resources>

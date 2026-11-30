@@ -1,6 +1,7 @@
 package dev.jude.assistant
 
 import android.app.Application
+import dagger.hilt.android.HiltAndroidApp
 
 /**
  * Installs the application context for [EventLog]. Background receivers and services log events
@@ -9,6 +10,7 @@ import android.app.Application
  * It also starts the offline outbox: a process start is one of the retry points, and the
  * connectivity callback only exists while this process does.
  */
+@HiltAndroidApp
 class JudeApplication : Application() {
 
     override fun onCreate() {

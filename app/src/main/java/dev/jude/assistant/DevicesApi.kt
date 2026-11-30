@@ -93,7 +93,7 @@ object DevicesApi {
 
 /**
  * The last successful device count and newest last-seen, kept only so the Settings hub can draw a
- * summary without a network call every time it resumes. [DevicesActivity] writes it; nothing else
+ * summary without a network call every time it resumes. The devices screen writes it; nothing else
  * reads the backend for this.
  */
 object DevicesSummaryCache {

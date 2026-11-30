@@ -11,7 +11,7 @@ import java.io.File
 /**
  * Invisible launcher for the system camera. The agent's `phone_take_photo` tool starts this
  * activity and returns at once; the person takes the photo, and the result is staged in
- * [ConversationActivity] as an unsent attachment. Nothing here blocks on the human.
+ * [MainActivity] as an unsent attachment. Nothing here blocks on the human.
  */
 class PhotoCaptureActivity : AppCompatActivity() {
 
@@ -31,7 +31,7 @@ class PhotoCaptureActivity : AppCompatActivity() {
             finish()
             return@registerForActivityResult
         }
-        startActivity(ConversationActivity.stagedIntent(this, text = null, imagePaths = listOf(file.path)))
+        ConversationLaunch.start(this, stagedImages = listOf(file.path))
         finish()
     }
 

@@ -12,33 +12,20 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.util.Base64
 import androidx.core.content.ContextCompat
+import dagger.hilt.android.EntryPointAccessors
+import dev.jude.assistant.di.DataEntryPoint
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 
-
-/** One conversation whose transcript changed because of the outbox; the screen reloads it. */
-object OutboxEvents {
-    private val main = Handler(Looper.getMainLooper())
-    private val listeners = CopyOnWriteArrayList<(String) -> Unit>()
-
-    fun addListener(listener: (String) -> Unit) = listeners.add(listener)
-
-    fun removeListener(listener: (String) -> Unit) = listeners.remove(listener)
-
-    fun emit(conversationId: String) {
-        if (conversationId.isBlank()) return
-        main.post { listeners.forEach { it(conversationId) } }
-    }
-}
 
 /**
  * Sends the offline queue.
@@ -53,25 +40,20 @@ object OutboxWorker {
     private const val REPLY_TIMEOUT_MS = 180_000L
     private const val LOG_CHARS = 80
 
-    private val lock = Any()
-    private var running = false
-    private var rerun = false
+    /** One dispatcher for passes and alarm reads, so a pass never overlaps a scheduling read. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val io = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "jude-outbox").apply { isDaemon = true }
-    }
+    private val running = AtomicBoolean(false)
+    private val rerun = AtomicBoolean(false)
 
     fun attemptNow(context: Context, reason: String, onDone: (() -> Unit)? = null) {
         val appContext = context.applicationContext
-        synchronized(lock) {
-            if (running) {
-                rerun = true
-                onDone?.invoke()
-                return
-            }
-            running = true
+        if (!running.compareAndSet(false, true)) {
+            rerun.set(true)
+            onDone?.invoke()
+            return
         }
-        io.execute {
+        scope.launch {
             var armAlarm = true
             try {
                 EventLog.add("Outbox pass: $reason")
@@ -79,12 +61,17 @@ object OutboxWorker {
             } catch (e: Exception) {
                 EventLog.add("Outbox pass failed: ${e.javaClass.simpleName}: ${e.message}")
             } finally {
-                if (armAlarm) OutboxScheduler(appContext).armNext() else OutboxScheduler(appContext).cancel()
-                val again = synchronized(lock) {
-                    running = false
-                    rerun.also { rerun = false }
+                if (armAlarm) {
+                    OutboxScheduler(appContext).armNext()
+                } else {
+                    OutboxScheduler(appContext).cancel()
                 }
-                if (again) attemptNow(appContext, "queued change", onDone) else onDone?.invoke()
+                running.set(false)
+                if (rerun.getAndSet(false)) {
+                    attemptNow(appContext, "queued change", onDone)
+                } else {
+                    onDone?.invoke()
+                }
             }
         }
     }
@@ -92,9 +79,9 @@ object OutboxWorker {
     /** A default network came back: every waiting entry is due again, with a fresh backoff. */
     fun onConnectivity(context: Context) {
         val appContext = context.applicationContext
-        io.execute {
-            val reset = OutboxStore.resetBackoff(appContext)
-            if (reset.isEmpty()) return@execute
+        scope.launch {
+            val reset = data(context).outbox().resetBackoff()
+            if (reset.isEmpty()) return@launch
             EventLog.add("Outbox retry on connectivity (${reset.size} waiting)")
             attemptNow(appContext, "connectivity")
         }
@@ -103,9 +90,12 @@ object OutboxWorker {
     // ------------------------------------------------------------------ pass
 
     /** Returns true when an alarm should be armed from the resulting queue (false when unpaired). */
-    private fun pass(context: Context): Boolean {
+    private suspend fun pass(context: Context): Boolean {
         val now = System.currentTimeMillis()
-        val pass = OutboxPass(OutboxStore.entries(context), now)
+        val entryPoint = data(context)
+        val outbox = entryPoint.outbox()
+        val conversations = entryPoint.conversations()
+        val pass = OutboxPass(outbox.entries(), now)
         if (pass.planned.isEmpty()) return true
 
         val connection = BackendConfig(context).connection
@@ -120,27 +110,24 @@ object OutboxWorker {
 
         while (true) {
             val entry = pass.next() ?: return true
-            val current = OutboxStore.get(context, entry.id) ?: continue
-            when (val outcome = send(backend, context, current)) {
-                is SendOutcome.Delivered -> deliver(context, current, outcome)
+            val current = outbox.get(entry.id) ?: continue
+            when (val outcome = send(backend, current)) {
+                is SendOutcome.Delivered -> deliver(context, outbox, conversations, current, outcome)
                 is SendOutcome.Failed -> {
                     val failure = outcome.failure
-                    OutboxStore.recordFailure(
-                        context,
+                    outbox.recordFailure(
                         current.id,
                         failure,
                         System.currentTimeMillis(),
                         outcome.message.take(LOG_CHARS),
                     )
                     if (failure == OutboxFailure.DEFINITIVE) {
-                        ConversationStore.setMessageDelivery(
-                            context,
+                        conversations.setDelivery(
                             current.conversationId,
                             current.id,
                             MessageDelivery.FAILED,
                             outcome.message,
-                        )?.let { ConversationSync.push(context, it) }
-                        OutboxEvents.emit(current.conversationId)
+                        )?.let { conversations.push(it) }
                         EventLog.add("Outbox entry failed: ${outcome.message.take(LOG_CHARS)}")
                     } else {
                         EventLog.add("Outbox retry later: ${outcome.message.take(LOG_CHARS)}")
@@ -152,8 +139,8 @@ object OutboxWorker {
         }
     }
 
-    /** Sends one entry and waits for its terminal event; runs on the outbox thread. */
-    private fun send(backend: JudeBackend, context: Context, entry: OutboxEntry): SendOutcome {
+    /** Sends one entry and waits for its terminal event; suspends until the reply settles. */
+    private suspend fun send(backend: JudeBackend, entry: OutboxEntry): SendOutcome {
         val attachment = entry.attachment?.let { stored ->
             val file = File(stored.path)
             if (!file.isFile || file.length() <= 0L) {
@@ -172,88 +159,100 @@ object OutboxWorker {
             )
         }
 
-        val done = CountDownLatch(1)
-        var outcome: SendOutcome? = null
         var reportedUsage: TurnUsage? = null
-        val settled = AtomicBoolean(false)
-        fun finish(result: SendOutcome) {
-            if (settled.compareAndSet(false, true)) {
-                outcome = result
-                done.countDown()
+        val outcome = withTimeoutOrNull(REPLY_TIMEOUT_MS) {
+            suspendCancellableCoroutine { continuation ->
+                val settled = AtomicBoolean(false)
+                fun finish(result: SendOutcome) {
+                    if (settled.compareAndSet(false, true)) continuation.resume(result) { }
+                }
+                continuation.invokeOnCancellation { backend.cancel(entry.conversationId) }
+                try {
+                    backend.chat(
+                        entry.conversationId,
+                        entry.text,
+                        attachment,
+                        entry.language,
+                        object : JudeBackend.Listener {
+                            override fun onStart() = Unit
+
+                            override fun onDelta(delta: String) = Unit
+
+                            override fun onUsage(usage: TurnUsage) {
+                                reportedUsage = usage
+                            }
+
+                            override fun onDone(text: String) =
+                                finish(SendOutcome.Delivered(text, reportedUsage))
+
+                            override fun onCancelled(text: String) =
+                                finish(SendOutcome.Failed(OutboxFailure.DEFINITIVE, "Cancelled"))
+
+                            override fun onError(message: String) =
+                                finish(SendOutcome.Failed(OutboxFailure.DEFINITIVE, message))
+
+                            override fun onUnreachable(message: String) =
+                                finish(SendOutcome.Failed(OutboxFailure.TRANSPORT, message))
+                        },
+                        requestId = entry.id,
+                    )
+                } catch (e: Exception) {
+                    finish(SendOutcome.Failed(OutboxFailure.TRANSPORT, e.message ?: "network error"))
+                }
             }
         }
-
-        try {
-            backend.chat(
-                entry.conversationId,
-                entry.text,
-                attachment,
-                entry.language,
-                object : JudeBackend.Listener {
-                    override fun onStart() = Unit
-
-                    override fun onDelta(delta: String) = Unit
-
-                    override fun onUsage(usage: TurnUsage) {
-                        reportedUsage = usage
-                    }
-
-                    override fun onDone(text: String) =
-                        finish(SendOutcome.Delivered(text, reportedUsage))
-
-                    override fun onCancelled(text: String) =
-                        finish(SendOutcome.Failed(OutboxFailure.DEFINITIVE, "Cancelled"))
-
-                    override fun onError(message: String) =
-                        finish(SendOutcome.Failed(OutboxFailure.DEFINITIVE, message))
-
-                    override fun onUnreachable(message: String) =
-                        finish(SendOutcome.Failed(OutboxFailure.TRANSPORT, message))
-                },
-                requestId = entry.id,
-            )
-        } catch (e: Exception) {
-            return SendOutcome.Failed(OutboxFailure.TRANSPORT, e.message ?: "network error")
-        }
-
-        if (!done.await(REPLY_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-            backend.cancel(entry.conversationId)
-            return SendOutcome.Failed(
-                OutboxFailure.DEFINITIVE,
-                "Timed out waiting for the reply",
-            )
-        }
-        return outcome ?: SendOutcome.Failed(OutboxFailure.TRANSPORT, "no reply")
+        if (outcome != null) return outcome
+        backend.cancel(entry.conversationId)
+        return SendOutcome.Failed(
+            OutboxFailure.DEFINITIVE,
+            "Timed out waiting for the reply",
+        )
     }
 
-    private fun deliver(context: Context, entry: OutboxEntry, outcome: SendOutcome.Delivered) {
+    private suspend fun deliver(
+        context: Context,
+        outbox: dev.jude.assistant.data.OutboxRepository,
+        conversations: dev.jude.assistant.data.ConversationRepository,
+        entry: OutboxEntry,
+        outcome: SendOutcome.Delivered,
+    ) {
         // Cancelled while the request was in flight: the answer belongs to nobody.
-        if (OutboxStore.get(context, entry.id) == null) return
+        if (outbox.get(entry.id) == null) return
 
         val text = outcome.text.trim()
-        ConversationStore.setMessageDelivery(
-            context,
+        var title: String? = null
+        conversations.setDelivery(
             entry.conversationId,
             entry.id,
             null,
             null,
-        )?.let { ConversationSync.push(context, it) }
+        )?.let { updated ->
+            title = updated.title
+            conversations.push(updated)
+        }
         if (text.isNotEmpty()) {
-            ConversationStore.insertAssistantAfter(
-                context,
+            conversations.insertAssistantAfter(
                 entry.conversationId,
                 entry.id,
                 text,
                 outcome.usage,
-            )?.let { ConversationSync.push(context, it) }
+            )?.let { updated ->
+                title = updated.title
+                conversations.push(updated)
+            }
         }
-        OutboxStore.remove(context, entry.id)
+        outbox.remove(entry.id)
         EventLog.add("Outbox delivered (${text.length} chars)")
         if (!AppVisibility.visible || AppVisibility.conversationId != entry.conversationId) {
-            OutboxNotifier.postDelivered(context, entry.conversationId, text)
+            OutboxNotifier.postDelivered(context, entry.conversationId, title, text)
         }
-        OutboxEvents.emit(entry.conversationId)
     }
+
+    private fun data(context: Context): DataEntryPoint =
+        EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            DataEntryPoint::class.java,
+        )
 
     private sealed interface SendOutcome {
         data class Delivered(val text: String, val usage: TurnUsage?) : SendOutcome
@@ -263,18 +262,26 @@ object OutboxWorker {
 }
 
 /** Re-arms the single outbox alarm at the earliest automatic attempt. */
+private val OutboxSchedulerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
 class OutboxScheduler(context: Context) {
 
     private val context = context.applicationContext
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
     fun armNext() {
-        val next = OutboxLogic.earliestAttempt(OutboxStore.entries(context))
-        if (next == null) {
-            cancel()
-            return
+        val application = context.applicationContext
+        OutboxSchedulerScope.launch {
+            val next = EntryPointAccessors.fromApplication(
+                application,
+                DataEntryPoint::class.java,
+            ).outbox().earliestAttempt()
+            if (next == null) {
+                cancel()
+            } else {
+                armAt(next.coerceAtLeast(System.currentTimeMillis() + 1_000L))
+            }
         }
-        armAt(next.coerceAtLeast(System.currentTimeMillis() + 1_000L))
     }
 
     // Lint cannot see the runtime grant check; the exact call is guarded and the inexact call is
@@ -442,19 +449,16 @@ object OutboxNotifier {
         .setShowWhen(false)
         .build()
 
-    fun postDelivered(context: Context, conversationId: String, text: String) {
+    fun postDelivered(context: Context, conversationId: String, conversationTitle: String?, text: String) {
         val manager = manager(context) ?: return
         ensureChannel(context)
-        val title = ConversationStore.snapshot(context, conversationId)?.title
-            ?.takeIf { it.isNotBlank() }
+        val title = conversationTitle?.takeIf { it.isNotBlank() }
             ?: context.getString(R.string.outbox_notification_title)
         val body = preview(text).ifBlank { context.getString(R.string.outbox_notification_title) }
         val open = PendingIntent.getActivity(
             context,
             conversationId.hashCode(),
-            Intent(context, ConversationActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(ConversationActivity.EXTRA_CONVERSATION_ID, conversationId),
+            ConversationLaunch.intent(context, conversationId = conversationId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = Notification.Builder(context, CHANNEL_ID)

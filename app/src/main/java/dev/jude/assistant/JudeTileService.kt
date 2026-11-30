@@ -6,7 +6,7 @@ import android.service.quicksettings.TileService
 
 /**
  * Quick Settings tile: one tap enters the voice turn. The launch carries the same [VoiceEntry]
- * intent as the widget and shortcut, so [ConversationActivity.beginVoiceEntry] owns talk-mode
+ * intent as the widget and shortcut, so [MainActivity] owns talk-mode
  * setup and listening. minSdk is 35, so the PendingIntent form of
  * [startActivityAndCollapse] (API 34+) is always the one the platform allows.
  */

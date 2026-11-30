@@ -108,14 +108,8 @@ object AutomationNotifier {
         manager.notify(AutomationPolicy.notificationId(automation.id), builder.build())
     }
 
-    private fun openIntent(context: Context, conversationId: String?): Intent {
-        val intent = Intent(context, ConversationActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        if (conversationId != null) {
-            intent.putExtra(ConversationActivity.EXTRA_CONVERSATION_ID, conversationId)
-        }
-        return intent
-    }
+    private fun openIntent(context: Context, conversationId: String?): Intent =
+        ConversationLaunch.intent(context, conversationId = conversationId)
 
     private fun preview(text: String): String {
         val collapsed = text.replace(Regex("\\s+"), " ").trim()

@@ -1,0 +1,32 @@
+package dev.jude.assistant.ui.theme
+
+import android.view.ContextThemeWrapper
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
+import dev.jude.assistant.JudeBackdropDrawable
+import dev.jude.assistant.JudePalette
+
+/**
+ * Paints the selected theme's [JudeBackdropDrawable] behind a Compose subtree. The drawable is
+ * shared with every activity, so the Compose shell and the legacy screens keep one backdrop.
+ */
+fun Modifier.judeBackdrop(): Modifier = composed {
+    val context = LocalContext.current
+    val theme = LocalJudeTheme.current.theme
+    val drawable = remember(context, theme) {
+        val themed = ContextThemeWrapper(context, theme.styleRes)
+        JudeBackdropDrawable(themed, theme, JudePalette(themed))
+    }
+    drawBehind {
+        val width = size.width.toInt()
+        val height = size.height.toInt()
+        if (width <= 0 || height <= 0) return@drawBehind
+        drawable.setBounds(0, 0, width, height)
+        drawIntoCanvas { drawable.draw(it.nativeCanvas) }
+    }
+}

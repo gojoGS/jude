@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_section_model">MODEL</string>
+    <string name="assistant_section_models">AVAILABLE MODELS</string>
+    <string name="assistant_section_instructions">STANDING INSTRUCTIONS</string>
+    <string name="assistant_section_steps">STEP LIMIT</string>
+
+    <string name="assistant_loading">Loading the model list from OpenCode…</string>
+    <string name="assistant_unavailable_title">Settings unavailable</string>
+    <string name="assistant_unavailable_body">The backend is not configured.</string>
+    <string name="assistant_retry">Retry</string>
+    <string name="assistant_retry_subtitle">Ask the backend again</string>
+    <string name="assistant_load_failed">could not reach the backend</string>
+
+    <string name="assistant_current_model">Current model</string>
+    <string name="assistant_default_model">OpenCode\'s default</string>
+    <string name="assistant_model_override">" · saved override"</string>
+    <string name="assistant_model_agent">" · from the agent config"</string>
+    <string name="assistant_use_agent_model">Use the agent\'s model</string>
+    <string name="assistant_use_agent_model_subtitle">Remove the override; the model in opencode.json applies again</string>
+    <string name="assistant_applies_note">Applies from the next reply. Choosing a model here does not restart the backend.</string>
+
+    <string name="assistant_search_label">Search models</string>
+    <string name="assistant_search_hint">Search by name, provider, or id</string>
+    <string name="assistant_no_models">OpenCode reported no chat models. Check the provider configuration on the host.</string>
+    <string name="assistant_no_match">No models match &quot;%1$s&quot;.</string>
+    <string name="assistant_showing">Showing %1$d of %2$d. Type above to narrow the list.</string>
+    <string name="assistant_current_suffix">" · Current"</string>
+
+    <string name="assistant_instructions_note">Preferences for every conversation, applied from your next reply. This is not a place for rules that override safety.</string>
+    <string name="assistant_instructions_hint">For example: call me Barth, keep replies under two sentences</string>
+    <string name="assistant_instructions_count">%1$d / %2$d</string>
+    <string name="assistant_save_instructions">Save instructions</string>
+    <string name="assistant_save_instructions_subtitle">Applies from your next reply; up to %1$d characters.</string>
+    <string name="assistant_clear_instructions">Clear instructions</string>
+    <string name="assistant_clear_instructions_subtitle">Return Jude to the shipped persona for the next reply.</string>
+    <string name="assistant_instructions_too_long">Instructions must be at most %1$d characters.</string>
+
+    <string name="assistant_steps_title">Tool steps per turn</string>
+    <string name="assistant_steps_value">%1$d steps</string>
+    <string name="assistant_steps_default">OpenCode\'s default (not set in the agent config)</string>
+    <string name="assistant_steps_change">Change step limit</string>
+    <string name="assistant_steps_change_subtitle">1–50. Applies to new sessions; OpenCode reloads the workspace config.</string>
+    <string name="assistant_steps_note">A step is one agentic model iteration before OpenCode forces a text-only answer.</string>
+    <string name="assistant_saving">Saving…</string>
+    <string name="assistant_steps_dialog_title">Tool step limit</string>
+    <string name="assistant_steps_dialog_message">How many agent iterations may one turn use? Enter 1 to 50.</string>
+    <string name="assistant_steps_dialog_hint">1 to 50</string>
+    <string name="assistant_steps_dialog_error">Enter a number from 1 to 50</string>
+    <string name="assistant_save">Save</string>
+    <string name="assistant_cancel">Cancel</string>
+    <string name="assistant_status_title">Status</string>
+    <string name="assistant_dot_separator">" · "</string>
+
+    <string name="assistant_notice_using_agent">Using the agent\'s model</string>
+    <string name="assistant_notice_model_updated">Model updated</string>
+    <string name="assistant_notice_model_failed">Could not change the model</string>
+    <string name="assistant_notice_instructions_saved">Instructions saved</string>
+    <string name="assistant_notice_instructions_cleared">Instructions cleared</string>
+    <string name="assistant_notice_instructions_failed">Could not save instructions</string>
+    <string name="assistant_notice_steps_updated">Step limit updated</string>
+    <string name="assistant_notice_steps_failed">Could not save the step limit</string>
+
+    <string name="assistant_provider_opencode_go">OpenCode Go</string>
+    <string name="assistant_provider_opencode">OpenCode</string>
+    <string name="assistant_provider_openrouter">OpenRouter</string>
+</resources>
+

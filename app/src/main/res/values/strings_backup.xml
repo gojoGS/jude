@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_load_failed_title">Could not load the backup settings</string>
+    <string name="backup_load_failed_unknown">The backup settings could not be read.</string>
+    <string name="backup_loading">Loading the backup settings.</string>
+    <string name="backup_file_unreadable">the file could not be opened</string>
+    <string name="backup_target_unreadable">the chosen file could not be opened</string>
+    <string name="backup_retry">Retry</string>
+</resources>

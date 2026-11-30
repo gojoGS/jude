@@ -453,28 +453,10 @@ class JudeSkin(val context: Context) {
         applyTextColors(root)
     }
 
-    private val borderlessIcons = setOf(
-        R.id.dictate,
-        R.id.attachComposer,
-        R.id.removeAttachment,
-        R.id.searchClear,
-    )
-
     private fun applyIcons(view: View) {
         if (view is ImageButton) {
-            when {
-                view.id == R.id.send -> {
-                    view.background = ripple(sendButton())
-                    view.imageTintList = ColorStateList.valueOf(palette.sendIcon)
-                }
-                view.id in borderlessIcons -> {
-                    view.imageTintList = ColorStateList.valueOf(palette.textSecondary)
-                }
-                else -> {
-                    view.background = ripple(iconButton())
-                    view.imageTintList = ColorStateList.valueOf(palette.textSecondary)
-                }
-            }
+            view.background = ripple(iconButton())
+            view.imageTintList = ColorStateList.valueOf(palette.textSecondary)
         }
         if (view is ImageView && view !is ImageButton) {
             view.imageTintList = ColorStateList.valueOf(palette.textMuted)
@@ -498,48 +480,10 @@ class JudeSkin(val context: Context) {
                     "jude_ui" -> view.typeface = type.ui
                     "jude_body" -> view.typeface = type.body
                 }
-                if (view.id == R.id.useText || view.id == R.id.attachmentOpen) {
-                    view.setTextColor(palette.link)
-                }
-                if (view.id == R.id.hint) view.setTextColor(palette.textMuted)
             }
         }
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) applyTextColors(view.getChildAt(index))
-        }
-    }
-
-    /** Confirmation bottom sheet lives in its own dialog window, so it gets its own pass. */
-    fun applyConfirmation(root: View) {
-        root.background = sheet()
-        root.findViewById<View>(R.id.confirmHandle)?.background = handle()
-        root.findViewById<View>(R.id.confirmFields)?.background = fields()
-
-        root.findViewById<TextView>(R.id.confirmKind)?.apply {
-            typeface = type.ui
-            setTextColor(palette.textMuted)
-        }
-        root.findViewById<TextView>(R.id.confirmTitle)?.apply {
-            typeface = type.title
-            setTextColor(palette.textPrimary)
-        }
-        root.findViewById<TextView>(R.id.confirmMessage)?.apply {
-            typeface = type.body
-            setTextColor(palette.textSecondary)
-        }
-        root.findViewById<TextView>(R.id.confirmNoteText)?.apply {
-            typeface = type.body
-            setTextColor(palette.textMuted)
-        }
-        root.findViewById<TextView>(R.id.confirmAllow)?.apply {
-            background = ripple(allowButton())
-            typeface = type.ui
-            setTextColor(palette.sendIcon)
-        }
-        root.findViewById<TextView>(R.id.confirmCancel)?.apply {
-            background = ripple(cancelButton())
-            typeface = type.ui
-            setTextColor(palette.textPrimary)
         }
     }
 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Editor-only copy. Everything the old screen already had stays in strings.xml. -->
+    <string name="automations_editor_trigger">TRIGGER</string>
+    <string name="automations_editor_action">ACTION</string>
+    <string name="automations_editor_repeat">Repeat</string>
+    <string name="automations_editor_date">Date</string>
+    <string name="automations_editor_time">Time</string>
+    <string name="automations_editor_days">Days</string>
+    <string name="automations_editor_once_pick">Pick a date and time</string>
+    <string name="automations_editor_manual_hint">This automation only runs from Run now or when Jude calls it.</string>
+    <string name="automations_invalid_number">Enter a whole number.</string>
+    <string-array name="automations_days">
+        <item>Sunday</item>
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+    </string-array>
+</resources>

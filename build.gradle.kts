@@ -1,9 +1,14 @@
 plugins {
-    // AGP 9 ships built-in Kotlin support; do not apply org.jetbrains.kotlin.android.
+    // AGP 9 ships built-in Kotlin support, but KSP (Hilt, Room) has no release for the Kotlin it
+    // bundles, so Kotlin is pinned explicitly and built-in support is disabled in gradle.properties.
+    // Keep every Kotlin plugin on one version.
     id("com.android.application") version "9.5.2" apply false
-    // JVM backend and shared contracts. Keep in step with the Kotlin that AGP 9 resolves.
-    id("org.jetbrains.kotlin.jvm") version "2.4.21" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.android") version "2.3.21" apply false
+    id("org.jetbrains.kotlin.jvm") version "2.3.21" apply false
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.3.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.3.21" apply false
+    id("com.google.devtools.ksp") version "2.3.14" apply false
+    id("com.google.dagger.hilt.android") version "2.60.1" apply false
     // Static analysis gate. Every finding fails the build; rules live in config/detekt/detekt.yml.
     id("io.gitlab.arturbosch.detekt") version "1.23.8" apply false
 }

@@ -9,9 +9,17 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import dagger.hilt.android.AndroidEntryPoint
+import dev.jude.assistant.data.ConversationRepository
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.Locale
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 
 /**
@@ -23,7 +31,13 @@ import java.util.Locale
  * the guard that makes opt-in speech safe. Nothing is opened on screen and nothing is spoken unless
  * the briefing itself says so.
  */
+@AndroidEntryPoint
 class BriefingService : Service() {
+
+    @Inject
+    lateinit var conversations: ConversationRepository
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -92,6 +106,7 @@ class BriefingService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        scope.cancel()
         tts?.stop()
         tts = null
         backend = null
@@ -160,46 +175,52 @@ class BriefingService : Service() {
         // One conversation per briefing: the history reads as a series of briefs, not a mixed
         // transcript. The user's own name for it is pinned so the prompt does not rename it.
         val title = BriefingPolicy.conversationTitle(target.name, target.prompt)
-        ConversationStore.ensureConversation(this, conversationId, title)
-        if (ConversationMetaStore.titleOverride(this, conversationId) == null) {
-            ConversationMetaStore.setTitleOverride(this, conversationId, title)
-        }
         // Muted apps are filtered before the model sees the notification summary.
         val prompt = BriefingNotifications.prompt(
             target.prompt,
             BriefingNotifications.visible(notifications, rules),
         )
-        ConversationStore.appendUser(this, conversationId, prompt)
-        EventLog.add("Briefing ${target.name} started")
+        scope.launch {
+            val started = runCatching {
+                conversations.ensureConversation(conversationId, title)
+                conversations.appendUser(conversationId, prompt, null, "")
+            }
+            val startFailure = started.exceptionOrNull()
+            if (startFailure != null) {
+                fail(target, store, startFailure.message ?: "Could not open the briefing conversation")
+                return@launch
+            }
+            EventLog.add("Briefing ${target.name} started")
 
-        val client = JudeBackend(connection) { TurnContextBuilder.build(this) }
-        backend = client
-        handler.postDelayed(timeout, TIMEOUT_MS)
-        client.chat(
-            conversationId,
-            prompt,
-            attachment = null,
-            language = null,
-            listener = object : JudeBackend.Listener {
-                override fun onStart() {
-                    handler.post { updateProgress("Writing your brief…") }
-                }
+            val client = JudeBackend(connection) { TurnContextBuilder.build(this@BriefingService) }
+            backend = client
+            handler.postDelayed(timeout, TIMEOUT_MS)
+            client.chat(
+                conversationId,
+                prompt,
+                attachment = null,
+                language = null,
+                listener = object : JudeBackend.Listener {
+                    override fun onStart() {
+                        handler.post { updateProgress("Writing your brief…") }
+                    }
 
-                override fun onDelta(delta: String) = Unit
+                    override fun onDelta(delta: String) = Unit
 
-                override fun onDone(text: String) {
-                    handler.post { deliver(target, store, text) }
-                }
+                    override fun onDone(text: String) {
+                        handler.post { deliver(target, store, text) }
+                    }
 
-                override fun onCancelled(text: String) {
-                    handler.post { fail(target, store, "Cancelled") }
-                }
+                    override fun onCancelled(text: String) {
+                        handler.post { fail(target, store, "Cancelled") }
+                    }
 
-                override fun onError(message: String) {
-                    handler.post { fail(target, store, message) }
-                }
-            },
-        )
+                    override fun onError(message: String) {
+                        handler.post { fail(target, store, message) }
+                    }
+                },
+            )
+        }
     }
 
     private fun deliver(target: Briefing, store: BriefingStore, text: String) {
@@ -208,9 +229,20 @@ class BriefingService : Service() {
         handler.removeCallbacksAndMessages(null)
 
         val clean = text.trim()
-        if (clean.isNotEmpty()) {
-            ConversationStore.upsertAssistant(this, conversationId, clean)
+        // The transcript write must finish before the service stops and cancels scope.
+        scope.launch {
+            if (clean.isNotEmpty()) {
+                runCatching {
+                    conversations.upsertAssistant(conversationId, clean, null, null)
+                }.onFailure {
+                    EventLog.add("Briefing reply not stored: ${it.message}")
+                }
+            }
+            completeDelivery(target, store, clean)
         }
+    }
+
+    private fun completeDelivery(target: Briefing, store: BriefingStore, clean: String) {
         store.setRun(
             target.id,
             BriefingRun(

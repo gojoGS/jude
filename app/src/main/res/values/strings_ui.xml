@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose shell and components. Existing screen copy stays in strings.xml. -->
+    <string name="jude_ui_back">Back</string>
+    <string name="jude_ui_chip_ok">Completed</string>
+    <string name="jude_ui_chip_failed">Failed</string>
+
+
+</resources>

@@ -8,7 +8,7 @@ import java.io.File
  * because it is the only one FileProvider exposes; screenshots and shared images are read by the
  * app itself and need no provider root.
  *
- * The cache is transient by design. [ConversationActivity] reads the file into the existing
+ * The cache is transient by design. [MainActivity] reads the file into the existing
  * Base64 attachment path immediately, so losing the cache copy later costs nothing.
  */
 object CaptureFiles {

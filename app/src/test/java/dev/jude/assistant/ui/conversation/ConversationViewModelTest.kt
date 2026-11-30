@@ -1,0 +1,509 @@
+package dev.jude.assistant.ui.conversation
+
+import android.app.Activity
+import android.net.Uri
+import dev.jude.assistant.AssistantState
+import dev.jude.assistant.AttachmentMeta
+import dev.jude.assistant.Conversation
+import dev.jude.assistant.ConversationUiEvent
+import dev.jude.assistant.Message
+import dev.jude.assistant.ScreenCaptureResult
+import dev.jude.assistant.ScreenCaptureStatus
+import dev.jude.assistant.StoredChip
+import dev.jude.assistant.StoredMessage
+import dev.jude.assistant.session.AssistantUiState
+import dev.jude.assistant.ui.settings.MainDispatcherRule
+import dev.jude.assistant.data.ConversationRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ConversationViewModelTest {
+
+    private val dispatcher = UnconfinedTestDispatcher()
+
+    @get:Rule
+    val main = MainDispatcherRule(dispatcher)
+
+    private val session = FakeSession()
+    private val repository = FakeRepository()
+
+    @Test
+    fun `stored messages map to rows with stable ids`() = runTest(dispatcher.scheduler) {
+        repository.conversation.value = conversation()
+        val viewModel = viewModel()
+
+        advanceUntilIdle()
+
+        val rows = viewModel.state.value.rows
+        assertEquals(3, rows.size)
+        assertTrue(rows[0] is TranscriptRow.User)
+        assertEquals(0L, rows[0].id)
+        assertTrue(rows[1] is TranscriptRow.Assistant)
+        assertEquals(1L, rows[1].id)
+        assertTrue(rows[2] is TranscriptRow.Chip)
+        assertEquals("Opened the camera", (rows[2] as TranscriptRow.Chip).text)
+    }
+
+    @Test
+    fun `streaming text stays a separate live row`() = runTest(dispatcher.scheduler) {
+        repository.conversation.value = conversation()
+        session.update { it.copy(streamingText = "Partial answer") }
+        val viewModel = viewModel()
+
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals("Partial answer", state.streaming?.text)
+        assertEquals(3, state.rows.size)
+        assertTrue(state.transcriptItems().last() is TranscriptItem.Live)
+    }
+
+    @Test
+    fun `a regenerate reply replaces its stored row in place`() = runTest(dispatcher.scheduler) {
+        repository.conversation.value = conversation(
+            messages = listOf(
+                StoredMessage(fromUser = true, text = "one"),
+                StoredMessage(fromUser = false, text = "first"),
+                StoredMessage(fromUser = true, text = "two"),
+                StoredMessage(fromUser = false, text = "second"),
+            ),
+        )
+        session.update {
+            it.copy(streamingText = "replacement", streamingTargetOrdinal = 1)
+        }
+        val viewModel = viewModel()
+
+        advanceUntilIdle()
+
+        val items = viewModel.state.value.transcriptItems()
+        assertEquals(4, items.size)
+        assertTrue(items[3] is TranscriptItem.Live)
+        assertEquals("replacement", (items[3] as TranscriptItem.Live).reply.text)
+    }
+
+    @Test
+    fun `draft loads on init and saves on change`() = runTest(dispatcher.scheduler) {
+        repository.drafts["c1"] = "remember me"
+        repository.conversation.value = conversation()
+        val viewModel = viewModel()
+
+        advanceUntilIdle()
+
+        assertEquals("remember me", viewModel.state.value.composerText)
+
+        viewModel.onCommand(ConversationCommand.SetComposer("new words"))
+        advanceUntilIdle()
+
+        assertEquals("new words", repository.drafts["c1"])
+    }
+
+    @Test
+    fun `send forwards the trimmed text and clears the composer`() = runTest(dispatcher.scheduler) {
+        repository.drafts["c1"] = "hello"
+        repository.conversation.value = conversation()
+        val viewModel = viewModel()
+
+        viewModel.onCommand(ConversationCommand.Send("  hello  "))
+        advanceUntilIdle()
+
+        assertEquals(listOf("hello"), session.sent)
+        assertEquals("", viewModel.state.value.composerText)
+        assertNull(repository.drafts["c1"])
+    }
+
+    @Test
+    fun `send with only whitespace does not reach the session`() = runTest(dispatcher.scheduler) {
+        repository.drafts["c1"] = "   "
+        repository.conversation.value = conversation()
+        val viewModel = viewModel()
+
+        viewModel.onCommand(ConversationCommand.Send("   "))
+        advanceUntilIdle()
+
+        assertTrue(session.sent.isEmpty())
+    }
+
+    @Test
+    fun `a conversation switch saves the old draft and loads the new one`() =
+        runTest(dispatcher.scheduler) {
+            repository.drafts["c1"] = "old draft"
+            repository.drafts["c2"] = "other draft"
+            repository.conversation.value = conversation()
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            repository.conversation.value = conversation(id = "c2")
+            session.update { it.copy(conversationId = "c2") }
+            advanceUntilIdle()
+
+            assertEquals("old draft", repository.drafts["c1"])
+            assertEquals("other draft", viewModel.state.value.composerText)
+        }
+
+    @Test
+    fun `a read screen tap with the feature off sets the off hint`() = runTest(dispatcher.scheduler) {
+        val viewModel = viewModel(
+            screen = FakeScreenCaptureGateway(enabled = false, connected = false),
+        )
+
+        viewModel.readScreen()
+        advanceUntilIdle()
+
+        assertEquals(ReadScreenHint.OFF, viewModel.state.value.screenMessage?.hint)
+    }
+
+    @Test
+    fun `asking first then confirming captures and attaches the screen`() =
+        runTest(dispatcher.scheduler) {
+            val gateway = FakeScreenCaptureGateway(
+                enabled = true,
+                connected = true,
+                askEveryTime = true,
+                result = ScreenCaptureResult(
+                    status = ScreenCaptureStatus.CAPTURED,
+                    appLabel = "Chrome",
+                    packageName = "com.android.chrome",
+                    text = "Visible text",
+                ),
+            )
+            val viewModel = viewModel(screen = gateway)
+
+            viewModel.readScreen()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.state.value.readScreenConfirm)
+            assertNull(session.attachedScreen)
+
+            viewModel.confirmReadScreen()
+            advanceUntilIdle()
+
+            assertEquals(1, gateway.captures)
+            assertEquals("Chrome", session.attachedScreen?.appLabel)
+            assertEquals(ReadScreenHint.ATTACHED, viewModel.state.value.screenMessage?.hint)
+        }
+
+    @Test
+    fun `new conversation command starts a fresh thread`() = runTest(dispatcher.scheduler) {
+        val viewModel = viewModel()
+
+        viewModel.onCommand(ConversationCommand.NewConversation)
+        advanceUntilIdle()
+
+        assertEquals(1, session.newConversations)
+    }
+
+    @Test
+    fun `resume retries the outbox, pulls remote snapshots, and reports visibility`() =
+        runTest(dispatcher.scheduler) {
+            val gateway = FakeConversationGateway(pulled = true)
+            val viewModel = viewModel(gateway = gateway)
+            advanceUntilIdle()
+
+            viewModel.onScreenResumed()
+            advanceUntilIdle()
+
+            assertEquals(1, gateway.pulls)
+            assertEquals(1, gateway.retries)
+
+            viewModel.onScreenVisibility("c1")
+            assertEquals("c1", gateway.visibleId)
+            viewModel.onScreenVisibility(null)
+            assertNull(gateway.visibleId)
+        }
+
+    private fun viewModel(
+        screen: ScreenCaptureGateway = ScreenCaptureGateway.Unavailable,
+        gateway: ConversationGateway = ConversationGateway.Noop,
+    ): ConversationViewModel = ConversationViewModel(session, repository, screen, gateway)
+
+    private fun conversation(
+        id: String = "c1",
+        messages: List<StoredMessage> = listOf(
+            StoredMessage(fromUser = true, text = "Turn on the light"),
+            StoredMessage(fromUser = false, text = "It is on."),
+            StoredMessage(
+                fromUser = false,
+                text = "",
+                chip = StoredChip(text = "Opened the camera", ok = true),
+            ),
+        ),
+    ): Conversation = Conversation(
+        id = id,
+        title = "Lights",
+        updatedAt = 1_000L,
+        messages = messages,
+    )
+
+    private class FakeSession : ConversationSessionPort {
+
+        var newConversations = 0
+
+        private val uiState = MutableStateFlow(
+            AssistantUiState(
+                conversationId = "c1",
+                assistantState = AssistantState.IDLE,
+                partial = "",
+                busyLabel = "",
+                textMode = false,
+                dictationActive = false,
+                dictationFinishing = false,
+                attachment = null,
+                backendReachable = true,
+                offlineBlocked = false,
+                error = null,
+                notice = null,
+                streamingText = "",
+                streamingTargetOrdinal = null,
+                replyUsage = null,
+            ),
+        )
+
+        override val state: StateFlow<AssistantUiState> = uiState.asStateFlow()
+
+        fun update(block: (AssistantUiState) -> AssistantUiState) {
+            uiState.value = block(uiState.value)
+        }
+
+        private val eventFlow = MutableSharedFlow<ConversationUiEvent>()
+
+        val sent = mutableListOf<String>()
+
+        override val events: SharedFlow<ConversationUiEvent> get() = eventFlow.asSharedFlow()
+
+        override val listening: Boolean get() = uiState.value.assistantState == AssistantState.LISTENING
+
+        override val devTestsShown: Boolean get() = false
+
+        override val screenLabel: StateFlow<String?> = MutableStateFlow(null)
+
+        override val replyAwaiting: Boolean get() = false
+
+        override val busy: Boolean get() = false
+
+        override val isConfigured: Boolean get() = true
+
+        var attachedScreen: ScreenCaptureResult? = null
+
+        override fun attachScreen(result: ScreenCaptureResult): Boolean {
+            attachedScreen = result
+            return true
+        }
+
+        override fun sendTyped(text: String) {
+            sent += text
+        }
+
+        override fun canSend(text: String): Boolean =
+            text.isNotBlank() || uiState.value.attachment != null
+
+        override fun stopEverything() = Unit
+
+        override fun cancelVoiceTurn() = Unit
+
+        override fun stopListening() = Unit
+
+        override fun pauseListening() = Unit
+
+        override fun resumeListening() = Unit
+
+        override fun startListening() = Unit
+
+        override fun startDictation(base: String) = Unit
+
+        override fun stopDictation() = Unit
+
+        override fun cancelDictation() = Unit
+
+        override fun chooseAttachment(launch: (Array<String>) -> Unit) = Unit
+
+        override fun setTextMode(text: Boolean, animate: Boolean) = Unit
+
+        override fun toggleTextMode(): Boolean = true
+
+        override fun setActiveConversationId(id: String) = Unit
+
+        override suspend fun newConversation(): Conversation {
+            newConversations++
+            return Conversation("c2", "New", 0L, emptyList())
+        }
+
+        override fun clearScreen() = Unit
+
+        override fun retryQueued(requestId: String) = Unit
+
+        override fun cancelQueued(requestId: String) = Unit
+
+        override fun regenerate(assistantId: Long, messages: List<Message>): Boolean = false
+
+        override fun probe(onResult: (Boolean) -> Unit) = Unit
+
+        override fun onProbeResult(reachable: Boolean) = Unit
+
+        override fun blockForOffline() = Unit
+
+        override fun markDevTestsShown() = Unit
+
+        override fun setSpeechLanguage(language: String) = Unit
+
+        override fun speak(text: String, language: String, explicit: Boolean) = Unit
+
+        override fun playPhrase(text: String, language: String, onFailure: (Throwable) -> Unit) = Unit
+
+        override fun settleReply() = Unit
+
+        override fun showError(message: String) = Unit
+
+        override fun clearAttachment() = Unit
+
+        override fun loadAttachment(uri: Uri) = Unit
+
+        override fun openAttachment(activity: Activity, attachment: AttachmentMeta) = Unit
+    }
+
+    /** A screen gateway that never touches Android; the test chooses each answer. */
+    private class FakeScreenCaptureGateway(
+        var enabled: Boolean = false,
+        var connected: Boolean = false,
+        var askEveryTime: Boolean = true,
+        var result: ScreenCaptureResult = ScreenCaptureResult(ScreenCaptureStatus.EMPTY),
+    ) : ScreenCaptureGateway {
+
+        var captures: Int = 0
+
+        override fun isEnabled(): Boolean = enabled
+
+        override fun isConnected(): Boolean = connected
+
+        override fun askEveryTime(): Boolean = askEveryTime
+
+        override suspend fun capture(): ScreenCaptureResult {
+            captures++
+            return result
+        }
+    }
+
+    private class FakeRepository : ConversationRepository {
+        val conversation = MutableStateFlow<Conversation?>(null)
+
+        val drafts = mutableMapOf<String, String>()
+
+        override fun observeAll(): Flow<List<Conversation>> =
+            MutableStateFlow(conversation.value?.let(::listOf).orEmpty())
+
+        override fun observe(id: String): Flow<Conversation?> = conversation
+
+        override fun observeActive(): Flow<Conversation> = conversation.filterNotNull()
+
+        override suspend fun activeId(): String = conversation.value?.id ?: "c1"
+
+        override suspend fun select(id: String): Conversation? = conversation.value
+
+        override suspend fun create(): Conversation = checkNotNull(conversation.value)
+
+        override suspend fun appendUser(
+            conversationId: String,
+            text: String,
+            attachment: AttachmentMeta?,
+            requestId: String,
+        ): Conversation = checkNotNull(conversation.value)
+
+        override suspend fun appendChip(
+            conversationId: String,
+            text: String,
+            ok: Boolean,
+            detailJson: String?,
+            conversationIdLink: String?,
+        ): Conversation = checkNotNull(conversation.value)
+
+        override suspend fun upsertAssistant(
+            conversationId: String,
+            text: String,
+            usage: dev.jude.assistant.TurnUsage?,
+            cardJson: String?,
+        ): Conversation = checkNotNull(conversation.value)
+
+        override suspend fun replaceAssistant(
+            conversationId: String,
+            ordinalFromEnd: Int,
+            text: String,
+            usage: dev.jude.assistant.TurnUsage?,
+            cardJson: String?,
+        ): Conversation? = null
+
+        override suspend fun setDelivery(
+            conversationId: String,
+            requestId: String,
+            delivery: dev.jude.assistant.MessageDelivery?,
+            error: String?,
+        ): Conversation? = null
+
+        override suspend fun addUsage(conversationId: String, usage: dev.jude.assistant.TurnUsage) =
+            Unit
+
+        override suspend fun setAttachmentId(
+            conversationId: String,
+            attachmentId: String,
+        ): Conversation? = null
+
+        override suspend fun pruneEmpty(keepId: String?): Int = 0
+
+        override suspend fun push(conversation: Conversation) = Unit
+
+        override suspend fun draft(conversationId: String): String = drafts[conversationId].orEmpty()
+
+        override suspend fun saveDraft(conversationId: String, text: String) {
+            if (text.isBlank()) drafts.remove(conversationId) else drafts[conversationId] = text
+        }
+
+        override suspend fun setTitleOverride(conversationId: String, title: String?) = Unit
+
+        override suspend fun ensureConversation(id: String, title: String): Conversation? = null
+
+        override suspend fun delete(id: String): Boolean = false
+
+        override suspend fun setPinned(id: String, pinned: Boolean) = Unit
+
+        override suspend fun insertAssistantAfter(
+            conversationId: String,
+            requestId: String,
+            text: String,
+            usage: dev.jude.assistant.TurnUsage?,
+        ): Conversation? = null
+
+        override suspend fun updateTitle(conversationId: String, title: String): Conversation? = null
+    }
+
+    private class FakeConversationGateway(private val pulled: Boolean) : ConversationGateway {
+        var pulls = 0
+        var retries = 0
+        var visibleId: String? = null
+
+        override suspend fun pullRemote(): Boolean {
+            pulls++
+            return pulled
+        }
+
+        override fun retryOutbox() {
+            retries++
+        }
+
+        override fun setVisible(conversationId: String?) {
+            visibleId = conversationId
+        }
+    }
+}

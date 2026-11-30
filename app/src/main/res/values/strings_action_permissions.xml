@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="access_full_screen_title">Full-screen alarms</string>
+    <string name="access_full_screen_granted">Fired alarms can open over the lock screen.</string>
+    <string name="access_full_screen_missing">Tap to allow full-screen alarms. Without it they stay a notification.</string>
+    <string name="access_location_title">Location</string>
+    <string name="access_location_granted_precise">Jude can report your coordinates and street address when you ask.</string>
+    <string name="access_location_granted_coarse">Jude has approximate location only. Tap to allow precise location, or open app settings.</string>
+    <string name="access_location_missing">Tap to allow location. If no prompt appears, grant it in app settings.</string>
+    <string name="access_calendar_already_granted">Calendar access is already granted.</string>
+    <string name="access_calendar_help_title">Calendar access</string>
+    <string name="access_calendar_help_message">Android did not grant calendar access. Allow Calendar for Jude in app settings, then come back to this screen.</string>
+    <string name="access_blocked_app_label">%1$s  (%2$s)</string>
+    <string name="access_separator">" · "</string>
+</resources>

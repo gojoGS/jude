@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reliability_self_test_reminder_label">Background reliability self-test</string>
+</resources>

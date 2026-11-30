@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chrome and actions -->
+    <string name="conversation_share">Share conversation</string>
+    <string name="conversation_share_unavailable">This conversation is not available to share.</string>
+    <string name="conversation_share_failed">No app can share this conversation.</string>
+    <string name="conversation_regenerate">Regenerate reply</string>
+
+    <!-- Reply usage line under an assistant bubble -->
+    <string name="conversation_usage_tokens">%1$s in · %2$s out</string>
+    <string name="conversation_usage_cost">$%1$s</string>
+
+    <!-- Developer voice tests: the phrases the panel speaks and loops back -->
+    <string name="conversation_dev_speak_short">Hello, this is Jude speaking. Can you hear me?</string>
+    <string name="conversation_dev_speak_long">This is a longer playback test. It has several sentences, so it takes about ten seconds. If the audio stops before the last word, playback is being truncated.</string>
+    <string name="conversation_dev_loopback_en">Hello Jude, this is a microphone and speech test.</string>
+    <string name="conversation_dev_loopback_hu">Szia Jude, ez egy mikrofon és beszédteszt.</string>
+</resources>

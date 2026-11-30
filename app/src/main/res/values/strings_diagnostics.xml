@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_loading">Reading this phone\'s diagnostics.</string>
+    <string name="diagnostics_no_answer">no answer</string>
+    <string name="diagnostics_this_phone">This phone</string>
+    <string name="diagnostics_failed_title">Could not read the diagnostics</string>
+    <string name="diagnostics_retry">Retry</string>
+    <string name="diagnostics_dot_separator">" · "</string>
+</resources>
+

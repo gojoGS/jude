@@ -837,4 +837,10 @@
         <item quantity="one">%1$d rule · mute, interrupt, or allow by app</item>
         <item quantity="other">%1$d rules · mute, interrupt, or allow by app</item>
     </plurals>
+    <!-- Defaults drawn by the alarm activity layout; the activity rewrites kind, time, and body. -->
+    <string name="alarm_kind">ALARM</string>
+    <string name="alarm_time_placeholder">07:00</string>
+    <string name="alarm_body">It is time.</string>
+    <string name="alarm_done">Done</string>
+    <string name="alarm_snooze">Snooze 10 min</string>
 </resources>

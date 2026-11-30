@@ -46,3 +46,8 @@ style:
     maxLineLength: 140
   ReturnCount:
     max: 8
+
+naming:
+  # Compose composables are PascalCase by convention.
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']

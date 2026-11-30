@@ -8,7 +8,7 @@
         android:shortcutShortLabel="@string/shortcut_talk_short">
         <intent
             android:action="dev.jude.assistant.action.TALK"
-            android:targetClass="dev.jude.assistant.ConversationActivity"
+            android:targetClass="dev.jude.assistant.MainActivity"
             android:targetPackage="dev.jude.assistant" />
     </shortcut>
 </shortcuts>

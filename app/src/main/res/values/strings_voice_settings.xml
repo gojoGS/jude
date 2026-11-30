@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_section_voice">VOICE</string>
+    <string name="voice_default_title">Voice</string>
+    <string name="voice_default_subtitle">%1$s · %2$s</string>
+    <string name="voice_english_title">English voice</string>
+    <string name="voice_hungarian_title">Hungarian voice</string>
+    <string name="voice_same_as_default">Same as default</string>
+    <string name="voice_speed_title">Speaking rate</string>
+    <string name="voice_speed_subtitle">%1$s · between 0.70× and 1.30×</string>
+    <string name="voice_speed_hint_slower">Slower than normal</string>
+    <string name="voice_speed_hint_faster">Faster than normal</string>
+    <string name="voice_speed_hint_normal">Normal</string>
+    <string name="voice_speed_preview">Preview</string>
+    <string name="voice_pick_title_default">Voice</string>
+    <string name="voice_pick_title_language">%1$s voice</string>
+    <string name="voice_language_english">English</string>
+    <string name="voice_language_hungarian">Hungarian</string>
+    <string name="voice_voice_entry">%1$s — %2$s</string>
+    <string name="voice_preview_error">Could not play the preview: %1$s</string>
+    <string name="voice_preview_text_english">Hi, I\'m Jude. This is how I sound.</string>
+    <string name="voice_preview_text_hungarian">Szia, Jude vagyok. Így fogok beszélni.</string>
+</resources>

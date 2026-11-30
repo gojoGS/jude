@@ -101,7 +101,7 @@ internal class ReplyTurn(
         private set
 
     /** Conversation that owns the reply currently streaming, even if the user switches away. */
-    var conversationId: String = ConversationStore.INITIAL_ID
+    var conversationId: String = ""
         private set
 
     private val text = StringBuilder()

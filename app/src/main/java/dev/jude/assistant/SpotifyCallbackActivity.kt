@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import dev.jude.assistant.ui.navigation.JudeRouteNames
 
 /**
  * Receives `jude://spotify-callback` from the browser, validates the OAuth state, exchanges the
@@ -68,7 +69,8 @@ class SpotifyCallbackActivity : JudeActivity() {
 
     private fun openSettings() {
         startActivity(
-            Intent(this, IntegrationsActivity::class.java)
+            Intent(this, MainActivity::class.java)
+                .putExtra(JudeRouteNames.EXTRA_ROUTE, "integrations")
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )
         finish()

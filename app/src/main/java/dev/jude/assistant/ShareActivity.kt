@@ -11,7 +11,7 @@ import java.io.IOException
 
 /**
  * System share target. Copies the shared images into Jude's cache with the same 8 MB cap the
- * conversation uses, then opens [ConversationActivity] with the text and the first image staged.
+ * conversation uses, then opens [MainActivity] with the text and the first image staged.
  * Nothing is uploaded or sent until the person taps Send; the send path stays the existing
  * `readAttachment` -> `backend.uploadAttachment` -> `/chat` flow.
  */
@@ -76,7 +76,7 @@ class ShareActivity : AppCompatActivity() {
     }
 
     private fun openConversation(text: String, paths: List<String>) {
-        startActivity(ConversationActivity.stagedIntent(this, text, paths))
+        startActivity(ConversationLaunch.intent(this, stagedText = text, stagedImages = paths))
         finish()
     }
 
