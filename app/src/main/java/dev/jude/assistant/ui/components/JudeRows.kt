@@ -131,8 +131,8 @@ fun TextFieldRow(
     value: String,
     onValueChange: (String) -> Unit,
     hint: String,
-    keyboardType: KeyboardType = KeyboardType.Text,
     modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text,
 ) {
     val theme = LocalJudeTheme.current
     Column(

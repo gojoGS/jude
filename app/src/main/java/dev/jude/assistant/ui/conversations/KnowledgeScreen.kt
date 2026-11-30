@@ -53,9 +53,9 @@ import dev.jude.contracts.NoteDto
 internal fun KnowledgeScreen(
     state: KnowledgeUiState,
     actions: KnowledgeActions,
+    modifier: Modifier = Modifier,
     reminders: RemindersUiState = RemindersUiState(),
     reminderActions: RemindersActions = RemindersActions(),
-    modifier: Modifier = Modifier,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),

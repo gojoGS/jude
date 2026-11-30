@@ -43,8 +43,8 @@ import dev.jude.assistant.ui.theme.LocalJudeTheme
 fun JudeChip(
     text: String,
     ok: Boolean,
-    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
     val theme = LocalJudeTheme.current
     val shape = theme.shapes.chip

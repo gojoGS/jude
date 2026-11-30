@@ -1,7 +1,7 @@
 package dev.jude.assistant.ui.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
 import dev.jude.assistant.ui.components.ActionRow
@@ -187,6 +187,5 @@ private fun locationSummary(state: AccessState): String = accessSummary(
 @Composable
 private fun blockedSummary(count: Int): String {
     if (count == 0) return stringResource(R.string.apps_blocked_none)
-    val context = LocalContext.current
-    return context.resources.getQuantityString(R.plurals.apps_blocked_count, count, count)
+    return pluralStringResource(R.plurals.apps_blocked_count, count, count)
 }
