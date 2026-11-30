@@ -65,6 +65,8 @@ class WeatherService(
         else -> ToolOutcome(false, "unknown weather tool: $name")
     }
 
+    // Each validation or upstream failure returns its own message; the happy path is the last return.
+    @Suppress("ReturnCount")
     private suspend fun weather(args: JsonObject): ToolOutcome {
         val days = when (val raw = args["days"]) {
             null, is JsonNull -> WeatherTools.DEFAULT_DAYS
@@ -221,30 +223,39 @@ class WeatherService(
 }
 
 /** Plain English for every WMO weather code group Open-Meteo can return. */
-internal fun wmoDescription(code: Int?): String = when (code) {
-    0 -> "clear sky"
-    1 -> "mainly clear"
-    2 -> "partly cloudy"
-    3 -> "overcast"
-    45, 48 -> "fog"
-    51, 53, 55 -> "drizzle"
-    56, 57 -> "freezing drizzle"
-    61 -> "light rain"
-    63 -> "rain"
-    65 -> "heavy rain"
-    66, 67 -> "freezing rain"
-    71 -> "light snow"
-    73 -> "snow"
-    75 -> "heavy snow"
-    77 -> "snow grains"
-    80, 81 -> "rain showers"
-    82 -> "heavy rain showers"
-    85, 86 -> "snow showers"
-    95 -> "thunderstorm"
-    96, 99 -> "thunderstorm with hail"
-    null -> "unknown conditions"
-    else -> "changeable weather"
-}
+private val WMO_DESCRIPTIONS: Map<Int, String> = mapOf(
+    0 to "clear sky",
+    1 to "mainly clear",
+    2 to "partly cloudy",
+    3 to "overcast",
+    45 to "fog",
+    48 to "fog",
+    51 to "drizzle",
+    53 to "drizzle",
+    55 to "drizzle",
+    56 to "freezing drizzle",
+    57 to "freezing drizzle",
+    61 to "light rain",
+    63 to "rain",
+    65 to "heavy rain",
+    66 to "freezing rain",
+    67 to "freezing rain",
+    71 to "light snow",
+    73 to "snow",
+    75 to "heavy snow",
+    77 to "snow grains",
+    80 to "rain showers",
+    81 to "rain showers",
+    82 to "heavy rain showers",
+    85 to "snow showers",
+    86 to "snow showers",
+    95 to "thunderstorm",
+    96 to "thunderstorm with hail",
+    99 to "thunderstorm with hail",
+)
+
+internal fun wmoDescription(code: Int?): String =
+    if (code == null) "unknown conditions" else WMO_DESCRIPTIONS[code] ?: "changeable weather"
 
 internal fun parseGeocoding(json: String, fallbackName: String): Place? {
     val root = decodeObject(json) ?: return null

@@ -105,7 +105,10 @@ internal class HttpMcpProbe(
         try {
             val status = http.send(builder.build(), HttpResponse.BodyHandlers.discarding()).statusCode()
             if (status >= 500) "the server answered HTTP $status" else null
-        } catch (err: Exception) {
+        } catch (
+            // Probing a user-supplied URL fails through any layer; the message is the result.
+            @Suppress("TooGenericExceptionCaught") err: Exception,
+        ) {
             (err.message ?: "the server did not answer").take(200)
         }
     }
@@ -162,6 +165,8 @@ class McpServers(
         return McpSaveResult.Saved(server)
     }
 
+    // Validation is a funnel: every failed check returns its own result before anything is written.
+    @Suppress("ReturnCount")
     suspend fun update(id: String, request: McpServerUpdate): McpSaveResult {
         val current = synchronized(this) { McpStore.read(file, log).firstOrNull { it.id == id } }
             ?: return McpSaveResult.NotFound

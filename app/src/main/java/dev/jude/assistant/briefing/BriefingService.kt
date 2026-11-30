@@ -385,7 +385,10 @@ class BriefingService : Service() {
                     Intent(context, BriefingService::class.java)
                         .putExtra(BriefingReceiver.EXTRA_ID, briefing.id),
                 )
-            } catch (expected: Exception) {
+            } catch (
+                // The platform can refuse the background start for vendor reasons.
+                @Suppress("TooGenericExceptionCaught") expected: Exception,
+            ) {
                 EventLog.add(
                     "Briefing service start refused: ${expected.javaClass.simpleName}: ${expected.message}",
                 )

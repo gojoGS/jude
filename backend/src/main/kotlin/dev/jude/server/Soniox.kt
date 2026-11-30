@@ -15,6 +15,10 @@ import java.time.Duration
 
 class SonioxException(message: String, val upstreamStatus: Int? = null) : Exception(message)
 
+/** The one throw site for mint failures, so `mint` reads as a sequence of checks. */
+private fun sonioxFail(message: String, upstreamStatus: Int? = null): Nothing =
+    throw SonioxException(message, upstreamStatus)
+
 /**
  * Mints single-use Soniox keys so the phone never holds the long-lived one. Every minted key is
  * 60-second single-use with a 300-second session cap; the long-lived key is read from the environment
@@ -34,13 +38,10 @@ class SonioxKeys(
     }
 
     suspend fun mint(usageType: String, clientRef: String?): SonioxKeyResponse {
-        val usage = when (usageType) {
-            "tts" -> "tts_rt"
-            "stt" -> "transcribe_websocket"
-            else -> throw IllegalArgumentException("usageType must be \"stt\" or \"tts\"")
-        }
+        require(usageType == "tts" || usageType == "stt") { "usageType must be \"stt\" or \"tts\"" }
+        val usage = if (usageType == "tts") "tts_rt" else "transcribe_websocket"
         val key = longLivedKey()
-            ?: throw SonioxException("no long-lived Soniox key configured (SONIOX_API_KEY or local.properties)")
+            ?: sonioxFail("no long-lived Soniox key configured (SONIOX_API_KEY or local.properties)")
         val body = buildJsonObject {
             put("usage_type", usage)
             put("expires_in_seconds", 60)
@@ -56,22 +57,25 @@ class SonioxKeys(
             .build()
         val response = try {
             http.send(request, HttpResponse.BodyHandlers.ofString())
-        } catch (err: Exception) {
-            throw SonioxException("could not reach Soniox: ${err.message}")
+        } catch (
+            // The external Soniox call fails through DNS, TLS, HTTP, or a timeout.
+            @Suppress("TooGenericExceptionCaught") err: Exception,
+        ) {
+            sonioxFail("could not reach Soniox: ${err.message}")
         }
         if (response.statusCode() !in 200..299) {
-            throw SonioxException(
+            sonioxFail(
                 "Soniox ${response.statusCode()}: ${response.body().take(300)}",
                 upstreamStatus = response.statusCode(),
             )
         }
         val json = runCatching {
             dev.jude.contracts.JudeJson.decodeFromString<JsonObject>(response.body())
-        }.getOrElse { throw SonioxException("Soniox returned unreadable JSON") }
+        }.getOrElse { sonioxFail("Soniox returned unreadable JSON") }
         val apiKey = (json["api_key"] as? kotlinx.serialization.json.JsonPrimitive)
             ?.content
             ?.takeIf { it.isNotBlank() }
-            ?: throw SonioxException("Soniox response had no api_key")
+            ?: sonioxFail("Soniox response had no api_key")
         val expires: JsonElement? = json["expires_at"]
         log.info("minted Soniox key usage={}", usage)
         return SonioxKeyResponse(apiKey = apiKey, expiresAt = expires, usageType = usage)

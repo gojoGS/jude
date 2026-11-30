@@ -130,7 +130,10 @@ class FeedbackService(
             }
             log.info("github issue post status={} repo={}", response.statusCode(), repo)
             Posted(response.statusCode() in 200..299, response.statusCode(), json, message.take(300))
-        } catch (err: Exception) {
+        } catch (
+            // The GitHub call spans DNS, TLS, HTTP, and JSON; any failure means "not posted".
+            @Suppress("TooGenericExceptionCaught") err: Exception,
+        ) {
             Posted(false, 0, null, "Could not reach GitHub: ${err.message ?: "network error"}")
         }
     }
@@ -184,9 +187,13 @@ data class Issue(
 
 private fun requiredText(args: JsonObject, name: String, min: Int, max: Int): String {
     val raw = (args[name] as? JsonPrimitive)?.content?.trim().orEmpty()
-    if (raw.isEmpty()) throw Invalid("$name is required.")
-    if (raw.length < min) throw Invalid("$name must be at least $min characters; add specific detail.")
-    if (raw.length > max) throw Invalid("$name must be at most $max characters.")
+    val problem = when {
+        raw.isEmpty() -> "$name is required."
+        raw.length < min -> "$name must be at least $min characters; add specific detail."
+        raw.length > max -> "$name must be at most $max characters."
+        else -> null
+    }
+    if (problem != null) throw Invalid(problem)
     return raw
 }
 

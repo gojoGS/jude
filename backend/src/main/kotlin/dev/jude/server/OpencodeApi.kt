@@ -48,7 +48,10 @@ class OpencodeApi(
                     if (text.isBlank()) null else dev.jude.contracts.JudeJson.decodeFromString<JsonObject>(text)
                 }.getOrNull()
                 OcResponse(response.statusCode() in 200..299, response.statusCode(), json, text)
-            } catch (err: Exception) {
+            } catch (
+                // The local OpenCode HTTP call fails through any layer; the response reports it.
+                @Suppress("TooGenericExceptionCaught") err: Exception,
+            ) {
                 OcResponse(false, 0, null, err.message ?: "network error")
             }
         }
@@ -60,8 +63,9 @@ class OpencodeApi(
         val data = res.json?.get("data") as? JsonArray ?: return emptyMap()
         return buildMap {
             for (entry in data) {
-                val server = entry as? JsonObject ?: continue
-                val name = (server["name"] as? JsonPrimitive)?.content ?: continue
+                val server = entry as? JsonObject
+                val name = (server?.get("name") as? JsonPrimitive)?.content
+                if (server == null || name == null) continue
                 val state = ((server["status"] as? JsonObject)?.get("status") as? JsonPrimitive)?.content
                 if (state != null) put(name, state)
             }

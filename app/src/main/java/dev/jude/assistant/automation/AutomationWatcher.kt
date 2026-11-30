@@ -23,15 +23,15 @@ object AutomationWatcher {
     }
 
     fun start(context: Context) {
-        try {
+        runCatching {
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, AutomationService::class.java)
                     .setAction(AutomationService.ACTION_WATCH),
             )
-        } catch (expected: Exception) {
+        }.onFailure {
             EventLog.add(
-                "Automation watcher start refused: ${expected.javaClass.simpleName}: ${expected.message}",
+                "Automation watcher start refused: ${it.javaClass.simpleName}: ${it.message}",
             )
         }
     }

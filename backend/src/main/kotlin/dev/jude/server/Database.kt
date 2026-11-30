@@ -47,7 +47,10 @@ private inline fun <T> inTransaction(connection: Connection, block: () -> T): T 
         val result = block()
         connection.commit()
         return result
-    } catch (err: Throwable) {
+    } catch (
+        // Any throwable must roll the transaction back before it escapes; rethrowing is required.
+        @Suppress("TooGenericExceptionCaught") err: Throwable,
+    ) {
         runCatching { connection.rollback() }
         throw err
     } finally {
@@ -66,6 +69,9 @@ internal fun clampSnippet(raw: String): String {
  * SQLite in WAL mode. One connection guarded by a mutex: this service has tiny write volume and
  * correctness beats pool complexity. Every call hops to IO, so JDBC never blocks an event loop.
  */
+// The schema and its statements share one connection and one migration history. Growth is capped
+// by scripts/file-size-budget.txt, which only ratchets down.
+@Suppress("LargeClass", "TooManyFunctions")
 class Database private constructor(private val connection: Connection) : AutoCloseable {
     private val mutex = Mutex()
 
@@ -487,7 +493,10 @@ class Database private constructor(private val connection: Connection) : AutoClo
             }
             conn.commit()
             entry
-        } catch (err: Throwable) {
+        } catch (
+            // Any throwable must roll the transaction back before it escapes; rethrowing is required.
+            @Suppress("TooGenericExceptionCaught") err: Throwable,
+        ) {
             runCatching { conn.rollback() }
             throw err
         } finally {
@@ -866,6 +875,9 @@ class Database private constructor(private val connection: Connection) : AutoClo
      * and only adds missing ids, keys, titles, and list items. Conversations always go through the
      * snapshot normalizer and the transcript indexer, exactly like `PUT /conversations/{id}`.
      */
+    // One transaction over every kind in the backup: the length is the number of tables, and the
+    // order is the restore contract. Moving pieces out would break the all-or-nothing guarantee.
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
     suspend fun restoreBackup(payload: BackupPayload, replace: Boolean): BackupRestoreResponse =
         read { conn ->
             inTransaction(conn) {
@@ -1470,8 +1482,8 @@ class Database private constructor(private val connection: Connection) : AutoClo
                     val seen = HashSet<String>()
                     val hits = ArrayList<ConversationHit>(limit)
                     while (rs.next() && hits.size < limit) {
-                        val id = rs.getString("conversation_id") ?: continue
-                        if (!seen.add(id)) continue
+                        val id = rs.getString("conversation_id")
+                        if (id == null || !seen.add(id)) continue
                         val title = rs.getString("title").orEmpty()
                         val body = rs.getString("text").orEmpty()
                         val source = if (body.contains(query, ignoreCase = true)) body else title
@@ -1491,8 +1503,8 @@ class Database private constructor(private val connection: Connection) : AutoClo
             val seen = HashSet<String>()
             val hits = ArrayList<ConversationHit>(limit)
             while (rs.next() && hits.size < limit) {
-                val id = rs.getString("conversation_id") ?: continue
-                if (!seen.add(id)) continue
+                val id = rs.getString("conversation_id")
+                if (id == null || !seen.add(id)) continue
                 hits += ConversationHit(
                     conversationId = id,
                     title = rs.getString("title").orEmpty(),
@@ -1529,7 +1541,10 @@ class Database private constructor(private val connection: Connection) : AutoClo
                     st.execute("PRAGMA foreign_keys=ON")
                 }
                 migrate(connection)
-            } catch (err: Throwable) {
+            } catch (
+                // A failed migration must close the connection whatever it threw, then rethrow.
+                @Suppress("TooGenericExceptionCaught") err: Throwable,
+            ) {
                 runCatching { connection.close() }
                 throw err
             }
@@ -1571,7 +1586,10 @@ class Database private constructor(private val connection: Connection) : AutoClo
                 connection.createStatement().use { st -> st.execute("PRAGMA user_version = $targetVersion") }
                 connection.commit()
                 log.info("schema migrated v{} -> v{}", from, targetVersion)
-            } catch (err: Throwable) {
+            } catch (
+                // A failed migration must roll back whatever it threw, then report with the cause.
+                @Suppress("TooGenericExceptionCaught") err: Throwable,
+            ) {
                 runCatching { connection.rollback() }
                 throw IllegalStateException(
                     "schema migration v$from -> v$targetVersion failed; database left unchanged",
@@ -1636,7 +1654,7 @@ class Sessions(
                 return@withLock SessionHandle(current, recreated = false)
             }
             val created = bridge.createSession()
-                ?: throw IllegalStateException("OpenCode session could not be created")
+                ?: error("OpenCode session could not be created")
             if (current != null) {
                 database.clearSession(conversationId)
                 database.setSession(conversationId, created)
@@ -1659,7 +1677,7 @@ class Sessions(
         val previous = database.sessionId(conversationId)
         database.clearSession(conversationId)
         val created = bridge.createSession()
-            ?: throw IllegalStateException("OpenCode session could not be created")
+            ?: error("OpenCode session could not be created")
         database.setSession(conversationId, created)
         if (previous != null) {
             log.warn("replaced session {} with {} for conversation={}", previous, created, conversationId)

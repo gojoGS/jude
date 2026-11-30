@@ -222,7 +222,10 @@ object PairingApi {
                         callback(Result.failure(IOException("The laptop answered HTTP ${response.code}.")))
                     }
                 }
-            } catch (expected: Exception) {
+            } catch (
+                // The IO callback reports any failure to its caller as Result.failure.
+                @Suppress("TooGenericExceptionCaught") expected: Exception,
+            ) {
                 callback(Result.failure(expected))
             }
         }
@@ -276,7 +279,10 @@ object PairingApi {
                         ),
                     )
                 }
-            } catch (expected: Exception) {
+            } catch (
+                // The IO callback reports any failure to its caller as Result.failure.
+                @Suppress("TooGenericExceptionCaught") expected: Exception,
+            ) {
                 callback(Result.failure(expected))
             }
         }
@@ -302,7 +308,10 @@ object PairingApi {
                         callback(Result.success(fingerprint))
                     }
                 }
-            } catch (expected: Exception) {
+            } catch (
+                // The IO callback reports any failure to its caller as Result.failure.
+                @Suppress("TooGenericExceptionCaught") expected: Exception,
+            ) {
                 callback(Result.failure(expected))
             }
         }

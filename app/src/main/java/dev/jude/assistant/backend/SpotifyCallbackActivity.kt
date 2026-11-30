@@ -45,7 +45,10 @@ class SpotifyCallbackActivity : JudeActivity() {
                 null
             } catch (e: SpotifyAuthException) {
                 e.message ?: getString(R.string.spotify_signin_failed)
-            } catch (expected: Exception) {
+            } catch (
+                // Anything other than a Spotify auth error is still a failed sign-in for the user.
+                @Suppress("TooGenericExceptionCaught") expected: Exception,
+            ) {
                 getString(R.string.spotify_signin_failed_with, expected.javaClass.simpleName)
             }
             runOnUiThread {

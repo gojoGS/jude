@@ -40,14 +40,20 @@ object Tls {
             }
             try {
                 load(store, passwordFile)
-            } catch (existing: Exception) {
+            } catch (
+                // A stale keystore can fail through IO, the key store, or the password file.
+                @Suppress("TooGenericExceptionCaught") existing: Exception,
+            ) {
                 log.warn("existing TLS material is unusable, regenerating: {}", existing.message)
                 Files.deleteIfExists(store)
                 Files.deleteIfExists(passwordFile)
                 generate(config, store, passwordFile, log)
                 load(store, passwordFile)
             }
-        } catch (err: Exception) {
+        } catch (
+            // TLS setup fails through the keystore, filesystem, and certificate generation.
+            @Suppress("TooGenericExceptionCaught") err: Exception,
+        ) {
             log.warn("TLS unavailable, falling back to plain HTTP: {}", err.message)
             null
         }

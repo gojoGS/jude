@@ -832,4 +832,14 @@
     <string name="alarm_body">It is time.</string>
     <string name="alarm_done">Done</string>
     <string name="alarm_snooze">Snooze 10 min</string>
+
+    <!-- Capture and share results -->
+    <string name="photo_capture_cancelled">Photo cancelled. Nothing was attached.</string>
+    <string name="photo_capture_no_camera">No camera app is available.</string>
+    <string name="photo_capture_output_invalid">Camera output is not configured: %1$s</string>
+    <string name="photo_capture_failed">Could not open the camera: %1$s</string>
+    <string name="screen_capture_cancelled">Screen capture cancelled. Nothing was attached.</string>
+    <string name="screen_capture_unavailable">Screen capture is not available on this phone.</string>
+    <string name="screen_capture_failed">Could not start screen capture: %1$s</string>
+    <string name="share_nothing_to_share">Nothing to share with Jude.</string>
 </resources>

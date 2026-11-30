@@ -234,11 +234,11 @@ class JudeNotificationListener : NotificationListenerService() {
                 rebindThrottle.markRequested()
             }
             val component = ComponentName(context.applicationContext, JudeNotificationListener::class.java)
-            try {
+            runCatching {
                 NotificationListenerService.requestRebind(component)
                 EventLog.add("Requested notification listener rebind")
-            } catch (expected: Exception) {
-                EventLog.add("Notification listener rebind failed: ${expected.message}")
+            }.onFailure {
+                EventLog.add("Notification listener rebind failed: ${it.message}")
             }
         }
     }

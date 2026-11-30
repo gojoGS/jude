@@ -115,13 +115,13 @@ class DeviceBridgeService : Service() {
         const val ACTION_STOP = "dev.jude.assistant.action.STOP_BRIDGE"
 
         fun start(context: Context) {
-            try {
+            runCatching {
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, DeviceBridgeService::class.java).setAction(ACTION_START),
                 )
-            } catch (expected: Exception) {
-                EventLog.add("Could not start bridge service: ${expected.javaClass.simpleName}: ${expected.message}")
+            }.onFailure {
+                EventLog.add("Could not start bridge service: ${it.javaClass.simpleName}: ${it.message}")
             }
         }
 
