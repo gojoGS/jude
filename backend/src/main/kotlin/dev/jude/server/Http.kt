@@ -98,7 +98,7 @@ import java.util.UUID
 private val startedAtKey = AttributeKey<Long>("jude.startedAt")
 
 private const val DEVICE_HEARTBEAT_MS = 20_000L
-private const val HelloFrame = """{"type":"hello","server":"jude-backend"}"""
+private const val HELLO_FRAME = """{"type":"hello","server":"jude-backend"}"""
 private const val SESSION_RESET_NOTICE =
     "Session reset - earlier context in this conversation was not carried over."
 
@@ -119,6 +119,8 @@ private fun ApplicationCall.authenticatedDeviceId(): String? {
 }
 
 /** Everything a route needs. Subsystems are added here as they land, not as globals. */
+// The constructor is the dependency graph: one parameter per subsystem, wired once at startup.
+@Suppress("LongParameterList")
 class AppContext(
     val config: ServerConfig,
     val database: Database,
@@ -159,6 +161,9 @@ class AppContext(
     }
 }
 
+// One route table: the function length is the set of registered endpoints, and splitting it would
+// scatter the shared install/authenticate pipeline. The file-size budget keeps it from growing.
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 fun Application.module(app: AppContext) {
     val log = LoggerFactory.getLogger("jude.http")
     val token = app.config.token
@@ -355,7 +360,10 @@ fun Application.module(app: AppContext) {
                             message = "OpenCode is restarting; the enabled MCP servers reconnect shortly.",
                         ),
                     )
-                } catch (err: Exception) {
+                } catch (
+                    // Restarting the external gateway can fail in any layer; the route reports it.
+                    @Suppress("TooGenericExceptionCaught") err: Exception,
+                ) {
                     log.warn("OpenCode restart failed: {}", err.message)
                     call.respond(
                         HttpStatusCode.InternalServerError,
@@ -381,8 +389,9 @@ fun Application.module(app: AppContext) {
                 call.respondTextWriter(ContentType.Text.EventStream) {
                     val connection = app.device.attach()
                     try {
-                        write("data: $HelloFrame\n\n")
+                        write("data: $HELLO_FRAME\n\n")
                         flush()
+                        @Suppress("LoopWithTooManyJumpStatements")
                         while (true) {
                             val received = withTimeoutOrNull(DEVICE_HEARTBEAT_MS) {
                                 connection.frames.receiveCatching()
@@ -399,7 +408,7 @@ fun Application.module(app: AppContext) {
                             }
                             flush()
                         }
-                    } catch (io: java.io.IOException) {
+                    } catch (_: java.io.IOException) {
                         // Phone dropped the socket; the finally block reports it.
                     } finally {
                         app.device.detach(connection)
@@ -537,7 +546,10 @@ fun Application.module(app: AppContext) {
 
                 val handle = try {
                     app.sessions.ensure(conversationId)
-                } catch (err: Exception) {
+                } catch (
+                    // Session creation spans OpenCode and the database; any failure is a 503 here.
+                    @Suppress("TooGenericExceptionCaught") err: Exception,
+                ) {
                     log.error("session create failed for conversation={}", conversationId, err)
                     return@post call.respond(
                         HttpStatusCode.ServiceUnavailable,
@@ -594,7 +606,10 @@ fun Application.module(app: AppContext) {
                             app.turns.remove(turn)
                             val recreated = try {
                                 app.sessions.recreate(conversationId)
-                            } catch (err: Exception) {
+                            } catch (
+                                // Recreating spans OpenCode and the database; report and stop the turn.
+                                @Suppress("TooGenericExceptionCaught") err: Exception,
+                            ) {
                                 log.error("session recreate failed for conversation={}", conversationId, err)
                                 runCatching { sink(TurnEvent.Failed("assistant session could not be recreated")) }
                                 return@respondTextWriter
@@ -628,7 +643,7 @@ fun Application.module(app: AppContext) {
                         }
                     } catch (disconnect: java.io.IOException) {
                         // The phone dropped mid-turn: stop the agent instead of letting it run on.
-                        log.info("client disconnected from conversation={}", conversationId)
+                        log.info("client disconnected from conversation={}: {}", conversationId, disconnect.message)
                         runCatching { app.bridge.interrupt(turn.sessionID) }
                     } finally {
                         app.turns.remove(turn)
@@ -665,7 +680,10 @@ fun Application.module(app: AppContext) {
                 val raw = call.receive<JsonObject>()
                 val snapshot = try {
                     normalizeSnapshot(snapshotFrom(raw))
-                } catch (err: Exception) {
+                } catch (
+                    // Snapshot parsing rejects malformed JSON through several exception types.
+                    @Suppress("TooGenericExceptionCaught") err: Exception,
+                ) {
                     return@put call.respond(HttpStatusCode.BadRequest, ErrorBody(err.message ?: "invalid snapshot"))
                 }
                 val (applied, updatedAt) = app.database.putSnapshot(id, snapshot)
@@ -911,7 +929,10 @@ fun Application.module(app: AppContext) {
                 }
                 val payload = try {
                     call.receive<BackupPayload>()
-                } catch (invalid: Exception) {
+                } catch (
+                    // Ktor wraps a malformed body in a few exception types; all mean 400.
+                    @Suppress("TooGenericExceptionCaught") invalid: Exception,
+                ) {
                     return@post call.respond(
                         HttpStatusCode.BadRequest,
                         ErrorBody("invalid backup body: ${invalid.message ?: "expected a backend.json object"}"),

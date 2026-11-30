@@ -5,6 +5,9 @@ package dev.jude.contracts
  * the model reads cannot drift from the actions the phone validates. A tool with [ToolDefinition.confirm]
  * asks the phone for an Allow / Cancel sheet before executing.
  */
+// One entry per phone tool, each validated against the action it drives. The size is the catalogue,
+// not branching logic; splitting it would scatter the tool schema the model reads.
+@Suppress("LargeClass")
 object PhoneTools {
     val all: List<ToolDefinition> = listOf(
         ToolDefinition(
@@ -1085,7 +1088,7 @@ object PhoneTools {
         ),
     )
 
-    val instructions: String =
+    const val instructions: String =
         "These tools act on the user's Android phone. Every call returns a status: only claim " +
             "success when ok is true. Timers, alarms, app launches and URLs are accepted by the system " +
             "rather than verified; volume and device_status are read back. take_photo and screenshot " +

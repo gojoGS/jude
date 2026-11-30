@@ -201,19 +201,19 @@ class DeviceActionClient(
             )
             return
         }
-        try {
+        runCatching {
             worker.execute {
                 val run = AutomationEngine(appContext).runWebhook(hook.id, hook.text)
                 main.post { finishHook(callId, run) }
             }
-        } catch (expected: Exception) {
+        }.onFailure {
             finishHook(
                 callId,
                 AutomationHookRun(
                     accepted = false,
                     code = AutomationHook.UNKNOWN,
                     status = "",
-                    message = "Action worker is not available: ${expected.message}",
+                    message = "Action worker is not available: ${it.message}",
                 ),
             )
         }
@@ -252,13 +252,13 @@ class DeviceActionClient(
     }
 
     private fun executeAndFinish(callId: String, tool: String, args: JsonObject) {
-        try {
+        runCatching {
             worker.execute {
                 val result = actions.execute(tool, args)
                 main.post { finishCall(callId, tool, result) }
             }
-        } catch (expected: Exception) {
-            finishCall(callId, tool, ActionResult(false, "Action worker is not available: ${expected.message}"))
+        }.onFailure {
+            finishCall(callId, tool, ActionResult(false, "Action worker is not available: ${it.message}"))
         }
     }
 

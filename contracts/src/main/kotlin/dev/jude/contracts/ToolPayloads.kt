@@ -872,6 +872,8 @@ object ToolWire {
         return JudeJson.decodeFromJsonElement(serializer, element)
     }
 
+    // Exhaustive dispatch over the sealed tool args: one branch per payload, no branching logic.
+    @Suppress("CyclomaticComplexMethod")
     fun encodeArgs(value: ToolArgs): JsonObject = when (value) {
         is SetTimerArgs -> encode(SetTimerArgs.serializer(), value)
         is SetAlarmArgs -> encode(SetAlarmArgs.serializer(), value)
@@ -914,6 +916,8 @@ object ToolWire {
         is AutomationHookArgs -> encode(AutomationHookArgs.serializer(), value)
     }
 
+    // Exhaustive dispatch over the sealed tool results: one branch per payload.
+    @Suppress("CyclomaticComplexMethod")
     fun encodeResult(value: ToolResult): JsonObject = when (value) {
         is ConfirmationResult -> encode(ConfirmationResult.serializer(), value)
         is TimerResult -> encode(TimerResult.serializer(), value)

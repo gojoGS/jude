@@ -54,7 +54,10 @@ class ReminderScheduler(context: Context) {
             Log.w(TAG, "Exact alarm rejected; falling back to inexact for reminder ${reminder.id}", e)
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, operation)
             ScheduleResult(true, false)
-        } catch (expected: Exception) {
+        } catch (
+            // AlarmManager throws vendor runtime exceptions besides the documented SecurityException.
+            @Suppress("TooGenericExceptionCaught") expected: Exception,
+        ) {
             Log.w(TAG, "Could not schedule reminder ${reminder.id}", expected)
             ScheduleResult(false, false)
         }

@@ -48,7 +48,10 @@ object ShizukuAccess {
         val code = process.waitFor()
         val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
         if (code == 0) null else output.ifEmpty { "pm grant exited with $code" }
-    } catch (expected: Exception) {
+    } catch (
+        // Reflection, the shell process, and the grant all fail through this one message.
+        @Suppress("TooGenericExceptionCaught") expected: Exception,
+    ) {
         expected.message ?: expected.javaClass.simpleName
     }
 

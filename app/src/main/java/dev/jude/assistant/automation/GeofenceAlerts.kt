@@ -33,7 +33,7 @@ object GeofenceAlerts {
         val manager = context.applicationContext
             .getSystemService(LocationManager::class.java) ?: return
         remove(context, automation.id, manager)
-        try {
+        runCatching {
             // The engine checks ACCESS_FINE_LOCATION before calling; the platform throws otherwise.
             @SuppressLint("MissingPermission")
             manager.addProximityAlert(
@@ -43,9 +43,9 @@ object GeofenceAlerts {
                 NO_EXPIRY,
                 pendingIntent(context, automation.id),
             )
-        } catch (expected: Exception) {
+        }.onFailure {
             EventLog.add(
-                "Location trigger \"${automation.title}\" not registered: ${expected.message}",
+                "Location trigger \"${automation.title}\" not registered: ${it.message}",
             )
         }
     }
@@ -56,10 +56,10 @@ object GeofenceAlerts {
 
     private fun remove(context: Context, id: Long, manager: LocationManager?) {
         if (manager == null) return
-        try {
+        runCatching {
             manager.removeProximityAlert(pendingIntent(context, id))
-        } catch (expected: Exception) {
-            EventLog.add("Could not remove location trigger $id: ${expected.message}")
+        }.onFailure {
+            EventLog.add("Could not remove location trigger $id: ${it.message}")
         }
     }
 

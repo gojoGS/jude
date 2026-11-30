@@ -184,7 +184,10 @@ object BackupRunner {
                 context.getString(R.string.backup_result_saved, name),
             )
             EventLog.add(context.getString(R.string.backup_result_saved, name))
-        } catch (expected: Exception) {
+        } catch (
+            // The backup path spans JSON, documents, and the phone snapshot; one record covers all.
+            @Suppress("TooGenericExceptionCaught") expected: Exception,
+        ) {
             val reason = expected.message?.takeIf { it.isNotBlank() }
                 ?: expected.javaClass.simpleName
             BackupScheduleStore.record(
@@ -215,7 +218,10 @@ object BackupRunner {
                 output.write(bytes)
                 output.flush()
             } ?: throw IOException("the chosen folder could not be opened")
-        } catch (expected: Exception) {
+        } catch (
+            // Any write failure must delete the half-written document and rethrow.
+            @Suppress("TooGenericExceptionCaught") expected: Exception,
+        ) {
             runCatching { DocumentsContract.deleteDocument(resolver, document) }
             throw expected
         }

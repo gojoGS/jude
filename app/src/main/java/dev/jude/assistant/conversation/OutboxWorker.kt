@@ -64,7 +64,10 @@ object OutboxWorker {
             try {
                 EventLog.add("Outbox pass: $reason")
                 armAlarm = pass(appContext)
-            } catch (expected: Exception) {
+            } catch (
+                // One pass must never kill the scheduler; the next alarm retries.
+                @Suppress("TooGenericExceptionCaught") expected: Exception,
+            ) {
                 EventLog.add("Outbox pass failed: ${expected.javaClass.simpleName}: ${expected.message}")
             } finally {
                 if (armAlarm) {
@@ -202,7 +205,10 @@ object OutboxWorker {
                         },
                         requestId = entry.id,
                     )
-                } catch (expected: Exception) {
+                } catch (
+                    // The send path reports transport failures to finish(); any failure is transport.
+                    @Suppress("TooGenericExceptionCaught") expected: Exception,
+                ) {
                     finish(SendOutcome.Failed(OutboxFailure.TRANSPORT, expected.message ?: "network error"))
                 }
             }
@@ -304,7 +310,10 @@ class OutboxScheduler(context: Context) {
             }
         } catch (_: SecurityException) {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
-        } catch (expected: Exception) {
+        } catch (
+            // AlarmManager throws vendor runtime exceptions besides the documented SecurityException.
+            @Suppress("TooGenericExceptionCaught") expected: Exception,
+        ) {
             EventLog.add("Could not arm the outbox: ${expected.message}")
         }
     }
@@ -370,16 +379,15 @@ class OutboxService : Service() {
         private const val NOTIFICATION_ID = 0x4BF0B002
 
         /** False when the platform refuses a background foreground-service start. */
-        fun start(context: Context): Boolean = try {
+        fun start(context: Context): Boolean = runCatching {
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, OutboxService::class.java),
             )
             true
-        } catch (expected: Exception) {
-            EventLog.add("Outbox service start refused: ${expected.javaClass.simpleName}: ${expected.message}")
-            false
-        }
+        }.onFailure {
+            EventLog.add("Outbox service start refused: ${it.javaClass.simpleName}: ${it.message}")
+        }.getOrDefault(false)
     }
 }
 
@@ -392,7 +400,7 @@ object OutboxNetwork {
         if (registered) return
         val manager = context.applicationContext.getSystemService(ConnectivityManager::class.java)
             ?: return
-        try {
+        runCatching {
             manager.registerDefaultNetworkCallback(
                 object : ConnectivityManager.NetworkCallback() {
                     override fun onAvailable(network: Network) {
@@ -401,8 +409,8 @@ object OutboxNetwork {
                 },
             )
             registered = true
-        } catch (expected: Exception) {
-            EventLog.add("Outbox network watch failed: ${expected.message}")
+        }.onFailure {
+            EventLog.add("Outbox network watch failed: ${it.message}")
         }
     }
 }

@@ -1,6 +1,7 @@
 package dev.jude.assistant.backend
 
 import android.content.Context
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -269,8 +270,8 @@ object SpotifyApi {
         client.newCall(builder.build()).execute().use { response ->
             HttpResponse(response.code, response.body?.string().orEmpty())
         }
-    } catch (ignored: Exception) {
-        throw ApiException("Could not reach Spotify: ${ignored.javaClass.simpleName}.", ignored)
+    } catch (failure: IOException) {
+        throw ApiException("Could not reach Spotify: ${failure.javaClass.simpleName}.", failure)
     }
 
     private fun errorMessage(response: HttpResponse): String {

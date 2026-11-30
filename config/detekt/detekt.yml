@@ -28,8 +28,13 @@ complexity:
     thresholdInEnums: 25
 
 exceptions:
+  # A broad catch or a swallowed exception must be an explicit @Suppress with a reason, so the
+  # suppression budget counts it. Naming the exception `expected`/`ignored` is not a pass.
+  TooGenericExceptionCaught:
+    allowedExceptionNameRegex: '_'
   # Interrupts and parse failures are legitimately ignored where the caller has nothing to add.
   SwallowedException:
+    allowedExceptionNameRegex: '_'
     ignoredExceptionTypes:
       - 'InterruptedException'
       - 'MalformedURLException'

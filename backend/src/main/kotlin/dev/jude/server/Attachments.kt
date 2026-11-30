@@ -11,7 +11,7 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.Base64
 
-class AttachmentRejected(message: String) : Exception(message)
+class AttachmentRejected(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
  * Content-addressed attachment store. The id is the SHA-256 of the bytes, so re-sending the same file
@@ -35,7 +35,7 @@ class Attachments(
         val bytes = try {
             Base64.getDecoder().decode(data)
         } catch (err: IllegalArgumentException) {
-            throw AttachmentRejected("attachment data must be base64")
+            throw AttachmentRejected("attachment data must be base64", err)
         }
         if (bytes.isEmpty()) throw AttachmentRejected("attachment is empty")
         if (bytes.size > MAX_BYTES) throw AttachmentRejected("attachment too large")

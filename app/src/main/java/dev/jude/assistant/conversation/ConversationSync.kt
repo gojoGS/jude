@@ -94,15 +94,15 @@ class ConversationSync @Inject constructor(
         val body = ConversationCodec.encode(conversation, includeQueued = false)
             .toRequestBody(JSON)
         val request = authorized(connection, Request.Builder().url(url)).put(body).build()
-        try {
+        runCatching {
             http(connection).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     val text = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
                     EventLog.add("Conversation push failed: HTTP ${response.code} ${text.take(120)}")
                 }
             }
-        } catch (expected: Exception) {
-            EventLog.add("Conversation push failed: ${expected.message}")
+        }.onFailure {
+            EventLog.add("Conversation push failed: ${it.message}")
         }
     }
 
@@ -110,21 +110,21 @@ class ConversationSync @Inject constructor(
         val connection = settings.connection().takeIf { it.isConfigured } ?: return
         val url = conversationUrl(connection, conversationId) ?: return
         val request = authorized(connection, Request.Builder().url(url)).delete().build()
-        try {
+        runCatching {
             http(connection).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     EventLog.add("Conversation delete failed: HTTP ${response.code}")
                 }
             }
-        } catch (expected: Exception) {
-            EventLog.add("Conversation delete failed: ${expected.message}")
+        }.onFailure {
+            EventLog.add("Conversation delete failed: ${it.message}")
         }
     }
 
     private fun get(connection: BackendConnection): String? {
         val url = conversationsUrl(connection) ?: return null
         val request = authorized(connection, Request.Builder().url(url)).get().build()
-        return try {
+        return runCatching {
             http(connection).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     EventLog.add("Conversation pull failed: HTTP ${response.code}")
@@ -132,10 +132,9 @@ class ConversationSync @Inject constructor(
                 }
                 runCatching { response.body?.string().orEmpty() }.getOrDefault("")
             }
-        } catch (expected: Exception) {
-            EventLog.add("Conversation pull failed: ${expected.message}")
-            null
-        }
+        }.onFailure {
+            EventLog.add("Conversation pull failed: ${it.message}")
+        }.getOrNull()
     }
 
     private fun conversationsUrl(connection: BackendConnection) =

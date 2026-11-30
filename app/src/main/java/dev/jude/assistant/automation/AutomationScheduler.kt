@@ -47,7 +47,10 @@ class AutomationScheduler(context: Context) {
         } catch (_: SecurityException) {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
             ScheduleResult(true, triggerAt, false)
-        } catch (expected: Exception) {
+        } catch (
+            // AlarmManager throws vendor runtime exceptions besides the documented SecurityException.
+            @Suppress("TooGenericExceptionCaught") expected: Exception,
+        ) {
             EventLog.add("Could not schedule automation ${automation.id}: ${expected.message}")
             ScheduleResult(false, triggerAt, false)
         }

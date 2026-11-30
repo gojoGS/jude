@@ -46,7 +46,7 @@ object WeatherTools {
         ),
     )
 
-    val instructions: String =
+    const val instructions: String =
         "The weather tool reports current conditions and a short forecast from Open-Meteo. For " +
             "\"here\" use the latitude and longitude in the turn context; when the user names a " +
             "place, use city. Do not guess a location and do not invent numbers."

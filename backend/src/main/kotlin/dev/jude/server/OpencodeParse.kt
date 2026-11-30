@@ -7,9 +7,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** The agent facts this backend reads from `/api/agent`. */
-data class AgentDetails(val model: ModelSelection?, val steps: Int?)
-
 /**
  * Sums the assistant messages created at or after [sinceMs]. A single agentic turn produces one
  * assistant message per model call, so the turn total is the sum, not the last message. Returns
@@ -23,6 +20,8 @@ fun assistantUsage(messages: JsonObject?, sinceMs: Long): UsageStats? {
     var output = 0L
     var cached = 0L
     var found = false
+    // Each malformed field skips the rest of one message while the total keeps accumulating.
+    @Suppress("LoopWithTooManyJumpStatements")
     for (element in data) {
         val message = element as? JsonObject ?: continue
         if (message.string("type") != "assistant") continue

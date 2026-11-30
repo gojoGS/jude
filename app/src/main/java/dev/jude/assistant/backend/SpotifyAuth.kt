@@ -234,8 +234,11 @@ object SpotifyAuth {
         client.newCall(request).execute().use { response ->
             response.code to response.body?.string().orEmpty()
         }
-    } catch (expected: IOException) {
-        throw SpotifyAuthException("Could not reach Spotify: ${expected.javaClass.simpleName}.", expected)
+    } catch (failure: IOException) {
+        throw SpotifyAuthException(
+            "Could not reach Spotify: ${failure.javaClass.simpleName}.",
+            failure,
+        )
     }
 
     private fun tokenFailure(httpCode: Int, json: JSONObject?, refreshing: Boolean): String {
@@ -301,7 +304,10 @@ private class SpotifyTokenStore(context: Context) {
                 GCMParameterSpec(128, packed, 0, IV_BYTES),
             )
             String(cipher.doFinal(packed, IV_BYTES, packed.size - IV_BYTES), Charsets.UTF_8)
-        } catch (ignored: Exception) {
+        } catch (
+            // Keystore, cipher, and Base64 failures all mean "no usable session".
+            @Suppress("TooGenericExceptionCaught", "SwallowedException") ignored: Exception,
+        ) {
             null
         }
     }
@@ -315,7 +321,10 @@ private class SpotifyTokenStore(context: Context) {
             prefs.edit {
                 putString(name, Base64.encodeToString(packed, Base64.NO_WRAP))
             }
-        } catch (ignored: Exception) {
+        } catch (
+            // Keystore, cipher, and Base64 failures all mean "no usable session".
+            @Suppress("TooGenericExceptionCaught", "SwallowedException") ignored: Exception,
+        ) {
             // No encrypted storage means no usable session; fail closed instead of storing plaintext.
             prefs.edit { remove(name) }
         }

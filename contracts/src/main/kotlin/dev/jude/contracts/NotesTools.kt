@@ -186,7 +186,7 @@ object NotesTools {
         ),
     )
 
-    val instructions: String =
+    const val instructions: String =
         "These tools keep the user's own persistent notes and lists across conversations and app " +
             "restarts. They are not timers, reminders, or alarms; use the phone reminder tools for those. " +
             "Call list_show when the user asks what is on a list."

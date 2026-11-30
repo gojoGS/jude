@@ -12,8 +12,9 @@ class JudeSyntaxPatterns : PatternProvider {
     companion object {
         /**
          * The text gate counts every `ThemeStore.current(` against a global budget. This one names
-         * the four holders that may read the store, so a read inside a holder costs no budget and a
-         * read anywhere else fails regardless of how many other sites exist.
+         * the holders that may read the store, so a read inside a holder costs no budget and a
+         * read anywhere else fails regardless of how many other sites exist. The repository hands
+         * the stored value to the UI, and MainActivity applies it before Compose starts.
          */
         val themeStoreRead = treePattern("theme_store_reads") {
             call {
@@ -21,7 +22,14 @@ class JudeSyntaxPatterns : PatternProvider {
                 callee = name("current")
             }
             exclude {
-                enclosingClass("JudeActivity", "JudeSkin", "ThemeActivity", "JudeSession")
+                enclosingClass(
+                    "JudeActivity",
+                    "JudeSkin",
+                    "ThemeActivity",
+                    "JudeSession",
+                    "MainActivity",
+                    "SettingsRepository",
+                )
             }
             report("Read the theme through the applied skin, not the store.")
         }

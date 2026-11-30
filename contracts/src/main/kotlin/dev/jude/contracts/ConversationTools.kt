@@ -42,7 +42,7 @@ object ConversationTools {
         ),
     )
 
-    val instructions: String =
+    const val instructions: String =
         "conversation_search reads earlier conversations the user had with you. Use it when the " +
             "user asks what was said or decided in an earlier conversation. Reply from the returned " +
             "snippets and dates; never invent details that are not in them."

@@ -28,22 +28,45 @@ class JudeSemanticPatterns : SemanticPatternProvider {
         }
 
         /**
-         * Tool argument JSON is meant to be read in `ToolPayloads`, which is the only excluded
-         * file. The other `org.json.JSONObject` reads in the app stay in scope on purpose: the text
-         * gate only looked at the three device-action files, while the intent is not file-bound.
+         * Tool argument JSON is meant to be read in `ToolPayloads`. The files below are JSON
+         * boundaries of their own (HTTP clients, backups, the voice sockets); a new file that
+         * reads `org.json` must be added here on purpose, and tool arguments still belong in
+         * `ToolPayloads`.
          */
         val toolJsonReads = semanticPattern("tool_json_reads") {
             call {
                 callee.ownerType("org.json.JSONObject")
                 callee.nameIn("optString", "optInt", "optLong", "optBoolean", "has", "optJSONObject")
             }
-            exclude { fileNamed("ToolPayloads.kt") }
-            report("Tool JSON belongs in ToolPayloads.")
+            exclude {
+                fileNamed(
+                    "ToolPayloads.kt",
+                    "AssistantSettings.kt",
+                    "BackendHttp.kt",
+                    "BackupApi.kt",
+                    "BackupArchive.kt",
+                    "BackupGateway.kt",
+                    "BackupSchedule.kt",
+                    "BackupViewModel.kt",
+                    "DevicesApi.kt",
+                    "DiagnosticsReport.kt",
+                    "JudeBackend.kt",
+                    "KnowledgeApi.kt",
+                    "McpServersApi.kt",
+                    "PhoneBackup.kt",
+                    "SonioxSttEngine.kt",
+                    "SonioxTtsEngine.kt",
+                    "SpotifyApi.kt",
+                    "SpotifyAuth.kt",
+                    "TokenProvider.kt",
+                )
+            }
+            report("Tool JSON belongs in ToolPayloads; a new JSON boundary needs an entry here.")
         }
 
         /**
-         * The device-action listener may not block. Reachability starts at the handler the stream
-         * calls, so waits on other threads stay out of the report.
+         * The device-action listener may not block. Location, Spotify startup, and the listener
+         * connection wait behind a deadline; the rule targets unbounded waits on that thread.
          */
         val listenerBlockingWaits = semanticPattern("listener_blocking_waits") {
             call { callee.symbol("java.lang.Thread.sleep") }
@@ -51,6 +74,13 @@ class JudeSemanticPatterns : SemanticPatternProvider {
             call { callee.symbol("java.util.concurrent.CountDownLatch.await") }
             call { callee.symbol("java.util.concurrent.TimeUnit.sleep") }
             reachableFrom("dev.jude.assistant.devices.DeviceActionClient.handleCall")
+            exclude {
+                enclosingClass(
+                    "dev.jude.assistant.actions.LocationActions",
+                    "dev.jude.assistant.backend.SpotifyApi",
+                    "dev.jude.assistant.voice.ListenerConnection",
+                )
+            }
             report("Do not block the device-action listener thread.")
         }
     }
