@@ -7,6 +7,7 @@ import dev.jude.assistant.capture.ScreenCaptureStatus
 import dev.jude.assistant.conversation.AssistantState
 import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationSummary
 import dev.jude.assistant.conversation.ConversationUiEvent
 import dev.jude.assistant.conversation.Message
 import dev.jude.assistant.conversation.StoredChip
@@ -418,6 +419,23 @@ class ConversationViewModelTest {
 
         override fun observeAll(): Flow<List<Conversation>> =
             MutableStateFlow(conversation.value?.let(::listOf).orEmpty())
+
+        override fun observeSummaries(): Flow<List<ConversationSummary>> =
+            MutableStateFlow(
+                conversation.value?.let { stored ->
+                    listOf(
+                        ConversationSummary(
+                            id = stored.id,
+                            title = stored.title,
+                            titleOverride = stored.titleOverride,
+                            updatedAt = stored.updatedAt,
+                            pinned = stored.pinned,
+                            rowCount = stored.messages.size,
+                            turnCount = stored.messages.count { it.chip == null },
+                        ),
+                    )
+                }.orEmpty(),
+            )
 
         override fun observe(id: String): Flow<Conversation?> = conversation
 

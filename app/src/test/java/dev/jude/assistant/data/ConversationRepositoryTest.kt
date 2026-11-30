@@ -92,6 +92,33 @@ class ConversationRepositoryTest {
     }
 
     @Test
+    fun `summaries carry the counts the list draws without loading the transcript`() = runTest(timeout = 10.seconds) {
+        val conversation = repository.create()
+        repository.appendUser(conversation.id, "first", null, "req-1")
+        repository.upsertAssistant(conversation.id, "reply", null, null)
+        repository.appendChip(conversation.id, "Timer set", true, null, null)
+
+        val summary = repository.observeSummaries().first().single { it.id == conversation.id }
+
+        assertEquals(conversation.id, summary.id)
+        assertEquals(3, summary.rowCount)
+        // The chip is a row but not a turn; the subtitle counts turns only.
+        assertEquals(2, summary.turnCount)
+        assertTrue(summary.hasRows)
+        assertEquals("first", summary.title)
+    }
+
+    @Test
+    fun `a thread with no rows is summarised as empty`() = runTest {
+        val conversation = repository.create()
+
+        val summary = repository.observeSummaries().first().single { it.id == conversation.id }
+
+        assertEquals(0, summary.rowCount)
+        assertEquals(false, summary.hasRows)
+    }
+
+    @Test
     fun `observeAll emits again after a mutation`() = runTest(timeout = 10.seconds) {
         repository.observeAll().first()
         val created = repository.create()
@@ -294,11 +321,12 @@ class ConversationRepositoryTest {
     }
 
     @Test
-    fun `the conversation cap drops the oldest, not the active one`() = runTest {
-        repeat(ConversationPolicy.MAX_CONVERSATIONS + 3) { repository.create() }
+    fun `history is unbounded so creating many conversations drops none`() = runTest {
+        repeat(63) { repository.create() }
 
         val all = repository.observeAll().first()
-        assertEquals(ConversationPolicy.MAX_CONVERSATIONS, all.size)
+        // The first read seeds one initial thread, then every create adds one.
+        assertEquals(64, all.size)
         assertEquals(repository.activeId(), all.first().id)
     }
 

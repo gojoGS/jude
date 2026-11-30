@@ -77,6 +77,37 @@ class OutboxRepositoryTest {
     }
 
     @Test
+    fun `a duplicate id reports the entry that is already queued`() = runTest {
+        val attachment = OutboxAttachment(name = "scan.pdf", mime = "application/pdf")
+        val first = repository.enqueue(entry("dup").copy(attachment = attachment), "abc".toByteArray())
+        val firstStored = (first as OutboxQueueResult.Queued).entry
+
+        val second = repository.enqueue(entry("dup").copy(attachment = attachment), "abc".toByteArray())
+
+        val secondStored = (second as OutboxQueueResult.Queued).entry
+        assertEquals(firstStored.attachment?.path, secondStored.attachment?.path)
+        assertEquals(listOf("dup"), repository.entries().map { it.id })
+        assertTrue(File(secondStored.attachment?.path.orEmpty()).isFile)
+    }
+
+    @Test
+    fun `a duplicate id never leaves an orphan attachment file`() = runTest {
+        repository.enqueue(entry("orphan"), bytes = null)
+        val attachment = OutboxAttachment(name = "scan.pdf", mime = "application/pdf")
+
+        val second = repository.enqueue(entry("orphan").copy(attachment = attachment), "abc".toByteArray())
+
+        val stored = (second as OutboxQueueResult.Queued).entry
+        assertNull(stored.attachment)
+        val orphaned = File(context.filesDir, "outbox")
+            .listFiles()
+            .orEmpty()
+            .filter { it.name.startsWith("orphan") }
+        assertEquals(emptyList<File>(), orphaned)
+        assertEquals(1, repository.entries().size)
+    }
+
+    @Test
     fun `the queue cap refuses one more entry and keeps the oldest`() = runTest {
         repeat(OutboxLogic.MAX_ENTRIES) { index ->
             repository.enqueue(entry("id-$index", createdAt = index.toLong()), bytes = null)

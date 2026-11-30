@@ -1,39 +1,43 @@
 package dev.jude.assistant.conversation
 
-
-/** A conversation prepared for the list: effective title, row subtitle, and pin state. */
+/** A conversation prepared for the list: effective title, row subtitle, pin state, and timestamp. */
 data class ConversationListEntry(
-    val conversation: Conversation,
+    val id: String,
     val title: String,
     val subtitle: String,
     val pinned: Boolean,
+    val updatedAt: Long,
 )
 
 /**
  * Pure list rules: a local rename wins over the stored title, pinned conversations come first
  * while each group stays newest-first, and search matches title or subtitle ignoring case.
+ *
+ * The input is a [ConversationSummary], not a [Conversation]: the list never needs the transcript,
+ * and asking for one made every row read every message on the phone.
  */
 object ConversationListModel {
 
     fun entries(
-        conversations: List<Conversation>,
+        summaries: List<ConversationSummary>,
         titles: Map<String, String> = emptyMap(),
         pinned: Set<String> = emptySet(),
-        subtitle: (Conversation) -> String = { "" },
-    ): List<ConversationListEntry> = conversations
+        subtitle: (ConversationSummary) -> String = { "" },
+    ): List<ConversationListEntry> = summaries
         .sortedWith(
-            compareByDescending<Conversation> { it.pinned || it.id in pinned }
+            compareByDescending<ConversationSummary> { it.pinned || it.id in pinned }
                 .thenByDescending { it.updatedAt },
         )
-        .map { conversation ->
+        .map { summary ->
             ConversationListEntry(
-                conversation = conversation,
+                id = summary.id,
                 title = resolveTitle(
-                    conversation.title,
-                    titles[conversation.id] ?: conversation.titleOverride,
+                    summary.title,
+                    titles[summary.id] ?: summary.titleOverride,
                 ),
-                subtitle = subtitle(conversation),
-                pinned = conversation.pinned || conversation.id in pinned,
+                subtitle = subtitle(summary),
+                pinned = summary.pinned || summary.id in pinned,
+                updatedAt = summary.updatedAt,
             )
         }
 

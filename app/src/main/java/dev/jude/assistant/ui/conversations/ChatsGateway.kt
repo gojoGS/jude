@@ -5,6 +5,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jude.assistant.backend.BackendConfig
 import dev.jude.assistant.backend.JudeBackend
 import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.ConversationSummary
 import dev.jude.assistant.conversation.ConversationSync
 import dev.jude.assistant.data.ConversationRepository
 import javax.inject.Inject
@@ -21,8 +22,11 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  */
 internal interface ChatsGateway {
 
-    /** Newest first, never empty: the repository creates the initial thread when it has none. */
-    suspend fun conversations(): List<Conversation>
+    /** Newest first, metadata and counts only: the list never needs a transcript. */
+    suspend fun summaries(): List<ConversationSummary>
+
+    /** One conversation with its transcript, for sharing from the list. */
+    suspend fun conversation(conversationId: String): Conversation?
 
     /** The thread the assistant talks to; equal to [activeId]. */
     suspend fun active(): Conversation
@@ -50,7 +54,11 @@ internal class ChatsGatewayImpl @Inject constructor(
     private val sync: ConversationSync,
 ) : ChatsGateway {
 
-    override suspend fun conversations(): List<Conversation> = repository.observeAll().first()
+    override suspend fun summaries(): List<ConversationSummary> =
+        repository.observeSummaries().first()
+
+    override suspend fun conversation(conversationId: String): Conversation? =
+        repository.observe(conversationId).first()
 
     override suspend fun active(): Conversation = repository.observeActive().first()
 
@@ -70,7 +78,7 @@ internal class ChatsGatewayImpl @Inject constructor(
             }
         }
         if (titles.isEmpty()) return false
-        val local = repository.observeAll().first().associateBy { it.id }
+        val local = repository.observeSummaries().first().associateBy { it.id }
         var changed = false
         for ((id, title) in titles) {
             // A rename on this phone wins over the title OpenCode assigns later.

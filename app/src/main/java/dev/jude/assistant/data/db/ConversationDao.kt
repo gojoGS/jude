@@ -28,6 +28,27 @@ interface ConversationDao {
     @Query("SELECT * FROM conversations ORDER BY updated_at DESC, rowid DESC")
     fun observeAll(): Flow<List<ConversationWithMessages>>
 
+    /**
+     * The chats list: metadata plus counts, without joining a single message row.
+     *
+     * Counts are the two the list draws — every row, and the turns that make up "3 messages".
+     * Chips are rows too, so they are excluded from the turn count exactly as the list excluded
+     * them from `conversation.messages.count { it.chip == null }`.
+     */
+    @Query(
+        """
+        SELECT c.*,
+            (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS row_count,
+            (
+                SELECT COUNT(*) FROM messages m
+                WHERE m.conversation_id = c.id AND m.chip_text IS NULL
+            ) AS turn_count
+        FROM conversations c
+        ORDER BY c.updated_at DESC, c.rowid DESC
+        """,
+    )
+    fun observeSummaries(): Flow<List<ConversationSummaryRow>>
+
     @Transaction
     @Query("SELECT * FROM conversations WHERE id = :id")
     suspend fun load(id: String): ConversationWithMessages?
