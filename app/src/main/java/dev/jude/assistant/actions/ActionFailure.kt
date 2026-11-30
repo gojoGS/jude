@@ -42,6 +42,7 @@ object ActionFailure {
     }
 
     /** Runs an action and turns any thrown exception into a failure result. */
+    @Suppress("TooGenericExceptionCaught") // The single funnel: every action exception becomes a result.
     fun wrap(tool: String, debug: Boolean, block: () -> ActionResult): ActionResult =
         try {
             block()
@@ -50,6 +51,7 @@ object ActionFailure {
         }
 
     /** Runs a callback-style entry point, delivering the mapped failure through [onFailure]. */
+    @Suppress("TooGenericExceptionCaught") // The single funnel: every action exception becomes a result.
     fun guard(tool: String, debug: Boolean, onFailure: (ActionResult) -> Unit, block: () -> Unit) {
         try {
             block()
@@ -59,6 +61,7 @@ object ActionFailure {
     }
 
     /** Runs [block], keeping [payload] when it fails so the tool answer keeps its shape. */
+    @Suppress("TooGenericExceptionCaught") // The single funnel: every action exception becomes a result.
     fun wrapWithPayload(
         tool: String,
         debug: Boolean,

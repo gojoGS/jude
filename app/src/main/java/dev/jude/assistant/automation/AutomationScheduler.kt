@@ -44,11 +44,11 @@ class AutomationScheduler(context: Context) {
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
             }
             ScheduleResult(true, triggerAt, exact)
-        } catch (e: SecurityException) {
+        } catch (_: SecurityException) {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, operation)
             ScheduleResult(true, triggerAt, false)
-        } catch (e: Exception) {
-            EventLog.add("Could not schedule automation ${automation.id}: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("Could not schedule automation ${automation.id}: ${expected.message}")
             ScheduleResult(false, triggerAt, false)
         }
     }

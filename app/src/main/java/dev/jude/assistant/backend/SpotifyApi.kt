@@ -42,7 +42,7 @@ object SpotifyApi {
     )
 
     /** A Spotify request failure with wording that can be spoken to the user as-is. */
-    class ApiException(message: String) : Exception(message)
+    class ApiException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
     private const val BASE = "https://api.spotify.com"
 
@@ -248,7 +248,7 @@ object SpotifyApi {
     private fun requestToken(context: Context, force: Boolean): String = try {
         if (force) SpotifyAuth.forceRefresh(context) else SpotifyAuth.accessToken(context)
     } catch (e: SpotifyAuthException) {
-        throw ApiException(e.message ?: SpotifyAuth.NOT_CONNECTED_MESSAGE)
+        throw ApiException(e.message ?: SpotifyAuth.NOT_CONNECTED_MESSAGE, e)
     }
 
     private fun send(
@@ -269,8 +269,8 @@ object SpotifyApi {
         client.newCall(builder.build()).execute().use { response ->
             HttpResponse(response.code, response.body?.string().orEmpty())
         }
-    } catch (e: Exception) {
-        throw ApiException("Could not reach Spotify: ${e.javaClass.simpleName}.")
+    } catch (ignored: Exception) {
+        throw ApiException("Could not reach Spotify: ${ignored.javaClass.simpleName}.", ignored)
     }
 
     private fun errorMessage(response: HttpResponse): String {

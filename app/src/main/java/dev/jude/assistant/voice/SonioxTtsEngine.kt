@@ -250,8 +250,8 @@ class SonioxTtsEngine {
                 }
             } catch (e: InterruptedException) {
                 EventLog.add("SonioxTts writer interrupted")
-            } catch (e: Exception) {
-                EventLog.add("SonioxTts writer error: ${e.javaClass.simpleName}: ${e.message}")
+            } catch (expected: Exception) {
+                EventLog.add("SonioxTts writer error: ${expected.javaClass.simpleName}: ${expected.message}")
             } finally {
                 if (current === utterance) {
                     drainAndRelease(framesWritten)
@@ -316,8 +316,8 @@ class SonioxTtsEngine {
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setBufferSizeInBytes(maxOf(minBuf * 2, SAMPLE_RATE / 2))
                 .build()
-        } catch (e: Exception) {
-            EventLog.add("SonioxTts AudioTrack failed: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("SonioxTts AudioTrack failed: ${expected.message}")
             return null
         }
         if (t.state != AudioTrack.STATE_INITIALIZED) {

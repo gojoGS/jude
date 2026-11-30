@@ -64,8 +64,8 @@ object OutboxWorker {
             try {
                 EventLog.add("Outbox pass: $reason")
                 armAlarm = pass(appContext)
-            } catch (e: Exception) {
-                EventLog.add("Outbox pass failed: ${e.javaClass.simpleName}: ${e.message}")
+            } catch (expected: Exception) {
+                EventLog.add("Outbox pass failed: ${expected.javaClass.simpleName}: ${expected.message}")
             } finally {
                 if (armAlarm) {
                     OutboxScheduler(appContext).armNext()
@@ -202,8 +202,8 @@ object OutboxWorker {
                         },
                         requestId = entry.id,
                     )
-                } catch (e: Exception) {
-                    finish(SendOutcome.Failed(OutboxFailure.TRANSPORT, e.message ?: "network error"))
+                } catch (expected: Exception) {
+                    finish(SendOutcome.Failed(OutboxFailure.TRANSPORT, expected.message ?: "network error"))
                 }
             }
         }
@@ -302,10 +302,10 @@ class OutboxScheduler(context: Context) {
             } else {
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
             }
-        } catch (e: SecurityException) {
+        } catch (_: SecurityException) {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
-        } catch (e: Exception) {
-            EventLog.add("Could not arm the outbox: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("Could not arm the outbox: ${expected.message}")
         }
     }
 
@@ -339,7 +339,10 @@ class OutboxReceiver : BroadcastReceiver() {
         }
         try {
             OutboxWorker.attemptNow(context, "alarm", done)
-        } catch (t: Throwable) {
+        } catch (
+            // done() must run before any failure, including an Error, leaves the receiver.
+            @Suppress("TooGenericExceptionCaught") t: Throwable,
+        ) {
             done()
             throw t
         }
@@ -373,8 +376,8 @@ class OutboxService : Service() {
                 Intent(context, OutboxService::class.java),
             )
             true
-        } catch (e: Exception) {
-            EventLog.add("Outbox service start refused: ${e.javaClass.simpleName}: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("Outbox service start refused: ${expected.javaClass.simpleName}: ${expected.message}")
             false
         }
     }
@@ -398,8 +401,8 @@ object OutboxNetwork {
                 },
             )
             registered = true
-        } catch (e: Exception) {
-            EventLog.add("Outbox network watch failed: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("Outbox network watch failed: ${expected.message}")
         }
     }
 }

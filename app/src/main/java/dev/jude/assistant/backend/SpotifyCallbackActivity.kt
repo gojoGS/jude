@@ -45,8 +45,8 @@ class SpotifyCallbackActivity : JudeActivity() {
                 null
             } catch (e: SpotifyAuthException) {
                 e.message ?: getString(R.string.spotify_signin_failed)
-            } catch (e: Exception) {
-                getString(R.string.spotify_signin_failed_with, e.javaClass.simpleName)
+            } catch (expected: Exception) {
+                getString(R.string.spotify_signin_failed_with, expected.javaClass.simpleName)
             }
             runOnUiThread {
                 Toast.makeText(

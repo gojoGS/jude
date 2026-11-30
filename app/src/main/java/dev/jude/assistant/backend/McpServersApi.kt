@@ -165,8 +165,8 @@ object McpServersApi {
                         callback(Result.success(text))
                     }
                 }
-            } catch (err: Exception) {
-                callback(Result.failure(err))
+            } catch (expected: Exception) {
+                callback(Result.failure(expected))
             }
         }
     }

@@ -93,7 +93,7 @@ class ShareActivity : AppCompatActivity() {
             ?: declaredType?.takeIf { ShareTarget.isImageMime(it) && it != "image/*" }
             ?: "image/jpeg"
         val target = CaptureFiles.newSharedFile(this, now, index, mime)
-        try {
+        runCatching {
             val input = contentResolver.openInputStream(uri) ?: return null
             input.use { stream ->
                 target.outputStream().use { output ->
@@ -110,7 +110,7 @@ class ShareActivity : AppCompatActivity() {
                     }
                 }
             }
-        } catch (e: Exception) {
+        }.onFailure {
             target.delete()
             return null
         }

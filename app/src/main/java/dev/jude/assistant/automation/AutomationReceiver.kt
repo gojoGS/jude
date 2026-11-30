@@ -24,7 +24,10 @@ class AutomationReceiver : BroadcastReceiver() {
         }
         try {
             AutomationEngine(context).onTimeAlarm(id, onDone = done)
-        } catch (t: Throwable) {
+        } catch (
+            // done() must run before any failure, including an Error, leaves the receiver.
+            @Suppress("TooGenericExceptionCaught") t: Throwable,
+        ) {
             done()
             throw t
         }

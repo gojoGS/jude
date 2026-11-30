@@ -222,8 +222,8 @@ object PairingApi {
                         callback(Result.failure(IOException("The laptop answered HTTP ${response.code}.")))
                     }
                 }
-            } catch (err: Exception) {
-                callback(Result.failure(err))
+            } catch (expected: Exception) {
+                callback(Result.failure(expected))
             }
         }
     }
@@ -276,8 +276,8 @@ object PairingApi {
                         ),
                     )
                 }
-            } catch (err: Exception) {
-                callback(Result.failure(err))
+            } catch (expected: Exception) {
+                callback(Result.failure(expected))
             }
         }
     }
@@ -302,8 +302,8 @@ object PairingApi {
                         callback(Result.success(fingerprint))
                     }
                 }
-            } catch (err: Exception) {
-                callback(Result.failure(err))
+            } catch (expected: Exception) {
+                callback(Result.failure(expected))
             }
         }
     }

@@ -78,14 +78,12 @@ object CapabilityState {
      * may still be reconnecting, so the conversation action also checks [ScreenReaderService.connected].
      */
     fun accessibilityGranted(context: Context): Boolean {
-        val raw = try {
+        val raw = runCatching {
             Settings.Secure.getString(
                 context.applicationContext.contentResolver,
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
             )
-        } catch (e: Exception) {
-            null
-        }
+        }.getOrNull()
         return ScreenSettings.serviceEntries(raw).any { entry ->
             ScreenSettings.matchesService(
                 entry,

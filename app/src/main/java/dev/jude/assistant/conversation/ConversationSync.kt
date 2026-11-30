@@ -101,8 +101,8 @@ class ConversationSync @Inject constructor(
                     EventLog.add("Conversation push failed: HTTP ${response.code} ${text.take(120)}")
                 }
             }
-        } catch (e: Exception) {
-            EventLog.add("Conversation push failed: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("Conversation push failed: ${expected.message}")
         }
     }
 
@@ -116,8 +116,8 @@ class ConversationSync @Inject constructor(
                     EventLog.add("Conversation delete failed: HTTP ${response.code}")
                 }
             }
-        } catch (e: Exception) {
-            EventLog.add("Conversation delete failed: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("Conversation delete failed: ${expected.message}")
         }
     }
 
@@ -132,8 +132,8 @@ class ConversationSync @Inject constructor(
                 }
                 runCatching { response.body?.string().orEmpty() }.getOrDefault("")
             }
-        } catch (e: Exception) {
-            EventLog.add("Conversation pull failed: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("Conversation pull failed: ${expected.message}")
             null
         }
     }

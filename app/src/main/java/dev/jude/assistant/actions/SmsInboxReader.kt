@@ -30,7 +30,7 @@ object SmsInboxReader {
         val resolver = context.contentResolver
         val names = HashMap<String, String>()
         val messages = ArrayList<SmsMessage>()
-        try {
+        runCatching {
             resolver.query(
                 inboxUri,
                 arrayOf("address", "body", "date"),
@@ -50,11 +50,7 @@ object SmsInboxReader {
                     SmsInbox.message(from, body, at)?.let { messages.add(it) }
                 }
             }
-        } catch (e: SecurityException) {
-            return emptyList()
-        } catch (e: Exception) {
-            return emptyList()
-        }
+        }.onFailure { return emptyList() }
         return messages
     }
 
@@ -80,7 +76,7 @@ object SmsInboxReader {
         return resolved
     }
 
-    private fun lookupName(resolver: ContentResolver, number: String): String? = try {
+    private fun lookupName(resolver: ContentResolver, number: String): String? = runCatching {
         resolver.query(
             Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
             arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
@@ -90,7 +86,5 @@ object SmsInboxReader {
         )?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
-    } catch (e: Exception) {
-        null
-    }
+    }.getOrNull()
 }

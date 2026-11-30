@@ -155,7 +155,7 @@ object BackupRunner {
         val now = System.currentTimeMillis()
         val exportBody = try {
             BackupApi.exportBlocking(connection)
-        } catch (offline: Exception) {
+        } catch (_: Exception) {
             skipOffline(context)
             return
         }
@@ -184,9 +184,9 @@ object BackupRunner {
                 context.getString(R.string.backup_result_saved, name),
             )
             EventLog.add(context.getString(R.string.backup_result_saved, name))
-        } catch (failed: Exception) {
-            val reason = failed.message?.takeIf { it.isNotBlank() }
-                ?: failed.javaClass.simpleName
+        } catch (expected: Exception) {
+            val reason = expected.message?.takeIf { it.isNotBlank() }
+                ?: expected.javaClass.simpleName
             BackupScheduleStore.record(
                 context,
                 now,
@@ -215,9 +215,9 @@ object BackupRunner {
                 output.write(bytes)
                 output.flush()
             } ?: throw IOException("the chosen folder could not be opened")
-        } catch (failed: Exception) {
+        } catch (expected: Exception) {
             runCatching { DocumentsContract.deleteDocument(resolver, document) }
-            throw failed
+            throw expected
         }
     }
 

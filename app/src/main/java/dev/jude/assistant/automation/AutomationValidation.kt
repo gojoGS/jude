@@ -233,8 +233,8 @@ object AutomationValidation {
             val element = JudeJson.parseToJsonElement(clean) as? JsonObject
                 ?: return failure("Phone action arguments must be a JSON object, e.g. {\"name\":\"Spotify\"}.")
             Result.success(element.toString())
-        } catch (e: SerializationException) {
-            failure("Phone action arguments must be a JSON object, e.g. {\"name\":\"Spotify\"}.")
+        } catch (expected: SerializationException) {
+            failure("Phone action arguments must be a JSON object, e.g. {\"name\":\"Spotify\"}: ${expected.message}")
         }
     }
 

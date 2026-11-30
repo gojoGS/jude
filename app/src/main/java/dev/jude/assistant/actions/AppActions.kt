@@ -127,7 +127,7 @@ class AppActions(context: Context) {
     private fun launcherApps(): List<AppEntry> {
         val pm = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return try {
+        return runCatching {
             pm.queryIntentActivities(intent, 0)
                 .mapNotNull { info ->
                     val activityInfo = info.activityInfo ?: return@mapNotNull null
@@ -139,9 +139,7 @@ class AppActions(context: Context) {
                 }
                 .distinctBy { it.packageName }
                 .sortedBy { it.label.lowercase(Locale.US) }
-        } catch (e: Exception) {
-            emptyList()
-        }
+        }.getOrDefault(emptyList())
     }
 
     /**

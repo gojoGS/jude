@@ -70,13 +70,16 @@ class JudeSession(context: Context) : VoiceInteractionSession(context) {
         try {
             startAssistantActivity(intent)
             EventLog.add("VISession.startAssistantActivity ok")
-        } catch (e: Exception) {
-            EventLog.add("VISession.startAssistantActivity failed: ${e.javaClass.simpleName}: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("VISession.startAssistantActivity failed: ${expected.javaClass.simpleName}: ${expected.message}")
             try {
                 context.startActivity(intent)
                 EventLog.add("VISession.startActivity fallback ok")
-            } catch (fallback: Exception) {
-                EventLog.add("VISession.startActivity fallback failed: ${fallback.javaClass.simpleName}: ${fallback.message}")
+            } catch (expectedFallback: Exception) {
+                EventLog.add(
+                    "VISession.startActivity fallback failed: " +
+                        "${expectedFallback.javaClass.simpleName}: ${expectedFallback.message}",
+                )
             }
         } finally {
             finish()

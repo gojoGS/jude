@@ -28,6 +28,8 @@ class CalendarActions(context: Context) {
 
     private val context = context.applicationContext
 
+    // The calendar provider throws vendor-specific runtime exceptions; one mapping covers them.
+    @Suppress("TooGenericExceptionCaught")
     fun calendarEvents(args: CalendarEventsArgs): ActionResult {
         val zone = ZoneId.systemDefault()
         val request = when (
@@ -52,13 +54,9 @@ class CalendarActions(context: Context) {
         if (!CapabilityState.calendarGranted(context)) {
             return ActionResult(false, calendarAccessHint)
         }
-        val calendars = try {
-            CalendarReader.calendarCount(context)
-        } catch (e: Exception) {
-            return calendarReadFailure(e)
-        }
-        val rows = try {
-            CalendarReader.events(context, request.start, request.end)
+        val (calendars, rows) = try {
+            CalendarReader.calendarCount(context) to
+                CalendarReader.events(context, request.start, request.end)
         } catch (e: Exception) {
             return calendarReadFailure(e)
         }
@@ -347,9 +345,11 @@ class CalendarActions(context: Context) {
         data class Invalid(val message: String) : CalendarActionsChoice
     }
 
+    // The calendar provider throws vendor-specific runtime exceptions; one mapping covers them.
+    @Suppress("TooGenericExceptionCaught")
     private inline fun <T> providerWrite(block: () -> T): ProviderWrite<T> = try {
         ProviderWrite.Ok(block())
-    } catch (e: SecurityException) {
+    } catch (_: SecurityException) {
         ProviderWrite.Failed(ActionResult(false, calendarAccessHint))
     } catch (e: Exception) {
         ProviderWrite.Failed(ActionResult(false, "Could not change the phone calendar: ${e.message}"))
@@ -366,11 +366,9 @@ class CalendarActions(context: Context) {
         }
     }
 
-    private fun calendarName(calendarId: Long): String = try {
+    private fun calendarName(calendarId: Long): String = runCatching {
         CalendarWriter.options(context).firstOrNull { it.id == calendarId }?.name.orEmpty()
-    } catch (e: Exception) {
-        ""
-    }.ifEmpty { "the phone calendar" }
+    }.getOrDefault("").ifEmpty { "the phone calendar" }
 
     /** One mapping for both read failures: a denied grant says how to fix it, anything else names the error. */
     private fun calendarReadFailure(e: Exception): ActionResult =

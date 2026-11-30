@@ -132,7 +132,7 @@ class NotificationActions(context: Context) {
             .first { it.allowFreeFormInput }
         val intent = Intent()
         val results = Bundle().apply { putCharSequence(remoteInput.resultKey, reply.text) }
-        return try {
+        return runCatching {
             RemoteInput.addResultsToIntent(action.remoteInputs, intent, results)
             action.actionIntent.send(context, 0, intent)
             ActionResult(
@@ -144,7 +144,7 @@ class NotificationActions(context: Context) {
                     app = label,
                 ),
             )
-        } catch (e: Exception) {
+        }.getOrElse {
             ActionResult(false, "Android did not send the reply to $label.")
         }
     }

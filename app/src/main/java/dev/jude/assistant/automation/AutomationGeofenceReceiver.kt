@@ -29,7 +29,10 @@ class AutomationGeofenceReceiver : BroadcastReceiver() {
         }
         try {
             AutomationEngine(context).onGeofence(id, entering, onDone = done)
-        } catch (t: Throwable) {
+        } catch (
+            // done() must run before any failure, including an Error, leaves the receiver.
+            @Suppress("TooGenericExceptionCaught") t: Throwable,
+        ) {
             done()
             throw t
         }

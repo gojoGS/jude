@@ -115,9 +115,9 @@ class AutomationEngine(context: Context) {
                     handedOff = true
                     attempt(id, now, onDone)
                 }
-            } catch (e: Exception) {
+            } catch (expected: Exception) {
                 EventLog.add(
-                    "Automation \"${automation.title}\" calendar check failed: ${e.message}",
+                    "Automation \"${automation.title}\" calendar check failed: ${expected.message}",
                 )
             } finally {
                 if (!handedOff) onDone?.invoke()
@@ -151,9 +151,9 @@ class AutomationEngine(context: Context) {
         CALENDAR_WORKER.execute {
             try {
                 armNext(current, trigger, calendarEvents(from), from)
-            } catch (e: Exception) {
+            } catch (expected: Exception) {
                 EventLog.add(
-                    "Automation \"${current.title}\" could not read the calendar: ${e.message}",
+                    "Automation \"${current.title}\" could not read the calendar: ${expected.message}",
                 )
             } finally {
                 onDone?.invoke()

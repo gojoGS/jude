@@ -43,9 +43,9 @@ object GeofenceAlerts {
                 NO_EXPIRY,
                 pendingIntent(context, automation.id),
             )
-        } catch (e: Exception) {
+        } catch (expected: Exception) {
             EventLog.add(
-                "Location trigger \"${automation.title}\" not registered: ${e.message}",
+                "Location trigger \"${automation.title}\" not registered: ${expected.message}",
             )
         }
     }
@@ -58,8 +58,8 @@ object GeofenceAlerts {
         if (manager == null) return
         try {
             manager.removeProximityAlert(pendingIntent(context, id))
-        } catch (e: Exception) {
-            EventLog.add("Could not remove location trigger $id: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("Could not remove location trigger $id: ${expected.message}")
         }
     }
 

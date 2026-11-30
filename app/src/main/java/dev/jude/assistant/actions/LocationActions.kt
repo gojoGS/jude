@@ -37,12 +37,12 @@ class LocationActions(context: Context) {
             )
         val enabled = try {
             manager.getProviders(true)
-        } catch (e: SecurityException) {
+        } catch (_: SecurityException) {
             return permissionMissing()
-        } catch (e: Exception) {
+        } catch (expected: Exception) {
             return ActionResult(
                 false,
-                "Could not read the location providers: ${e.message}",
+                "Could not read the location providers: ${expected.message}",
                 LocationResult(available = false),
             )
         }
@@ -150,9 +150,9 @@ class LocationActions(context: Context) {
         for (provider in providers) {
             val last = try {
                 manager.getLastKnownLocation(provider)
-            } catch (e: SecurityException) {
+            } catch (_: SecurityException) {
                 return null
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 null
             }
             if (last != null && last.time > 0L) fixes.add(last.toCandidate(provider))
@@ -188,9 +188,9 @@ class LocationActions(context: Context) {
                 latch.countDown()
             }
             if (latch.await(timeoutMs, TimeUnit.MILLISECONDS)) result.get() else null
-        } catch (e: SecurityException) {
+        } catch (_: SecurityException) {
             null
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         } finally {
             signal.cancel()
@@ -206,7 +206,7 @@ class LocationActions(context: Context) {
         if (!Geocoder.isPresent()) return null
         val geocoder = try {
             Geocoder(context, Locale.getDefault())
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             return null
         }
         val latch = CountDownLatch(1)
@@ -221,7 +221,7 @@ class LocationActions(context: Context) {
             } else {
                 null
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }

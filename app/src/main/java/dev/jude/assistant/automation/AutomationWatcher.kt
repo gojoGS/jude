@@ -29,9 +29,9 @@ object AutomationWatcher {
                 Intent(context, AutomationService::class.java)
                     .setAction(AutomationService.ACTION_WATCH),
             )
-        } catch (e: Exception) {
+        } catch (expected: Exception) {
             EventLog.add(
-                "Automation watcher start refused: ${e.javaClass.simpleName}: ${e.message}",
+                "Automation watcher start refused: ${expected.javaClass.simpleName}: ${expected.message}",
             )
         }
     }
@@ -46,7 +46,7 @@ object AutomationWatcher {
             .setAction(AutomationService.ACTION_STOP)
         try {
             context.startService(intent)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             context.stopService(intent)
         }
     }

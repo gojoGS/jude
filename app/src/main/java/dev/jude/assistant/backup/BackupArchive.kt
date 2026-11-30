@@ -183,7 +183,7 @@ object BackupArchive {
         if (raw.isNullOrBlank()) return 0
         return try {
             org.json.JSONArray(raw).length()
-        } catch (broken: Exception) {
+        } catch (_: JSONException) {
             0
         }
     }

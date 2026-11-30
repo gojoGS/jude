@@ -89,8 +89,8 @@ class VoiceCapture(
                 AudioFormat.ENCODING_PCM_16BIT,
                 bufferBytes,
             )
-        } catch (e: Exception) {
-            EventLog.add("VoiceCapture AudioRecord failed: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("VoiceCapture AudioRecord failed: ${expected.message}")
             listener.onError("Microphone unavailable")
             return false
         }
@@ -200,8 +200,8 @@ class VoiceCapture(
                     speechDurationMs = 100,
                     silenceDurationMs = 600,
                 ).also { vad = it }
-            } catch (e: Throwable) {
-                EventLog.add("VoiceCapture VAD init failed: ${e.javaClass.simpleName}: ${e.message}")
+            } catch (expected: Throwable) {
+                EventLog.add("VoiceCapture VAD init failed: ${expected.javaClass.simpleName}: ${expected.message}")
                 null
             }
             // A broken model must not swallow the turn: stream on, just without the gate.
@@ -224,8 +224,8 @@ class VoiceCapture(
                     deliver(chunk, samples, read, localVad)
                 }
             }
-        } catch (e: Exception) {
-            EventLog.add("VoiceCapture audio error: ${e.javaClass.simpleName}: ${e.message}")
+        } catch (expected: Exception) {
+            EventLog.add("VoiceCapture audio error: ${expected.javaClass.simpleName}: ${expected.message}")
             notifyError("Microphone error")
         } finally {
             running = false
@@ -265,8 +265,8 @@ class VoiceCapture(
         val speech = try {
             // The library expects exactly one 512-sample frame; partial reads wait for the next.
             localVad?.isSpeech(samples) ?: false
-        } catch (e: Throwable) {
-            EventLog.add("VoiceCapture VAD failed: ${e.javaClass.simpleName}: ${e.message}")
+        } catch (expected: Throwable) {
+            EventLog.add("VoiceCapture VAD failed: ${expected.javaClass.simpleName}: ${expected.message}")
             openGate("VAD inference failed")
             return
         }

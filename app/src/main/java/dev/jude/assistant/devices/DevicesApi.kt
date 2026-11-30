@@ -71,8 +71,8 @@ object DevicesApi {
                         },
                     )
                 }
-            } catch (err: Exception) {
-                callback(Result.failure(err))
+            } catch (expected: Exception) {
+                callback(Result.failure(expected))
             }
         }
     }

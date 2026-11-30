@@ -24,7 +24,7 @@ import okhttp3.Request
 import org.json.JSONObject
 
 /** A user-readable Spotify auth failure. Tokens are never included in these messages. */
-class SpotifyAuthException(message: String) : Exception(message)
+class SpotifyAuthException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
  * Spotify Authorization Code with PKCE.
@@ -234,8 +234,8 @@ object SpotifyAuth {
         client.newCall(request).execute().use { response ->
             response.code to response.body?.string().orEmpty()
         }
-    } catch (e: IOException) {
-        throw SpotifyAuthException("Could not reach Spotify: ${e.javaClass.simpleName}.")
+    } catch (expected: IOException) {
+        throw SpotifyAuthException("Could not reach Spotify: ${expected.javaClass.simpleName}.", expected)
     }
 
     private fun tokenFailure(httpCode: Int, json: JSONObject?, refreshing: Boolean): String {
@@ -301,7 +301,7 @@ private class SpotifyTokenStore(context: Context) {
                 GCMParameterSpec(128, packed, 0, IV_BYTES),
             )
             String(cipher.doFinal(packed, IV_BYTES, packed.size - IV_BYTES), Charsets.UTF_8)
-        } catch (e: Exception) {
+        } catch (ignored: Exception) {
             null
         }
     }
@@ -315,7 +315,7 @@ private class SpotifyTokenStore(context: Context) {
             prefs.edit {
                 putString(name, Base64.encodeToString(packed, Base64.NO_WRAP))
             }
-        } catch (e: Exception) {
+        } catch (ignored: Exception) {
             // No encrypted storage means no usable session; fail closed instead of storing plaintext.
             prefs.edit { remove(name) }
         }
