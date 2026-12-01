@@ -12,6 +12,7 @@ object ActionSettings {
     private const val PREFS = "jude_actions"
     private const val KEY_ENABLED = "actions_enabled"
     private const val KEY_BACKGROUND = "background_enabled"
+    private const val KEY_BRIDGE_STOPPED = "bridge_stopped"
     private const val KEY_DISABLED_TOOLS = "disabled_tools"
     private const val KEY_BLOCKED_PACKAGES = "blocked_packages"
 
@@ -30,6 +31,18 @@ object ActionSettings {
 
     fun setBackgroundEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit { putBoolean(KEY_BACKGROUND, enabled) }
+    }
+
+    /**
+     * The user stopped the bridge from its notification. It outranks the automatic starts on a
+     * foreground resume and on boot, which would otherwise undo the stop minutes later; only an
+     * explicit start from the settings screen clears it.
+     */
+    fun bridgeStopped(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_BRIDGE_STOPPED, false)
+
+    fun setBridgeStopped(context: Context, stopped: Boolean) {
+        prefs(context).edit { putBoolean(KEY_BRIDGE_STOPPED, stopped) }
     }
 
     fun isToolEnabled(context: Context, tool: String): Boolean =

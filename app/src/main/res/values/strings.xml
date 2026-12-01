@@ -276,6 +276,7 @@
     <string name="bridge_status_connecting">Running, connecting to the backend.</string>
     <string name="bridge_status_stopped">Not running. Actions cannot reach this phone.</string>
     <string name="bridge_status_failed">Not running: %1$s.</string>
+    <string name="bridge_status_stopped_by_user">Stopped from its notification. Tap to start it again.</string>
     <string name="access_notifications_title">Notification access</string>
     <string name="access_notifications_granted">Jude can read notifications, dismiss them, and control media.</string>
     <string name="access_notifications_missing">Tap to enable Jude in system notification access.</string>

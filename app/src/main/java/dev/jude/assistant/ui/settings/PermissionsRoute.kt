@@ -95,7 +95,11 @@ internal fun PermissionsRoute(
     }
 
     fun startBridgeIfPossible() {
-        if (BackendConfig(context).isConfigured) DeviceBridgeService.start(context)
+        if (!BackendConfig(context).isConfigured) return
+        // Tapping a switch or the stopped bridge row is the user asking for the bridge again; it
+        // clears the stop the notification recorded, or the policy would refuse this start.
+        viewModel.setBridgeStopped(false)
+        DeviceBridgeService.start(context)
     }
 
     val permissions = rememberLauncherForActivityResult(
@@ -173,6 +177,7 @@ internal fun PermissionsRoute(
             }
         },
         onToggleTool = viewModel::setToolEnabled,
+        onStartBridge = ::startBridgeIfPossible,
         onRequestNotifications = {
             openSettings(CapabilityState.notificationAccessIntent())
         },
