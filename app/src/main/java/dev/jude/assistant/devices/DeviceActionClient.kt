@@ -46,6 +46,7 @@ class DeviceActionClient(
     context: Context,
     private val connection: BackendConnection?,
     private val events: ActionEventSink = ActionEvents,
+    private val onConnectionChanged: (Boolean) -> Unit = {},
 ) {
     private val appContext = context.applicationContext
     private val baseUrl = connection?.url.orEmpty()
@@ -87,6 +88,7 @@ class DeviceActionClient(
 
     fun stop() {
         running = false
+        onConnectionChanged(false)
         main.removeCallbacks(reconnect)
         streamCall?.cancel()
         streamCall = null
@@ -106,6 +108,7 @@ class DeviceActionClient(
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
                     if (!running || call.isCanceled()) return
+                    onConnectionChanged(false)
                     EventLog.add("Device bridge offline: ${e.message}")
                     scheduleReconnect()
                 }
@@ -113,16 +116,19 @@ class DeviceActionClient(
                 override fun onResponse(call: Call, response: Response) {
                     response.use { r ->
                         if (!r.isSuccessful) {
+                            onConnectionChanged(false)
                             EventLog.add("Device bridge HTTP ${r.code}")
                             scheduleReconnect()
                             return
                         }
                         val source = r.body?.source()
                         if (source == null) {
+                            onConnectionChanged(false)
                             scheduleReconnect()
                             return
                         }
                         backoffMs = 1_000L
+                        onConnectionChanged(true)
                         EventLog.add("Device bridge connected")
                         try {
                             while (running && !call.isCanceled()) {
@@ -151,6 +157,7 @@ class DeviceActionClient(
                             }
                         }
                     }
+                    onConnectionChanged(false)
                     if (running) scheduleReconnect()
                 }
             })

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import dev.jude.assistant.devices.BridgeState
 import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.theme.JudeTheme
 import org.junit.Assert.assertEquals
@@ -28,6 +29,7 @@ class PermissionsScreenTest {
     private fun state() = PermissionsUiState(
         actionsEnabled = true,
         backgroundEnabled = true,
+        bridge = BridgeState(),
         access = AccessState(),
         tools = listOf(
             ToolAccess(
@@ -69,6 +71,34 @@ class PermissionsScreenTest {
         compose.onNodeWithText("No apps blocked. Blocked apps cannot be opened by Jude.")
             .performScrollTo()
             .assertExists()
+    }
+
+    @Test
+    fun `a refused bridge start is shown under the bridge row`() {
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                PermissionsScreen(
+                    state = state().copy(
+                        bridge = BridgeState(lastStartFailure = "Android blocked the background start"),
+                    ),
+                    onBack = {},
+                    onToggleActions = {},
+                    onToggleBackground = {},
+                    onToggleTool = { _, _ -> },
+                    onRequestNotifications = {},
+                    onRequestDnd = {},
+                    onRequestFullScreen = {},
+                    onRequestContacts = {},
+                    onRequestLocation = {},
+                    onRequestCalendarRead = {},
+                    onRequestCalendarWrite = {},
+                    onRequestSms = {},
+                    onBlockedApps = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Phone bridge").assertExists()
+        compose.onNodeWithText("Not running: Android blocked the background start.").assertExists()
     }
 
     @Test

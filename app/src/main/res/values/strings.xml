@@ -271,6 +271,11 @@
     <string name="actions_allow_subtitle">When off, Jude can still talk but cannot change anything.</string>
     <string name="actions_background_title">Keep actions in background</string>
     <string name="actions_background_subtitle">Keeps the bridge connected when the screen is off. Uses a low-priority notification.</string>
+    <string name="bridge_title">Phone bridge</string>
+    <string name="bridge_status_connected">Connected to the backend.</string>
+    <string name="bridge_status_connecting">Running, connecting to the backend.</string>
+    <string name="bridge_status_stopped">Not running. Actions cannot reach this phone.</string>
+    <string name="bridge_status_failed">Not running: %1$s.</string>
     <string name="access_notifications_title">Notification access</string>
     <string name="access_notifications_granted">Jude can read notifications, dismiss them, and control media.</string>
     <string name="access_notifications_missing">Tap to enable Jude in system notification access.</string>

@@ -13,6 +13,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import dev.jude.assistant.BuildConfig
+import dev.jude.assistant.devices.DeviceBridgeService
 import dev.jude.assistant.platform.CapabilityState
 import dev.jude.assistant.reminders.ReminderStore
 import dev.jude.contracts.ControlTorchArgs
@@ -153,7 +154,7 @@ class SystemActions(context: Context) {
             appVersionCode = BuildConfig.VERSION_CODE,
             locale = Locale.getDefault().toLanguageTag(),
             actionsEnabled = ActionSettings.actionsEnabled(context),
-            backgroundBridge = ActionSettings.backgroundEnabled(context),
+            backgroundBridge = DeviceBridgeService.state.value.running,
             reminders = reminders.all().size,
         )
 

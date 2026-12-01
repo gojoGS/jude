@@ -3,13 +3,12 @@ package dev.jude.assistant.platform
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import dev.jude.assistant.actions.ActionSettings
 import dev.jude.assistant.automation.AutomationEngine
 import dev.jude.assistant.automation.AutomationWatcher
-import dev.jude.assistant.backend.BackendConfig
 import dev.jude.assistant.backup.BackupScheduler
 import dev.jude.assistant.briefing.BriefingScheduler
 import dev.jude.assistant.conversation.OutboxScheduler
+import dev.jude.assistant.devices.DeviceBridgePolicy
 import dev.jude.assistant.devices.DeviceBridgeService
 import dev.jude.assistant.diagnostics.EventLog
 import dev.jude.assistant.diagnostics.ReliabilityWatchStore
@@ -34,6 +33,13 @@ class BootReceiver : BroadcastReceiver() {
                 BackupScheduler(context).reschedule()
                 // Alarms do not survive a reboot; the queue itself does.
                 OutboxScheduler(context).armNext()
+                // Foreground services start while the broadcast's start allowlist is fresh. The
+                // restore below waits on the calendar provider and missed firings, which can outlive
+                // that window; a refused start is recorded and the next foreground resume retries.
+                if (DeviceBridgePolicy.canRunInBackground(context)) {
+                    DeviceBridgeService.start(context)
+                }
+                AutomationWatcher.sync(context)
                 // One PendingResult for both pieces of asynchronous work: goAsync() hands the
                 // receiver's result out once and a second call returns null.
                 val pending = goAsync()
@@ -41,16 +47,9 @@ class BootReceiver : BroadcastReceiver() {
                 val finish = {
                     if (remaining.decrementAndGet() == 0) pending.finish()
                 }
-                // Time alarms re-arm, a missed firing runs once, calendar alarms re-arm from the
-                // provider (a blocking read off-thread), and event watchers come back.
+                // Time alarms re-arm, a missed firing runs once, and calendar alarms re-arm from
+                // the provider (a blocking read off-thread).
                 AutomationEngine(context).restore {
-                    AutomationWatcher.sync(context)
-                    if (ActionSettings.backgroundEnabled(context) &&
-                        ActionSettings.actionsEnabled(context) &&
-                        BackendConfig(context).isConfigured
-                    ) {
-                        DeviceBridgeService.start(context)
-                    }
                     finish()
                 }
                 recheckReliability(context, finish)
