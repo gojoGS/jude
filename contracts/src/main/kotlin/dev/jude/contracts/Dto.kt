@@ -154,6 +154,9 @@ data class Card(
         const val LIST = "list"
         const val WEATHER = "weather"
 
+        /** A one-row card for a permission-gated action that has no richer shape. */
+        const val ACTION = "action"
+
         /** Hard caps keep one tool result from becoming an unbounded frame. */
         const val MAX_ITEMS = 8
         const val MAX_TEXT = 120

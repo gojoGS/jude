@@ -155,6 +155,13 @@ internal class ConversationViewModel(
         captureController.refresh()
     }
 
+    override fun onCleared() {
+        bridge.stop()
+        super.onCleared()
+    }
+    fun startActionChips() = bridge.startActionChips()
+    fun stopActionChips() = bridge.stopActionChips()
+
     // ------------------------------------------------------------------ entry
 
     /** Applies the host's one-shot entry: target thread, staged draft, and the dev panel. */

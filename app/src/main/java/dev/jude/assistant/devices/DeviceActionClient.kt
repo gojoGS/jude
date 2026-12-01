@@ -9,6 +9,7 @@ import dev.jude.assistant.actions.ActionEventSink
 import dev.jude.assistant.actions.ActionEvents
 import dev.jude.assistant.actions.ActionResult
 import dev.jude.assistant.actions.ConfirmationGate
+import dev.jude.assistant.actions.ConfirmationRequest
 import dev.jude.assistant.actions.ToolPayloads
 import dev.jude.assistant.automation.AutomationEngine
 import dev.jude.assistant.automation.AutomationHook
@@ -18,9 +19,11 @@ import dev.jude.assistant.backend.BackendHttp
 import dev.jude.assistant.diagnostics.EventLog
 import dev.jude.contracts.AutomationHookArgs
 import dev.jude.contracts.AutomationHookResult
+import dev.jude.contracts.ConfirmationResult
 import dev.jude.contracts.DeviceCallFrame
 import dev.jude.contracts.DeviceResult
 import dev.jude.contracts.JudeJson
+import dev.jude.contracts.ToolField
 import java.io.IOException
 import java.util.concurrent.Executors
 import kotlinx.serialization.json.JsonObject
@@ -246,7 +249,10 @@ class DeviceActionClient(
             if (allowed) {
                 executeAndFinish(callId, tool, args)
             } else {
-                finishCall(callId, tool, ActionResult(false, "cancelled by user"))
+                // The tool never runs, so its own result would only say "failed". Record the
+                // decline as the permission event instead, with the same detail the sheet showed.
+                events.emit(declinedEvent(request))
+                finishCall(callId, tool, ActionResult(false, "cancelled by user"), publish = false)
             }
         }
         if (!shown) {
@@ -269,10 +275,34 @@ class DeviceActionClient(
         }
     }
 
-    private fun finishCall(callId: String, tool: String, result: ActionResult) {
+    /** The Allow / Cancel sheet's "Cancel" is the permission result, not a failed tool. */
+    private fun declinedEvent(request: ConfirmationRequest): ActionEvent {
+        val result = ConfirmationResult(
+            allowed = false,
+            title = request.title,
+            message = request.summary,
+            kind = request.kind,
+            fields = request.fields.map { ToolField(it.label, it.value) },
+            note = request.note,
+            allowLabel = request.allowLabel,
+        )
+        return ActionEvent(
+            tool = "request_confirmation",
+            ok = true,
+            message = "The user declined \"${request.title}\".",
+            data = ToolPayloads.encodeResult(result),
+        )
+    }
+
+    private fun finishCall(
+        callId: String,
+        tool: String,
+        result: ActionResult,
+        publish: Boolean = true,
+    ) {
         val data = result.payload?.let(ToolPayloads::encodeResult)
         EventLog.addAction(appContext, tool, result.ok, result.message)
-        events.emit(ActionEvent(tool, result.ok, result.message, data))
+        if (publish) events.emit(ActionEvent(tool, result.ok, result.message, data))
         postResult(callId, result, data)
     }
 

@@ -68,6 +68,13 @@ data class ActionChip(
     val suggestion: MemorySuggestionRef? = null,
 )
 
+/** The registration surface a transcript chip recorder listens through. */
+internal interface ActionEventSource {
+    fun addListener(listener: (ActionEvent) -> Unit)
+
+    fun removeListener(listener: (ActionEvent) -> Unit)
+}
+
 /**
  * Process-local action bus. The bridge service produces events and each visible screen registers
  * itself, so events fan out through [ActionEventBus] instead of overwriting one slot. The object
@@ -76,17 +83,17 @@ data class ActionChip(
  *
  * Actions executed while no screen is listening are still in [EventLog] history.
  */
-object ActionEvents : ActionEventSink {
+object ActionEvents : ActionEventSink, ActionEventSource {
     private val main = Handler(Looper.getMainLooper())
     private val bus = ActionEventBus { failure ->
         EventLog.add("Action listener failed: ${failure.javaClass.simpleName}: ${failure.message}")
     }
 
-    fun addListener(listener: (ActionEvent) -> Unit) {
+    override fun addListener(listener: (ActionEvent) -> Unit) {
         bus.add(listener)
     }
 
-    fun removeListener(listener: (ActionEvent) -> Unit) {
+    override fun removeListener(listener: (ActionEvent) -> Unit) {
         bus.remove(listener)
     }
 

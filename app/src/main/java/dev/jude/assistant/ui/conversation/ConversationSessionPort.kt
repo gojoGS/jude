@@ -39,6 +39,10 @@ internal interface ConversationSessionPort :
     /** True while the session still owns a reply; a remote pull must not reload under it. */
     val replyAwaiting: Boolean
 
+    /** The conversation that owns the streaming reply, even after the screen switches away. */
+    val replyConversationId: String
+        get() = state.value.conversationId
+
     /** True while a turn, reply, dictation, or speech is in flight. */
     val busy: Boolean
 
@@ -145,6 +149,8 @@ internal class AssistantSessionPort(private val session: AssistantSession) : Con
     override val screenLabel: StateFlow<String?> get() = session.screenLabel
 
     override val replyAwaiting: Boolean get() = session.replyAwaiting
+
+    override val replyConversationId: String get() = session.replyConversationId
 
     override val busy: Boolean get() = session.busy
 

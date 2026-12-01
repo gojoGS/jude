@@ -59,7 +59,15 @@ class FeedbackService(
             ?.content == "true"
         if (!allowed) {
             val reason = approval.message.takeIf { it.isNotEmpty() }?.let { " $it" } ?: ""
-            return ToolOutcome(false, "The user did not allow filing the ${issue.kind.label}. Nothing was sent.$reason")
+            return ToolOutcome(
+                ok = false,
+                message = "The user did not allow filing the ${issue.kind.label}. Nothing was sent.$reason",
+                data = buildJsonObject {
+                    put("declined", true)
+                    put("title", issue.title)
+                    put("kind", issue.kind.wire)
+                },
+            )
         }
 
         return createIssue(issue, body, key)
@@ -94,6 +102,7 @@ class FeedbackService(
                 put("url", url)
                 put("repo", repo)
                 put("kind", issue.kind.wire)
+                put("title", issue.title)
             },
         )
     }

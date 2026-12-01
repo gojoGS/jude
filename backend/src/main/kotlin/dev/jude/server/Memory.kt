@@ -199,9 +199,10 @@ class AssistantToolRouter(
             name in weatherNames -> weather(name, args)
             else -> phone(name, args)
         }
-        Cards.forTool(name, args, outcome)?.let { card ->
-            runCatching { onCard(card) }
-        }
+        (Cards.forTool(name, args, outcome) ?: PermissionCards.forTool(name, args, outcome))
+            ?.let { card ->
+                runCatching { onCard(card) }
+            }
         suggestion(name, outcome)?.let { (id, key, value) ->
             runCatching { onMemorySuggestion(id, key, value) }
         }
