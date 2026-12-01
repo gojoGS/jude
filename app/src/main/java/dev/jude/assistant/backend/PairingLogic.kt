@@ -1,8 +1,15 @@
 package dev.jude.assistant.backend
 
+import java.io.IOException
 import java.net.URI
 import java.security.cert.CertificateException
 import javax.net.ssl.SSLPeerUnverifiedException
+
+/**
+ * A failure whose message is already a complete sentence for the user. The pairing screen shows it
+ * as-is, so [PairingLogic.describeTransportError] must not wrap it in a reachability sentence.
+ */
+class BackendMessageException(message: String) : IOException(message)
 
 /**
  * Pure decisions behind the pairing screen. Kept free of Android and network code so the rules can
@@ -92,7 +99,7 @@ object PairingLogic {
     fun pairErrorMessage(status: Int): String = when (status) {
         400, 401, 403, 404 -> PAIRING_ERROR
         429 -> "Too many pairing attempts. Wait a minute and try again."
-        in 500..599 -> "The laptop could not complete pairing (HTTP $status). Check its log."
+        in 500..599 -> "The server could not complete pairing (HTTP $status). Check its log."
         else -> "Pairing failed (HTTP $status)."
     }
 
@@ -115,34 +122,25 @@ object PairingLogic {
     }
 
     fun describeTransportError(error: Throwable?): String {
+        if (error is BackendMessageException) return error.message.orEmpty()
         if (isCertificateFailure(error)) {
-            return "The laptop presented a different certificate. Verify it, then choose " +
+            return "The server presented a different certificate. Verify it, then choose " +
                 "\"Trust new certificate\"."
         }
         val message = error?.message.orEmpty()
         return when {
-            message.isBlank() -> "Could not reach the laptop. Check the host and port."
+            message.isBlank() -> "Could not reach the server. Check the host and port."
             message.contains("timeout", ignoreCase = true) ||
                 message.contains("timed out", ignoreCase = true) ->
-                "The laptop did not answer. Check that Jude is running and reachable."
+                "The server did not answer. Check that Jude is running and reachable."
             message.contains("refused", ignoreCase = true) ||
                 message.contains("failed to connect", ignoreCase = true) ||
                 message.contains("unreachable", ignoreCase = true) ->
-                "Could not reach the laptop. Check the host, port, and network."
-            else -> "Could not reach the laptop: $message"
+                "Could not reach the server. Check the host, port, and network."
+            else -> "Could not reach the server: $message"
         }
     }
 
     /** Pairing API errors already carry a user-facing sentence; transport errors need mapping. */
-    fun pairFailureMessage(error: Throwable?): String {
-        val message = error?.message.orEmpty()
-        return when {
-            message == PAIRING_ERROR -> message
-            message.startsWith("Too many ") -> message
-            message.startsWith("The laptop ") -> message
-            message.startsWith("Enter ") -> message
-            message.startsWith("Pairing failed") -> message
-            else -> describeTransportError(error)
-        }
-    }
+    fun pairFailureMessage(error: Throwable?): String = describeTransportError(error)
 }

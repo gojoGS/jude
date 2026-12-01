@@ -1,5 +1,6 @@
 package dev.jude.assistant
 
+import dev.jude.assistant.backend.BackendMessageException
 import dev.jude.assistant.backend.PairingLogic
 import java.io.IOException
 import java.security.cert.CertificateException
@@ -81,8 +82,16 @@ class PairingLogicTest {
         assertTrue(PairingLogic.pairErrorMessage(429).contains("Too many"))
         assertTrue(PairingLogic.pairErrorMessage(500).contains("HTTP 500"))
 
-        assertEquals(invalid, PairingLogic.pairFailureMessage(IOException(invalid)))
+        assertEquals(invalid, PairingLogic.pairFailureMessage(BackendMessageException(invalid)))
         assertTrue(PairingLogic.pairFailureMessage(IOException("Connection refused")).contains("Could not reach"))
+    }
+
+    @Test
+    fun `user-facing backend messages pass through without a reachability prefix`() {
+        val message = "The server answered HTTP 418."
+
+        assertEquals(message, PairingLogic.describeTransportError(BackendMessageException(message)))
+        assertEquals(message, PairingLogic.pairFailureMessage(BackendMessageException(message)))
     }
 
     @Test

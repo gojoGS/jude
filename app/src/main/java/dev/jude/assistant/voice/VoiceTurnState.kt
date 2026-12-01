@@ -151,11 +151,11 @@ internal class VoiceTurnState {
 
 /**
  * A rejected key request means the backend is up and unhappy; a transport failure usually means
- * the laptop or Tailscale is down. Neither should surface as a raw OkHttp message.
+ * the server or Tailscale is down. Neither should surface as a raw OkHttp message.
  */
 internal fun voiceKeyError(e: Throwable): String =
     if (e is KeyRequestException) {
         "Voice key failed: ${e.message}"
     } else {
-        "Laptop offline — check the backend and Tailscale"
+        "Server offline — check the backend and Tailscale"
     }

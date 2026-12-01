@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_connection_title">Connection</string>
-    <string name="settings_connection_unpaired">Not paired. Tap to enter your laptop\'s host and a pairing code.</string>
+    <string name="settings_connection_unpaired">Not paired. Tap to enter your server\'s host and a pairing code.</string>
     <string name="settings_connection_paired">%1$s · %2$s</string>
     <string name="settings_car_mode_title">Car mode</string>
     <string name="settings_car_mode_summary">Big buttons and spoken replies, with nothing to read</string>

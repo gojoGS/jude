@@ -131,8 +131,8 @@ class BackupReceiver : android.content.BroadcastReceiver() {
 }
 
 /**
- * One scheduled snapshot. The backend is fetched first: when the laptop is unreachable no file is
- * created at all, the previous backup stays, and the result line says "Skipped - laptop offline".
+ * One scheduled snapshot. The backend is fetched first: when the server is unreachable no file is
+ * created at all, the previous backup stays, and the result line says "Skipped - server offline".
  */
 object BackupRunner {
 

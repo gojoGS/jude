@@ -136,7 +136,7 @@ object McpServersApi {
             callback(
                 result.mapCatching {
                     runCatching { McpServersJson.parse(it) }.getOrElse {
-                        throw IOException("The laptop sent an unreadable MCP server list.")
+                        throw IOException("The server sent an unreadable MCP server list.")
                     }
                 },
             )
@@ -148,7 +148,7 @@ object McpServersApi {
             callback(
                 result.mapCatching {
                     runCatching { McpCatalogJson.parse(it) }.getOrElse {
-                        throw IOException("The laptop sent an unreadable MCP catalog.")
+                        throw IOException("The server sent an unreadable MCP catalog.")
                     }
                 },
             )
@@ -220,7 +220,7 @@ object McpServersApi {
 
     private fun Result<String>.mapParsedServer(): Result<McpServerRow> = mapCatching {
         runCatching { McpServersJson.parseOne(it) }.getOrNull()
-            ?: throw IOException("The laptop sent an unreadable MCP server.")
+            ?: throw IOException("The server sent an unreadable MCP server.")
     }
 
     private fun execute(
@@ -258,11 +258,11 @@ object McpServersApi {
         val reason = runCatching { JSONObject(body).optString("error").trim() }.getOrNull()
             ?.takeIf { it.isNotEmpty() }
         return when (status) {
-            401 -> "The laptop rejected this phone's token. Pair again in Connection."
+            401 -> "The server rejected this phone's token. Pair again in Connection."
             404 -> reason ?: "That MCP server no longer exists."
             409 -> reason ?: "A server with that name already exists."
-            502 -> reason ?: "The laptop could not reach that URL."
-            else -> reason ?: "The laptop answered HTTP $status."
+            502 -> reason ?: "The server could not reach that URL."
+            else -> reason ?: "The server answered HTTP $status."
         }
     }
 }

@@ -148,7 +148,7 @@ class JudeBackend(
     /**
      * Cheap `/health` probe (unauthenticated liveness). The result only drives UI hints: a failed
      * probe never blocks a real turn, it just stops the app from promising a voice turn it cannot
-     * complete because the laptop or Tailscale is down.
+     * complete because the server or Tailscale is down.
      */
     fun probe(callback: (Boolean) -> Unit) {
         if (!isConfigured) {
@@ -339,7 +339,7 @@ class JudeBackend(
         requestId: String?,
     ) {
         if (!isConfigured) {
-            listener.onError("Not paired. Open Settings → Connection and pair with your laptop.")
+            listener.onError("Not paired. Open Settings → Connection and pair with your server.")
             return
         }
         val generation = ++chatGeneration

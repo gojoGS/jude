@@ -139,7 +139,7 @@ class ConversationScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("Laptop offline · tap to type").assertIsDisplayed()
+        compose.onNodeWithText("Server offline · tap to type").assertIsDisplayed()
     }
 
     @Test

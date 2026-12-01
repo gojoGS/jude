@@ -6,7 +6,7 @@ import dev.jude.assistant.automation.CalendarAutomationEvent
 
 /**
  * Reads the phone's own calendar provider: local calendars and any account the system Calendar
- * app syncs, with no laptop involved. `CalendarContract.Instances` is queried with an explicit
+ * app syncs, with no server involved. `CalendarContract.Instances` is queried with an explicit
  * range so recurring events arrive already expanded; events are never read from `Events` directly.
  *
  * This path is read-only: it has no `WRITE_CALENDAR` and never inserts or changes a row. The write

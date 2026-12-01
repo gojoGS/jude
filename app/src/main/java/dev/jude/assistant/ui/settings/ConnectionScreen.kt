@@ -69,7 +69,7 @@ fun ConnectionScreen(
     }
 
     if (showPair) {
-        PairLaptopDialog(
+        PairServerDialog(
             initialHost = state.pairing?.baseUrl
                 ?.removePrefix("http://")
                 ?.removePrefix("https://")
@@ -239,7 +239,7 @@ private fun NoticeLine(notice: ConnectionNotice) {
 }
 
 @Composable
-private fun PairLaptopDialog(
+private fun PairServerDialog(
     initialHost: String,
     onDismiss: () -> Unit,
     onPair: (host: String, code: String, deviceName: String) -> Unit,

@@ -129,7 +129,7 @@ sealed interface AutomationAction {
     @Serializable
     data class Notify(val title: String = "", val body: String = "") : AutomationAction
 
-    /** A chat turn to the user's own backend; needs the laptop awake. */
+    /** A chat turn to the user's own backend; needs the server awake. */
     @Serializable
     data class Prompt(val prompt: String = "") : AutomationAction
 

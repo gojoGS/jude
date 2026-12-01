@@ -234,7 +234,7 @@
         </service>
 
         <!-- One outbox retry at foreground importance: the user's own queued turn to their own
-             backend, delivered after the laptop came back. Stops itself when the pass ends. -->
+             backend, delivered after the server came back. Stops itself when the pass ends. -->
         <service
             android:name=".conversation.OutboxService"
             android:exported="false"

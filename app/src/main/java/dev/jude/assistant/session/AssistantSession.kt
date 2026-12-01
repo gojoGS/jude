@@ -463,7 +463,7 @@ internal class AssistantSession internal constructor(
     /** The offline pre-check, before capture exists: same copy and probe retry as before. */
     fun blockForOffline() {
         deps.log.add("Voice turn blocked: backend unreachable")
-        showError(text(R.string.conversation_error_laptop_offline_type), offline = true)
+        showError(text(R.string.conversation_error_server_offline_type), offline = true)
     }
 
     fun startListening() {

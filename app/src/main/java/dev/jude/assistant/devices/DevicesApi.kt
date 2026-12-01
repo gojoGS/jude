@@ -67,7 +67,7 @@ object DevicesApi {
                     parsed.fold(
                         onSuccess = { callback(Result.success(it)) },
                         onFailure = {
-                            callback(Result.failure(IOException("The laptop sent an unreadable device list.")))
+                            callback(Result.failure(IOException("The server sent an unreadable device list.")))
                         },
                     )
                 }
@@ -84,11 +84,11 @@ object DevicesApi {
     internal fun listError(status: Int, body: String): String {
         val reason = runCatching { JSONObject(body).optString("error").trim() }.getOrNull()
         return when (status) {
-            401 -> "The laptop rejected this phone's token. Pair again in Connection."
+            401 -> "The server rejected this phone's token. Pair again in Connection."
             403 -> reason?.takeIf { it.isNotEmpty() }
-                ?: "The laptop refused the device list."
+                ?: "The server refused the device list."
             else -> reason?.takeIf { it.isNotEmpty() }
-                ?: "The laptop answered HTTP $status."
+                ?: "The server answered HTTP $status."
         }
     }
 }

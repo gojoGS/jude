@@ -157,7 +157,7 @@ object PhoneTools {
                 "Create an automation owned by the phone: one trigger (a time, a notification from one app, " +
                     "charging/battery, a Wi-Fi network, a calendar event, a place, an inbound webhook, or " +
                     "manual) runs one action (post a notification, ask Jude a prompt, or run one phone " +
-                    "tool). It runs with the laptop off except the prompt action, which needs the backend. " +
+                    "tool). It runs with the server off except the prompt action, which needs the backend. " +
                     "Each automation runs at most ${AutomationLimits.DAILY_CAP} times a day, at most once per " +
                     "${AutomationLimits.COOLDOWN_MS / 60_000} minutes, and never from the notification it " +
                     "posts itself. Time triggers use this phone's local clock. Returns the id.",
@@ -579,7 +579,7 @@ object PhoneTools {
             name = "calendar_events",
             description =
                 "Read events from the phone's own calendar provider: local calendars and any account " +
-                    "the system Calendar app syncs, so it works without the laptop. Recurring events are " +
+                    "the system Calendar app syncs, so it works without the server. Recurring events are " +
                     "expanded. Returns start and end as local ISO-8601 with offset (all-day events use " +
                     "date-only values, with the end date exclusive) plus epoch millis, title, location, " +
                     "calendar name, and organizer/attendee status. Each event carries its provider id, " +
@@ -621,7 +621,7 @@ object PhoneTools {
             name = "create_event",
             description =
                 "Add an event to the phone's own calendar: local calendars and any account the system " +
-                    "Calendar app syncs, so it works without the laptop. Use it when the user asks to put " +
+                    "Calendar app syncs, so it works without the server. Use it when the user asks to put " +
                     "something in their phone calendar or to block time. start is RFC3339 with an offset; " +
                     "give end or durationMinutes (default ${CalendarWriteLimits.DURATION_DEFAULT_MINUTES} " +
                     "minutes), and all_day for a date-only event. Attendees with an email become invitees " +

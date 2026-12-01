@@ -12,7 +12,7 @@ import org.json.JSONObject
 
 /**
  * A key request that reached the backend but was rejected (HTTP error or a malformed body).
- * Transport failures stay plain [IOException] so the UI can tell "laptop offline" from
+ * Transport failures stay plain [IOException] so the UI can tell "server offline" from
  * "backend answered with an error".
  */
 class KeyRequestException(message: String) : IOException(message)
@@ -47,7 +47,7 @@ class TokenProvider(
         if (!usesBackend) {
             callback(
                 Result.failure(
-                    KeyRequestException("Not paired. Open Settings → Connection and pair with your laptop."),
+                    KeyRequestException("Not paired. Open Settings → Connection and pair with your server."),
                 ),
             )
             return

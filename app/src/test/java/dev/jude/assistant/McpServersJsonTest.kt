@@ -85,13 +85,13 @@ class McpServersJsonTest {
             McpServersApi.errorMessage(409, """{"error":"a server named \"Home\" already exists"}"""),
         )
         assertEquals(
-            "The laptop could not reach that URL.",
+            "The server could not reach that URL.",
             McpServersApi.errorMessage(502, "not json"),
         )
         assertEquals(
-            "The laptop rejected this phone's token. Pair again in Connection.",
+            "The server rejected this phone's token. Pair again in Connection.",
             McpServersApi.errorMessage(401, "{}"),
         )
-        assertEquals("The laptop answered HTTP 418.", McpServersApi.errorMessage(418, "{}"))
+        assertEquals("The server answered HTTP 418.", McpServersApi.errorMessage(418, "{}"))
     }
 }

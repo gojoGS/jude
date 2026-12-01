@@ -47,8 +47,8 @@ class ConnectionScreenTest {
         compose.onNodeWithText("Not paired").assertExists()
         compose.onNodeWithText("This phone has no backend token, so voice and conversation sync are off.")
             .assertExists()
-        compose.onNodeWithText("Pair with laptop").performScrollTo().performClick()
-        compose.onNodeWithText("Laptop host").assertExists()
+        compose.onNodeWithText("Pair with server").performScrollTo().performClick()
+        compose.onNodeWithText("Server host").assertExists()
         compose.onNodeWithText("Pairing code").assertExists()
         compose.onNodeWithText("This phone's name").assertExists()
     }
@@ -85,7 +85,7 @@ class ConnectionScreenTest {
                     state = ConnectionUiState(
                         pairing = pairing,
                         busy = false,
-                        notice = ConnectionNotice.TestFailed("Could not reach the laptop."),
+                        notice = ConnectionNotice.TestFailed("Could not reach the server."),
                     ),
                     onBack = {},
                     onPair = { _, _, _ -> },
@@ -97,6 +97,6 @@ class ConnectionScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("Could not reach the laptop.").assertExists()
+        compose.onNodeWithText("Could not reach the server.").assertExists()
     }
 }

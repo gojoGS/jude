@@ -23,11 +23,11 @@
     <string name="knowledge_title">Knowledge</string>
     <string name="knowledge_loading">Loading knowledge…</string>
     <string name="knowledge_failed_title">Knowledge is unavailable</string>
-    <string name="knowledge_unpaired">Not paired. Open Settings → Connection to pair with your laptop.</string>
-    <string name="knowledge_unreachable">Can\'t reach the laptop. Check the connection, then retry.</string>
+    <string name="knowledge_unpaired">Not paired. Open Settings → Connection to pair with your server.</string>
+    <string name="knowledge_unreachable">Can\'t reach the server. Check the connection, then retry.</string>
     <string name="knowledge_retry">Retry</string>
     <string name="knowledge_save_failed">Couldn\'t save the change: %1$s</string>
-    <string name="knowledge_save_failed_unknown">the laptop did not answer</string>
+    <string name="knowledge_save_failed_unknown">the server did not answer</string>
 
     <!-- Knowledge sections -->
     <string name="knowledge_section_suggested">SUGGESTED</string>

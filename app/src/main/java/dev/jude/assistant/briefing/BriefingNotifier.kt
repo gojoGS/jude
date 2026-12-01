@@ -23,7 +23,7 @@ object BriefingNotifier {
     /** Fixed id for the foreground "working" notification; results use per-briefing ids. */
     const val PROGRESS_ID = 0x4BF00001
 
-    private const val FAILURE_TEXT = "Jude could not reach your laptop."
+    private const val FAILURE_TEXT = "Jude could not reach your server."
 
     fun ensureChannel(context: Context) {
         val manager = manager(context) ?: return
@@ -88,7 +88,7 @@ object BriefingNotifier {
 
     /**
      * One quiet line per failed run. No retry is scheduled: the next delivery is the briefing's
-     * normal next occurrence, so a stopped laptop cannot produce a notification loop.
+     * normal next occurrence, so a stopped server cannot produce a notification loop.
      */
     fun postFailure(context: Context, briefing: Briefing, conversationId: String) {
         val manager = manager(context) ?: return

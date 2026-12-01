@@ -7,11 +7,11 @@
     <string name="backend_settings_saved">Backend connection saved.</string>
     <string name="backend_settings_missing_token">Enter the backend token, or clear both fields to use the build default.</string>
     <string name="backend_settings_blank_url">Enter the backend URL.</string>
-    <string name="backend_settings_bad_url">Use a full URL such as https://laptop.example:8443.</string>
+    <string name="backend_settings_bad_url">Use a full URL such as https://server.example:8443.</string>
     <string name="backend_settings_insecure_url">Release builds require an https:// backend URL.</string>
     <string name="backend_settings_testing">Testing /health…</string>
     <string name="backend_settings_test_ok">Backend answered /health.</string>
-    <string name="backend_settings_test_failed">No answer from /health. Check the URL and token, and that the laptop is awake.</string>
+    <string name="backend_settings_test_failed">No answer from /health. Check the URL and token, and that the server is running.</string>
 
     <!-- Shared chrome -->
     <string name="settings_title">Settings</string>
@@ -37,7 +37,7 @@
     <string name="conversation_hint_tap_interrupt">Tap to interrupt</string>
     <string name="conversation_hint_nothing_heard">Nothing heard. Tap to speak.</string>
     <string name="conversation_hint_idle">Tap to speak · swipe up to type</string>
-    <string name="conversation_hint_idle_offline">Laptop offline · tap to type</string>
+    <string name="conversation_hint_idle_offline">Server offline · tap to type</string>
     <string name="conversation_edit_as_text">Edit as text</string>
     <string name="conversation_input_hint">Message Jude</string>
     <string name="conversation_remove_attachment">Remove attachment</string>
@@ -57,7 +57,7 @@
     <string name="conversation_dictation_finishing">Finishing dictation</string>
     <string name="conversation_send">Send message</string>
     <string name="conversation_error_backend_missing">Backend not configured. Add the URL and token in Settings &gt; Integrations.</string>
-    <string name="conversation_error_laptop_offline_type">Laptop offline — start the backend, or swipe up to type</string>
+    <string name="conversation_error_server_offline_type">Server offline — start the backend, or swipe up to type</string>
     <string name="conversation_error_mic_required">Microphone permission is required.</string>
     <string name="conversation_read_screen">Read screen</string>
     <string name="conversation_screen_reading">Reading the screen…</string>
@@ -204,7 +204,7 @@
     <string name="settings_voice_spoken_tap">Spoken replies on · tap to send</string>
     <string name="settings_voice_text_auto">Text only · auto-send</string>
     <string name="settings_voice_text_tap">Text only · tap to send</string>
-    <string name="settings_integrations_summary">%1$s · Google Workspace via your laptop</string>
+    <string name="settings_integrations_summary">%1$s · Google Workspace via your server</string>
     <string name="settings_developer_tests">Developer tests</string>
     <string name="settings_developer_tests_subtitle">Speech playback and microphone loopback checks</string>
     <string name="settings_version">Version</string>
@@ -248,14 +248,14 @@
     <!-- Backend settings -->
     <string name="settings_backend_source">Source</string>
     <string name="settings_backend_url_label">Backend URL</string>
-    <string name="settings_backend_url_hint">https://laptop.example:8443</string>
+    <string name="settings_backend_url_hint">https://server.example:8443</string>
     <string name="settings_backend_token_label">Token</string>
-    <string name="settings_backend_token_hint">Paste the token from the laptop</string>
+    <string name="settings_backend_token_hint">Paste the token from the server</string>
     <string name="settings_backend_save">Save</string>
     <string name="settings_backend_save_subtitle">Stores the URL and token on this phone. Saving two blank fields restores the build default.</string>
     <string name="settings_backend_test">Test connection</string>
     <string name="settings_backend_test_subtitle">Calls /health with the values above. Nothing is saved.</string>
-    <string name="settings_backend_release_note">A release build ships without an endpoint. Enter the URL and token your laptop prints; they are stored on this phone only.</string>
+    <string name="settings_backend_release_note">A release build ships without an endpoint. Enter the URL and token your server prints; they are stored on this phone only.</string>
     <string name="settings_backend_token_note">The token is never logged, shown in a toast, or copied.</string>
     <string name="settings_backend_source_saved">Saved on this phone</string>
     <string name="settings_backend_source_saved_incomplete">Saved on this phone, but incomplete</string>
@@ -357,7 +357,7 @@
     <string name="spotify_signin_failed_with">Spotify sign-in failed: %1$s.</string>
     <string name="integrations_backend_note">Chat, voice keys, transcript sync, and Workspace reads use this endpoint.</string>
     <string name="integrations_workspace_title">Workspace reads</string>
-    <string name="integrations_workspace_subtitle">Handled by the Jude backend on your laptop through your workspace MCP.</string>
+    <string name="integrations_workspace_subtitle">Handled by the Jude backend on your server through your workspace MCP.</string>
     <string name="integrations_workspace_covers">Calendar, Gmail, Contacts, Drive, and Docs are covered.</string>
     <string name="integrations_workspace_needs_backend">Set the backend connection above to use these tools.</string>
     <string name="integrations_workspace_writes">Writes (send mail, manage events, create docs) always ask first.</string>
@@ -453,20 +453,20 @@
     <string name="devices_section_list">PAIRED DEVICES</string>
     <string name="devices_section_admin">ADMIN</string>
     <string name="devices_loading">Loading devices…</string>
-    <string name="devices_empty">No devices are paired with this laptop.</string>
+    <string name="devices_empty">No devices are paired with this server.</string>
     <string name="devices_failed_title">Could not list devices</string>
-    <string name="devices_failed_unknown">The laptop gave no reason.</string>
+    <string name="devices_failed_unknown">The server gave no reason.</string>
     <string name="devices_retry">Retry</string>
-    <string name="devices_retry_subtitle">Ask the laptop for the device list again.</string>
+    <string name="devices_retry_subtitle">Ask the server for the device list again.</string>
     <string name="devices_row_current">%1$s · This phone</string>
     <string name="devices_created">Created %1$s</string>
     <string name="devices_last_seen">Last seen %1$s</string>
     <string name="devices_never_seen">Never seen</string>
     <string name="devices_revoked">Revoked</string>
     <string name="devices_not_paired_title">Not paired</string>
-    <string name="devices_not_paired_body">Pair this phone in Connection first. The list comes from the laptop.</string>
+    <string name="devices_not_paired_body">Pair this phone in Connection first. The list comes from the server.</string>
     <string name="devices_open_connection">Open Connection</string>
-    <string name="devices_open_connection_subtitle">Enter the laptop\'s host and a pairing code.</string>
+    <string name="devices_open_connection_subtitle">Enter the server\'s host and a pairing code.</string>
     <string name="devices_rotate_title">Rotate this phone\'s token</string>
     <string name="devices_rotate_subtitle">Issues a new token for this phone and stores it here. The old one stops working.</string>
     <string name="devices_rotate_legacy">Replaces the build-config token with a dedicated device token.</string>
@@ -476,7 +476,7 @@
     <string name="devices_rotated">Token rotated.</string>
     <string name="devices_rotate_store_failed">The new token could not be stored securely.</string>
     <string name="devices_revoke_title">Revoking another device</string>
-    <string name="devices_revoke_body">Revoking is admin-only and needs the laptop\'s bootstrap token. Use DELETE /devices/{id} with that token on the laptop; the list here never includes tokens and this screen has no revoke button.</string>
+    <string name="devices_revoke_body">Revoking is admin-only and needs the server\'s bootstrap token. Use DELETE /devices/{id} with that token on the server; the list here never includes tokens and this screen has no revoke button.</string>
     <string name="settings_devices_title">Devices</string>
     <string name="settings_devices_summary">%1$s · %2$s</string>
     <string name="settings_devices_last_seen">last seen %1$s</string>
@@ -497,9 +497,9 @@
     <string name="mcp_loading">Loading servers…</string>
     <string name="mcp_empty">No remote MCP servers yet. Add one to give Jude its tools.</string>
     <string name="mcp_failed_title">Could not list servers</string>
-    <string name="mcp_failed_unknown">The laptop gave no reason.</string>
+    <string name="mcp_failed_unknown">The server gave no reason.</string>
     <string name="mcp_retry">Retry</string>
-    <string name="mcp_retry_subtitle">Ask the laptop for the server list again.</string>
+    <string name="mcp_retry_subtitle">Ask the server for its MCP list again.</string>
     <string name="mcp_add_title">Add server</string>
     <string name="mcp_add_subtitle">Name, URL, and an optional bearer token.</string>
     <string name="mcp_edit_title">Edit</string>
@@ -533,9 +533,9 @@
     <string name="mcp_toggle_failed">Could not change the server.</string>
     <string name="mcp_delete_failed">Could not delete the server.</string>
     <string name="mcp_not_paired_title">Not paired</string>
-    <string name="mcp_not_paired_body">Pair this phone in Connection first. MCP servers live on the laptop.</string>
+    <string name="mcp_not_paired_body">Pair this phone in Connection first. MCP servers are configured on your server.</string>
     <string name="mcp_open_connection">Open Connection</string>
-    <string name="mcp_open_connection_subtitle">Enter the laptop\'s host and a pairing code.</string>
+    <string name="mcp_open_connection_subtitle">Enter the server\'s host and a pairing code.</string>
     <plurals name="mcp_state_connected">
         <item quantity="one">Connected · %1$d tool</item>
         <item quantity="other">Connected · %1$d tools</item>
@@ -574,7 +574,7 @@
     <!-- Automations -->
     <string name="automations_title">Automations</string>
     <string name="automations_section_list">YOUR AUTOMATIONS</string>
-    <string name="automations_intro">One trigger on this phone, one action. Automations live here, not on the laptop, so they keep working while it is off. A prompt action is the only kind that needs the backend.</string>
+    <string name="automations_intro">One trigger on this phone, one action. Automations live here, not on the server, so they keep working while it is off. A prompt action is the only kind that needs the server.</string>
     <string name="automations_empty_title">Nothing runs on its own yet.</string>
     <string name="automations_empty_subtitle">Watch a time, a notification, charging, a Wi-Fi network, a calendar event, or a place, then notify yourself, ask Jude a question, or run one phone action.</string>
     <string name="automations_add">Add automation</string>
@@ -667,7 +667,7 @@
     <string name="automations_channel">Automations</string>
     <string name="automations_channel_description">Notifications posted by your automations</string>
     <string name="automations_finished">Your automation finished.</string>
-    <string name="automations_unreachable">Jude could not reach your laptop.</string>
+    <string name="automations_unreachable">Jude could not reach your server.</string>
     <string name="automations_talk">Talk</string>
     <string name="automations_settings_summary_empty">Off · add an automation to act without asking</string>
     <plurals name="automations_settings_summary_enabled">
@@ -697,7 +697,7 @@
     <string name="backup_status_restoring">Restoring…</string>
     <string name="backup_section_scheduled">SCHEDULED</string>
     <string name="backup_schedule_switch">Weekly backup</string>
-    <string name="backup_schedule_switch_subtitle">Every week, when the laptop is reachable, one snapshot is written to the folder below</string>
+    <string name="backup_schedule_switch_subtitle">Every week, when the server is reachable, one snapshot is written to the folder below</string>
     <string name="backup_folder_title">Backup folder</string>
     <string name="backup_folder_unset">Not set · tap to choose a folder</string>
     <string name="backup_folder_permission">That folder did not grant write access. Choose another folder.</string>
@@ -705,11 +705,11 @@
     <string name="backup_last_run_never">Not run yet</string>
     <string name="backup_last_result_title">Last result</string>
     <string name="backup_last_result_none">No run yet</string>
-    <string name="backup_schedule_note">The weekly copy runs without opening the app. Android may delay it by a few minutes. If the laptop is offline, no file is written and the previous backup stays.</string>
+    <string name="backup_schedule_note">The weekly copy runs without opening the app. Android may delay it by a few minutes. If the server is offline, no file is written and the previous backup stays.</string>
     <string name="backup_not_paired">Not paired. Set the backend connection first.</string>
-    <string name="backup_unreachable_reason">The laptop did not answer: %1$s</string>
-    <string name="backup_phone_only_title">Laptop unreachable</string>
-    <string name="backup_phone_only_message">%1$s\n\nBack up this phone\'s data only? The zip will be marked as having no laptop data.</string>
+    <string name="backup_unreachable_reason">The server did not answer: %1$s</string>
+    <string name="backup_phone_only_title">Server unreachable</string>
+    <string name="backup_phone_only_message">%1$s\n\nBack up this phone\'s data only? The zip will be marked as having no server data.</string>
     <string name="backup_phone_only_confirm">Back up phone only</string>
     <string name="backup_phone_only_cancel">Cancel</string>
     <string name="backup_choose_title">Save backup</string>
@@ -739,8 +739,8 @@
     <string name="backup_preview_unknown_date">at an unknown time</string>
     <string name="backup_preview_exported">Exported %1$s</string>
     <string name="backup_preview_counts">Contains %1$s.</string>
-    <string name="backup_preview_backend_yes">Includes laptop data: Replace rewrites the laptop\'s history.</string>
-    <string name="backup_preview_backend_no">No laptop data: only this phone\'s preferences are restored.</string>
+    <string name="backup_preview_backend_yes">Includes server data: Replace rewrites the server\'s history.</string>
+    <string name="backup_preview_backend_no">No server data: only this phone\'s preferences are restored.</string>
     <string name="backup_restore_replace">Replace everything</string>
     <string name="backup_restore_merge">Merge</string>
     <string name="backup_restore_cancel">Cancel</string>
@@ -748,27 +748,27 @@
     <string name="backup_restore_merged">Merged. Added: %1$s</string>
     <string name="backup_restore_merged_none">Merged. Everything in this file was already here; this phone\'s settings were applied.</string>
     <string name="backup_restore_failed">Could not read that file: %1$s</string>
-    <string name="backup_restore_phone_failed">The laptop restored, but this phone\'s settings could not be written: %1$s</string>
-    <string name="backup_restore_backend_missing">The backup says it contains laptop data, but backend.json is missing.</string>
-    <string name="backup_restore_backend_failed">The laptop refused the restore, so nothing on this phone was changed: %1$s</string>
+    <string name="backup_restore_phone_failed">The server restored, but this phone\'s settings could not be written: %1$s</string>
+    <string name="backup_restore_backend_missing">The backup says it contains server data, but backend.json is missing.</string>
+    <string name="backup_restore_backend_failed">The server refused the restore, so nothing on this phone was changed: %1$s</string>
     <string name="backup_restore_refused_manifest">This is not a Jude backup: the zip has no manifest.</string>
     <string name="backup_restore_refused_format">This backup was made by a newer Jude (format %1$d). Update the app to restore it.</string>
     <string name="backup_restore_refused_broken">This backup is incomplete: %1$s is missing or unreadable.</string>
     <string name="backup_result_saved">Saved %1$s</string>
     <string name="backup_result_failed">Failed: %1$s</string>
     <string name="backup_result_no_folder">Skipped - no folder chosen</string>
-    <string name="backup_skipped_offline">Skipped - laptop offline</string>
+    <string name="backup_skipped_offline">Skipped - server offline</string>
     <!-- Offline outbox -->
-    <string name="outbox_waiting">Waiting for the laptop</string>
+    <string name="outbox_waiting">Waiting for the server</string>
     <string name="outbox_failed">Not sent · %1$s</string>
-    <string name="outbox_failed_reason">the laptop answered with an error</string>
+    <string name="outbox_failed_reason">the server answered with an error</string>
     <string name="outbox_not_sent">Not sent</string>
     <string name="outbox_retry">Retry</string>
     <string name="outbox_cancel">Cancel</string>
-    <string name="outbox_full">The outbox already holds 20 messages. This one was not saved; send it when the laptop is back.</string>
-    <string name="outbox_attachment_failed">Could not save this attachment for later sending. Try again when the laptop is back.</string>
+    <string name="outbox_full">The outbox already holds 20 messages. This one was not saved; send it when the server is back.</string>
+    <string name="outbox_attachment_failed">Could not save this attachment for later sending. Try again when the server is back.</string>
     <string name="outbox_channel">Waiting messages</string>
-    <string name="outbox_channel_description">Replies to messages you sent while the laptop was offline</string>
+    <string name="outbox_channel_description">Replies to messages you sent while the server was offline</string>
     <string name="outbox_active_channel">Sending messages</string>
     <string name="outbox_active_channel_description">Shown while Jude sends a queued message</string>
     <string name="outbox_active_title">Sending a waiting message</string>

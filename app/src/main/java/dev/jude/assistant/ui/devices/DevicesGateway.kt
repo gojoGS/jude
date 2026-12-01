@@ -26,7 +26,7 @@ internal data class DevicesPairing(
     val legacy: Boolean,
 )
 
-/** Everything the screen asks of the laptop, expressed as suspending calls. */
+/** Everything the screen asks of the server, expressed as suspending calls. */
 internal interface DevicesGateway {
 
     fun pairing(): DevicesPairing?

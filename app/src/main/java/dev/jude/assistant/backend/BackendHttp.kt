@@ -135,11 +135,11 @@ object PairingApi {
         io.execute {
             val candidates = PairingLogic.candidates(hostInput)
             if (candidates.isEmpty()) {
-                callback(Result.failure(IOException("Enter the laptop's host and port.")))
+                callback(Result.failure(BackendMessageException("Enter the server's host and port.")))
                 return@execute
             }
             if (code.isBlank()) {
-                callback(Result.failure(IOException(PairingLogic.PAIRING_ERROR)))
+                callback(Result.failure(BackendMessageException(PairingLogic.PAIRING_ERROR)))
                 return@execute
             }
             val client = BackendHttp.trustOnFirstUse()
@@ -160,20 +160,20 @@ object PairingApi {
                         if (!response.isSuccessful) {
                             callback(
                                 Result.failure(
-                                    IOException(PairingLogic.pairErrorMessage(response.code)),
+                                    BackendMessageException(PairingLogic.pairErrorMessage(response.code)),
                                 ),
                             )
                             return@execute
                         }
                         val json = runCatching { JSONObject(text) }.getOrNull()
                         if (json == null) {
-                            callback(Result.failure(IOException("The laptop sent an unreadable pairing.")))
+                            callback(Result.failure(BackendMessageException("The server sent an unreadable pairing.")))
                             return@execute
                         }
                         val deviceId = json.optString("deviceId").orEmpty()
                         val token = json.optString("token").orEmpty()
                         if (deviceId.isBlank() || token.isBlank()) {
-                            callback(Result.failure(IOException("The laptop sent an incomplete pairing.")))
+                            callback(Result.failure(BackendMessageException("The server sent an incomplete pairing.")))
                             return@execute
                         }
                         callback(
@@ -197,11 +197,8 @@ object PairingApi {
                     lastError = err
                 }
             }
-            callback(
-                Result.failure(
-                    IOException(PairingLogic.describeTransportError(lastError), lastError),
-                ),
-            )
+            // Transport failures stay raw so the screen describes them exactly once.
+            callback(Result.failure(lastError ?: IOException("Pairing failed.")))
         }
     }
 
@@ -219,7 +216,7 @@ object PairingApi {
                     if (response.isSuccessful) {
                         callback(Result.success(Unit))
                     } else {
-                        callback(Result.failure(IOException("The laptop answered HTTP ${response.code}.")))
+                        callback(Result.failure(BackendMessageException("The server answered HTTP ${response.code}.")))
                     }
                 }
             } catch (
@@ -256,14 +253,14 @@ object PairingApi {
                 client.newCall(request).execute().use { response ->
                     val text = response.body?.string().orEmpty()
                     if (!response.isSuccessful) {
-                        callback(Result.failure(IOException("Token rotation failed (HTTP ${response.code}).")))
+                        callback(Result.failure(BackendMessageException("Token rotation failed (HTTP ${response.code}).")))
                         return@execute
                     }
                     val json = JSONObject(text)
                     val deviceId = json.optString("deviceId").orEmpty()
                     val token = json.optString("token").orEmpty()
                     if (deviceId.isBlank() || token.isBlank()) {
-                        callback(Result.failure(IOException("The laptop sent an incomplete rotation.")))
+                        callback(Result.failure(BackendMessageException("The server sent an incomplete rotation.")))
                         return@execute
                     }
                     callback(
@@ -297,13 +294,13 @@ object PairingApi {
                 client.newCall(request).execute().use { response ->
                     val text = response.body?.string().orEmpty()
                     if (!response.isSuccessful) {
-                        callback(Result.failure(IOException("TLS is not enabled on the laptop.")))
+                        callback(Result.failure(BackendMessageException("TLS is not enabled on the server.")))
                         return@execute
                     }
                     val raw = runCatching { JSONObject(text).optString("fingerprint") }.getOrNull()
                     val fingerprint = PairingLogic.formatFingerprint(raw)
                     if (fingerprint == null) {
-                        callback(Result.failure(IOException("The laptop sent no certificate fingerprint.")))
+                        callback(Result.failure(BackendMessageException("The server sent no certificate fingerprint.")))
                     } else {
                         callback(Result.success(fingerprint))
                     }
