@@ -2,6 +2,7 @@ package dev.jude.assistant.voice
 
 import dev.jude.assistant.diagnostics.EventLog
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -55,7 +56,9 @@ class SonioxSttEngine(
      * socket that is being torn down.
      */
     private val socketLock = Any()
+    private val socketSlots = SttSocketSlots()
     private var socket: WebSocket? = null
+    private var closeNotified = false
     private var timeoutThread: Thread? = null
 
     @Volatile
@@ -74,24 +77,28 @@ class SonioxSttEngine(
     @Volatile
     private var autoEndpointEnabled = false
 
-    /** Bumped per session so a stale finalize timeout can never touch a newer recording. */
+    /** The claimed socket slot for the current recording; stale callbacks must not touch it. */
+    @Volatile
     private var session = 0
 
     fun start(apiKey: String, autoEndpoint: Boolean = false) {
-        if (running) {
-            EventLog.add("SonioxStt already running, ignoring start")
-            return
-        }
         if (apiKey.isBlank()) {
             listener.onError("No Soniox API key in this build")
             return
         }
-        session++
-        synchronized(socketLock) {
-            socket = null
-            socketOpen = false
+        val slot = synchronized(socketLock) {
+            if (running) {
+                EventLog.add("SonioxStt already running, ignoring start")
+                return
+            }
+            socketSlots.claim().also {
+                session = it
+                socket = null
+                socketOpen = false
+                closeNotified = false
+                running = true
+            }
         }
-        running = true
         // Both flags are per-session: leaving `finishing` set made the next recording think it
         // was already finalizing and cut itself off as soon as Soniox finalized a token.
         finishing = false
@@ -108,35 +115,65 @@ class SonioxSttEngine(
         EventLog.add("SonioxStt connecting")
         val socketListener = object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                EventLog.add("SonioxStt open code=${response.code}")
-                webSocket.send(config().toString())
-                // Set the field here too: a fast handshake must not leave capture with no socket.
-                synchronized(socketLock) {
+                val attached = synchronized(socketLock) {
+                    // A socket from a replaced session must not install itself over the live one,
+                    // and a cancelled turn must not attach capture when its handshake lands.
+                    if (!socketSlots.isCurrent(slot) || !running) return
+                    EventLog.add("SonioxStt open code=${response.code}")
+                    webSocket.send(config().toString())
+                    // A fast handshake must not leave capture with no socket.
                     socket = webSocket
                     socketOpen = true
+                    true
                 }
-                listener.onOpen()
+                // Outside the lock: the listener starts capture, which sends audio back in here.
+                if (attached) listener.onOpen()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                handleMessage(text)
+                if (socketSlots.isCurrent(slot)) handleMessage(text, slot)
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                val current = synchronized(socketLock) {
+                    if (!socketSlots.isCurrent(slot)) return
+                    EventLog.add("SonioxStt peer close code=$code")
+                    shutdownLocal()
+                    true
+                }
+                // OkHttp delivers onClosed only once the local side answers the close frame; that
+                // stays the single notification path for a peer-initiated end.
+                if (current) webSocket.close(1000, null)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                EventLog.add("SonioxStt failure: ${t.javaClass.simpleName}: ${t.message}")
-                if (running) listener.onError(t.message ?: t.javaClass.simpleName)
-                shutdownLocal()
+                val live = synchronized(socketLock) {
+                    if (!socketSlots.isCurrent(slot)) return
+                    EventLog.add("SonioxStt failure: ${t.javaClass.simpleName}: ${t.message}")
+                    // Only a stream that was still running lost audio; a cancelled or already
+                    // ended turn is reporting the failure of its own teardown.
+                    val lostAudio = running
+                    shutdownLocal()
+                    lostAudio
+                }
+                if (live) listener.onError(t.message ?: t.javaClass.simpleName)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                EventLog.add("SonioxStt closed code=$code reason=$reason")
-                shutdownLocal()
-                listener.onClosed()
+                val notify = synchronized(socketLock) {
+                    if (!socketSlots.isCurrent(slot)) return
+                    EventLog.add("SonioxStt closed code=$code reason=$reason")
+                    shutdownLocal()
+                    claimClosed(slot)
+                }
+                if (notify) listener.onClosed()
             }
         }
         val created = socketFactory?.invoke(request, socketListener)
             ?: client.newWebSocket(request, socketListener)
-        synchronized(socketLock) { socket = created }
+        synchronized(socketLock) {
+            if (socketSlots.isCurrent(slot) && running && socket == null) socket = created
+        }
     }
 
     /** Push-to-talk release: finalize pending tokens, then deliver the best available segment. */
@@ -156,12 +193,16 @@ class SonioxSttEngine(
             }
             // A new recording may have started while this timeout was sleeping, or the user may
             // have cancelled the turn: in both cases there is nothing to deliver.
-            if (finalizeSession != session) return@thread
+            if (!socketSlots.isCurrent(finalizeSession)) return@thread
             if (!running) return@thread
             if (segmentDelivered) return@thread
             val text = finals.toString().trim()
             segmentDelivered = true
-            if (text.isNotEmpty()) listener.onSegment(text, detectedLanguage()) else listener.onClosed()
+            if (text.isNotEmpty()) {
+                listener.onSegment(text, detectedLanguage())
+            } else if (claimClosed(finalizeSession)) {
+                listener.onClosed()
+            }
             close()
         }
     }
@@ -223,6 +264,20 @@ class SonioxSttEngine(
         }
     }
 
+    /**
+     * Reserves the one closed notification for this session. The listener call happens outside
+     * [socketLock]; this only decides who makes it, so a peer close and the local close that
+     * follows it cannot both report the end.
+     */
+    private fun claimClosed(slot: Int): Boolean = synchronized(socketLock) {
+        if (!socketSlots.isCurrent(slot) || closeNotified) {
+            false
+        } else {
+            closeNotified = true
+            true
+        }
+    }
+
     private fun config(): JSONObject = JSONObject().apply {
         put("model", "stt-rt-v6")
         put("audio_format", "pcm_s16le")
@@ -258,10 +313,10 @@ class SonioxSttEngine(
         })
     }
 
-    private fun handleMessage(text: String) {
+    private fun handleMessage(text: String, slot: Int) {
         // Messages can still arrive after cancel()/close(): never turn a discarded recording into a
         // delivered segment or an agent turn.
-        if (!running) return
+        if (!socketSlots.isCurrent(slot) || !running) return
         val json = runCatching { JSONObject(text) }.getOrNull() ?: return
         if (json.has("error_code")) {
             fail(json)
@@ -285,7 +340,7 @@ class SonioxSttEngine(
             // final text falls through and keeps the mic open.
             deliverSegment()
             close()
-            listener.onClosed()
+            if (claimClosed(slot)) listener.onClosed()
         }
     }
 
@@ -343,4 +398,19 @@ class SonioxSttEngine(
         private const val STT_URL = "wss://stt-rt.soniox.com/transcribe-websocket"
         private const val FALLBACK_LANGUAGE = "en"
     }
+}
+
+/**
+ * Which socket session owns the engine state.
+ *
+ * A cancelled socket can still deliver OkHttp callbacks after its successor opened. Each start
+ * claims a slot and only the newest slot may change state or notify the listener.
+ */
+internal class SttSocketSlots {
+
+    private val next = AtomicInteger()
+
+    fun claim(): Int = next.incrementAndGet()
+
+    fun isCurrent(slot: Int): Boolean = slot == next.get()
 }
