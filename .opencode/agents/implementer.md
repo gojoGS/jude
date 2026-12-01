@@ -78,6 +78,18 @@ permissions:
   - action: shell
     resource: "git show *"
     effect: allow
+  - action: shell
+    resource: "git add *"
+    effect: allow
+  - action: shell
+    resource: "git rebase *"
+    effect: allow
+  - action: shell
+    resource: "git checkout *"
+    effect: allow
+  - action: shell
+    resource: "git restore *"
+    effect: allow
 ---
 
 You implement exactly one issue in this repository. The issue text and its

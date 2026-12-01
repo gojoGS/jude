@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-// Local agent loop: claim an agent:ready issue, implement it in its own clone,
-// run the contract gates, open a pull request, review it, and send fixes back
-// until the reviewer passes or the round cap is hit.
+// Local agent loop driven by hand. Each issue gets a worktree and a named
+// OpenCode session you can open, talk to and resume; the commands here prepare
+// the worktree, run the contract gates, publish the branch and merge it.
 //
-// GitHub is the queue and the record. This process is the only thing holding a
-// token; the implementer runs without one and the reviewer only reads.
+// GitHub is the queue and the record. Only this process holds the token.
 import {
   ContractError,
   contract,
@@ -26,15 +25,14 @@ import {
   slug,
   stateDir,
   tail,
+  windowsCommand,
 } from "./lib.mjs";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 const repo = ghJson(["repo", "view", "--json", "nameWithOwner,url"]);
-const repoUrl = repo.url.endsWith(".git") ? repo.url : `${repo.url}.git`;
-const workRoot = process.env.JUDE_ISSUE_DIR || resolve(root, "..", "jude-issues");
-const maxRounds = Number(process.env.JUDE_MAX_ROUNDS || 2);
 const owner = repo.nameWithOwner.split("/")[0];
+const workRoot = process.env.JUDE_WORKTREE_DIR || join(root, ".worktrees");
 const state = loadState();
 const log = (text) => console.log(text);
 
@@ -45,6 +43,8 @@ const requested = flag >= 0 ? Number(args.splice(flag, 2)[1]) : null;
 
 const entry = (number) => state.issues[String(number)];
 const save = () => saveState(state);
+const implSession = (number) => `ses_issue${number}_impl`;
+const reviewSession = (number) => `ses_issue${number}_review`;
 
 function note(file, text) {
   const target = join(stateDir(), file);
@@ -58,7 +58,7 @@ function issue(number) {
     "view",
     String(number),
     "--json",
-    "number,title,body,state,labels,assignees",
+    "number,title,body,state,labels",
   ]);
 }
 
@@ -78,8 +78,7 @@ function list(label) {
 }
 
 function comment(number, body) {
-  const file = note(`comment-${number}.md`, body);
-  gh(["issue", "comment", String(number), "--body-file", file]);
+  gh(["issue", "comment", String(number), "--body-file", note(`comment-${number}.md`, body)]);
 }
 
 function labels(number, { add = [], remove = [] } = {}) {
@@ -109,31 +108,29 @@ function prFor(branch) {
   return openPrs().find((pr) => pr.headRefName === branch) ?? null;
 }
 
-function blocked(number, stage, detail) {
-  const text = [
-    `### Blocked at: ${stage}`,
-    "",
-    detail ? "```text\n" + tail(detail, 60) + "\n```" : "_No output._",
-    "",
-    "Fix the issue text or the environment, then apply `agent:ready` again.",
-  ].join("\n");
-  comment(number, text);
-  labels(number, { add: ["agent:blocked"], remove: ["agent:ready", "agent:running", "agent:review"] });
-  gh(["issue", "edit", String(number), "--add-assignee", owner]);
-  log(`#${number}: blocked at ${stage}.`);
-}
-
 function issueBody(number) {
   const file = join(stateDir(), `issue-${number}.md`);
-  if (existsSync(file)) return readFileSync(file, "utf8");
-  return issue(number).body;
+  return existsSync(file) ? readFileSync(file, "utf8") : issue(number).body;
 }
 
-function writePrompt(dir, name, text) {
+function write(dir, name, text) {
   mkdirSync(join(dir, ".agent"), { recursive: true });
-  const file = join(dir, ".agent", name);
-  writeFileSync(file, text);
-  return file;
+  return writeFileSync(join(dir, ".agent", name), text);
+}
+
+function blocked(number, stage, detail) {
+  comment(
+    number,
+    [
+      `### Blocked at: ${stage}`,
+      "",
+      detail ? "```text\n" + tail(detail, 60) + "\n```" : "_No output._",
+      "",
+      "Fix the issue text or the environment, then run `launch` again.",
+    ].join("\n"),
+  );
+  labels(number, { add: ["agent:blocked"], remove: ["agent:running", "agent:review"] });
+  log(`#${number}: blocked at ${stage}.`);
 }
 
 function stripTokens() {
@@ -166,49 +163,44 @@ function parseEvents(text) {
   return { session: sessions.at(-1), text: parts.join("\n").trim() };
 }
 
-function agentRun(dir, agent, promptName, title, session = null) {
-  const argv = [
-    "run",
-    "--agent",
-    agent,
-    "--format",
-    "json",
-    "--archived",
-    "--auto",
-    "--title",
-    title,
-  ];
+function agentRun(dir, agent, promptName, title, session) {
+  const argv = ["run", "--agent", agent, "--format", "json", "--auto", "--title", title];
   if (session) argv.push("--session", session);
   argv.push(`Read .agent/${promptName} and follow it exactly.`);
-  const result = run("opencode", argv, { cwd: dir, env: stripTokens(), shell: isWindows });
+  const env = {
+    ...stripTokens(),
+    GIT_EDITOR: "true",
+    GIT_SEQUENCE_EDITOR: "true",
+  };
+  const result = isWindows
+    ? run(windowsCommand(["opencode", ...argv]), [], { cwd: dir, env, shell: true })
+    : run("opencode", argv, { cwd: dir, env });
   const raw = `${result.stdout}\n${result.stderr}`;
   note(`agent-${title.replace(/[^a-z0-9]+/gi, "-")}.log`, raw);
-  const parsed = parseEvents(result.stdout);
-  return { status: result.status, raw, ...parsed };
+  return { status: result.status, raw, ...parseEvents(result.stdout) };
 }
 
-function claim() {
-  const ready = list("agent:ready").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  let target = requested;
-  if (target === null) {
-    if (!ready.length) {
-      log("No issue is labelled agent:ready.");
-      return null;
-    }
-    target = ready[0].number;
-  }
+function promptFile(name) {
+  return readFileSync(join(root, "scripts", "agent", name), "utf8");
+}
 
-  const running = list("agent:running").filter((item) => item.number !== target);
-  const prs = openPrs().filter((pr) => pr.headRefName.startsWith("agent/"));
-  if (running.length || prs.length) {
-    log(`Queued: ${running.length} issue(s) and ${prs.length} agent PR(s) in flight.`);
-    return null;
-  }
+function contractFor(item) {
+  return contract(issueBody(item.issue));
+}
 
-  const data = issue(target);
-  if (data.state !== "OPEN") {
-    log(`Issue #${target} is ${data.state}.`);
-    return null;
+function rebaseInProgress(dir) {
+  const gitDir = git(["rev-parse", "--path-format=absolute", "--git-dir"], dir).stdout.trim();
+  return existsSync(join(gitDir, "rebase-merge")) || existsSync(join(gitDir, "rebase-apply"));
+}
+
+function launch(item) {
+  const data = issue(item);
+  if (data.state !== "OPEN") throw new Error(`#${item} is ${data.state}.`);
+  const existing = entry(item);
+  if (existing) {
+    log(`#${item} is already launched at ${existing.dir}.`);
+    log(`open: cd "${existing.dir}" && opencode --session ${implSession(item)}`);
+    return;
   }
 
   let parsed;
@@ -216,166 +208,178 @@ function claim() {
     parsed = contract(data.body);
   } catch (error) {
     if (!(error instanceof ContractError)) throw error;
-    blocked(target, "contract", error.message);
-    return null;
+    blocked(item, "contract", error.message);
+    return;
   }
 
-  const branch = `agent/issue-${target}-${slug(data.title)}`;
-  const dir = join(workRoot, `issue-${target}`);
-  if (existsSync(dir)) {
-    if (state.issues[String(target)]) {
-      log(`#${target} is already claimed at ${dir}.`);
-      return null;
-    }
-    // A clone with no state entry is left over from an interrupted run.
-    rmSync(dir, { recursive: true, force: true });
-  }
-
+  const branch = `agent/issue-${item}-${slug(data.title)}`;
+  const dir = join(workRoot, `issue-${item}`);
   mkdirSync(workRoot, { recursive: true });
-  must(git(["clone", "--quiet", "--branch", "main", repoUrl, dir]), "git clone");
-  git(["config", "user.name", "gojoGS"], dir);
-  git(["config", "user.email", "76857171+gojoGS@users.noreply.github.com"], dir);
-  must(git(["checkout", "-b", branch], dir), "git checkout");
 
-  const baseline = sh(parsed.acceptance, dir);
-  const baselineLog = note(`baseline-${target}.log`, `${baseline.stdout}\n${baseline.stderr}`);
-  if (baseline.status === 0) {
+  must(git(["fetch", "--quiet", "origin", "main"]), "git fetch");
+  if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
+  git(["worktree", "prune"], root);
+  git(["branch", "-D", branch], root);
+  must(git(["worktree", "add", "--quiet", "-b", branch, dir, "origin/main"]), "git worktree add");
+
+  note(`issue-${item}.md`, data.body);
+  const base = sh(parsed.acceptance, dir);
+  const baseline = note(`baseline-${item}.log`, `${base.stdout}\n${base.stderr}`);
+  if (base.status === 0) {
+    git(["worktree", "remove", "--force", dir], root);
+    git(["branch", "-D", branch], root);
     blocked(
-      target,
+      item,
       "baseline",
       "The acceptance command already passes on main; the issue is done or the command does not measure it.",
     );
-    return null;
+    return;
   }
-  if (environmental(`${baseline.stdout}\n${baseline.stderr}`)) {
+  if (environmental(`${base.stdout}\n${base.stderr}`)) {
+    git(["worktree", "remove", "--force", dir], root);
+    git(["branch", "-D", branch], root);
     blocked(
-      target,
+      item,
       "baseline",
       "The acceptance command could not run on main for environmental reasons, not because of the bug.",
     );
-    return null;
+    return;
   }
 
-  note(`issue-${target}.md`, data.body);
-  state.issues[String(target)] = {
-    issue: target,
+  write(
+    dir,
+    "launch.md",
+    [
+      promptFile("implement-prompt.md"),
+      "",
+      `--- ISSUE #${item} ---`,
+      data.body,
+      "",
+      "--- CONTRACT ---",
+      `acceptance=${parsed.acceptance}`,
+      ...parsed.scope.map((path) => `scope=${path}`),
+      "",
+      "--- FIRST TURN ---",
+      "Investigate only. Do not edit source files in this turn; the only file you",
+      "may write is .agent/analysis.md. The summary rule above applies once you",
+      "implement, not now.",
+      "",
+      "Report back, in this order:",
+      "1. Where the acceptance command fails, and the output that shows it.",
+      "2. The root cause, traced to the file and line responsible.",
+      "3. The smallest change that fixes it, and which existing helper does the work.",
+      "4. The test you will add or change, and why it fails today.",
+      "5. Anything in the issue that is wrong, ambiguous or out of scope.",
+      "",
+      "Then stop and wait. I approve or correct the plan before you implement.",
+    ].join("\n"),
+  );
+
+  state.issues[String(item)] = {
+    issue: item,
     title: data.title,
     branch,
     dir,
     round: 0,
-    session: null,
+    pr: null,
     findings: "",
-    baseline: baselineLog,
+    baseline,
   };
   save();
-  labels(target, { add: ["agent:running"], remove: ["agent:ready"] });
-  gh(["issue", "edit", String(target), "--add-assignee", owner]);
-  comment(
-    target,
-    `Claimed locally: branch \`${branch}\`. The acceptance command fails on main (exit ${baseline.status}).`,
-  );
-  log(`Claimed #${target} on ${branch} in ${dir}`);
-  return state.issues[String(target)];
-}
+  labels(item, { add: ["agent:running"], remove: ["agent:ready", "agent:blocked"] });
+  gh(["issue", "edit", String(item), "--add-assignee", owner]);
 
-function implement(item) {
-  const parsed = contract(issueBody(item.issue));
-  const prompt = [
-    readFileSync(join(item.dir, "scripts/agent/implement-prompt.md"), "utf8"),
-    "",
-    `--- ISSUE #${item.issue} ---`,
-    issueBody(item.issue),
-    "",
-    "--- CONTRACT ---",
-    `acceptance=${parsed.acceptance}`,
-    ...parsed.scope.map((path) => `scope=${path}`),
-  ];
-  if (item.findings) prompt.push("", "--- REVIEW FINDINGS ---", item.findings);
-  writePrompt(item.dir, "prompt.md", prompt.join("\n"));
-  rmSync(join(item.dir, ".agent", "blocked.md"), { force: true });
-
-  log(`Implementing #${item.issue}${item.session ? " (resuming)" : ""}...`);
-  const result = agentRun(item.dir, "implementer", "prompt.md", `jude-${item.issue}-implement`, item.session);
-  if (result.session) {
-    item.session = result.session;
-    save();
-  }
+  log(`Investigating #${item}...`);
+  const result = agentRun(dir, "implementer", "launch.md", `#${item} ${data.title}`, implSession(item));
   if (result.status !== 0) {
-    blocked(item.issue, "implement", tail(result.raw, 80));
-    return false;
+    blocked(item, "launch", tail(result.raw, 80));
+    return;
   }
-  const stop = join(item.dir, ".agent", "blocked.md");
-  if (existsSync(stop)) {
-    blocked(item.issue, "implementer", readFileSync(stop, "utf8"));
-    return false;
-  }
-  return true;
+  if (result.text) log(`\n${result.text}\n`);
+
+  comment(
+    item,
+    `Launched locally: \`${branch}\`. The acceptance command fails on main (exit ${base.status}). ` +
+      `Analysis is in the session; implementation follows approval.`,
+  );
+  log("");
+  log(`worktree: ${dir}`);
+  log(`branch:   ${branch}`);
+  log(`session:  ${implSession(item)}`);
+  log(`open:     cd "${dir}" && opencode --session ${implSession(item)}`);
 }
 
-function finish(item) {
-  const parsed = contract(issueBody(item.issue));
+function publish(item) {
+  const record = entry(item);
+  if (!record) throw new Error(`#${item} is not launched. Run launch first.`);
+  if (rebaseInProgress(record.dir)) {
+    throw new Error("A rebase is in progress; finish it in the session, then run publish.");
+  }
+  const parsed = contractFor(record);
 
   log("Scope...");
-  const scoped = scopeCheck(item.dir, parsed.scope);
+  const scoped = scopeCheck(record.dir, parsed.scope);
   if (!scoped.ok) {
-    blocked(item.issue, "scope", scoped.findings.join("\n"));
-    return false;
+    blocked(item, "scope", scoped.findings.join("\n"));
+    return;
   }
 
   log("Fail-before...");
-  const before = failBefore(item.dir, parsed.acceptance);
+  const before = failBefore(record.dir, parsed.acceptance);
   if (before.status !== 0) {
-    blocked(item.issue, "fail-before", `${before.message}\n${tail(before.output ?? "", 60)}`);
-    return false;
+    blocked(item, "fail-before", `${before.message}\n${tail(before.output ?? "", 60)}`);
+    return;
   }
 
   log("Acceptance...");
-  const result = sh(parsed.acceptance, item.dir);
-  const resultLog = note(`result-${item.issue}.log`, `${result.stdout}\n${result.stderr}`);
+  const result = sh(parsed.acceptance, record.dir);
+  const resultLog = note(`result-${item}.log`, `${result.stdout}\n${result.stderr}`);
   if (result.status !== 0) {
-    blocked(item.issue, "acceptance", tail(`${result.stdout}\n${result.stderr}`, 80));
-    return false;
+    blocked(item, "acceptance", tail(`${result.stdout}\n${result.stderr}`, 80));
+    return;
   }
 
-  if (git(["status", "--porcelain"], item.dir).stdout.trim()) {
-    must(git(["add", "-A"], item.dir), "git add");
-    must(git(["commit", "-qm", `agent: issue #${item.issue}`], item.dir), "git commit");
+  if (git(["status", "--porcelain"], record.dir).stdout.trim()) {
+    must(git(["add", "-A"], record.dir), "git add");
+    must(git(["commit", "-qm", `agent: issue #${item}`], record.dir), "git commit");
   }
-  if (!git(["log", "origin/main..HEAD", "--oneline"], item.dir).stdout.trim()) {
-    blocked(item.issue, "commit", "The agent changed nothing.");
-    return false;
+  if (!git(["log", "origin/main..HEAD", "--oneline"], record.dir).stdout.trim()) {
+    throw new Error("Nothing to publish: the branch has no commits.");
   }
 
   must(gh(["auth", "setup-git"]), "gh auth setup-git");
-  const pushed = git(["push", "-u", "origin", `HEAD:${item.branch}`], item.dir);
+  let pushed = git(["push", "-u", "origin", `HEAD:${record.branch}`], record.dir);
+  if (pushed.status !== 0 && /non-fast-forward|fetch first|rejected/i.test(pushed.stderr)) {
+    log("Remote branch moved; force-with-lease...");
+    pushed = git(
+      ["push", "--force-with-lease", "-u", "origin", `HEAD:${record.branch}`],
+      record.dir,
+    );
+  }
   if (pushed.status !== 0) {
-    blocked(item.issue, "push", pushed.stderr);
-    return false;
+    blocked(item, "push", `${pushed.stdout}\n${pushed.stderr}`);
+    return;
   }
 
-  const files = note(
-    `files-${item.issue}.txt`,
-    git(["diff", "--stat", "origin/main...HEAD"], item.dir).stdout,
-  );
   const body = note(
-    `pr-body-${item.issue}.md`,
+    `pr-body-${item}.md`,
     prBody({
-      issue: item.issue,
+      issue: item,
       acceptance: parsed.acceptance,
-      baseline: item.baseline,
+      baseline: record.baseline,
       result: resultLog,
-      files,
-      summary: join(item.dir, ".agent", "summary.md"),
+      files: note(
+        `files-${item}.txt`,
+        git(["diff", "--stat", "origin/main...HEAD"], record.dir).stdout,
+      ),
+      summary: join(record.dir, ".agent", "summary.md"),
     }),
   );
 
-  let pr = prFor(item.branch);
+  let pr = prFor(record.branch);
   if (pr) {
     const edited = gh(["pr", "edit", String(pr.number), "--body-file", body]);
-    if (edited.status !== 0) {
-      blocked(item.issue, "pr", edited.stderr);
-      return false;
-    }
+    if (edited.status !== 0) throw new Error(edited.stderr);
   } else {
     const created = gh([
       "pr",
@@ -383,170 +387,268 @@ function finish(item) {
       "--base",
       "main",
       "--head",
-      item.branch,
+      record.branch,
       "--title",
-      item.title,
+      record.title,
       "--body-file",
       body,
     ]);
-    if (created.status !== 0) {
-      blocked(item.issue, "pr", `${created.stdout}\n${created.stderr}`);
-      return false;
-    }
-    pr = prFor(item.branch);
-    if (!pr) {
-      blocked(item.issue, "pr", "The pull request was created but is not listed by head branch.");
-      return false;
-    }
+    if (created.status !== 0) throw new Error(`${created.stdout}\n${created.stderr}`);
+    pr = prFor(record.branch);
   }
 
-  item.pr = pr.number;
+  record.pr = pr.number;
   save();
   prLabels(pr.number, { add: ["agent:review"], remove: ["agent:changes"] });
-  labels(item.issue, { add: ["agent:review"], remove: ["agent:running", "agent:changes"] });
-  log(`PR #${pr.number} ready for review.`);
-  return true;
+  labels(item, { add: ["agent:review"], remove: ["agent:running", "agent:changes"] });
+  log(`PR #${pr.number} updated from ${record.branch}.`);
 }
 
 function reviewItem(item) {
-  if (!item.pr) {
-    log(`#${item.issue} has no pull request.`);
-    return "blocked";
-  }
-  const parsed = contract(issueBody(item.issue));
-  const deterministic = review(item.dir, parsed.scope);
-  const checks = gh(["pr", "checks", String(item.pr)]);
-  const diff = git(["diff", "origin/main...HEAD"], item.dir).stdout.slice(0, 60_000);
+  const record = entry(item);
+  if (!record) throw new Error(`#${item} is not launched.`);
+  if (!record.pr) throw new Error(`#${item} has no pull request; run publish first.`);
+  const parsed = contractFor(record);
+  const deterministic = review(record.dir, parsed.scope);
+  const checks = gh(["pr", "checks", String(record.pr)]);
+  const diff = git(["diff", "origin/main...HEAD"], record.dir).stdout.slice(0, 60_000);
+  const round = (record.round ?? 0) + 1;
 
-  const prompt = [
-    readFileSync(join(item.dir, "scripts/agent/review-prompt.md"), "utf8"),
-    "",
-    `--- ISSUE #${item.issue} ---`,
-    issueBody(item.issue),
-    "",
-    "--- CONTRACT ---",
-    `acceptance=${parsed.acceptance}`,
-    ...parsed.scope.map((path) => `scope=${path}`),
-    "",
-    "--- DETERMINISTIC FINDINGS ---",
-    deterministic.findings.length ? deterministic.findings.map((f) => `- ${f}`).join("\n") : "none",
-    "",
-    "--- CI CHECKS ---",
-    `${checks.stdout}${checks.stderr}`.trim() || "no checks reported",
-    "",
-    "--- DIFF ---",
-    "```diff",
-    diff,
-    "```",
-  ].join("\n");
-  writePrompt(item.dir, "review-prompt.md", prompt);
-  rmSync(join(item.dir, ".agent", "verdict.txt"), { force: true });
-  rmSync(join(item.dir, ".agent", "review.md"), { force: true });
+  write(
+    record.dir,
+    "review-input.md",
+    [
+      promptFile("review-prompt.md"),
+      "",
+      `--- ISSUE #${item} ---`,
+      issueBody(item),
+      "",
+      "--- CONTRACT ---",
+      `acceptance=${parsed.acceptance}`,
+      ...parsed.scope.map((path) => `scope=${path}`),
+      "",
+      "--- DETERMINISTIC FINDINGS ---",
+      deterministic.findings.length ? deterministic.findings.map((f) => `- ${f}`).join("\n") : "none",
+      "",
+      "--- CI CHECKS ---",
+      `${checks.stdout}${checks.stderr}`.trim() || "no checks reported",
+      "",
+      "--- ROUND ---",
+      `Round ${round} of this pull request. If you reviewed an earlier round, check`,
+      "each finding you raised then is addressed before you approve.",
+      "",
+      "--- DIFF ---",
+      "```diff",
+      diff,
+      "```",
+    ].join("\n"),
+  );
+  rmSync(join(record.dir, ".agent", "verdict.txt"), { force: true });
+  rmSync(join(record.dir, ".agent", "review.md"), { force: true });
 
-  const result = agentRun(item.dir, "reviewer", "review-prompt.md", `jude-${item.issue}-review-${(item.round ?? 0) + 1}`);
-  const verdictFile = join(item.dir, ".agent", "verdict.txt");
-  const verdict = existsSync(verdictFile)
-    ? readFileSync(verdictFile, "utf8").trim().toUpperCase()
-    : "";
-  const notesFile = join(item.dir, ".agent", "review.md");
+  log(`Reviewing #${item} (round ${round})...`);
+  const result = agentRun(
+    record.dir,
+    "reviewer",
+    "review-input.md",
+    `#${item} review`,
+    reviewSession(item),
+  );
+  const verdictFile = join(record.dir, ".agent", "verdict.txt");
+  const verdict = existsSync(verdictFile) ? readFileSync(verdictFile, "utf8").trim().toUpperCase() : "";
+  const notesFile = join(record.dir, ".agent", "review.md");
   const notes = existsSync(notesFile) ? readFileSync(notesFile, "utf8").trim() : result.text;
+  if (!verdict) {
+    throw new Error("The reviewer wrote no verdict; nothing was labelled. Read the session and retry.");
+  }
 
-  item.round = (item.round ?? 0) + 1;
+  record.round = round;
   const passed = deterministic.ok && result.status === 0 && verdict.startsWith("PASS");
+  record.verdict = passed ? "PASS" : "CHANGES";
+  record.findings = [deterministic.findings.join("\n"), notes].filter(Boolean).join("\n\n");
+  save();
+
   const body = [
-    `<!-- agent-review round=${item.round} -->`,
-    `Round ${item.round}. Verdict: **${passed ? "PASS" : "CHANGES"}**`,
+    `<!-- agent-review round=${round} -->`,
+    `Round ${round}. Verdict: **${record.verdict}**`,
     "",
     deterministic.findings.length
       ? deterministic.findings.map((finding) => `- ${finding}`).join("\n")
       : "- deterministic checks: none",
     "",
-    notes || (verdict ? "" : "_The reviewer wrote no verdict._"),
+    notes || "_The reviewer wrote no notes._",
   ].join("\n");
   must(
-    gh(["pr", "comment", String(item.pr), "--body-file", note(`review-${item.issue}-${item.round}.md`, body)]),
+    gh(["pr", "comment", String(record.pr), "--body-file", note(`review-${item}-${round}.md`, body)]),
     "gh pr comment",
   );
 
   if (passed) {
-    item.findings = "";
-    save();
-    prLabels(item.pr, { add: ["agent:approved"], remove: ["agent:review", "agent:changes"] });
-    labels(item.issue, { add: ["agent:approved"], remove: ["agent:review", "agent:changes"] });
-    log(`#${item.issue}: review passed. Merge it when you are ready.`);
-    return "approved";
+    prLabels(record.pr, { add: ["agent:approved"], remove: ["agent:review", "agent:changes"] });
+    labels(item, { add: ["agent:approved"], remove: ["agent:review", "agent:changes"] });
+    log(`#${item}: approved. Run merge when you are ready.`);
+    return;
   }
 
-  item.findings = [deterministic.findings.join("\n"), notes].filter(Boolean).join("\n\n") ||
-    "The reviewer asked for changes but wrote no notes.";
+  prLabels(record.pr, { add: ["agent:changes"], remove: ["agent:review"] });
+  labels(item, { add: ["agent:changes"], remove: ["agent:review"] });
+  log(`#${item}: changes requested. Run respond to send them back to the implementer.`);
+}
+
+function respond(item) {
+  const record = entry(item);
+  if (!record) throw new Error(`#${item} is not launched.`);
+  if (record.verdict === "PASS") throw new Error(`#${item} is already approved; run merge.`);
+  if (!record.findings) throw new Error(`#${item} has no review findings. Run review first.`);
+
+  write(
+    record.dir,
+    "respond.md",
+    [
+      promptFile("implement-prompt.md"),
+      "",
+      `--- ISSUE #${item} ---`,
+      issueBody(item),
+      "",
+      "--- REVIEW FINDINGS ---",
+      record.findings,
+      "",
+      "--- THIS TURN ---",
+      "Address each finding above. Change only what the findings require and keep",
+      "the change inside the issue's scope. Run the acceptance command. Do not",
+      "commit and do not push; nothing is sent until I run publish.",
+      "",
+      "Update .agent/summary.md with what changed for this round.",
+    ].join("\n"),
+  );
+
+  log(`Responding to review on #${item}...`);
+  const result = agentRun(
+    record.dir,
+    "implementer",
+    "respond.md",
+    `#${item} ${record.title}`,
+    implSession(item),
+  );
+  if (result.status !== 0) throw new Error(tail(result.raw, 80));
+  if (result.text) log(`\n${result.text}\n`);
+  log(`Done. Read the session, then run publish.`);
+  log(`open: opencode --session ${implSession(item)}`);
+}
+
+function rebase(item) {
+  const record = entry(item);
+  if (!record) throw new Error(`#${item} is not launched.`);
+  if (rebaseInProgress(record.dir)) throw new Error("A rebase is already in progress.");
+
+  must(git(["fetch", "--quiet", "origin", "main"], record.dir), "git fetch");
+  const result = git(["rebase", "origin/main"], record.dir);
+  if (result.status === 0) {
+    log(`#${item} rebased onto origin/main. Run publish to push it.`);
+    return;
+  }
+
+  write(
+    record.dir,
+    "rebase.md",
+    [
+      promptFile("implement-prompt.md"),
+      "",
+      `--- ISSUE #${item} ---`,
+      issueBody(item),
+      "",
+      "--- REBASE ---",
+      "The rebase onto origin/main stopped on conflicts:",
+      "",
+      "```text",
+      tail(`${result.stdout}\n${result.stderr}`, 40),
+      "```",
+      "",
+      "Resolve the conflicts, `git add` the files, and run `git rebase --continue`",
+      "until the rebase finishes. Then run the acceptance command and write",
+      ".agent/summary.md. Do not commit new work and do not push.",
+    ].join("\n"),
+  );
+  log("Conflicts; handing them to the implementer session...");
+  const session = agentRun(
+    record.dir,
+    "implementer",
+    "rebase.md",
+    `#${item} ${record.title}`,
+    implSession(item),
+  );
+  if (session.status !== 0) throw new Error(tail(session.raw, 80));
+  log(`Rebase finished. Run publish to push.`);
+}
+
+function merge(item) {
+  const record = entry(item);
+  if (!record) throw new Error(`#${item} is not launched.`);
+  if (!record.pr) throw new Error(`#${item} has no pull request.`);
+
+  const viewed = gh(["pr", "view", String(record.pr), "--json", "state,mergeable,reviewDecision"]);
+  if (viewed.status !== 0) throw new Error(viewed.stderr);
+  const pr = JSON.parse(viewed.stdout);
+  if (pr.state !== "OPEN") throw new Error(`PR #${record.pr} is ${pr.state}.`);
+  if (record.verdict !== "PASS") {
+    log(`warning: the last review was ${record.verdict ?? "not run"}. Merging anyway.`);
+  }
+
+  const merged = gh(["pr", "merge", String(record.pr), "--squash"]);
+  if (merged.status !== 0) throw new Error(`${merged.stdout}\n${merged.stderr}`);
+
+  removeWorktree(record);
+  git(["push", "--quiet", "origin", "--delete", record.branch], root);
+  labels(item, {
+    add: ["agent:done"],
+    remove: ["agent:review", "agent:approved", "agent:changes", "agent:running"],
+  });
+  comment(item, `Merged in #${record.pr}.`);
+  delete state.issues[String(item)];
   save();
-
-  if (item.round >= maxRounds) {
-    prLabels(item.pr, { add: ["agent:blocked"], remove: ["agent:review"] });
-    blocked(item.issue, "review", `Round ${item.round} still fails the review.\n\n${body}`);
-    return "blocked";
-  }
-
-  prLabels(item.pr, { add: ["agent:changes"], remove: ["agent:review"] });
-  labels(item.issue, { add: ["agent:changes"], remove: ["agent:review"] });
-  log(`#${item.issue}: changes requested (round ${item.round}).`);
-  return "changes";
+  log(`#${item}: merged as PR #${record.pr}, branch and worktree removed.`);
 }
 
-function pending() {
-  if (requested !== null) {
-    const item = entry(requested);
-    return item && (!item.pr || item.findings) ? item : null;
+function removeWorktree(record) {
+  if (record.dir && existsSync(record.dir)) {
+    git(["worktree", "remove", "--force", record.dir], root);
+    if (existsSync(record.dir)) rmSync(record.dir, { recursive: true, force: true });
   }
-  return Object.values(state.issues).find((item) => item.findings) ?? null;
-}
-
-function cycle() {
-  const item = pending() ?? claim();
-  if (!item) return;
-  if (!implement(item)) return;
-  if (!finish(item)) return;
-  let verdict = reviewItem(item);
-  while (verdict === "changes") {
-    if (!implement(item)) return;
-    if (!finish(item)) return;
-    verdict = reviewItem(item);
-  }
-}
-
-function removeClone(item) {
-  if (item.dir && existsSync(item.dir)) rmSync(item.dir, { recursive: true, force: true });
   git(["worktree", "prune"], root);
+  if (record.branch) git(["branch", "-D", record.branch], root);
 }
 
 function cleanup() {
-  for (const item of Object.values(state.issues)) {
+  for (const record of Object.values(state.issues)) {
     let pr = null;
-    if (item.pr) {
-      const viewed = gh(["pr", "view", String(item.pr), "--json", "state,mergedAt"]);
+    if (record.pr) {
+      const viewed = gh(["pr", "view", String(record.pr), "--json", "state"]);
       pr = viewed.status === 0 ? JSON.parse(viewed.stdout) : null;
     }
     if (pr?.state === "MERGED") {
-      labels(item.issue, { add: ["agent:done"], remove: ["agent:review", "agent:approved", "agent:changes"] });
-      comment(item.issue, `Merged in #${item.pr}.`);
-      removeClone(item);
-      delete state.issues[String(item.issue)];
+      labels(record.issue, {
+        add: ["agent:done"],
+        remove: ["agent:review", "agent:approved", "agent:changes"],
+      });
+      comment(record.issue, `Merged in #${record.pr}.`);
+      removeWorktree(record);
+      delete state.issues[String(record.issue)];
       save();
-      log(`#${item.issue}: merged, cleaned.`);
+      log(`#${record.issue}: merged, cleaned.`);
       continue;
     }
-    if (pr && pr.state === "CLOSED") {
-      blocked(item.issue, "pull request closed", `PR #${item.pr} was closed without merging.`);
-      removeClone(item);
-      delete state.issues[String(item.issue)];
+    if (pr?.state === "CLOSED") {
+      blocked(record.issue, "pull request closed", `PR #${record.pr} was closed without merging.`);
+      removeWorktree(record);
+      delete state.issues[String(record.issue)];
       save();
       continue;
     }
-    if (!pr && issue(item.issue).state !== "OPEN") {
-      removeClone(item);
-      delete state.issues[String(item.issue)];
+    if (!pr && issue(record.issue).state !== "OPEN") {
+      removeWorktree(record);
+      delete state.issues[String(record.issue)];
       save();
-      log(`#${item.issue}: issue closed, cleaned.`);
+      log(`#${record.issue}: issue closed, cleaned.`);
     }
   }
 }
@@ -554,34 +656,29 @@ function cleanup() {
 function status() {
   const ready = list("agent:ready");
   const running = list("agent:running");
-  const prs = openPrs().filter((pr) => pr.headRefName.startsWith("agent/"));
-  log(`ready: ${ready.length}  running: ${running.length}  agent PRs: ${prs.length}`);
-  for (const item of Object.values(state.issues)) {
+  log(`ready: ${ready.length}  running: ${running.length}`);
+  for (const record of Object.values(state.issues)) {
     log(
-      `#${item.issue} ${item.branch} round=${item.round ?? 0} pr=${item.pr ?? "-"} ` +
-        `session=${item.session ?? "-"} dir=${item.dir}`,
+      `#${record.issue} ${record.branch} round=${record.round ?? 0} ` +
+        `pr=${record.pr ?? "-"} last=${record.verdict ?? "-"} worktree=${record.dir}`,
     );
   }
 }
 
 try {
-  if (command === "status") {
-    status();
-  } else if (command === "claim") {
-    const item = claim();
-    if (item) log(JSON.stringify({ issue: item.issue, branch: item.branch, dir: item.dir }));
-  } else if (["implement", "finish", "review"].includes(command)) {
-    const item = entry(requested ?? Object.keys(state.issues).at(-1));
-    if (!item) throw new Error("no claimed issue");
-    if (command === "implement" && implement(item)) log("implemented");
-    if (command === "finish") finish(item);
-    if (command === "review") reviewItem(item);
-  } else if (command === "cycle") {
-    cycle();
-  } else if (command === "cleanup") {
-    cleanup();
-  } else {
-    log("usage: orchestrator.mjs status|claim|implement|finish|review|cycle|cleanup [--issue N]");
+  if (requested === null && !["status", "cleanup"].includes(command)) {
+    throw new Error("--issue N is required.");
+  }
+  if (command === "status") status();
+  else if (command === "launch") launch(requested);
+  else if (command === "publish") publish(requested);
+  else if (command === "review") reviewItem(requested);
+  else if (command === "respond") respond(requested);
+  else if (command === "rebase") rebase(requested);
+  else if (command === "merge") merge(requested);
+  else if (command === "cleanup") cleanup();
+  else {
+    log("usage: orchestrator.mjs launch|publish|review|respond|rebase|merge|status|cleanup --issue N");
   }
 } catch (error) {
   console.error(error.message);

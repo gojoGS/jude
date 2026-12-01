@@ -39,8 +39,11 @@ Only what the repository cannot tell you by reading it.
 
 ## Local agent loop
 
-`node scripts/agent/orchestrator.mjs cycle` claims the oldest `agent:ready`
-issue, implements it in a clone under `../jude-issues`, runs the contract gates,
-opens the pull request and reviews it. `status` and `cleanup` are the other
-commands; `--issue N` targets one issue. The implementer runs without a GitHub
-token and cannot commit, push or merge; merging stays a manual step.
+`node scripts/agent/orchestrator.mjs launch --issue N` creates a worktree under
+`.worktrees/issue-N` and a named OpenCode session for the issue, and has the
+implementer investigate it. `publish` runs the contract gates and opens the
+pull request; `review` starts a fresh reviewer session; `respond` sends the
+findings back to the implementer session; `rebase` puts the branch back on
+`origin/main`; `merge` squash-merges and removes the worktree. Only the
+orchestrator holds a GitHub token; the implementer cannot push and merging
+stays manual.

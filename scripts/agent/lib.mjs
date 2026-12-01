@@ -42,6 +42,17 @@ export const git = (args, cwd = root, opts = {}) => run("git", args, { cwd, ...o
 export const sh = (command, cwd = root, opts = {}) =>
   run(command, [], { cwd, shell: true, ...opts });
 
+// Build a single command line for cmd.exe. spawnSync's shell mode joins argv
+// with spaces without quoting, which breaks any argument containing a space.
+export function windowsCommand(argv) {
+  return argv
+    .map((arg) => {
+      const clean = String(arg).replace(/"/g, "'");
+      return /^[A-Za-z0-9_\-./:=#@+,]+$/.test(clean) ? clean : `"${clean}"`;
+    })
+    .join(" ");
+}
+
 export const gh = (args) => run("gh", args);
 
 export function ghJson(args) {
