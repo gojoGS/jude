@@ -8,6 +8,7 @@ import dev.jude.assistant.actions.ActionEvent
 import dev.jude.assistant.actions.ActionEventSink
 import dev.jude.assistant.actions.ActionEvents
 import dev.jude.assistant.actions.ActionResult
+import dev.jude.assistant.actions.ConfirmationEvents
 import dev.jude.assistant.actions.ConfirmationGate
 import dev.jude.assistant.actions.ToolPayloads
 import dev.jude.assistant.automation.AutomationEngine
@@ -242,11 +243,29 @@ class DeviceActionClient(
     /** A `confirm: true` tool shows Allow / Cancel before the executor sees it. */
     private fun askThenExecute(callId: String, tool: String, args: JsonObject) {
         val request = ActionCopy.confirmation(tool, args)
-        val shown = ConfirmationGate.request(request) { allowed ->
-            if (allowed) {
-                executeAndFinish(callId, tool, args)
-            } else {
-                finishCall(callId, tool, ActionResult(false, "cancelled by user"))
+        val shown = ConfirmationGate.request(request) { allowed, answered ->
+            when {
+                allowed -> executeAndFinish(callId, tool, args)
+                answered -> {
+                    // The tool never runs, so its own result would only say "failed". Record the
+                    // decline as the permission event instead, with the detail the sheet showed.
+                    val declined = ConfirmationEvents.declinedResult(request)
+                    events.emit(ConfirmationEvents.declinedEvent(request, declined))
+                    finishCall(
+                        callId,
+                        tool,
+                        ActionResult(false, "cancelled by user", declined),
+                        publish = false,
+                    )
+                }
+                else -> finishCall(
+                    callId,
+                    tool,
+                    ActionResult(
+                        false,
+                        "The confirmation was not answered, so nothing was run.",
+                    ),
+                )
             }
         }
         if (!shown) {
@@ -269,10 +288,15 @@ class DeviceActionClient(
         }
     }
 
-    private fun finishCall(callId: String, tool: String, result: ActionResult) {
+    private fun finishCall(
+        callId: String,
+        tool: String,
+        result: ActionResult,
+        publish: Boolean = true,
+    ) {
         val data = result.payload?.let(ToolPayloads::encodeResult)
         EventLog.addAction(appContext, tool, result.ok, result.message)
-        events.emit(ActionEvent(tool, result.ok, result.message, data))
+        if (publish) events.emit(ActionEvent(tool, result.ok, result.message, data))
         postResult(callId, result, data)
     }
 

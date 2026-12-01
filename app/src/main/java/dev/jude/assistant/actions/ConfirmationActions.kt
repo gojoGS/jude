@@ -60,18 +60,21 @@ class ConfirmationActions(context: Context) {
             note = note,
             allowLabel = allowLabel.ifEmpty { "Allow" },
         )
-        val shown = ConfirmationGate.request(request) { allowed ->
+        val shown = ConfirmationGate.request(request) { allowed, answered ->
+            // A timeout or a closed screen is not the user declining; keep them apart.
+            val declined = !allowed && answered
             // Echo the request back so the transcript badge can show what was approved.
             done(
                 ActionResult(
                     true,
-                    if (allowed) {
-                        "The user allowed \"$title\"."
-                    } else {
-                        "The user declined \"$title\" or did not answer."
+                    when {
+                        allowed -> "The user allowed \"$title\"."
+                        declined -> "The user declined \"$title\"."
+                        else -> "The user did not answer \"$title\"."
                     },
                     ConfirmationResult(
                         allowed = allowed,
+                        declined = declined,
                         title = title,
                         message = message,
                         kind = kind,

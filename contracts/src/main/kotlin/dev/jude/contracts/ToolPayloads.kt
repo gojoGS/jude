@@ -14,9 +14,8 @@ import kotlinx.serialization.json.jsonObject
  * before. These types describe what each tool family actually carries, and [ToolWire] maps a tool
  * id to its serializer so the backend and the app can agree on one shape without changing a byte.
  *
- * A missing field decodes to the default below, matching how the phone has always treated an
- * absent key. Nullable fields mean "the producer only writes this key in some branches"; they are
- * omitted from JSON by [JudeJson] (`explicitNulls = false`).
+ * A missing field decodes to the default below, as the phone always treated an absent key.
+ * Nullable fields appear in some branches only; [JudeJson] omits them (`explicitNulls = false`).
  */
 @Serializable
 sealed interface ToolArgs
@@ -293,10 +292,11 @@ data class AutomationDeleteArgs(val id: Long = -1L) : ToolArgs
 
 // -------------------------------------------------------------------- results
 
-/** `fields`/`title`/... are absent on the early failure results, which only carry `allowed`. */
+/** `fields`/`title`/... are absent on the early failure results; `declined` is true only for Cancel. */
 @Serializable
 data class ConfirmationResult(
     val allowed: Boolean = false,
+    val declined: Boolean = false,
     val title: String? = null,
     val message: String? = null,
     val kind: String? = null,

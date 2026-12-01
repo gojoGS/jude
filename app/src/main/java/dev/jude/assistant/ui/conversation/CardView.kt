@@ -34,7 +34,8 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 
 /**
- * The structured card a reply can carry: timers, alarms, reminders, events, lists, weather.
+ * The structured card a reply can carry: timers, alarms, reminders, events, lists, weather, and
+ * the one-row action cards permission-gated tools emit.
  *
  * Card formatting is its own concern, not part of the transcript bubble: the shape comes from the
  * backend contract, the counts-down logic is local, and any screen that shows a card (a reply, a

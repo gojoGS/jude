@@ -68,6 +68,13 @@ data class ActionChip(
     val suggestion: MemorySuggestionRef? = null,
 )
 
+/** The registration surface a transcript chip recorder listens through. */
+internal interface ActionEventSource {
+    fun addListener(listener: (ActionEvent) -> Unit)
+
+    fun removeListener(listener: (ActionEvent) -> Unit)
+}
+
 /**
  * Process-local action bus. The bridge service produces events and each visible screen registers
  * itself, so events fan out through [ActionEventBus] instead of overwriting one slot. The object
@@ -76,17 +83,17 @@ data class ActionChip(
  *
  * Actions executed while no screen is listening are still in [EventLog] history.
  */
-object ActionEvents : ActionEventSink {
+object ActionEvents : ActionEventSink, ActionEventSource {
     private val main = Handler(Looper.getMainLooper())
     private val bus = ActionEventBus { failure ->
         EventLog.add("Action listener failed: ${failure.javaClass.simpleName}: ${failure.message}")
     }
 
-    fun addListener(listener: (ActionEvent) -> Unit) {
+    override fun addListener(listener: (ActionEvent) -> Unit) {
         bus.add(listener)
     }
 
-    fun removeListener(listener: (ActionEvent) -> Unit) {
+    override fun removeListener(listener: (ActionEvent) -> Unit) {
         bus.remove(listener)
     }
 
@@ -308,8 +315,14 @@ object ActionCopy {
      */
     private fun confirmationChip(payload: ConfirmationResult?): ActionChip {
         val allowed = payload?.allowed == true
+        val declined = payload?.declined == true
         val title = payload?.title.orEmpty().trim()
-        val status = if (allowed) "Allowed" else "Declined"
+        val status = when {
+            allowed -> "Allowed"
+            declined -> "Declined"
+            // A timeout or a closed screen is not the user declining; only Cancel sets `declined`.
+            else -> "Not answered"
+        }
         val text = if (title.isEmpty()) status else "$status · ${clip(title, 44)}"
         val fields = payload?.fields.orEmpty().mapNotNull { field ->
             val label = field.label.trim()
@@ -317,7 +330,11 @@ object ActionCopy {
             if (label.isEmpty() || value.isEmpty()) null else DetailFact(label, value)
         }
         val note = buildList {
-            if (!allowed) add("You declined this action, so nothing was run.")
+            when {
+                allowed -> Unit
+                declined -> add("You declined this action, so nothing was run.")
+                else -> add("The confirmation was not answered, so nothing was run.")
+            }
             val caution = payload?.note.orEmpty().trim()
             if (caution.isNotEmpty()) add(caution)
         }.joinToString(" ")

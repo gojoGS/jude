@@ -161,6 +161,11 @@ internal fun ConversationRoute(
         onPauseOrDispose { viewModel.onScreenVisibility(null) }
     }
 
+    DisposableEffect(viewModel) {
+        viewModel.startActionChips()
+        onDispose { viewModel.stopActionChips() }
+    }
+
     ConversationScreen(state = state, actions = actions)
 }
 

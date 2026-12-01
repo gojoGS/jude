@@ -158,7 +158,13 @@ fun main(args: Array<String>) {
 
     val feedback = FeedbackService(config.feedbackRepo, config.githubToken, device)
     val feedbackMcp = feedbackToolServer { name, args ->
-        if (name != "file_issue") ToolOutcome(false, "unknown feedback tool: $name") else feedback.fileIssue(args)
+        if (name != "file_issue") {
+            ToolOutcome(false, "unknown feedback tool: $name")
+        } else {
+            val outcome = feedback.fileIssue(args)
+            PermissionCards.feedback(args, outcome)?.let { card -> turns.soleTurn()?.card(card) }
+            outcome
+        }
     }.server
     val feedbackEngine = embeddedServer(Netty, port = config.feedbackMcpPort, host = "127.0.0.1") {
         mcpStatelessStreamableHttp { feedbackMcp }
