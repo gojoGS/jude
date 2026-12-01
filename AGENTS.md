@@ -36,3 +36,11 @@ Only what the repository cannot tell you by reading it.
 - If blocked, write `.agent/blocked.md` with what you tried, the exact failing
   command and the smallest question, then stop.
 - Write `.agent/summary.md` with what changed and how it was verified.
+
+## Local agent loop
+
+`node scripts/agent/orchestrator.mjs cycle` claims the oldest `agent:ready`
+issue, implements it in a clone under `../jude-issues`, runs the contract gates,
+opens the pull request and reviews it. `status` and `cleanup` are the other
+commands; `--issue N` targets one issue. The implementer runs without a GitHub
+token and cannot commit, push or merge; merging stays a manual step.
