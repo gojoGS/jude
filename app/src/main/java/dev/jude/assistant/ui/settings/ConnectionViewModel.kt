@@ -5,9 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.jude.assistant.actions.ActionSettings
 import dev.jude.assistant.backend.BackendPairingState
 import dev.jude.assistant.backend.PairingLogic
 import dev.jude.assistant.data.SettingsRepository
+import dev.jude.assistant.devices.DeviceBridgePolicy
 import dev.jude.assistant.devices.DeviceBridgeService
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,8 +86,14 @@ class ConnectionViewModel @Inject constructor(
         api.pair(host, code, deviceName) { result ->
             result.onSuccess { saved ->
                 viewModelScope.launch {
+                    // A pairing is a new connection, so a stop recorded from the old
+                    // notification no longer applies; without this, re-pairing would leave the
+                    // bridge down until the user found a switch.
+                    ActionSettings.setBridgeStopped(context, false)
                     notice.value = if (repository.savePairing(saved)) {
                         refreshNow()
+                        // The app is already in the foreground, so no resume will start it.
+                        if (DeviceBridgePolicy.canRun(context)) DeviceBridgeService.start(context)
                         ConnectionNotice.Paired(saved.serverName)
                     } else {
                         ConnectionNotice.StoreFailed
@@ -145,6 +153,9 @@ class ConnectionViewModel @Inject constructor(
 
     fun unpair() {
         DeviceBridgeService.stop(context)
+        // The stop belonged to the pairing that is being dropped; leaving it behind would keep the
+        // bridge down after the next pairing.
+        ActionSettings.setBridgeStopped(context, false)
         viewModelScope.launch {
             repository.clearConnection()
             refreshNow()
