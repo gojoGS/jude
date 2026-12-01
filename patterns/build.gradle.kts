@@ -8,7 +8,7 @@ kotlin {
 
 /**
  * Gate definitions only. The analyzer itself arrives through the `io.github.gojogs.patterns`
- * plugin applied in :app, which resolves the CLI from Maven Local; this module is consumed as a
+ * plugin applied in :app, which resolves the CLI from vendor/maven; this module is consumed as a
  * provider artifact, so its patterns are discovered with ServiceLoader.
  */
 dependencies {

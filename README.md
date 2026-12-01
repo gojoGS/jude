@@ -159,8 +159,9 @@ exist as AST patterns in `patterns/`, run by the `io.github.gojogs.patterns` Gra
 gradle :app:patternsCheck
 ```
 
-The plugin and analyzer artifacts are a `0.3.0-SNAPSHOT` set that must be in Maven Local; build them
-from the `kotlin-patterns` repository with `gradle publishToMavenLocal` first.
+The plugin and analyzer artifacts are a `0.3.0-SNAPSHOT` set vendored under `vendor/maven`, so a
+fresh clone and CI resolve them with no package-registry credentials. Refresh the vendored copy from
+the `kotlin-patterns` repository when the analyzer version changes.
 
 `app/build.gradle.kts` sets `allowFindings = true`, so the task reports and succeeds; a host error
 still fails it. CI runs the task after the tests to exercise the analyzer, and the text ratchet stays

@@ -1,0 +1,103 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.gojogs.patterns",
+    "module": "semantic",
+    "version": "0.3.0-SNAPSHOT",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.2"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.gojogs.patterns",
+          "module": "core",
+          "version": {
+            "requires": "0.3.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "semantic-0.3.0-SNAPSHOT.jar",
+          "url": "semantic-0.3.0-SNAPSHOT.jar",
+          "size": 108326,
+          "sha512": "04fac022f3db8b871ee4331c6e4d0b10bdba1bc47766e0963648c409adb27c2b812a25c52583dc5ac04fce00dff9f073ed9b8ae5c3d703c83eb73e1e1710de52",
+          "sha256": "168cf3daefec20ba67a33a51d2166e2b4e29b31fd76460e0607510b6406e626a",
+          "sha1": "566fa4c3b9891e6b6302f4071310880bc90353ce",
+          "md5": "9514f57a090a0971850c183eec55e019"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-analysis-api",
+          "version": {
+            "requires": "2.5.0-RC"
+          }
+        },
+        {
+          "group": "io.github.gojogs.patterns",
+          "module": "core",
+          "version": {
+            "requires": "0.3.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "semantic-0.3.0-SNAPSHOT.jar",
+          "url": "semantic-0.3.0-SNAPSHOT.jar",
+          "size": 108326,
+          "sha512": "04fac022f3db8b871ee4331c6e4d0b10bdba1bc47766e0963648c409adb27c2b812a25c52583dc5ac04fce00dff9f073ed9b8ae5c3d703c83eb73e1e1710de52",
+          "sha256": "168cf3daefec20ba67a33a51d2166e2b4e29b31fd76460e0607510b6406e626a",
+          "sha1": "566fa4c3b9891e6b6302f4071310880bc90353ce",
+          "md5": "9514f57a090a0971850c183eec55e019"
+        }
+      ]
+    }
+  ]
+}

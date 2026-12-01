@@ -1,0 +1,82 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.gojogs.patterns",
+    "module": "core",
+    "version": "0.3.0-SNAPSHOT",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.2"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "core-0.3.0-SNAPSHOT.jar",
+          "url": "core-0.3.0-SNAPSHOT.jar",
+          "size": 17591,
+          "sha512": "e10645ac7988f4b5a03f1a75c1328638c672ee263f6c68125ebefbce3ad8afee0d8d369ba6c013ed5e12082bca48d6676f4b08d514fbfd1a01494f414cd3b1e1",
+          "sha256": "9cd24dbe4cc96ede29c902294ca76a50d5ee1e9e895b0eed42103bcada4ca30a",
+          "sha1": "728d8cdc5162844e81cb56ec692adbe53a758b1b",
+          "md5": "8e137f2e607eb2fb7610f46ff815c164"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "core-0.3.0-SNAPSHOT.jar",
+          "url": "core-0.3.0-SNAPSHOT.jar",
+          "size": 17591,
+          "sha512": "e10645ac7988f4b5a03f1a75c1328638c672ee263f6c68125ebefbce3ad8afee0d8d369ba6c013ed5e12082bca48d6676f4b08d514fbfd1a01494f414cd3b1e1",
+          "sha256": "9cd24dbe4cc96ede29c902294ca76a50d5ee1e9e895b0eed42103bcada4ca30a",
+          "sha1": "728d8cdc5162844e81cb56ec692adbe53a758b1b",
+          "md5": "8e137f2e607eb2fb7610f46ff815c164"
+        }
+      ]
+    }
+  ]
+}

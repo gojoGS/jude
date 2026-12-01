@@ -1,20 +1,9 @@
 pluginManagement {
     repositories {
-        // The analyzer plugin is published to GitHub Packages. CI supplies GITHUB_ACTOR and
-        // GITHUB_TOKEN from a read:packages secret; without them the build falls back to Maven
-        // Local, which is how a workstation consumes an unpublished snapshot. The block cannot
-        // see script-level values, so the environment is read here.
-        val packagesUser = System.getenv("GITHUB_ACTOR")
-        val packagesToken = System.getenv("GITHUB_TOKEN")
-        if (!packagesUser.isNullOrBlank() && !packagesToken.isNullOrBlank()) {
-            maven {
-                url = uri("https://maven.pkg.github.com/gojoGS/kotlin-patterns")
-                credentials {
-                    username = packagesUser
-                    password = packagesToken
-                }
-            }
-        }
+        // The analyzer plugin is vendored under vendor/maven so a fresh clone and public CI
+        // resolve it with no package-registry credentials. Refresh the vendored set from the
+        // kotlin-patterns repository when the analyzer version changes.
+        maven { url = uri("vendor/maven") }
         mavenLocal()
         google()
         mavenCentral()
@@ -25,17 +14,7 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        val packagesUser = System.getenv("GITHUB_ACTOR")
-        val packagesToken = System.getenv("GITHUB_TOKEN")
-        if (!packagesUser.isNullOrBlank() && !packagesToken.isNullOrBlank()) {
-            maven {
-                url = uri("https://maven.pkg.github.com/gojoGS/kotlin-patterns")
-                credentials {
-                    username = packagesUser
-                    password = packagesToken
-                }
-            }
-        }
+        maven { url = uri("vendor/maven") }
         mavenLocal()
         google()
         mavenCentral()

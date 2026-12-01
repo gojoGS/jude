@@ -1,0 +1,82 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.gojogs.patterns",
+    "module": "gradle-plugin",
+    "version": "0.3.0-SNAPSHOT",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.2"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "gradle-plugin-0.3.0-SNAPSHOT.jar",
+          "url": "gradle-plugin-0.3.0-SNAPSHOT.jar",
+          "size": 17929,
+          "sha512": "d160a61e64ca4e2fe021fa05e9c9c8ea44156d52f0448996e65a31a3682106ea66c593e8d3f4e6aca133eb12a88526ba137036bb44e871a1e0b0bfdf1db2c79f",
+          "sha256": "96b5b13e28805c780bd45f11f0405151c3df931de06028ea9231304f784ac82e",
+          "sha1": "9d85488083fbbaa0662e0946b5964b7cf8b80118",
+          "md5": "a60c2478944a639412c103de435de473"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "gradle-plugin-0.3.0-SNAPSHOT.jar",
+          "url": "gradle-plugin-0.3.0-SNAPSHOT.jar",
+          "size": 17929,
+          "sha512": "d160a61e64ca4e2fe021fa05e9c9c8ea44156d52f0448996e65a31a3682106ea66c593e8d3f4e6aca133eb12a88526ba137036bb44e871a1e0b0bfdf1db2c79f",
+          "sha256": "96b5b13e28805c780bd45f11f0405151c3df931de06028ea9231304f784ac82e",
+          "sha1": "9d85488083fbbaa0662e0946b5964b7cf8b80118",
+          "md5": "a60c2478944a639412c103de435de473"
+        }
+      ]
+    }
+  ]
+}

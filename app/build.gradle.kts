@@ -2,7 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    // Resolved from Maven Local; see settings.gradle.kts. Runs :patterns:patternsCheck.
+    // Resolved from vendor/maven; see settings.gradle.kts. Runs :patterns:patternsCheck.
     id("io.github.gojogs.patterns") version "0.3.0-SNAPSHOT"
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")

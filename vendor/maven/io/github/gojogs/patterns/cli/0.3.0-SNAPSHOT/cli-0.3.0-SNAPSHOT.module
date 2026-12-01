@@ -1,0 +1,103 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.gojogs.patterns",
+    "module": "cli",
+    "version": "0.3.0-SNAPSHOT",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.2"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "cli-0.3.0-SNAPSHOT.jar",
+          "url": "cli-0.3.0-SNAPSHOT.jar",
+          "size": 58247,
+          "sha512": "d2c11cacbf763270f3bbd4e4cd92a22c719e768e4a44bd176a14720888768f84814e431a4f21302b70aef8f1728c1c789556cc7caec8c24d8b1c9e8831aef65b",
+          "sha256": "446a576cee9c32128190cd61a1f206f70e8a2ebc309f8c5e80d77a3e7a887af4",
+          "sha1": "d81d2f685a1b51284a693bbefa9226709916c01e",
+          "md5": "69f9524c82814bbf4671a6db62886fca"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.gojogs.patterns",
+          "module": "psi",
+          "version": {
+            "requires": "0.3.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "io.github.gojogs.patterns",
+          "module": "semantic",
+          "version": {
+            "requires": "0.3.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "org.yaml",
+          "module": "snakeyaml",
+          "version": {
+            "requires": "2.7"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "cli-0.3.0-SNAPSHOT.jar",
+          "url": "cli-0.3.0-SNAPSHOT.jar",
+          "size": 58247,
+          "sha512": "d2c11cacbf763270f3bbd4e4cd92a22c719e768e4a44bd176a14720888768f84814e431a4f21302b70aef8f1728c1c789556cc7caec8c24d8b1c9e8831aef65b",
+          "sha256": "446a576cee9c32128190cd61a1f206f70e8a2ebc309f8c5e80d77a3e7a887af4",
+          "sha1": "d81d2f685a1b51284a693bbefa9226709916c01e",
+          "md5": "69f9524c82814bbf4671a6db62886fca"
+        }
+      ]
+    }
+  ]
+}

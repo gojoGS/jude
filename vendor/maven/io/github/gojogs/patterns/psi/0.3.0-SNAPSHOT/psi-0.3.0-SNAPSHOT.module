@@ -1,0 +1,110 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.gojogs.patterns",
+    "module": "psi",
+    "version": "0.3.0-SNAPSHOT",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.2"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.gojogs.patterns",
+          "module": "core",
+          "version": {
+            "requires": "0.3.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "psi-0.3.0-SNAPSHOT.jar",
+          "url": "psi-0.3.0-SNAPSHOT.jar",
+          "size": 15631,
+          "sha512": "5abf6b8d5412593ff8397b52a0937c79c37bbf82f59f99abc574fb3b6855340238d7ca89c012fd37a5d792d0e5743dd946be68598f2be1490d519e24b4bfe884",
+          "sha256": "9fed3a15670b016116c793fa85a16ff01dd761cb3e3950a2a64dc2ae5e70fa72",
+          "sha1": "bf0263e736b3af585c8a0eb956399c3f6bce95ae",
+          "md5": "e1e9d603547f5a60e7c550329d3af9ff"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-analysis-api-surface",
+          "version": {
+            "requires": "2.5.0-RC"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-analysis-api-implementation",
+          "version": {
+            "requires": "2.5.0-RC"
+          }
+        },
+        {
+          "group": "io.github.gojogs.patterns",
+          "module": "core",
+          "version": {
+            "requires": "0.3.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "psi-0.3.0-SNAPSHOT.jar",
+          "url": "psi-0.3.0-SNAPSHOT.jar",
+          "size": 15631,
+          "sha512": "5abf6b8d5412593ff8397b52a0937c79c37bbf82f59f99abc574fb3b6855340238d7ca89c012fd37a5d792d0e5743dd946be68598f2be1490d519e24b4bfe884",
+          "sha256": "9fed3a15670b016116c793fa85a16ff01dd761cb3e3950a2a64dc2ae5e70fa72",
+          "sha1": "bf0263e736b3af585c8a0eb956399c3f6bce95ae",
+          "md5": "e1e9d603547f5a60e7c550329d3af9ff"
+        }
+      ]
+    }
+  ]
+}

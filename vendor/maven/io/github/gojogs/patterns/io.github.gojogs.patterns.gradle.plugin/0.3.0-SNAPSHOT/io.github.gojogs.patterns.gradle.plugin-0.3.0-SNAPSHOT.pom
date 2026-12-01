@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.github.gojogs.patterns</groupId>
+  <artifactId>io.github.gojogs.patterns.gradle.plugin</artifactId>
+  <version>0.3.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>kotlin-patterns gradle-plugin</name>
+  <description>Gradle plugin that runs the pattern analyzer in a separate JVM.</description>
+  <url>https://github.com/gojoGS/kotlin-patterns</url>
+  <licenses>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+    </license>
+  </licenses>
+  <scm>
+    <connection>scm:git:https://github.com/gojoGS/kotlin-patterns.git</connection>
+    <url>https://github.com/gojoGS/kotlin-patterns</url>
+  </scm>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.gojogs.patterns</groupId>
+      <artifactId>gradle-plugin</artifactId>
+      <version>0.3.0-SNAPSHOT</version>
+    </dependency>
+  </dependencies>
+</project>
