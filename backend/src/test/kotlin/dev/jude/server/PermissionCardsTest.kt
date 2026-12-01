@@ -2,6 +2,7 @@ package dev.jude.server
 
 import dev.jude.contracts.Card
 import dev.jude.contracts.ToolOutcome
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -36,16 +37,40 @@ class PermissionCardsTest {
     }
 
     @Test
-    fun `a declined permission still draws a card`() {
+    fun `a declined permission keeps the sheet detail`() {
         val card = PermissionCards.forTool(
             "delete_event",
-            buildJsonObject { put("id", 7); put("title", "Dentist") },
-            ToolOutcome(ok = false, message = "cancelled by user"),
+            buildJsonObject { put("id", 7) },
+            ToolOutcome(
+                ok = false,
+                message = "cancelled by user",
+                data = declinedData("Change a calendar event", "Event", "Dentist"),
+            ),
         )!!
 
-        assertEquals(Card.EVENTS, card.kind)
-        assertEquals("Dentist", card.items.single().title)
-        assertTrue(card.note.contains("declined"))
+        assertEquals(Card.ACTION, card.kind)
+        assertEquals("Declined", card.title)
+        assertEquals("Change a calendar event", card.items.first().title)
+        assertEquals("Dentist", card.items[1].title)
+        assertEquals("Event", card.items[1].detail)
+        assertTrue(card.note.contains("nothing was run"))
+    }
+
+    @Test
+    fun `a failed confirmation is not reported as declined`() {
+        val card = PermissionCards.forTool(
+            "request_confirmation",
+            buildJsonObject { put("title", "File a bug report") },
+            ToolOutcome(
+                ok = false,
+                message = "Phone not connected. Open the Jude app on the phone.",
+                data = buildJsonObject { put("allowed", false) },
+            ),
+        )!!
+
+        assertEquals("Confirmation failed", card.title)
+        assertTrue(card.items.single().detail.contains("Phone not connected"))
+        assertTrue(card.note.isBlank())
     }
 
     @Test
@@ -75,15 +100,18 @@ class PermissionCardsTest {
     }
 
     @Test
-    fun `a declined explicit confirmation says nothing ran`() {
+    fun `a declined explicit confirmation says nothing was run`() {
         val card = PermissionCards.forTool(
             "request_confirmation",
             buildJsonObject { put("title", "File a bug report") },
-            ToolOutcome(ok = true, data = buildJsonObject { put("allowed", false) }),
+            ToolOutcome(
+                ok = true,
+                data = buildJsonObject { put("allowed", false); put("declined", true) },
+            ),
         )!!
 
         assertEquals("Declined", card.title)
-        assertTrue(card.note.contains("nothing ran"))
+        assertTrue(card.note.contains("nothing was run"))
     }
 
     @Test
@@ -140,6 +168,46 @@ class PermissionCardsTest {
     }
 
     @Test
+    fun `an unanswered feedback prompt is a failure card, not a decline`() {
+        val card = PermissionCards.feedback(
+            buildJsonObject { put("kind", "bug"); put("title", "Badge missing") },
+            ToolOutcome(
+                ok = false,
+                message = "The confirmation was not answered, so the bug report was not filed.",
+                data = buildJsonObject {
+                    put("declined", false)
+                    put("kind", "bug")
+                    put("title", "Badge missing")
+                },
+            ),
+        )!!
+
+        assertEquals("Confirmation failed", card.title)
+        assertEquals("Badge missing", card.items.single().title)
+        assertTrue(card.items.single().detail.contains("not answered"))
+    }
+
+    @Test
+    fun `a feedback prompt that could not be shown is a failure card`() {
+        val card = PermissionCards.feedback(
+            buildJsonObject { put("kind", "bug"); put("title", "Badge missing") },
+            ToolOutcome(
+                ok = false,
+                message = "Could not ask for confirmation: Phone not connected.",
+                data = buildJsonObject {
+                    put("failed", true)
+                    put("kind", "bug")
+                    put("title", "Badge missing")
+                },
+            ),
+        )!!
+
+        assertEquals("Confirmation failed", card.title)
+        assertEquals("Badge missing", card.items.single().title)
+        assertTrue(card.items.single().detail.contains("Phone not connected"))
+    }
+
+    @Test
     fun `invalid feedback arguments draw no card`() {
         assertNull(
             PermissionCards.feedback(
@@ -147,5 +215,16 @@ class PermissionCardsTest {
                 ToolOutcome(ok = false, message = "title is required."),
             ),
         )
+    }
+
+    private fun declinedData(title: String, label: String, value: String) = buildJsonObject {
+        put("allowed", false)
+        put("declined", true)
+        put("title", title)
+        put("message", "This changes the phone after you allow it.")
+        put("kind", "Calendar")
+        put("fields", buildJsonArray {
+            add(buildJsonObject { put("label", label); put("value", value) })
+        })
     }
 }

@@ -3,7 +3,10 @@ package dev.jude.assistant.ui.conversation
 import android.app.Activity
 import android.net.Uri
 import dev.jude.assistant.actions.ActionChip
+import dev.jude.assistant.actions.ActionEvent
+import dev.jude.assistant.actions.ActionEventSource
 import dev.jude.assistant.actions.MemorySuggestionRef
+import dev.jude.assistant.actions.ToolPayloads
 import dev.jude.assistant.capture.ScreenCaptureResult
 import dev.jude.assistant.capture.ScreenCaptureStatus
 import dev.jude.assistant.conversation.AssistantState
@@ -18,6 +21,7 @@ import dev.jude.assistant.data.ConversationRepository
 import dev.jude.assistant.data.ConversationSettings
 import dev.jude.assistant.session.AssistantUiState
 import dev.jude.assistant.ui.settings.MainDispatcherRule
+import dev.jude.contracts.CalendarWriteResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -244,6 +248,28 @@ class ConversationViewModelTest {
         assertTrue(viewModel.state.value.autoSend)
     }
 
+    @Test
+    fun `starting the screen registers action chips`() = runTest(dispatcher.scheduler) {
+        repository.conversation.value = conversation()
+        val events = FakeActionSource()
+        val viewModel = viewModel()
+
+        viewModel.startActionChips(events)
+        events.emit(
+            ActionEvent(
+                tool = "update_event",
+                ok = true,
+                message = "Event updated",
+                data = ToolPayloads.encodeResult(CalendarWriteResult(title = "Dentist")),
+            ),
+        )
+        advanceUntilIdle()
+
+        assertEquals("Event changed · Dentist", repository.appendedChipText)
+        viewModel.stopActionChips()
+        assertTrue(events.listeners.isEmpty())
+    }
+
     private fun viewModel(
         screen: ScreenCaptureGateway = ScreenCaptureGateway.Unavailable,
         gateway: ConversationGateway = ConversationGateway.Noop,
@@ -355,6 +381,22 @@ class ConversationViewModelTest {
         updatedAt = 1_000L,
         messages = messages,
     )
+
+    private class FakeActionSource : ActionEventSource {
+        val listeners = mutableListOf<(ActionEvent) -> Unit>()
+
+        override fun addListener(listener: (ActionEvent) -> Unit) {
+            listeners += listener
+        }
+
+        override fun removeListener(listener: (ActionEvent) -> Unit) {
+            listeners -= listener
+        }
+
+        fun emit(event: ActionEvent) {
+            listeners.toList().forEach { it(event) }
+        }
+    }
 
     private class FakeSession : ConversationSessionPort {
 

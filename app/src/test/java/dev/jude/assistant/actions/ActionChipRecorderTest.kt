@@ -57,7 +57,7 @@ class ActionChipRecorderTest {
                 ok = true,
                 message = "The user declined \"File bug\".",
                 data = ToolPayloads.encodeResult(
-                    ConfirmationResult(allowed = false, title = "File bug"),
+                    ConfirmationResult(allowed = false, declined = true, title = "File bug"),
                 ),
             ),
         )

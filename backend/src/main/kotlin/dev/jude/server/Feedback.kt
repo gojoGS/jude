@@ -53,17 +53,36 @@ class FeedbackService(
 
         val prompt = confirmationPrompt(issue)
         val approval = device.call("request_confirmation", prompt)
-        val allowed = (approval.data as? JsonObject)
-            ?.get("allowed")
+        if (!approval.ok) {
+            return ToolOutcome(
+                ok = false,
+                message = "Could not ask for confirmation: " +
+                    approval.message.ifBlank { "the phone did not answer." },
+                data = buildJsonObject {
+                    put("failed", true)
+                    put("title", issue.title)
+                    put("kind", issue.kind.wire)
+                },
+            )
+        }
+        val data = approval.data as? JsonObject
+        val allowed = data?.get("allowed")
             ?.let { it as? JsonPrimitive }
             ?.content == "true"
         if (!allowed) {
-            val reason = approval.message.takeIf { it.isNotEmpty() }?.let { " $it" } ?: ""
+            // A timeout or a closed screen leaves `declined` false; only a real Cancel is one.
+            val declined = data?.get("declined")
+                ?.let { it as? JsonPrimitive }
+                ?.content == "true"
             return ToolOutcome(
                 ok = false,
-                message = "The user did not allow filing the ${issue.kind.label}. Nothing was sent.$reason",
+                message = if (declined) {
+                    "The user did not allow filing the ${issue.kind.label}. Nothing was sent."
+                } else {
+                    "The confirmation was not answered, so the ${issue.kind.label} was not filed."
+                },
                 data = buildJsonObject {
-                    put("declined", true)
+                    put("declined", declined)
                     put("title", issue.title)
                     put("kind", issue.kind.wire)
                 },

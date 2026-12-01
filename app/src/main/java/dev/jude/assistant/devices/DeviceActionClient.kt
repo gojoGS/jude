@@ -8,8 +8,8 @@ import dev.jude.assistant.actions.ActionEvent
 import dev.jude.assistant.actions.ActionEventSink
 import dev.jude.assistant.actions.ActionEvents
 import dev.jude.assistant.actions.ActionResult
+import dev.jude.assistant.actions.ConfirmationEvents
 import dev.jude.assistant.actions.ConfirmationGate
-import dev.jude.assistant.actions.ConfirmationRequest
 import dev.jude.assistant.actions.ToolPayloads
 import dev.jude.assistant.automation.AutomationEngine
 import dev.jude.assistant.automation.AutomationHook
@@ -19,11 +19,9 @@ import dev.jude.assistant.backend.BackendHttp
 import dev.jude.assistant.diagnostics.EventLog
 import dev.jude.contracts.AutomationHookArgs
 import dev.jude.contracts.AutomationHookResult
-import dev.jude.contracts.ConfirmationResult
 import dev.jude.contracts.DeviceCallFrame
 import dev.jude.contracts.DeviceResult
 import dev.jude.contracts.JudeJson
-import dev.jude.contracts.ToolField
 import java.io.IOException
 import java.util.concurrent.Executors
 import kotlinx.serialization.json.JsonObject
@@ -245,14 +243,29 @@ class DeviceActionClient(
     /** A `confirm: true` tool shows Allow / Cancel before the executor sees it. */
     private fun askThenExecute(callId: String, tool: String, args: JsonObject) {
         val request = ActionCopy.confirmation(tool, args)
-        val shown = ConfirmationGate.request(request) { allowed ->
-            if (allowed) {
-                executeAndFinish(callId, tool, args)
-            } else {
-                // The tool never runs, so its own result would only say "failed". Record the
-                // decline as the permission event instead, with the same detail the sheet showed.
-                events.emit(declinedEvent(request))
-                finishCall(callId, tool, ActionResult(false, "cancelled by user"), publish = false)
+        val shown = ConfirmationGate.request(request) { allowed, answered ->
+            when {
+                allowed -> executeAndFinish(callId, tool, args)
+                answered -> {
+                    // The tool never runs, so its own result would only say "failed". Record the
+                    // decline as the permission event instead, with the detail the sheet showed.
+                    val declined = ConfirmationEvents.declinedResult(request)
+                    events.emit(ConfirmationEvents.declinedEvent(request, declined))
+                    finishCall(
+                        callId,
+                        tool,
+                        ActionResult(false, "cancelled by user", declined),
+                        publish = false,
+                    )
+                }
+                else -> finishCall(
+                    callId,
+                    tool,
+                    ActionResult(
+                        false,
+                        "The confirmation was not answered, so nothing was run.",
+                    ),
+                )
             }
         }
         if (!shown) {
@@ -273,25 +286,6 @@ class DeviceActionClient(
         }.onFailure {
             finishCall(callId, tool, ActionResult(false, "Action worker is not available: ${it.message}"))
         }
-    }
-
-    /** The Allow / Cancel sheet's "Cancel" is the permission result, not a failed tool. */
-    private fun declinedEvent(request: ConfirmationRequest): ActionEvent {
-        val result = ConfirmationResult(
-            allowed = false,
-            title = request.title,
-            message = request.summary,
-            kind = request.kind,
-            fields = request.fields.map { ToolField(it.label, it.value) },
-            note = request.note,
-            allowLabel = request.allowLabel,
-        )
-        return ActionEvent(
-            tool = "request_confirmation",
-            ok = true,
-            message = "The user declined \"${request.title}\".",
-            data = ToolPayloads.encodeResult(result),
-        )
     }
 
     private fun finishCall(

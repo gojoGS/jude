@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jude.assistant.actions.ActionChip
+import dev.jude.assistant.actions.ActionEventSource
 import dev.jude.assistant.actions.ConfirmationRequest
 import dev.jude.assistant.capture.CaptureStaging
 import dev.jude.assistant.capture.ScreenTileHandoff
@@ -156,12 +157,11 @@ internal class ConversationViewModel(
     }
 
     override fun onCleared() {
-        bridge.stop()
+        bridge.stopActionChips()
         super.onCleared()
     }
-    fun startActionChips() = bridge.startActionChips()
+    fun startActionChips(events: ActionEventSource? = null) = bridge.startActionChips(events)
     fun stopActionChips() = bridge.stopActionChips()
-
     // ------------------------------------------------------------------ entry
 
     /** Applies the host's one-shot entry: target thread, staged draft, and the dev panel. */

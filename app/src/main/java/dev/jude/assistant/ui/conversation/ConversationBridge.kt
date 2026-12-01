@@ -1,6 +1,7 @@
 package dev.jude.assistant.ui.conversation
 
 import dev.jude.assistant.actions.ActionChipRecorder
+import dev.jude.assistant.actions.ActionEventSource
 import dev.jude.assistant.actions.ActionEvents
 import dev.jude.assistant.capture.CaptureStaging
 import dev.jude.assistant.conversation.Conversation
@@ -42,11 +43,11 @@ internal class ConversationBridge(
         collectSettledReplies()
     }
 
-    /** Registers while the conversation screen is visible, so unit tests never touch the bus. */
-    fun startActionChips() {
+    /** Registers while the conversation screen is visible; tests pass their own event source. */
+    fun startActionChips(events: ActionEventSource? = null) {
         if (chips != null) return
         chips = ActionChipRecorder(
-            events = ActionEvents,
+            events = events ?: ActionEvents,
             scope = scope,
             conversationId = {
                 if (session.replyAwaiting) {
@@ -71,10 +72,6 @@ internal class ConversationBridge(
     fun stopActionChips() {
         chips?.stop()
         chips = null
-    }
-
-    fun stop() {
-        stopActionChips()
     }
 
     private fun collectConversationChanges() {
