@@ -336,8 +336,8 @@ export function prBody({ issue, acceptance, baseline, result, files, summary }) 
 
 export function stateDir() {
   const dir = must(
-    git(["rev-parse", "--absolute-git-dir"]),
-    "git rev-parse --absolute-git-dir",
+    git(["rev-parse", "--path-format=absolute", "--git-common-dir"]),
+    "git rev-parse --git-common-dir",
   ).stdout.trim();
   const state = join(dir, "jude-agent");
   mkdirSync(state, { recursive: true });

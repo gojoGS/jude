@@ -223,8 +223,12 @@ function claim() {
   const branch = `agent/issue-${target}-${slug(data.title)}`;
   const dir = join(workRoot, `issue-${target}`);
   if (existsSync(dir)) {
-    log(`Clone already exists at ${dir}; run cleanup first.`);
-    return null;
+    if (state.issues[String(target)]) {
+      log(`#${target} is already claimed at ${dir}.`);
+      return null;
+    }
+    // A clone with no state entry is left over from an interrupted run.
+    rmSync(dir, { recursive: true, force: true });
   }
 
   mkdirSync(workRoot, { recursive: true });
