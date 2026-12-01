@@ -23,6 +23,8 @@ import org.json.JSONObject
  */
 class SonioxSttEngine(
     private val listener: Listener,
+    /** Opens the socket. Tests pass a fake so a close can be simulated without a network. */
+    private val socketFactory: ((Request, WebSocketListener) -> WebSocket)? = null,
 ) {
 
     interface Listener {
@@ -46,6 +48,13 @@ class SonioxSttEngine(
 
     private val finals = StringBuilder()
     private val languageCounts = mutableMapOf<String, Int>()
+
+    /**
+     * Guards [socket] and the open flags against the capture thread: [sendAudio] and [close] both
+     * take it, so a frame is queued before the close frame or refused as closed, never sent into a
+     * socket that is being torn down.
+     */
+    private val socketLock = Any()
     private var socket: WebSocket? = null
     private var timeoutThread: Thread? = null
 
@@ -78,6 +87,10 @@ class SonioxSttEngine(
             return
         }
         session++
+        synchronized(socketLock) {
+            socket = null
+            socketOpen = false
+        }
         running = true
         // Both flags are per-session: leaving `finishing` set made the next recording think it
         // was already finalizing and cut itself off as soon as Soniox finalized a token.
@@ -93,11 +106,15 @@ class SonioxSttEngine(
             .build()
 
         EventLog.add("SonioxStt connecting")
-        socket = client.newWebSocket(request, object : WebSocketListener() {
+        val socketListener = object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 EventLog.add("SonioxStt open code=${response.code}")
                 webSocket.send(config().toString())
-                socketOpen = true
+                // Set the field here too: a fast handshake must not leave capture with no socket.
+                synchronized(socketLock) {
+                    socket = webSocket
+                    socketOpen = true
+                }
                 listener.onOpen()
             }
 
@@ -116,7 +133,10 @@ class SonioxSttEngine(
                 shutdownLocal()
                 listener.onClosed()
             }
-        })
+        }
+        val created = socketFactory?.invoke(request, socketListener)
+            ?: client.newWebSocket(request, socketListener)
+        synchronized(socketLock) { socket = created }
     }
 
     /** Push-to-talk release: finalize pending tokens, then deliver the best available segment. */
@@ -125,7 +145,7 @@ class SonioxSttEngine(
         if (finishing) return
         finishing = true
         EventLog.add("SonioxStt finalize")
-        socket?.send("""{"type":"finalize"}""")
+        openSocket()?.send("""{"type":"finalize"}""")
 
         val finalizeSession = session
         timeoutThread = thread(name = "soniox-stt-finalize") {
@@ -152,22 +172,42 @@ class SonioxSttEngine(
         close()
     }
 
-    /** Pushes one PCM16 frame. False means there is no usable socket for this session. */
-    fun sendAudio(frame: ByteArray): Boolean = socket?.send(frame.toByteString()) ?: false
+    /**
+     * Pushes one PCM16 frame. [SendResult.Closed] means the stream ended first, which is the normal
+     * outcome of an auto endpoint or a finalize racing the capture thread; the frame is dropped
+     * without an error. [SendResult.Failed] means the stream still called itself open but refused
+     * the frame, so the turn lost audio and the capture reports it.
+     */
+    fun sendAudio(frame: ByteArray): SendResult = synchronized(socketLock) {
+        val open = socket
+        when {
+            !running || !socketOpen || open == null -> SendResult.Closed
+            open.send(frame.toByteString()) -> SendResult.Sent
+            else -> SendResult.Failed
+        }
+    }
 
     fun isRunning(): Boolean = running
 
     /** Audio can only be attached once the socket handshake completed. */
     fun isOpen(): Boolean = socketOpen
 
+    /** The socket only while the stream is open; returns null once [close] has run. */
+    private fun openSocket(): WebSocket? = synchronized(socketLock) {
+        if (running && socketOpen) socket else null
+    }
+
     private fun close() {
-        running = false
-        socketOpen = false
+        // Null the socket under the lock before the close frame goes out: a capture thread that
+        // sends afterwards gets Closed instead of a frame rejected by a dying socket.
+        val s = synchronized(socketLock) {
+            running = false
+            socketOpen = false
+            socket.also { socket = null }
+        }
         val t = timeoutThread
         timeoutThread = null
         if (t != null && t != Thread.currentThread()) t.interrupt()
-        val s = socket
-        socket = null
         if (s != null) {
             // Empty text frame ends the stream gracefully.
             s.send("")
@@ -177,8 +217,10 @@ class SonioxSttEngine(
     }
 
     private fun shutdownLocal() {
-        running = false
-        socketOpen = false
+        synchronized(socketLock) {
+            running = false
+            socketOpen = false
+        }
     }
 
     private fun config(): JSONObject = JSONObject().apply {

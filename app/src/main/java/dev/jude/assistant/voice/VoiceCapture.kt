@@ -41,7 +41,7 @@ class VoiceCapture(
     /** Guards the sender and the pre-roll ring. Never held during VAD inference. */
     private val lock = Any()
     private val preRoll = ArrayDeque<ByteArray>()
-    private var sender: ((ByteArray) -> Boolean)? = null
+    private var sender: ((ByteArray) -> SendResult)? = null
 
     @Volatile
     private var running = false
@@ -136,26 +136,28 @@ class VoiceCapture(
 
     /**
      * Attaches the socket sender and flushes every buffered frame in order. Called from the UI
-     * thread when Soniox opens; after this, frames go straight to [send]. A failed send stops
-     * capture and reports an error instead of silently dropping the turn.
+     * thread when Soniox opens; after this, frames go straight to [send].
+     *
+     * A [SendResult.Failed] send stops capture and reports an error instead of silently dropping
+     * the turn. [SendResult.Closed] is not a failure: the stream ended while its last buffered
+     * frames were still in flight, so capture stops quietly and the socket teardown reports the end.
      */
-    fun attach(send: (ByteArray) -> Boolean) {
-        var ok = true
-        synchronized(lock) {
+    fun attach(send: (ByteArray) -> SendResult) {
+        val outcome = synchronized(lock) {
             sender = send
-            while (preRoll.isNotEmpty()) {
-                val frame = preRoll.removeFirst()
-                if (!send(frame)) {
-                    ok = false
-                    break
-                }
-            }
-            preRoll.clear()
+            drainPreRoll(preRoll, send)
         }
-        if (!ok) {
-            EventLog.add("VoiceCapture send failed during flush")
-            stop()
-            listener.onError("Sending audio failed")
+        when (outcome) {
+            SendResult.Sent -> Unit
+            SendResult.Failed -> {
+                EventLog.add("VoiceCapture send failed during flush")
+                stop()
+                listener.onError("Sending audio failed")
+            }
+            SendResult.Closed -> {
+                // The stream ended under the flush; release the microphone without an error.
+                stop()
+            }
         }
     }
 
@@ -254,7 +256,7 @@ class VoiceCapture(
         count: Int,
         localVad: VadSilero?,
     ) {
-        val send: ((ByteArray) -> Boolean)?
+        val send: ((ByteArray) -> SendResult)?
         synchronized(lock) {
             send = sender
             if (send == null) {
@@ -264,10 +266,19 @@ class VoiceCapture(
         }
 
         if (send != null) {
-            if (!send(chunk)) {
-                EventLog.add("VoiceCapture send failed")
-                running = false
-                notifyError("Sending audio failed")
+            when (send(chunk)) {
+                SendResult.Sent -> Unit
+                SendResult.Closed -> {
+                    // The socket closed (endpoint, finalize, or cancel) while this frame was in
+                    // flight. The turn already has its segment, so this is a normal end, not an
+                    // error: stop reading and let stop() release the microphone.
+                    running = false
+                }
+                SendResult.Failed -> {
+                    EventLog.add("VoiceCapture send failed")
+                    running = false
+                    notifyError("Sending audio failed")
+                }
             }
             return
         }
@@ -333,4 +344,26 @@ class VoiceCapture(
          */
         private const val PRE_ROLL_FRAMES = 160
     }
+}
+
+/**
+ * Sends buffered frames oldest-first and stops at the first one the sink did not take, dropping
+ * whatever is left after it.
+ *
+ * The first non-[SendResult.Sent] result decides the session: an auto endpoint can close the stream
+ * while the pre-roll is still flushing, and the caller must stop quietly instead of reporting the
+ * remaining frames as failures. Kept free of Android types so the ordering is pinned by a unit test.
+ */
+internal fun drainPreRoll(
+    frames: ArrayDeque<ByteArray>,
+    send: (ByteArray) -> SendResult,
+): SendResult {
+    while (frames.isNotEmpty()) {
+        val result = send(frames.removeFirst())
+        if (result != SendResult.Sent) {
+            frames.clear()
+            return result
+        }
+    }
+    return SendResult.Sent
 }
