@@ -15,7 +15,8 @@ import kotlinx.serialization.json.longOrNull
  * structured detail next to it, so a permission-gated action looks like a timer: badge plus card.
  *
  * Only tools in the phone catalog with `confirm = true`, an explicit `request_confirmation`, and
- * feedback filing reach this. A failed permission request never becomes a "Declined" card.
+ * feedback filing reach this. A failed or unanswered permission request never becomes a "Declined"
+ * card.
  */
 internal object PermissionCards {
 
@@ -73,10 +74,11 @@ internal object PermissionCards {
         if (!outcome.ok || data == null || data["allowed"] == null) {
             return failureCard(title, outcome.message)
         }
-        return if (data.bool("declined") || !data.bool("allowed")) {
-            declinedCard(data, title)
-        } else {
-            allowedCard(data, title)
+        return when {
+            data.bool("declined") -> declinedCard(data, title)
+            data.bool("allowed") -> allowedCard(data, title)
+            // A timeout or a closed screen is not the user declining; only Cancel sets `declined`.
+            else -> notAnsweredCard(data, title)
         }
     }
 
@@ -92,6 +94,13 @@ internal object PermissionCards {
         title = "Declined",
         items = detailItems(title, data),
         note = DECLINED_NOTE,
+    )
+
+    private fun notAnsweredCard(data: JsonObject, title: String): Card = Card(
+        kind = Card.ACTION,
+        title = "Not answered",
+        items = detailItems(title, data),
+        note = NOT_ANSWERED_NOTE,
     )
 
     /** A confirm tool reports a decline with the sheet's own title and fields. */
@@ -208,4 +217,5 @@ internal object PermissionCards {
         (this[key] as? JsonPrimitive)?.contentOrNull == "true"
 
     private const val DECLINED_NOTE = "You declined this action, so nothing was run."
+    private const val NOT_ANSWERED_NOTE = "The confirmation was not answered, so nothing was run."
 }

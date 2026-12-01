@@ -115,6 +115,27 @@ class PermissionCardsTest {
     }
 
     @Test
+    fun `an unanswered explicit confirmation is not reported as declined`() {
+        val card = PermissionCards.forTool(
+            "request_confirmation",
+            buildJsonObject { put("title", "File a bug report") },
+            ToolOutcome(
+                ok = true,
+                message = "The user did not answer \"File a bug report\".",
+                data = buildJsonObject {
+                    put("allowed", false)
+                    put("declined", false)
+                    put("title", "File a bug report")
+                },
+            ),
+        )!!
+
+        assertEquals("Not answered", card.title)
+        assertEquals("File a bug report", card.items.single().title)
+        assertTrue(card.note.contains("not answered"))
+    }
+
+    @Test
     fun `a tool without a confirmation never draws a permission card`() {
         assertNull(
             PermissionCards.forTool(

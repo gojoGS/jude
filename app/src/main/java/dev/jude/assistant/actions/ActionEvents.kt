@@ -315,8 +315,14 @@ object ActionCopy {
      */
     private fun confirmationChip(payload: ConfirmationResult?): ActionChip {
         val allowed = payload?.allowed == true
+        val declined = payload?.declined == true
         val title = payload?.title.orEmpty().trim()
-        val status = if (allowed) "Allowed" else "Declined"
+        val status = when {
+            allowed -> "Allowed"
+            declined -> "Declined"
+            // A timeout or a closed screen is not the user declining; only Cancel sets `declined`.
+            else -> "Not answered"
+        }
         val text = if (title.isEmpty()) status else "$status · ${clip(title, 44)}"
         val fields = payload?.fields.orEmpty().mapNotNull { field ->
             val label = field.label.trim()
@@ -324,7 +330,11 @@ object ActionCopy {
             if (label.isEmpty() || value.isEmpty()) null else DetailFact(label, value)
         }
         val note = buildList {
-            if (!allowed) add("You declined this action, so nothing was run.")
+            when {
+                allowed -> Unit
+                declined -> add("You declined this action, so nothing was run.")
+                else -> add("The confirmation was not answered, so nothing was run.")
+            }
             val caution = payload?.note.orEmpty().trim()
             if (caution.isNotEmpty()) add(caution)
         }.joinToString(" ")
