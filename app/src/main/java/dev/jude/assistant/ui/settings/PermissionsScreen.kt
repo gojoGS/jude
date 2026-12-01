@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
+import dev.jude.assistant.devices.BridgeState
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.SwitchRow
@@ -40,6 +42,10 @@ fun PermissionsScreen(
             subtitle = stringResource(R.string.actions_background_subtitle),
             checked = state.backgroundEnabled,
             onCheckedChange = onToggleBackground,
+        )
+        InfoRow(
+            title = stringResource(R.string.bridge_title),
+            subtitle = bridgeSummary(state.bridge),
         )
 
         SectionLabel(stringResource(R.string.section_access))
@@ -125,6 +131,15 @@ fun PermissionsScreen(
             onClick = onBlockedApps,
         )
     }
+}
+
+@Composable
+private fun bridgeSummary(bridge: BridgeState): String = when {
+    bridge.connected -> stringResource(R.string.bridge_status_connected)
+    bridge.running -> stringResource(R.string.bridge_status_connecting)
+    bridge.lastStartFailure != null ->
+        stringResource(R.string.bridge_status_failed, bridge.lastStartFailure)
+    else -> stringResource(R.string.bridge_status_stopped)
 }
 
 @Composable

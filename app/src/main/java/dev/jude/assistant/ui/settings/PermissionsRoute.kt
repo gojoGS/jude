@@ -41,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jude.assistant.R
+import dev.jude.assistant.actions.ActionSettings
 import dev.jude.assistant.backend.BackendConfig
 import dev.jude.assistant.devices.DeviceBridgeService
 import dev.jude.assistant.diagnostics.EventLog
@@ -164,7 +165,9 @@ internal fun PermissionsRoute(
         onToggleBackground = { enabled ->
             viewModel.setBackgroundEnabled(enabled)
             if (enabled) {
-                startBridgeIfPossible()
+                // The switch is the user's consent; the write above is asynchronous, so the start
+                // reads the actions switch instead of waiting for the background one to commit.
+                if (ActionSettings.actionsEnabled(context)) startBridgeIfPossible()
             } else if (!AppVisibility.visible) {
                 DeviceBridgeService.stop(context)
             }

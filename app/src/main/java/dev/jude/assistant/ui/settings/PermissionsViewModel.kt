@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jude.assistant.data.SettingsRepository
+import dev.jude.assistant.devices.BridgeState
+import dev.jude.assistant.devices.DeviceBridgeService
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,6 +18,7 @@ import kotlinx.coroutines.launch
 data class PermissionsUiState(
     val actionsEnabled: Boolean,
     val backgroundEnabled: Boolean,
+    val bridge: BridgeState,
     val access: AccessState,
     val tools: List<ToolAccess>,
     val blockedCount: Int,
@@ -33,10 +36,12 @@ class PermissionsViewModel @Inject constructor(
         repository.observeActionsEnabled(),
         repository.observeBackgroundEnabled(),
         refreshSignal,
-    ) { actions, background, _ ->
+        DeviceBridgeService.state,
+    ) { actions, background, _, bridge ->
         PermissionsUiState(
             actionsEnabled = actions,
             backgroundEnabled = background,
+            bridge = bridge,
             access = data.access(),
             tools = data.tools(),
             blockedCount = data.blockedCount(),
@@ -47,6 +52,7 @@ class PermissionsViewModel @Inject constructor(
         initialValue = PermissionsUiState(
             actionsEnabled = repository.actionsEnabled(),
             backgroundEnabled = repository.backgroundEnabled(),
+            bridge = DeviceBridgeService.state.value,
             access = data.access(),
             tools = data.tools(),
             blockedCount = data.blockedCount(),

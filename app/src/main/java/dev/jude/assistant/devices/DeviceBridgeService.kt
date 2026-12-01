@@ -1,5 +1,6 @@
 package dev.jude.assistant.devices
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,6 +16,18 @@ import dev.jude.assistant.backend.BackendConfig
 import dev.jude.assistant.backend.BackendConnection
 import dev.jude.assistant.conversation.ConversationLaunch
 import dev.jude.assistant.diagnostics.EventLog
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+
+/** The bridge's state in this process, for Settings and `device_status`. */
+data class BridgeState(
+    val running: Boolean = false,
+    val connected: Boolean = false,
+    val lastStartFailure: String? = null,
+)
 
 
 /**
@@ -34,6 +47,7 @@ class DeviceBridgeService : Service() {
         super.onCreate()
         createChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
+        mutableState.update { it.copy(running = true, connected = false) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -53,7 +67,13 @@ class DeviceBridgeService : Service() {
         if (client == null || activeConnection?.token != connection.token) {
             client?.stop()
             activeConnection = connection
-            client = DeviceActionClient(applicationContext, connection).also { it.start() }
+            client = DeviceActionClient(
+                applicationContext,
+                connection,
+                onConnectionChanged = { connected ->
+                    mutableState.update { it.copy(connected = connected) }
+                },
+            ).also { it.start() }
             EventLog.add("Device bridge service started")
         }
         return START_STICKY
@@ -63,6 +83,9 @@ class DeviceBridgeService : Service() {
         client?.stop()
         client = null
         activeConnection = null
+        mutableState.update {
+            BridgeState(running = false, lastStartFailure = it.lastStartFailure)
+        }
         EventLog.add("Device bridge service stopped")
         super.onDestroy()
     }
@@ -114,15 +137,37 @@ class DeviceBridgeService : Service() {
         const val ACTION_START = "dev.jude.assistant.action.START_BRIDGE"
         const val ACTION_STOP = "dev.jude.assistant.action.STOP_BRIDGE"
 
-        fun start(context: Context) {
-            runCatching {
-                ContextCompat.startForegroundService(
-                    context,
-                    Intent(context, DeviceBridgeService::class.java).setAction(ACTION_START),
-                )
-            }.onFailure {
-                EventLog.add("Could not start bridge service: ${it.javaClass.simpleName}: ${it.message}")
+        private val mutableState = MutableStateFlow(BridgeState())
+
+        /** The service lives in this process, so screens can read its state without an instance. */
+        val state: StateFlow<BridgeState> = mutableState.asStateFlow()
+
+        /**
+         * Starts the bridge and reports whether Android accepted the start.
+         *
+         * Android 12+ refuses a foreground-service start from a background process unless the
+         * caller has an exemption. A refusal is recorded instead of thrown: the caller decides
+         * whether to surface it, and the next foreground resume retries.
+         */
+        fun start(context: Context): Boolean {
+            val intent = Intent(context, DeviceBridgeService::class.java).setAction(ACTION_START)
+            return try {
+                ContextCompat.startForegroundService(context, intent)
+                mutableState.update { it.copy(lastStartFailure = null) }
+                true
+            } catch (error: ForegroundServiceStartNotAllowedException) {
+                refused(error, "Android blocked the background start")
+            } catch (error: SecurityException) {
+                refused(error, "Android refused the start")
             }
+        }
+
+        private fun refused(error: Throwable, reason: String): Boolean {
+            mutableState.update { it.copy(lastStartFailure = reason) }
+            EventLog.add(
+                "Could not start bridge service: ${error.javaClass.simpleName}: ${error.message}",
+            )
+            return false
         }
 
         fun stop(context: Context) {
