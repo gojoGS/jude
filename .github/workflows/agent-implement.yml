@@ -1,0 +1,258 @@
+name: Agent implement
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number
+        required: true
+      mode:
+        description: Start fresh or address review findings
+        type: choice
+        options: [fresh, changes]
+        default: fresh
+      dry_run:
+        description: Parse the contract and run the gates without an agent
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: agent-implement
+  cancel-in-progress: false
+
+jobs:
+  implement:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.label.name == 'agent:ready'
+    runs-on: ${{ vars.AGENT_RUNNER || 'ubuntu-latest' }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number || inputs.issue }}
+      MODE: ${{ inputs.mode || 'fresh' }}
+      DRY_RUN: ${{ inputs.dry_run || 'false' }}
+      AGENT_CMD: ${{ vars.AGENT_CMD }}
+
+    steps:
+      - name: Claim the issue
+        id: claim
+        run: |
+          set -euo pipefail
+          echo "claimed=false" >> "$GITHUB_OUTPUT"
+          state=$(gh issue view "$ISSUE" --json state --jq .state)
+          if [ "$state" != "OPEN" ]; then
+            echo "Issue #$ISSUE is $state."
+            exit 0
+          fi
+          running=$(gh issue list --state open --label 'agent:running' --json number \
+            --jq "[.[] | select(.number != $ISSUE)] | length")
+          if [ "$MODE" = "changes" ]; then
+            branch=$(gh pr list --state open --json headRefName,body \
+              --jq "[.[] | select(.body | contains(\"agent-contract issue=$ISSUE\"))][0].headRefName // empty")
+            if [ -z "$branch" ]; then
+              echo "No open agent PR for issue #$ISSUE."
+              exit 1
+            fi
+          else
+            slug=$(gh issue view "$ISSUE" --json title --jq .title |
+              tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-30)
+            branch="agent/issue-$ISSUE-$slug"
+          fi
+          prs=$(gh pr list --state open --json headRefName \
+            --jq "[.[] | select(.headRefName | startswith(\"agent/\")) | select(.headRefName != \"$branch\")] | length")
+          if [ "$running" -gt 0 ] || [ "$prs" -ge 1 ]; then
+            gh issue comment "$ISSUE" --body \
+              "Queued. $running other issue(s) and $prs agent PR(s) are in flight; one at a time keeps review real. Apply \`agent:ready\` again when they clear."
+            exit 0
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          gh issue edit "$ISSUE" --remove-label 'agent:ready' --remove-label 'agent:review' \
+            --add-label 'agent:running' 2>/dev/null || true
+          echo "claimed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the base branch
+        if: steps.claim.outputs.claimed == 'true' && env.MODE == 'fresh'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check out the agent branch
+        if: steps.claim.outputs.claimed == 'true' && env.MODE == 'changes'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.claim.outputs.branch }}
+          fetch-depth: 0
+
+      - name: Fetch the base branch
+        if: steps.claim.outputs.claimed == 'true'
+        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+
+      - uses: actions/setup-java@v4
+        if: steps.claim.outputs.claimed == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install SDK platform
+        if: steps.claim.outputs.claimed == 'true'
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          TOOLS=$(ls -d "$SDK"/cmdline-tools/*/bin 2>/dev/null | head -n1)
+          yes | "$TOOLS/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.claim.outputs.claimed == 'true'
+        with:
+          gradle-version: "9.9.2"
+
+      - name: Read the issue contract
+        if: steps.claim.outputs.claimed == 'true'
+        run: |
+          set -euo pipefail
+          echo contract > "$RUNNER_TEMP/stage"
+          gh issue view "$ISSUE" --json body --jq .body > "$RUNNER_TEMP/issue.md"
+          bash scripts/agent/contract.sh check "$RUNNER_TEMP/issue.md" > "$RUNNER_TEMP/contract.txt"
+          bash scripts/agent/contract.sh acceptance "$RUNNER_TEMP/issue.md" > "$RUNNER_TEMP/acceptance.txt"
+          bash scripts/agent/contract.sh scope "$RUNNER_TEMP/issue.md" > "$RUNNER_TEMP/scope.txt"
+          cat "$RUNNER_TEMP/contract.txt"
+
+      - name: Baseline on the base branch
+        if: steps.claim.outputs.claimed == 'true' && env.MODE == 'fresh'
+        run: |
+          set -euo pipefail
+          echo baseline > "$RUNNER_TEMP/stage"
+          acceptance=$(cat "$RUNNER_TEMP/acceptance.txt")
+          set +e
+          bash -c "$acceptance" > "$RUNNER_TEMP/baseline.log" 2>&1
+          code=$?
+          set -e
+          tail -n 40 "$RUNNER_TEMP/baseline.log"
+          if [ "$code" -eq 0 ]; then
+            echo "FAIL: the acceptance command already passes on the base branch." >&2
+            exit 1
+          fi
+
+      - name: Implement
+        if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
+        run: |
+          set -euo pipefail
+          echo implement > "$RUNNER_TEMP/stage"
+          {
+            cat scripts/agent/implement-prompt.md
+            echo
+            echo "--- ISSUE #$ISSUE ---"
+            cat "$RUNNER_TEMP/issue.md"
+            echo
+            echo "--- CONTRACT ---"
+            cat "$RUNNER_TEMP/contract.txt"
+          } > "$RUNNER_TEMP/prompt.md"
+          export AGENT_PROMPT
+          AGENT_PROMPT=$(cat "$RUNNER_TEMP/prompt.md")
+          git config --unset-all 'http.https://github.com/.extraheader' 2>/dev/null || true
+          env -u GH_TOKEN -u GITHUB_TOKEN bash -c "$AGENT_CMD \"\$AGENT_PROMPT\"" 2>&1 |
+            tee "$RUNNER_TEMP/agent.log"
+
+      - name: Commit and push
+        if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
+        run: |
+          set -euo pipefail
+          echo commit > "$RUNNER_TEMP/stage"
+          if [ -f .agent/blocked.md ]; then
+            cat .agent/blocked.md
+            exit 1
+          fi
+          if [ -f .agent/summary.md ]; then
+            cp .agent/summary.md "$RUNNER_TEMP/summary.md"
+          fi
+          git add -A
+          if git diff --cached --quiet; then
+            echo "FAIL: the agent changed nothing." >&2
+            exit 1
+          fi
+          git -c user.name=gojoGS -c user.email=76857171+gojoGS@users.noreply.github.com \
+            commit -m "agent: issue #$ISSUE"
+          gh auth setup-git
+          git push -u origin "HEAD:${{ steps.claim.outputs.branch }}"
+
+      - name: Scope guard
+        if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
+        run: |
+          echo gates > "$RUNNER_TEMP/stage"
+          bash scripts/agent/scope-guard.sh "$RUNNER_TEMP/scope.txt"
+
+      - name: Fail before
+        if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
+        run: |
+          echo fail-before > "$RUNNER_TEMP/stage"
+          FAIL_BEFORE_OUT="$RUNNER_TEMP/fail-before.log" \
+            bash scripts/agent/fail-before.sh "$(cat "$RUNNER_TEMP/acceptance.txt")"
+
+      - name: Acceptance on the branch
+        if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
+        run: |
+          set -euo pipefail
+          echo acceptance > "$RUNNER_TEMP/stage"
+          bash -c "$(cat "$RUNNER_TEMP/acceptance.txt")" > "$RUNNER_TEMP/result.log" 2>&1
+          tail -n 40 "$RUNNER_TEMP/result.log"
+
+      - name: Open the pull request
+        if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
+        run: |
+          set -euo pipefail
+          echo pr > "$RUNNER_TEMP/stage"
+          if [ ! -s "$RUNNER_TEMP/baseline.log" ]; then
+            printf 'Re-run on an existing agent branch; the original description holds the base run.\n' \
+              > "$RUNNER_TEMP/baseline.log"
+          fi
+          git diff --stat "origin/main"...HEAD > "$RUNNER_TEMP/files.txt"
+          bash scripts/agent/pr-body.sh "$ISSUE" "$(cat "$RUNNER_TEMP/acceptance.txt")" \
+            "$RUNNER_TEMP/baseline.log" "$RUNNER_TEMP/result.log" \
+            "$RUNNER_TEMP/files.txt" "$RUNNER_TEMP/summary.md" > "$RUNNER_TEMP/pr-body.md"
+          existing=$(gh pr list --state open --json number,body \
+            --jq "[.[] | select(.body | contains(\"agent-contract issue=$ISSUE\"))][0].number // empty")
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file "$RUNNER_TEMP/pr-body.md"
+            pr=$existing
+          else
+            url=$(gh pr create --base main --head "${{ steps.claim.outputs.branch }}" \
+              --title "$(gh issue view "$ISSUE" --json title --jq .title)" \
+              --body-file "$RUNNER_TEMP/pr-body.md")
+            pr=${url##*/}
+          fi
+          # A label added in the create call does not emit a `labeled` event, so
+          # the review workflow would never start. Add it in its own call.
+          gh pr edit "$pr" --add-label 'agent:review'
+          gh issue edit "$ISSUE" --remove-label 'agent:running' --add-label 'agent:review' 2>/dev/null || true
+
+      - name: Report a dry run
+        if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN == 'true'
+        run: |
+          gh issue comment "$ISSUE" --body \
+            "Dry run: the contract parsed and the baseline failed as expected. Nothing was implemented."
+          gh issue edit "$ISSUE" --remove-label 'agent:running' --add-label 'agent:ready' 2>/dev/null || true
+
+      - name: Report blocked
+        if: failure() && steps.claim.outputs.claimed == 'true'
+        run: |
+          set -euo pipefail
+          stage=$(cat "$RUNNER_TEMP/stage" 2>/dev/null || echo unknown)
+          {
+            echo "### Blocked at: $stage"
+            echo
+            echo '```text'
+            tail -n 60 "$RUNNER_TEMP/agent.log" 2>/dev/null || true
+            tail -n 60 "$RUNNER_TEMP/result.log" 2>/dev/null || true
+            tail -n 60 "$RUNNER_TEMP/baseline.log" 2>/dev/null || true
+            [ -f .agent/blocked.md ] && cat .agent/blocked.md
+            echo '```'
+          } > "$RUNNER_TEMP/blocked.md"
+          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/blocked.md"
+          gh issue edit "$ISSUE" --remove-label 'agent:running' --add-label 'agent:blocked' \
+            --add-assignee "$GITHUB_REPOSITORY_OWNER" 2>/dev/null || true

@@ -49,6 +49,25 @@ body:
       description: What actually happened? Include any error text.
     validations:
       required: true
+  - type: input
+    id: acceptance
+    attributes:
+      label: Acceptance command
+      description: One command that fails on main today and passes when this is fixed. No backticks.
+      placeholder: gradle :app:testDebugUnitTest --tests dev.jude.assistant.FooTest
+    validations:
+      required: true
+      pattern: '^(bash|sh|gradle|\./gradlew|java|python3?|node|npm|pnpm|yarn|pytest|go|cargo|dotnet|mvn)(\s.*)?$'
+  - type: textarea
+    id: scope_paths
+    attributes:
+      label: Scope paths
+      description: One file or directory per line. Only these may change; edits outside them are rejected by CI.
+      placeholder: |
+        app/src/main/java/dev/jude/assistant/foo/
+        app/src/test/java/dev/jude/assistant/FooTest.kt
+    validations:
+      required: true
   - type: dropdown
     id: frequency
     attributes:

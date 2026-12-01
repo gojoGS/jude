@@ -1,0 +1,31 @@
+name: Agent merged
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  settle:
+    if: >-
+      github.event.pull_request.merged &&
+      startsWith(github.event.pull_request.head.ref, 'agent/')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Close the loop on the issue
+        run: |
+          set -euo pipefail
+          body=$(gh pr view "$PR" --repo "$REPO" --json body --jq .body)
+          issue=$(printf '%s\n' "$body" | sed -n 's/.*agent-contract issue=\([0-9]*\).*/\1/p' | head -n1)
+          [ -n "$issue" ] || exit 0
+          gh issue edit "$issue" --repo "$REPO" \
+            --remove-label 'agent:review' --remove-label 'agent:approved' \
+            --remove-label 'agent:changes' --add-label 'agent:done' 2>/dev/null || true
+          gh issue comment "$issue" --repo "$REPO" --body "Merged in #$PR."
