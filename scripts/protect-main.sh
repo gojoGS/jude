@@ -32,7 +32,10 @@ cat > "$payload" <<'JSON'
       "type": "required_status_checks",
       "parameters": {
         "strict_required_status_checks_policy": true,
-        "required_status_checks": [{ "context": "build" }]
+        "required_status_checks": [
+        { "context": "build" },
+        { "context": "contract" }
+      ]
       }
     },
     {

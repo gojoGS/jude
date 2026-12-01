@@ -31,3 +31,4 @@ signing.properties
 .env.*
 *.log
 *.hprof
+.agent/

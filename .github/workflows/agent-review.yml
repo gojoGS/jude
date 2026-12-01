@@ -1,0 +1,100 @@
+name: Agent review
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  actions: write
+  checks: read
+
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.label.name == 'agent:review'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number || inputs.pr }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || format('refs/pull/{0}/head', inputs.pr) }}
+          fetch-depth: 0
+
+      - name: Fetch the base branch
+        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+
+      - name: Wait for checks
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 30); do
+            if [ -n "$(gh pr checks "$PR" 2>/dev/null)" ]; then
+              break
+            fi
+            sleep 10
+          done
+          timeout 2700 gh pr checks "$PR" --watch --fail-fast
+
+      - name: Review against the contract
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          body=$(gh pr view "$PR" --json body --jq .body)
+          issue=$(printf '%s\n' "$body" | sed -n 's/.*agent-contract issue=\([0-9]*\).*/\1/p' | head -n1)
+          if [ -z "$issue" ]; then
+            echo "FAIL: the pull request has no agent-contract marker." >&2
+            exit 1
+          fi
+          echo "ISSUE=$issue" >> "$GITHUB_ENV"
+          gh issue view "$issue" --json body --jq .body > "$RUNNER_TEMP/issue.md"
+          bash scripts/agent/contract.sh scope "$RUNNER_TEMP/issue.md" > "$RUNNER_TEMP/scope.txt"
+          if bash scripts/agent/review.sh "$RUNNER_TEMP/scope.txt" origin/main > "$RUNNER_TEMP/review.md" 2>&1; then
+            echo "pass=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pass=false" >> "$GITHUB_OUTPUT"
+          fi
+          cat "$RUNNER_TEMP/review.md"
+
+      - name: Record the verdict
+        env:
+          PASS: ${{ steps.review.outputs.pass }}
+        run: |
+          set -euo pipefail
+          rounds=$(gh pr view "$PR" --json comments \
+            --jq '[.comments[] | select(.body | contains("<!-- agent-review"))] | length')
+          round=$((rounds + 1))
+          {
+            echo "<!-- agent-review round=$round -->"
+            cat "$RUNNER_TEMP/review.md"
+          } > "$RUNNER_TEMP/verdict.md"
+          gh pr comment "$PR" --body-file "$RUNNER_TEMP/verdict.md"
+          if [ "$PASS" = "true" ]; then
+            gh pr edit "$PR" --remove-label 'agent:review' --add-label 'agent:approved'
+            exit 0
+          fi
+          if [ "$round" -ge 2 ]; then
+            gh pr edit "$PR" --remove-label 'agent:review' --add-label 'agent:blocked'
+            gh issue edit "$ISSUE" --remove-label 'agent:review' --add-label 'agent:blocked' \
+              --add-assignee "$GITHUB_REPOSITORY_OWNER" 2>/dev/null || true
+            exit 0
+          fi
+          gh pr edit "$PR" --remove-label 'agent:review' --add-label 'agent:changes'
+          gh workflow run agent-implement.yml --ref main \
+            -f issue="$ISSUE" -f mode=changes -f dry_run=false

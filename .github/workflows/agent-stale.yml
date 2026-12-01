@@ -1,0 +1,48 @@
+name: Agent stale
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+  contents: write
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      DAYS: "7"
+    steps:
+      - name: Close abandoned agent pull requests
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d "$DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)
+          gh pr list --repo "$REPO" --state open --limit 200 \
+            --json number,headRefName,updatedAt \
+            --jq ".[] | select(.headRefName | startswith(\"agent/\")) | select(.updatedAt < \"$cutoff\") | .number" |
+          while read -r pr; do
+            [ -n "$pr" ] || continue
+            gh pr comment "$pr" --repo "$REPO" --body \
+              "Closed after $DAYS days without activity. The work is still on the branch if it is worth reviving."
+            gh pr close "$pr" --repo "$REPO" --delete-branch || true
+          done
+
+      - name: Reset issues stuck in running
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d "$DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)
+          gh issue list --repo "$REPO" --state open --label 'agent:running' --limit 200 \
+            --json number,updatedAt \
+            --jq ".[] | select(.updatedAt < \"$cutoff\") | .number" |
+          while read -r issue; do
+            [ -n "$issue" ] || continue
+            gh issue comment "$issue" --repo "$REPO" --body \
+              "No agent run or update for $DAYS days. Marked blocked so it can be triaged again."
+            gh issue edit "$issue" --repo "$REPO" \
+              --remove-label 'agent:running' --add-label 'agent:blocked' 2>/dev/null || true
+          done

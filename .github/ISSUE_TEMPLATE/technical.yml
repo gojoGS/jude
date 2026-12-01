@@ -71,6 +71,16 @@ body:
     validations:
       required: true
 
+  - type: input
+    id: acceptance
+    attributes:
+      label: Acceptance command
+      description: One command that fails on main today and passes when this is done. No backticks.
+      placeholder: gradle :app:testDebugUnitTest --tests dev.jude.assistant.FooTest
+    validations:
+      required: true
+      pattern: '^(bash|sh|gradle|\./gradlew|java|python3?|node|npm|pnpm|yarn|pytest|go|cargo|dotnet|mvn)(\s.*)?$'
+
   - type: textarea
     id: goals
     attributes:
@@ -94,9 +104,20 @@ body:
       required: true
 
   - type: textarea
+    id: scope_paths
+    attributes:
+      label: Scope paths
+      description: One file or directory per line. Only these may change; edits outside them are rejected by CI.
+      placeholder: |
+        app/src/main/java/dev/jude/assistant/foo/
+        app/src/test/java/dev/jude/assistant/FooTest.kt
+    validations:
+      required: true
+
+  - type: textarea
     id: scope
     attributes:
-      label: Scope and risk
+      label: Scope notes and risk
       description: Files, callers, migration, behavior changes, and what will deliberately not be touched. Say if user-visible behavior changes.
     validations:
       required: true
