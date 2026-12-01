@@ -18,6 +18,7 @@ fun PermissionsScreen(
     onBack: () -> Unit,
     onToggleActions: (Boolean) -> Unit,
     onToggleBackground: (Boolean) -> Unit,
+    onStartBridge: () -> Unit,
     onToggleTool: (id: String, enabled: Boolean) -> Unit,
     onRequestNotifications: () -> Unit,
     onRequestDnd: () -> Unit,
@@ -43,10 +44,18 @@ fun PermissionsScreen(
             checked = state.backgroundEnabled,
             onCheckedChange = onToggleBackground,
         )
-        InfoRow(
-            title = stringResource(R.string.bridge_title),
-            subtitle = bridgeSummary(state.bridge),
-        )
+        if (state.bridgeStopped) {
+            ActionRow(
+                title = stringResource(R.string.bridge_title),
+                subtitle = stringResource(R.string.bridge_status_stopped_by_user),
+                onClick = onStartBridge,
+            )
+        } else {
+            InfoRow(
+                title = stringResource(R.string.bridge_title),
+                subtitle = bridgeSummary(state.bridge),
+            )
+        }
 
         SectionLabel(stringResource(R.string.section_access))
         ActionRow(

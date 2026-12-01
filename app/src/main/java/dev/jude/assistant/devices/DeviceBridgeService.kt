@@ -16,6 +16,7 @@ import dev.jude.assistant.backend.BackendConfig
 import dev.jude.assistant.backend.BackendConnection
 import dev.jude.assistant.conversation.ConversationLaunch
 import dev.jude.assistant.diagnostics.EventLog
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +43,7 @@ class DeviceBridgeService : Service() {
 
     private var client: DeviceActionClient? = null
     private var activeConnection: BackendConnection? = null
+    private val clientSlots = BridgeClientSlots()
 
     override fun onCreate() {
         super.onCreate()
@@ -52,6 +54,9 @@ class DeviceBridgeService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            // Recorded, not just applied: every activity resume retries the start, so a stop that
+            // only called stopSelf() would be undone the next time the user opened the app.
+            ActionSettings.setBridgeStopped(this, true)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -65,13 +70,23 @@ class DeviceBridgeService : Service() {
             return START_NOT_STICKY
         }
         if (client == null || activeConnection?.token != connection.token) {
+            // Claim the state before stopping the old client: its disconnect is a report from a
+            // client this service no longer owns.
+            val slot = clientSlots.claim()
             client?.stop()
             activeConnection = connection
+            // The old stream is gone and the new one has not connected yet.
+            mutableState.update { it.copy(connected = false) }
             client = DeviceActionClient(
                 applicationContext,
                 connection,
                 onConnectionChanged = { connected ->
-                    mutableState.update { it.copy(connected = connected) }
+                    // A rotated token replaces the client while its stream is still unwinding; the
+                    // replaced one reports its disconnect after the successor connected. Only the
+                    // client this service currently owns may change the reported state.
+                    if (clientSlots.isCurrent(slot)) {
+                        mutableState.update { it.copy(connected = connected) }
+                    }
                 },
             ).also { it.start() }
             EventLog.add("Device bridge service started")
@@ -174,4 +189,21 @@ class DeviceBridgeService : Service() {
             context.stopService(Intent(context, DeviceBridgeService::class.java))
         }
     }
+}
+
+
+/**
+ * Which client owns the bridge's reported connection state.
+ *
+ * A token rotation stops the old client and starts a new one, but the old client's OkHttp callback
+ * can still run after that. Each client claims a slot and only the newest slot may report, so a
+ * replaced client cannot leave `connected` false behind.
+ */
+internal class BridgeClientSlots {
+
+    private val next = AtomicInteger()
+
+    fun claim(): Int = next.incrementAndGet()
+
+    fun isCurrent(slot: Int): Boolean = slot == next.get()
 }

@@ -29,6 +29,7 @@ class PermissionsScreenTest {
     private fun state() = PermissionsUiState(
         actionsEnabled = true,
         backgroundEnabled = true,
+        bridgeStopped = false,
         bridge = BridgeState(),
         access = AccessState(),
         tools = listOf(
@@ -51,6 +52,7 @@ class PermissionsScreenTest {
                     onBack = {},
                     onToggleActions = {},
                     onToggleBackground = {},
+                    onStartBridge = {},
                     onToggleTool = { _, _ -> },
                     onRequestNotifications = {},
                     onRequestDnd = {},
@@ -84,6 +86,7 @@ class PermissionsScreenTest {
                     onBack = {},
                     onToggleActions = {},
                     onToggleBackground = {},
+                    onStartBridge = {},
                     onToggleTool = { _, _ -> },
                     onRequestNotifications = {},
                     onRequestDnd = {},
@@ -102,6 +105,37 @@ class PermissionsScreenTest {
     }
 
     @Test
+    fun `a bridge stopped from the notification offers a start`() {
+        var started = 0
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                PermissionsScreen(
+                    state = state().copy(bridgeStopped = true),
+                    onBack = {},
+                    onToggleActions = {},
+                    onToggleBackground = {},
+                    onStartBridge = { started += 1 },
+                    onToggleTool = { _, _ -> },
+                    onRequestNotifications = {},
+                    onRequestDnd = {},
+                    onRequestFullScreen = {},
+                    onRequestContacts = {},
+                    onRequestLocation = {},
+                    onRequestCalendarRead = {},
+                    onRequestCalendarWrite = {},
+                    onRequestSms = {},
+                    onBlockedApps = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Phone bridge").assertExists()
+        compose.onNodeWithText("Stopped from its notification. Tap to start it again.")
+            .performScrollTo()
+            .performClick()
+        assertEquals(1, started)
+    }
+
+    @Test
     fun `tool switch reports the capability id`() {
         var toggledId: String? = null
         var toggledValue: Boolean? = null
@@ -113,6 +147,7 @@ class PermissionsScreenTest {
                     onBack = {},
                     onToggleActions = {},
                     onToggleBackground = {},
+                    onStartBridge = {},
                     onToggleTool = { id, enabled ->
                         toggledId = id
                         toggledValue = enabled

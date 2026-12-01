@@ -61,6 +61,10 @@ interface ActionPermissionStore {
     fun blockedPackages(): Set<String>
     fun setToolEnabled(id: String, enabled: Boolean)
     fun setBlockedPackages(packages: Set<String>)
+
+    /** The notification's Stop, which the bridge policy obeys until an explicit start. */
+    fun bridgeStopped(): Boolean
+    fun setBridgeStopped(stopped: Boolean)
 }
 
 class ActionPermissionData @Inject constructor(
@@ -99,6 +103,12 @@ class ActionPermissionData @Inject constructor(
 
     override fun setBlockedPackages(packages: Set<String>) {
         ActionSettings.setBlockedPackages(context, packages)
+    }
+
+    override fun bridgeStopped(): Boolean = ActionSettings.bridgeStopped(context)
+
+    override fun setBridgeStopped(stopped: Boolean) {
+        ActionSettings.setBridgeStopped(context, stopped)
     }
 }
 
