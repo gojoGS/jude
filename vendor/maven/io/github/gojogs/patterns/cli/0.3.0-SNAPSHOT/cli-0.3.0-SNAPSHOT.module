@@ -38,11 +38,11 @@
         {
           "name": "cli-0.3.0-SNAPSHOT.jar",
           "url": "cli-0.3.0-SNAPSHOT.jar",
-          "size": 58247,
-          "sha512": "d2c11cacbf763270f3bbd4e4cd92a22c719e768e4a44bd176a14720888768f84814e431a4f21302b70aef8f1728c1c789556cc7caec8c24d8b1c9e8831aef65b",
-          "sha256": "446a576cee9c32128190cd61a1f206f70e8a2ebc309f8c5e80d77a3e7a887af4",
-          "sha1": "d81d2f685a1b51284a693bbefa9226709916c01e",
-          "md5": "69f9524c82814bbf4671a6db62886fca"
+          "size": 57726,
+          "sha512": "9496b78a2b40da5a1c0218f577687edbc986e1f3eea3181078b74813c25ab7f20af407dd49533fbf38fe6a35aa42c9bd0384bbedd743848afc934c099df91df5",
+          "sha256": "58295079e4ea7279e2e752e15b376c7871b907b35b8cededaf7dd94c73f4e86a",
+          "sha1": "0c1f763324341460abe81d41169dc62f0f60b181",
+          "md5": "6d92dd681d0513e9b379c2d32c092527"
         }
       ]
     },
@@ -91,11 +91,11 @@
         {
           "name": "cli-0.3.0-SNAPSHOT.jar",
           "url": "cli-0.3.0-SNAPSHOT.jar",
-          "size": 58247,
-          "sha512": "d2c11cacbf763270f3bbd4e4cd92a22c719e768e4a44bd176a14720888768f84814e431a4f21302b70aef8f1728c1c789556cc7caec8c24d8b1c9e8831aef65b",
-          "sha256": "446a576cee9c32128190cd61a1f206f70e8a2ebc309f8c5e80d77a3e7a887af4",
-          "sha1": "d81d2f685a1b51284a693bbefa9226709916c01e",
-          "md5": "69f9524c82814bbf4671a6db62886fca"
+          "size": 57726,
+          "sha512": "9496b78a2b40da5a1c0218f577687edbc986e1f3eea3181078b74813c25ab7f20af407dd49533fbf38fe6a35aa42c9bd0384bbedd743848afc934c099df91df5",
+          "sha256": "58295079e4ea7279e2e752e15b376c7871b907b35b8cededaf7dd94c73f4e86a",
+          "sha1": "0c1f763324341460abe81d41169dc62f0f60b181",
+          "md5": "6d92dd681d0513e9b379c2d32c092527"
         }
       ]
     }
