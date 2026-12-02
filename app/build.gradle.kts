@@ -17,8 +17,6 @@ val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
-val backendUrl: String = localProps.getProperty("backend.url", "")
-val backendToken: String = localProps.getProperty("backend.token", "")
 // Spotify Authorization Code + PKCE client id. Empty is a supported state: Spotify tools fall
 // back to opening the installed app's search screen.
 val spotifyClientId: String = localProps.getProperty("spotify.clientId", "").trim()
@@ -76,10 +74,10 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
-            // Compile-time defaults only: on first run the app migrates them into the encrypted
-            // pairing store (Settings -> Connection manages the live pairing).
-            buildConfigField("String", "BACKEND_URL", "\"$backendUrl\"")
-            buildConfigField("String", "BACKEND_TOKEN", "\"$backendToken\"")
+            // No bundled endpoint or token in any build. The phone must be paired once from
+            // Settings -> Connection; a build can never overwrite that saved server.
+            buildConfigField("String", "BACKEND_URL", "\"\"")
+            buildConfigField("String", "BACKEND_TOKEN", "\"\"")
             buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
         }
         release {

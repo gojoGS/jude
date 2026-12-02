@@ -210,8 +210,8 @@ class BackendConfig(context: Context) {
 
     /**
      * Copies a legacy store into this one once. The local line's `jude_pairing` wins over a plain
-     * remote-line `jude_backend` token; a debug build's BACKEND_URL/BACKEND_TOKEN is the last
-     * fallback, matching the old pairing migration.
+     * remote-line `jude_backend` token. No build supplies a default endpoint, so the saved pairing
+     * is the only source and a new APK cannot overwrite the server the user chose.
      */
     private fun ensureMigrated() {
         if (prefs.getBoolean(KEY_MIGRATED, false)) return
@@ -240,36 +240,6 @@ class BackendConfig(context: Context) {
             return
         }
 
-        val hasStoredEndpoint = prefs.getString(KEY_URL, null) != null ||
-            prefs.getString(KEY_TOKEN, null) != null ||
-            prefs.getString(KEY_TOKEN_CIPHER, null) != null
-        if (!hasStoredEndpoint &&
-            PairingLogic.shouldMigrate(
-                BuildConfig.BACKEND_URL,
-                BuildConfig.BACKEND_TOKEN,
-                null,
-                false,
-            )
-        ) {
-            val baseUrl = PairingLogic.normalizeBaseUrl(BuildConfig.BACKEND_URL)
-                ?: BuildConfig.BACKEND_URL.trimEnd('/')
-            val encrypted = encrypt(BuildConfig.BACKEND_TOKEN)
-            if (encrypted != null) {
-                prefs.edit {
-                    putString(KEY_URL, baseUrl)
-                    putString(KEY_DEVICE_ID, "legacy")
-                    putString(KEY_SERVER_NAME, "Jude (build config)")
-                    putString(KEY_DEVICE_NAME, "This phone")
-                    putString(KEY_TOKEN_CIPHER, encrypted.first)
-                    putString(KEY_TOKEN_IV, encrypted.second)
-                    putBoolean(KEY_MIGRATED, true)
-                }
-                EventLog.add("Migrated BACKEND_URL and BACKEND_TOKEN into the connection store")
-            }
-            // Do not mark migration done when encryption failed: the build-config token must not
-            // be lost because the Keystore was temporarily unavailable. The next call retries.
-            return
-        }
         prefs.edit { putBoolean(KEY_MIGRATED, true) }
     }
 
