@@ -7,6 +7,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -20,11 +21,17 @@ class McpToolCatalogTest {
 
     private class FakeProbe : McpToolProbe {
         val results = mutableMapOf<String, McpToolListing?>()
-        var calls = 0
+
+        // listings probes the enabled servers in parallel, so a plain counter loses increments and
+        // the call assertions then fail on timing alone. PIT hit this while calculating coverage.
+        private val probed = AtomicInteger()
+        val calls: Int get() = probed.get()
+
+        @Volatile
         var lastServer: RemoteMcpServer? = null
 
         override suspend fun list(server: RemoteMcpServer): McpToolListing? {
-            calls++
+            probed.incrementAndGet()
             lastServer = server
             return results[server.id]
         }
