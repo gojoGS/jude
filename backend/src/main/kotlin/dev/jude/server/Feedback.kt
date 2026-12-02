@@ -30,7 +30,12 @@ class FeedbackService(
 ) {
     private val log = LoggerFactory.getLogger(FeedbackService::class.java)
 
-    suspend fun fileIssue(args: JsonObject): ToolOutcome {
+    /**
+     * Ask [deviceId]'s phone and file the issue only when that phone allows it. [conversationId] is
+     * filled in by the backend from the running turn, never by the model, and travels with the
+     * report so the filed issue can be traced back to the thread that produced it.
+     */
+    suspend fun fileIssue(deviceId: String, conversationId: String?, args: JsonObject): ToolOutcome {
         val issue = try {
             parseIssue(args)
         } catch (invalid: Invalid) {
@@ -45,14 +50,14 @@ class FeedbackService(
                 "GitHub feedback is not configured. Set GITHUB_TOKEN or githubToken in config/config.json.",
             )
 
-        val deviceContext = collectDeviceContext()
-        val body = renderIssueBody(issue, deviceContext, now())
+        val deviceContext = collectDeviceContext(deviceId)
+        val body = renderIssueBody(issue, deviceContext, now(), conversationId)
         if (body.length > MAX_ISSUE_BODY) {
             return ToolOutcome(false, "The composed issue body is too long (${body.length} characters).")
         }
 
         val prompt = confirmationPrompt(issue)
-        val approval = device.call("request_confirmation", prompt)
+        val approval = device.call(deviceId, "request_confirmation", prompt)
         if (!approval.ok) {
             return ToolOutcome(
                 ok = false,
@@ -62,6 +67,7 @@ class FeedbackService(
                     put("failed", true)
                     put("title", issue.title)
                     put("kind", issue.kind.wire)
+                    conversationId?.let { put("conversationId", it) }
                 },
             )
         }
@@ -85,21 +91,22 @@ class FeedbackService(
                     put("declined", declined)
                     put("title", issue.title)
                     put("kind", issue.kind.wire)
+                    conversationId?.let { put("conversationId", it) }
                 },
             )
         }
 
-        return createIssue(issue, body, key)
+        return createIssue(issue, body, key, conversationId)
     }
 
-    private suspend fun collectDeviceContext(): JsonObject {
-        val status = runCatching { device.call("device_status", buildJsonObject { }) }.getOrNull()
+    private suspend fun collectDeviceContext(deviceId: String): JsonObject {
+        val status = runCatching { device.call(deviceId, "device_status", buildJsonObject { }) }.getOrNull()
         val data = status?.data as? JsonObject ?: return JsonObject(emptyMap())
         val keys = listOf("device", "androidVersion", "sdkInt", "appVersion", "appVersionCode", "locale")
         return JsonObject(buildMap { keys.forEach { key -> data[key]?.let { put(key, it) } } })
     }
 
-    private fun createIssue(issue: Issue, body: String, key: String): ToolOutcome {
+    private fun createIssue(issue: Issue, body: String, key: String, conversationId: String?): ToolOutcome {
         var posted = postIssue(issue.title, body, issue.kind.labels, key)
         // A repo without the default labels must still accept the report.
         if (!posted.ok && posted.status == 422 && posted.message.contains("label", ignoreCase = true)) {
@@ -122,6 +129,7 @@ class FeedbackService(
                 put("repo", repo)
                 put("kind", issue.kind.wire)
                 put("title", issue.title)
+                conversationId?.let { put("conversationId", it) }
             },
         )
     }
@@ -282,7 +290,12 @@ private fun singleLine(value: String?, max: Int = 120): String =
 
 private fun section(title: String, value: String): String = "## $title\n\n$value\n"
 
-fun renderIssueBody(issue: Issue, deviceContext: JsonObject, now: Instant): String {
+fun renderIssueBody(
+    issue: Issue,
+    deviceContext: JsonObject,
+    now: Instant,
+    conversationId: String? = null,
+): String {
     val parts = mutableListOf(section("Area", issue.area))
     val device = deviceContext.string("device")?.let { singleLine(it, 80) } ?: "unknown"
     val androidVersion = deviceContext.string("androidVersion")
@@ -325,11 +338,13 @@ fun renderIssueBody(issue: Issue, deviceContext: JsonObject, now: Instant): Stri
 
     parts += section(
         "Environment",
-        listOf(
+        listOfNotNull(
             "- Device: $device",
             "- Android: $android",
             "- Jude: $app",
             "- Locale: ${deviceContext.string("locale")?.let { singleLine(it, 40) } ?: "unknown"}",
+            conversationId?.takeIf { it.isNotBlank() }
+                ?.let { "- Conversation: ${singleLine(it, 80)}" },
             "- Reported: ${now}",
         ).joinToString("\n"),
     )

@@ -134,7 +134,7 @@ class AutomationHookRouteTest {
             put("status", status)
             put("message", "from the phone")
         }
-        assertTrue(app.device.complete(DeviceResult(callId = callId, ok = ok, data = data)))
+        assertTrue(app.device.complete(DEVICE, DeviceResult(callId = callId, ok = ok, data = data)))
     }
 
     @Test
@@ -159,7 +159,7 @@ class AutomationHookRouteTest {
     @Test
     fun `an unknown id is a 404 from the phone`() = withApp { builder, app ->
         coroutineScope {
-            val connection = app.device.attach()
+            val connection = app.device.attach(DEVICE)
             val request = async {
                 builder.client.post("/automations/hooks") {
                     authorize()
@@ -176,7 +176,7 @@ class AutomationHookRouteTest {
     @Test
     fun `an accepted hook is a 202 with the row status`() = withApp { builder, app ->
         coroutineScope {
-            val connection = app.device.attach()
+            val connection = app.device.attach(DEVICE)
             val request = async {
                 builder.client.post("/automations/hooks") {
                     authorize()
@@ -203,7 +203,7 @@ class AutomationHookRouteTest {
 
     @Test
     fun `text over the cap is refused before any forwarding`() = withApp { builder, app ->
-        app.device.attach()
+        app.device.attach(DEVICE)
         val response = builder.client.post("/automations/hooks") {
             authorize()
             setBody(body(42, "x".repeat(AutomationLimits.HOOK_TEXT_MAX + 1)))
@@ -211,7 +211,20 @@ class AutomationHookRouteTest {
         assertEquals(HttpStatusCode.PayloadTooLarge, response.status)
     }
 
+    @Test
+    fun `two connected phones leave a bootstrap hook ambiguous`() = withApp { builder, app ->
+        app.device.attach(DEVICE)
+        app.device.attach("phone-2")
+        val response = builder.client.post("/automations/hooks") {
+            authorize()
+            setBody(body(42))
+        }
+        assertEquals(HttpStatusCode.Conflict, response.status)
+        assertTrue(response.bodyAsText().contains("more than one"), response.bodyAsText())
+    }
+
     private companion object {
         const val BOOTSTRAP = "bootstrap-token"
+        const val DEVICE = "phone-1"
     }
 }

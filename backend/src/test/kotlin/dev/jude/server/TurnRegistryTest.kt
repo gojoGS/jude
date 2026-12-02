@@ -42,6 +42,22 @@ class TurnRegistryTest {
     }
 
     @Test
+    fun `only one turn slot can be claimed`() = runTest {
+        val registry = TurnRegistry()
+        assertTrue(registry.claim())
+        assertFalse(registry.claim())
+        registry.release()
+        assertTrue(registry.claim())
+    }
+
+    @Test
+    fun `a registered turn blocks the claim`() = runTest {
+        val registry = TurnRegistry()
+        registry.register(newTurn())
+        assertFalse(registry.claim())
+    }
+
+    @Test
     fun `deltas accumulate and done carries the full text`() = runTest {
         val registry = TurnRegistry()
         val turn = newTurn()

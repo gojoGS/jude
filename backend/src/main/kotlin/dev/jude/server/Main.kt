@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.JsonObject
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
 
@@ -138,7 +139,8 @@ fun main(args: Array<String>) {
     // reaches these ports. Memory and notes tools share the same server/port, so only the router changes.
     val mcpStoppers = mutableListOf<() -> Unit>()
     val tools = AssistantToolRouter(
-        phone = { name, args -> device.call(name, args) },
+        // Turns are serialised, so the sole running turn names the phone this call belongs to.
+        phone = { name, args -> phoneTool(device, turns, name, args) },
         memory = { name, args -> memories.call(name, args) },
         notes = { name, args -> notes.call(name, args) },
         conversations = { name, args -> conversations.call(name, args) },
@@ -161,7 +163,7 @@ fun main(args: Array<String>) {
         if (name != "file_issue") {
             ToolOutcome(false, "unknown feedback tool: $name")
         } else {
-            val outcome = feedback.fileIssue(args)
+            val outcome = feedbackTool(feedback, device, turns, args)
             PermissionCards.feedback(args, outcome)?.let { card -> turns.soleTurn()?.card(card) }
             outcome
         }
@@ -203,4 +205,29 @@ fun main(args: Array<String>) {
     )
     if (tls != null) log.info("TLS certificate SHA-256 fingerprint: {}", tls.fingerprint)
     server.start(wait = true)
+}
+
+/** Routes a phone MCP tool to the turn's device, or the sole phone for a bootstrap turn. */
+private suspend fun phoneTool(
+    device: DeviceChannel,
+    turns: TurnRegistry,
+    name: String,
+    args: JsonObject,
+): ToolOutcome {
+    val target = turns.soleTurn()?.deviceId ?: device.onlyConnectedDeviceId()
+        ?: return ToolOutcome(false, "No active conversation or single connected phone to send this action to.")
+    return device.call(target, name, args)
+}
+
+/** Files feedback only after the turn's phone, or the sole phone, allows it. */
+private suspend fun feedbackTool(
+    feedback: FeedbackService,
+    device: DeviceChannel,
+    turns: TurnRegistry,
+    args: JsonObject,
+): ToolOutcome {
+    val turn = turns.soleTurn()
+    val target = turn?.deviceId ?: device.onlyConnectedDeviceId()
+        ?: return ToolOutcome(false, "No active conversation or single connected phone to ask for confirmation.")
+    return feedback.fileIssue(target, turn?.conversationId, args)
 }
