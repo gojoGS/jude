@@ -53,6 +53,13 @@ android {
         // literals accumulate; #25 moved the existing ones, so keep the count at zero.
         error += "HardcodedText"
         error += "SetTextI18n"
+        // These three report that a newer dependency, plugin or Gradle release exists than the
+        // pinned one. Their number follows what the release indexes publish that day, not the
+        // sources it runs over, so an unrelated branch fails the warning budget the same day a
+        // library ships. Dependencies move on purpose through their own upgrades.
+        disable += "GradleDependency"
+        disable += "NewerVersionAvailable"
+        disable += "AndroidGradlePluginVersion"
     }
 
     compileOptions {
