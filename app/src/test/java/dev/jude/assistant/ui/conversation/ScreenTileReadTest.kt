@@ -237,6 +237,10 @@ class ScreenTileReadTest {
 
         override fun blockForOffline() = Unit
 
+        override fun refreshEnginesIfEndpointChanged(): Boolean = false
+
+        override fun clearReachability() = Unit
+
         override fun markDevTestsShown() = Unit
 
         override fun setSpeechLanguage(language: String) = Unit

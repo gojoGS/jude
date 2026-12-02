@@ -122,6 +122,12 @@ internal interface ConversationPortDevCommands {
 
     fun blockForOffline()
 
+    /** Rebuilds the clients after Settings changed the endpoint; false when nothing changed. */
+    fun refreshEnginesIfEndpointChanged(): Boolean
+
+    /** Drops the cached reachability answer so the next probe decides the hint. */
+    fun clearReachability()
+
     fun markDevTestsShown()
 
     fun setSpeechLanguage(language: String)
@@ -210,6 +216,11 @@ internal class AssistantSessionPort(private val session: AssistantSession) : Con
     override fun onProbeResult(reachable: Boolean) = session.onProbeResult(reachable)
 
     override fun blockForOffline() = session.blockForOffline()
+
+    override fun refreshEnginesIfEndpointChanged(): Boolean =
+        session.refreshEnginesIfEndpointChanged()
+
+    override fun clearReachability() = session.clearReachability()
 
     override fun markDevTestsShown() = session.markDevTestsShown()
 
