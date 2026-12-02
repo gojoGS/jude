@@ -18,6 +18,8 @@ import java.util.concurrent.ConcurrentHashMap
 class Turn(
     val conversationId: String,
     val sessionID: String,
+    /** The paired device whose chat started this turn; null for the bootstrap token. */
+    val deviceId: String? = null,
     /** Reads the usage of this turn from OpenCode; null when the runtime cannot report it. */
     private val usageReader: (suspend () -> UsageStats?)? = null,
     /** Persists the usage before the terminal frame is written. */
@@ -148,11 +150,31 @@ class Turn(
     }
 }
 
-/** All active turns, keyed by conversation. An event is routed by OpenCode session id. */
+/**
+ * All active turns, keyed by conversation. Turns are serialised globally: [claim] reserves the one
+ * slot before a route does any session work, and [release] frees it when the turn ends. That is what
+ * makes [soleTurn] unambiguous while OpenCode runs a tool call, because MCP calls carry no
+ * conversation or device id of their own.
+ */
 class TurnRegistry(private val log: Logger = LoggerFactory.getLogger(TurnRegistry::class.java)) {
     private val turns = ConcurrentHashMap<String, Turn>()
 
+    private val lock = Any()
+    private var claimed = false
+
     val count: Int get() = turns.size
+
+    /** Takes the single turn slot; false when a turn is already running or being prepared. */
+    fun claim(): Boolean = synchronized(lock) {
+        if (claimed || turns.isNotEmpty()) {
+            false
+        } else {
+            claimed = true
+            true
+        }
+    }
+
+    fun release() = synchronized(lock) { claimed = false }
 
     fun find(conversationId: String): Turn? = turns.get(conversationId)
 

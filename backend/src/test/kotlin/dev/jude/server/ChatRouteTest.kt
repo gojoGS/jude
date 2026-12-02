@@ -47,6 +47,7 @@ class ChatRouteTest {
             steps = 6,
         )
         val promptTexts = mutableListOf<String>()
+        val turnDevices = mutableListOf<String?>()
 
         override suspend fun waitForTools(timeoutMs: Long) = true
 
@@ -68,6 +69,7 @@ class ChatRouteTest {
         override suspend fun prompt(sessionId: String, text: String, files: List<JsonObject>): OcResponse {
             prompts++
             promptTexts += text
+            turnDevices += turns.soleTurn()?.deviceId
             if (prompt404Once.remove(sessionId)) {
                 return OcResponse(false, 404, JsonObject(emptyMap()), "session not found")
             }
@@ -333,6 +335,30 @@ class ChatRouteTest {
         }
         assertEquals(HttpStatusCode.Conflict, response.status)
         assertEquals(0, gateway.prompts)
+    }
+
+    @Test
+    fun `a turn in another conversation is refused while one is running`() = withApp {
+        builder, _, gateway, turns ->
+        turns.register(Turn("busy", "other") { })
+        val response = builder.client.post("/chat") {
+            authorize(this)
+            setBody("""{"conversationId":"different","text":"hi"}""")
+        }
+        assertEquals(HttpStatusCode.Conflict, response.status)
+        assertEquals(0, gateway.prompts)
+    }
+
+    @Test
+    fun `a turn records the device that sent the message`() = withApp { builder, ctx, gateway, _ ->
+        val issued = ctx.devices.create("phone")
+        val response = builder.client.post("/chat") {
+            header(HttpHeaders.Authorization, "Bearer ${issued.token}")
+            contentType(ContentType.Application.Json)
+            setBody("""{"conversationId":"c1","text":"hi"}""")
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(issued.deviceId, gateway.turnDevices.single())
     }
 
     @Test

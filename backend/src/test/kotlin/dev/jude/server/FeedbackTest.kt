@@ -99,6 +99,17 @@ class FeedbackTest {
     }
 
     @Test
+    fun `body carries the conversation that produced the report`() {
+        val body = renderIssueBody(
+            parseIssue(bugArgs()),
+            buildJsonObject { },
+            Instant.EPOCH,
+            conversationId = CONVERSATION,
+        )
+        assertTrue(body.contains("- Conversation: $CONVERSATION"), body)
+    }
+
+    @Test
     fun `body stays inside the issue limit`() {
         val issue = parseIssue(bugArgs())
         assertTrue(renderIssueBody(issue, buildJsonObject { }, Instant.EPOCH).length < 20_000)
@@ -146,14 +157,15 @@ class FeedbackTest {
     @Test
     fun `a failed confirmation prompt is not a decline`() = runTest {
         val device = DeviceChannel()
-        val connection = device.attach()
+        val connection = device.attach(PHONE)
         val service = FeedbackService("gojoGS/jude", "token", device)
         var outcome: ToolOutcome? = null
 
-        val job = launch { outcome = service.fileIssue(bugArgs()) }
+        val job = launch { outcome = service.fileIssue(PHONE, CONVERSATION, bugArgs()) }
         answerDeviceStatus(device, connection)
         val callId = nextFrame(connection, "request_confirmation")
         device.complete(
+            PHONE,
             DeviceResult(callId, ok = false, message = "Phone not connected."),
         )
         job.join()
@@ -162,19 +174,24 @@ class FeedbackTest {
         assertFalse(result.ok)
         assertTrue(result.message.contains("Could not ask for confirmation"))
         assertEquals("true", (result.data as JsonObject)["failed"]?.jsonPrimitive?.content)
+        assertEquals(
+            CONVERSATION,
+            (result.data as JsonObject)["conversationId"]?.jsonPrimitive?.content,
+        )
     }
 
     @Test
     fun `a cancelled sheet is reported as a decline`() = runTest {
         val device = DeviceChannel()
-        val connection = device.attach()
+        val connection = device.attach(PHONE)
         val service = FeedbackService("gojoGS/jude", "token", device)
         var outcome: ToolOutcome? = null
 
-        val job = launch { outcome = service.fileIssue(bugArgs()) }
+        val job = launch { outcome = service.fileIssue(PHONE, CONVERSATION, bugArgs()) }
         answerDeviceStatus(device, connection)
         val callId = nextFrame(connection, "request_confirmation")
         device.complete(
+            PHONE,
             DeviceResult(
                 callId,
                 ok = true,
@@ -190,19 +207,24 @@ class FeedbackTest {
         assertFalse(result.ok)
         assertTrue(result.message.contains("did not allow"))
         assertEquals("true", (result.data as JsonObject)["declined"]?.jsonPrimitive?.content)
+        assertEquals(
+            CONVERSATION,
+            (result.data as JsonObject)["conversationId"]?.jsonPrimitive?.content,
+        )
     }
 
     @Test
     fun `a sheet that timed out is not reported as a decline`() = runTest {
         val device = DeviceChannel()
-        val connection = device.attach()
+        val connection = device.attach(PHONE)
         val service = FeedbackService("gojoGS/jude", "token", device)
         var outcome: ToolOutcome? = null
 
-        val job = launch { outcome = service.fileIssue(bugArgs()) }
+        val job = launch { outcome = service.fileIssue(PHONE, CONVERSATION, bugArgs()) }
         answerDeviceStatus(device, connection)
         val callId = nextFrame(connection, "request_confirmation")
         device.complete(
+            PHONE,
             DeviceResult(
                 callId,
                 ok = true,
@@ -223,6 +245,7 @@ class FeedbackTest {
     private suspend fun answerDeviceStatus(device: DeviceChannel, connection: DeviceConnection) {
         val callId = nextFrame(connection, "device_status")
         device.complete(
+            PHONE,
             DeviceResult(
                 callId,
                 ok = true,
@@ -244,4 +267,9 @@ class FeedbackTest {
             field["label"]?.jsonPrimitive?.content.orEmpty() to
                 field["value"]?.jsonPrimitive?.content.orEmpty()
         }
+
+    private companion object {
+        const val PHONE = "phone-1"
+        const val CONVERSATION = "conv-d0fb9d01"
+    }
 }
