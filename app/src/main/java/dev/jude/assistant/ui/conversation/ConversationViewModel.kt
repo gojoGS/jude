@@ -7,7 +7,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.jude.assistant.actions.ActionChip
 import dev.jude.assistant.actions.ActionEventSource
 import dev.jude.assistant.actions.ConfirmationRequest
 import dev.jude.assistant.capture.CaptureStaging
@@ -17,8 +16,6 @@ import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.Conversation
 import dev.jude.assistant.conversation.ConversationExport
 import dev.jude.assistant.conversation.ConversationListModel
-import dev.jude.assistant.conversation.Message
-import dev.jude.assistant.conversation.StoredMessage
 import dev.jude.assistant.data.ConversationRepository
 import dev.jude.assistant.data.ConversationSettings
 import dev.jude.assistant.session.AssistantSession
@@ -504,10 +501,18 @@ internal class ConversationViewModel(
     }
 
     /**
-     * Resume work: retry the queue immediately, re-check screen awareness, then pull newer remote
-     * snapshots and refresh the transcript when anything merged.
+     * Resume work: adopt a pairing changed in Settings, retry the queue immediately, re-check
+     * screen awareness, then pull newer remote snapshots and refresh the transcript when anything
+     * merged.
+     *
+     * Settings is the only place the endpoint changes. The session is process-scoped, so without
+     * this swap its clients keep the previous pairing until the app restarts.
      */
     fun onScreenResumed() {
+        if (session.refreshEnginesIfEndpointChanged()) {
+            session.clearReachability()
+            probeBackend()
+        }
         gateway.retryOutbox()
         refreshReadScreen()
         // A Quick Settings tile captured another app before Jude came forward; the host claimed
@@ -572,28 +577,3 @@ internal class ConversationViewModel(
         const val DEV_STOP_DELAY_MS = 5_500L
     }
 }
-
-/** 5..11 morning, 12..17 afternoon, otherwise evening, matching the old greeting. */
-internal fun greetingFor(hour: Int): Greeting = when (hour) {
-    in 5..11 -> Greeting.MORNING
-    in 12..17 -> Greeting.AFTERNOON
-    else -> Greeting.EVENING
-}
-
-/** Membership swap for a row's expanded flag. */
-private fun Set<Long>.toggle(id: Long): Set<Long> =
-    if (contains(id)) this - id else this + id
-
-/** Rebuilds the in-memory [Message] shape regenerate expects from the stored transcript. */
-private fun storedMessage(index: Int, stored: StoredMessage): Message = Message(
-    id = index.toLong(),
-    fromUser = stored.fromUser,
-    text = stored.text,
-    chip = stored.chip?.let { ActionChip(it.text, it.ok, it.detail, it.conversationId) },
-    attachment = stored.attachment,
-    usage = stored.usage,
-    delivery = stored.delivery,
-    deliveryError = stored.deliveryError,
-    requestId = stored.requestId,
-    card = stored.card,
-)

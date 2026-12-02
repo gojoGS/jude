@@ -237,6 +237,34 @@ class ConversationViewModelTest {
         }
 
     @Test
+    fun `resume rebuilds the clients when the endpoint changed`() = runTest(dispatcher.scheduler) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        session.engineChanged = true
+
+        viewModel.onScreenResumed()
+        advanceUntilIdle()
+
+        assertEquals(1, session.engineRefreshes)
+        assertEquals(1, session.reachabilityClears)
+        assertEquals(1, session.probes)
+    }
+
+    @Test
+    fun `resume keeps the reachability answer when the endpoint did not change`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            viewModel.onScreenResumed()
+            advanceUntilIdle()
+
+            assertEquals(1, session.engineRefreshes)
+            assertEquals(0, session.reachabilityClears)
+            assertEquals(0, session.probes)
+        }
+
+    @Test
     fun `entry applies the stored auto-send preference`() = runTest(dispatcher.scheduler) {
         val viewModel = viewModel(settings = ConversationSettings { true })
         advanceUntilIdle()
@@ -402,6 +430,14 @@ class ConversationViewModelTest {
 
         var newConversations = 0
 
+        var engineRefreshes = 0
+
+        var engineChanged = false
+
+        var reachabilityClears = 0
+
+        var probes = 0
+
         private val uiState = MutableStateFlow(
             AssistantUiState(
                 conversationId = "c1",
@@ -509,11 +545,22 @@ class ConversationViewModelTest {
 
         override fun regenerate(assistantId: Long, messages: List<Message>): Boolean = false
 
-        override fun probe(onResult: (Boolean) -> Unit) = Unit
+        override fun probe(onResult: (Boolean) -> Unit) {
+            probes++
+        }
 
         override fun onProbeResult(reachable: Boolean) = Unit
 
         override fun blockForOffline() = Unit
+
+        override fun refreshEnginesIfEndpointChanged(): Boolean {
+            engineRefreshes++
+            return engineChanged
+        }
+
+        override fun clearReachability() {
+            reachabilityClears++
+        }
 
         override fun markDevTestsShown() = Unit
 

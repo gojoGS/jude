@@ -1,7 +1,9 @@
 package dev.jude.assistant.ui.conversation
 
+import dev.jude.assistant.actions.ActionChip
 import dev.jude.assistant.actions.ConfirmationRequest
 import dev.jude.assistant.conversation.Conversation
+import dev.jude.assistant.conversation.Message
 import dev.jude.assistant.conversation.StoredMessage
 import dev.jude.assistant.session.AssistantUiState
 import dev.jude.contracts.Card
@@ -125,3 +127,28 @@ private fun assistantIndexFromEnd(messages: List<StoredMessage>, ordinal: Int): 
     }
     return null
 }
+
+/** 5..11 morning, 12..17 afternoon, otherwise evening, matching the old greeting. */
+internal fun greetingFor(hour: Int): Greeting = when (hour) {
+    in 5..11 -> Greeting.MORNING
+    in 12..17 -> Greeting.AFTERNOON
+    else -> Greeting.EVENING
+}
+
+/** Membership swap for a row's expanded flag. */
+internal fun Set<Long>.toggle(id: Long): Set<Long> =
+    if (contains(id)) this - id else this + id
+
+/** Rebuilds the in-memory [Message] shape regenerate expects from the stored transcript. */
+internal fun storedMessage(index: Int, stored: StoredMessage): Message = Message(
+    id = index.toLong(),
+    fromUser = stored.fromUser,
+    text = stored.text,
+    chip = stored.chip?.let { ActionChip(it.text, it.ok, it.detail, it.conversationId) },
+    attachment = stored.attachment,
+    usage = stored.usage,
+    delivery = stored.delivery,
+    deliveryError = stored.deliveryError,
+    requestId = stored.requestId,
+    card = stored.card,
+)
