@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -18,6 +19,7 @@ import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.theme.JudeTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -96,6 +98,26 @@ class ConversationScreenTest {
         compose.onNodeWithText("Hello Jude").assertIsDisplayed()
         compose.onNodeWithTag(SEND_TAG).performClick()
         assertEquals("Hello Jude", actions.sent)
+    }
+
+    @Test
+    fun `send is disabled while a turn is running`() {
+        val actions = RecordingActions()
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                ConversationScreen(
+                    state = ConversationScreenState(
+                        textMode = true,
+                        composerText = "Second question",
+                        assistantState = AssistantState.THINKING,
+                    ),
+                    actions = actions,
+                )
+            }
+        }
+        compose.onNodeWithTag(SEND_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(SEND_TAG).performClick()
+        assertNull(actions.sent)
     }
 
     @Test

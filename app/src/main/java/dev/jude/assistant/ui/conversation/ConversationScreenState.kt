@@ -182,8 +182,12 @@ data class ConversationScreenState(
     /** True while at least one stored or live row exists; false shows the greeting. */
     val hasTranscript: Boolean get() = rows.isNotEmpty() || streaming != null
 
-    /** Send is allowed with text or with a pending attachment, like the old composer. */
-    val canSend: Boolean get() = composerText.isNotBlank() || attachment != null
+    /** True while the backend turn is in flight; another message has to wait for it. */
+    val turnRunning: Boolean
+        get() = assistantState == AssistantState.SENDING || assistantState == AssistantState.THINKING
+
+    /** Send is allowed with text or a pending attachment, except while a turn is running. */
+    val canSend: Boolean get() = !turnRunning && (composerText.isNotBlank() || attachment != null)
 
     /** True while the orb owns a voice turn: cancel/pause/edit-as-text are offered. */
     val voiceTurn: Boolean

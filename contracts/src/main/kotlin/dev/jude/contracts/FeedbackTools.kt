@@ -17,8 +17,8 @@ object FeedbackTools {
                     "provide the problem, proposal, use case, and importance. Keep the summary focused on the " +
                     "behavior; put settings, environment, and workarounds in context. Do not put secrets, API " +
                     "keys, tokens, phone numbers, addresses, full email contents, or other private data in any " +
-                    "field. Device, Android version, Jude version, and locale are added automatically. The " +
-                    "result is final: do not retry after a decline.",
+                    "field. Device, Android version, Jude version, locale, and conversation id are added " +
+                    "automatically. The result is final: do not retry after a decline.",
             inputSchema = Schemas.obj(
                 properties = mapOf(
                     "kind" to Schemas.str(
