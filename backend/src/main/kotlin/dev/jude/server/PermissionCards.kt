@@ -16,7 +16,8 @@ import kotlinx.serialization.json.longOrNull
  *
  * Only tools in the phone catalog with `confirm = true`, an explicit `request_confirmation`, and
  * feedback filing reach this. A failed or unanswered permission request never becomes a "Declined"
- * card.
+ * card. Feedback filing draws no card once it is allowed or declined: the approval badge is the
+ * record.
  */
 internal object PermissionCards {
 
@@ -34,35 +35,18 @@ internal object PermissionCards {
         }
     }
 
-    /** The filed issue, the decline, or the failed prompt for `file_issue`. */
+    /**
+     * Only a prompt that never reached the user draws a card for `file_issue`. A filed or declined
+     * filing is already recorded by the allow/deny badge, so a card here would repeat it.
+     */
     fun feedback(args: JsonObject, outcome: ToolOutcome): Card? {
         val data = outcome.data as? JsonObject ?: return null
-        val title = data.str("title").ifEmpty { args.str("title") }.ifEmpty { "Feedback" }
-        val label = kindLabel(data.str("kind").ifEmpty { args.str("kind") })
-        if (data.bool("declined")) {
-            return Card(
-                kind = Card.ACTION,
-                title = "$label not filed",
-                items = listOf(CardItem(title = title)),
-                note = DECLINED_NOTE,
-            )
-        }
+        if (data.bool("declined")) return null
         if (data.bool("failed") || !outcome.ok) {
+            val title = data.str("title").ifEmpty { args.str("title") }.ifEmpty { "Feedback" }
             return failureCard(title, outcome.message)
         }
-        val number = data.str("number")
-        return Card(
-            kind = Card.ACTION,
-            title = "$label filed",
-            items = listOf(
-                CardItem(
-                    title = title,
-                    meta = if (number.isEmpty()) "" else "#$number",
-                    detail = data.str("repo"),
-                ),
-            ),
-            note = "Filed after you allowed it.",
-        )
+        return null
     }
 
     /** A model-requested confirmation has no tool result shape of its own. */
@@ -190,13 +174,6 @@ internal object PermissionCards {
             ),
             note = "The call started after you allowed it.",
         )
-    }
-
-    private fun kindLabel(kind: String): String = when (kind) {
-        "bug" -> "Bug report"
-        "feature" -> "Feature request"
-        "feedback" -> "Feedback"
-        else -> "Issue"
     }
 
     private fun dndMode(mode: String): String = when (mode) {

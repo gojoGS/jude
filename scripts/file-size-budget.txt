@@ -2,7 +2,7 @@
 # a new file this size must be split instead of budgeted.
 app/src/main/java/dev/jude/assistant/automation/AutomationEngine.kt 625
 app/src/main/java/dev/jude/assistant/backend/JudeBackend.kt 676
-app/src/main/java/dev/jude/assistant/data/ConversationRepository.kt 601
+app/src/main/java/dev/jude/assistant/data/ConversationRepository.kt 600
 app/src/main/java/dev/jude/assistant/session/AssistantSession.kt 633
 app/src/main/java/dev/jude/assistant/theme/JudeSkin.kt 772
 backend/src/main/kotlin/dev/jude/server/Database.kt 1693

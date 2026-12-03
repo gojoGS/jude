@@ -385,9 +385,8 @@ class RoomConversationRepository @Inject constructor(
                     ),
                 )
             } else {
-                // The reply belongs before any chips that arrived while it streamed.
-                val insertAt = (before.lastOrNull()?.position ?: -1L) + 1L
-                messages.shiftFrom(conversationId, insertAt)
+                // Chips arrived before this reply was composed, so the reply belongs after them.
+                val insertAt = messages.maxPosition(conversationId) + 1L
                 val message = StoredMessage(false, trimmed, usage = usage, card = card)
                 messages.insertMessage(message.toEntity(conversationId, insertAt))
             }
