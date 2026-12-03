@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,13 +19,14 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.jude.assistant.capture.CaptureStaging
 import dev.jude.assistant.capture.ScreenTileHandoff
 import dev.jude.assistant.conversation.ConversationLaunch
-import dev.jude.assistant.theme.ThemeStore
+import dev.jude.assistant.data.SettingsRepository
 import dev.jude.assistant.ui.conversation.ConversationEntry
 import dev.jude.assistant.ui.navigation.JudeNavHost
 import dev.jude.assistant.ui.navigation.JudeRoute
 import dev.jude.assistant.ui.navigation.JudeRouteNames
-import dev.jude.assistant.ui.theme.JudeTheme
+import dev.jude.assistant.ui.theme.JudeThemeHost
 import dev.jude.assistant.voice.VoiceEntry
+import javax.inject.Inject
 
 
 /**
@@ -38,6 +40,9 @@ import dev.jude.assistant.voice.VoiceEntry
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var settings: SettingsRepository
 
     /** The current launch parameters, consumed by the conversation destination. */
     private var entry by mutableStateOf(ConversationEntry())
@@ -57,13 +62,20 @@ class MainActivity : ComponentActivity() {
         entry = incoming.copy(voiceEntry = false)
         if (incoming.voiceEntry) beginVoiceEntry()
 
-        val theme = ThemeStore.current(this)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { theme.isDark },
-            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { theme.isDark },
-        )
         setContent {
-            JudeTheme(theme = theme) {
+            JudeThemeHost(settings) { theme ->
+                LaunchedEffect(theme) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.auto(
+                            Color.TRANSPARENT,
+                            Color.TRANSPARENT,
+                        ) { theme.isDark },
+                        navigationBarStyle = SystemBarStyle.auto(
+                            Color.TRANSPARENT,
+                            Color.TRANSPARENT,
+                        ) { theme.isDark },
+                    )
+                }
                 val controller = rememberNavController()
                 navController = controller
                 JudeNavHost(
