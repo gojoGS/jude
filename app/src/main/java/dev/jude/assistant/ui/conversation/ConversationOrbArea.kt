@@ -1,32 +1,25 @@
 package dev.jude.assistant.ui.conversation
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
 import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.IconAction
+import dev.jude.assistant.ui.components.IconEmphasis
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /**
@@ -111,16 +104,10 @@ internal fun OrbArea(state: ConversationScreenState, actions: ConversationAction
         modifier = Modifier.padding(top = dimensionResource(R.dimen.space_4)),
     )
     if (state.voiceTurn) {
-        Text(
-            text = stringResource(R.string.conversation_edit_as_text),
-            style = theme.type.meta,
-            color = theme.colors.link,
-            modifier = Modifier
-                .clickable(onClick = actions::editAsText)
-                .padding(
-                    horizontal = dimensionResource(R.dimen.space_12),
-                    vertical = dimensionResource(R.dimen.space_8),
-                ),
+        ActionButton(
+            label = stringResource(R.string.conversation_edit_as_text),
+            onClick = actions::editAsText,
+            modifier = Modifier.padding(top = dimensionResource(R.dimen.space_4)),
         )
     }
 }
@@ -165,25 +152,12 @@ private fun RoundAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val theme = LocalJudeTheme.current
-    Box(
-        modifier = modifier
-            .padding(horizontal = dimensionResource(R.dimen.space_8))
-            .size(dimensionResource(R.dimen.touch_target))
-            .clip(CircleShape)
-            .background(theme.colors.surfaceHigh)
-            .border(BorderStroke(1.dp, theme.colors.stroke), CircleShape)
-            .clickable(onClick = onClick)
-            .semantics {
-                role = Role.Button
-                contentDescription = description
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(painter),
-            contentDescription = null,
-            tint = theme.colors.textPrimary,
-        )
-    }
+    IconAction(
+        painter = painterResource(painter),
+        contentDescription = description,
+        onClick = onClick,
+        modifier = modifier.padding(horizontal = dimensionResource(R.dimen.space_8)),
+        emphasis = IconEmphasis.Secondary,
+        compact = true,
+    )
 }

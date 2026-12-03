@@ -15,12 +15,8 @@
     <string name="connection_plain_http">Plain HTTP. Pair again with an https:// host if the server enables TLS.</string>
     <string name="connection_section_actions">ACTIONS</string>
     <string name="connection_test_title">Test connection</string>
-    <string name="connection_test_subtitle">Calls /health with the stored token.</string>
     <string name="connection_rotate_title">Rotate token</string>
-    <string name="connection_rotate_subtitle_legacy">Replaces the build-config token with a dedicated device token.</string>
-    <string name="connection_rotate_subtitle">Issues a new token for this device. The old one stops working immediately.</string>
     <string name="connection_unpair_title">Unpair</string>
-    <string name="connection_unpair_subtitle">Forgets the token on this phone. Revoke it on the server to block it there too.</string>
     <string name="connection_pair_another_title">Pair with another server</string>
     <string name="connection_pair_another_subtitle">Replaces this pairing.</string>
     <string name="connection_dialog_title">Pair with server</string>

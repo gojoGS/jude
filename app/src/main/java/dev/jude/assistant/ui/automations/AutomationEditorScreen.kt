@@ -36,7 +36,10 @@ import androidx.core.content.edit
 import dev.jude.assistant.R
 import dev.jude.assistant.automation.AutomationRepeat
 import dev.jude.assistant.automation.AutomationText
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.JudeDialog
 import dev.jude.assistant.ui.components.JudeScaffold
 import dev.jude.assistant.ui.components.Paragraph
@@ -114,6 +117,7 @@ internal fun AutomationEditorScreen(
                     title = stringResource(R.string.automations_pick_trigger),
                     subtitle = triggerKindLabel(draft.triggerKind),
                     onClick = { picker = "trigger" },
+                    kind = ActionRowKind.Navigation,
                 )
             }
             triggerSection(editor)
@@ -123,6 +127,7 @@ internal fun AutomationEditorScreen(
                     title = stringResource(R.string.automations_pick_action),
                     subtitle = actionKindLabel(draft.actionKind),
                     onClick = { picker = "action" },
+                    kind = ActionRowKind.Navigation,
                 )
             }
             actionSection(editor)
@@ -136,10 +141,10 @@ internal fun AutomationEditorScreen(
             }
             if (draft.existing != null) {
                 item("run-now") {
-                    ActionRow(
-                        title = stringResource(R.string.automations_run_now),
-                        subtitle = "",
+                    ActionButton(
+                        label = stringResource(R.string.automations_run_now),
                         onClick = actions.onRunNow,
+                        emphasis = ActionEmphasis.Primary,
                     )
                 }
             }
@@ -202,6 +207,7 @@ private fun LazyListScope.timeSection(editor: EditorContext) {
             title = stringResource(R.string.automations_editor_repeat),
             subtitle = repeatLabel(draft.repeat),
             onClick = { editor.openPicker("repeat") },
+            kind = ActionRowKind.Navigation,
         )
     }
     timeItems(editor)
@@ -211,6 +217,7 @@ private fun LazyListScope.timeSection(editor: EditorContext) {
                 title = stringResource(R.string.automations_editor_days),
                 subtitle = daysLabel(draft.days),
                 onClick = { editor.openPicker("days") },
+                kind = ActionRowKind.Navigation,
             )
         }
     }
@@ -368,6 +375,7 @@ private fun LazyListScope.timeItems(editor: EditorContext) {
                 title = stringResource(R.string.automations_editor_date),
                 subtitle = onceLabel(editor),
                 onClick = { pickOnceDate(editor) },
+                kind = ActionRowKind.Navigation,
             )
         }
     }
@@ -376,6 +384,7 @@ private fun LazyListScope.timeItems(editor: EditorContext) {
             title = stringResource(R.string.automations_editor_time),
             subtitle = AutomationText.clock(draft.hour, draft.minute),
             onClick = { pickClock(editor) },
+            kind = ActionRowKind.Navigation,
         )
     }
 }
@@ -387,9 +396,8 @@ private fun LazyListScope.locationItems(editor: EditorContext) {
                 Paragraph(stringResource(R.string.automations_geofence_permission))
             }
             item("location-allow") {
-                ActionRow(
-                    title = stringResource(R.string.automations_geofence_allow),
-                    subtitle = "",
+                ActionButton(
+                    label = stringResource(R.string.automations_geofence_allow),
                     onClick = editor.actions.onRequestLocation,
                 )
             }
@@ -437,6 +445,7 @@ private fun LazyListScope.actionSection(editor: EditorContext) {
                     title = stringResource(R.string.automations_phone_tool),
                     subtitle = phoneToolLabel(draft.phoneTool),
                     onClick = { editor.openPicker("phone") },
+                    kind = ActionRowKind.Navigation,
                 )
             }
             item("phone-args") {

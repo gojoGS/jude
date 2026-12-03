@@ -8,7 +8,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.BackendSource
 import dev.jude.assistant.backend.BackendUrlProblem
-import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
@@ -46,14 +47,13 @@ fun BackendScreen(
             hint = stringResource(R.string.settings_backend_token_hint),
             keyboardType = KeyboardType.Password,
         )
-        ActionRow(
-            title = stringResource(R.string.settings_backend_save),
-            subtitle = stringResource(R.string.settings_backend_save_subtitle),
+        ActionButton(
+            label = stringResource(R.string.settings_backend_save),
             onClick = onSave,
+            emphasis = ActionEmphasis.Primary,
         )
-        ActionRow(
-            title = stringResource(R.string.settings_backend_test),
-            subtitle = stringResource(R.string.settings_backend_test_subtitle),
+        ActionButton(
+            label = stringResource(R.string.settings_backend_test),
             onClick = onTest,
         )
         if (!state.configured) {

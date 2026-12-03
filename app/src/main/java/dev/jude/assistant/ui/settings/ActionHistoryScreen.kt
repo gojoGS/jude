@@ -1,8 +1,6 @@
 package dev.jude.assistant.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,12 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.SectionLabel
@@ -141,26 +138,18 @@ private fun HistoryRow(entry: HistoryItem, time: SimpleDateFormat) {
 @Composable
 private fun ClearRow(count: Int, onClick: () -> Unit) {
     val theme = LocalJudeTheme.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .semantics(mergeDescendants = true) { role = Role.Button }
-            .padding(vertical = dimensionResource(R.dimen.space_14)),
-    ) {
-        Text(
-            text = stringResource(R.string.action_history_clear),
-            style = theme.type.bodyStrong,
-            color = theme.colors.danger,
-        )
-        Text(
-            text = pluralStringResource(
-                R.plurals.action_history_clear_summary,
-                count,
-                count,
-            ),
-            style = theme.type.bodySmall,
-            modifier = Modifier.padding(top = dimensionResource(R.dimen.space_2)),
-        )
-    }
+    Text(
+        text = pluralStringResource(
+            R.plurals.action_history_clear_summary,
+            count,
+            count,
+        ),
+        style = theme.type.bodySmall,
+        modifier = Modifier.padding(top = dimensionResource(R.dimen.space_2)),
+    )
+    ActionButton(
+        label = stringResource(R.string.action_history_clear),
+        onClick = onClick,
+        emphasis = ActionEmphasis.Danger,
+    )
 }

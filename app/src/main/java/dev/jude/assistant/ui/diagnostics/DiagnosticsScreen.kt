@@ -7,6 +7,8 @@ import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.McpCatalogEntryRow
 import dev.jude.assistant.diagnostics.DiagnosticsReport
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.ErrorState
 import dev.jude.assistant.ui.components.InfoRow
@@ -56,17 +58,16 @@ private fun DiagnosticsReady(
     val report = buildReport(state)
 
     SectionLabel(stringResource(R.string.section_report))
-    ActionRow(
-        title = stringResource(R.string.diagnostics_copy),
-        subtitle = stringResource(R.string.diagnostics_copy_subtitle),
+    ActionButton(
+        label = stringResource(R.string.diagnostics_copy),
         onClick = {
             onCopyReport(report.copy(generatedAt = System.currentTimeMillis()))
         },
     )
-    ActionRow(
-        title = stringResource(R.string.diagnostics_refresh),
-        subtitle = stringResource(R.string.diagnostics_refresh_subtitle),
+    ActionButton(
+        label = stringResource(R.string.diagnostics_refresh),
         onClick = onRetry,
+        emphasis = ActionEmphasis.Primary,
     )
 
     SectionLabel(stringResource(R.string.section_backend_status))

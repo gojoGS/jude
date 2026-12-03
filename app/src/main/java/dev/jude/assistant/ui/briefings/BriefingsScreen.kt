@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
 import dev.jude.assistant.briefing.BriefingPolicy
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeDialog
 import dev.jude.assistant.ui.components.JudeScaffold
@@ -71,6 +72,7 @@ internal fun BriefingsScreen(
                         title = row.name,
                         subtitle = briefingSummary(row),
                         onClick = { callbacks.editBriefing(row.id) },
+                        kind = ActionRowKind.Navigation,
                     )
                 }
             }
@@ -85,6 +87,7 @@ internal fun BriefingsScreen(
                         },
                     ),
                     onClick = callbacks::addBriefing,
+                    kind = ActionRowKind.Navigation,
                 )
             }
         }
@@ -116,6 +119,7 @@ private fun DeliverySection(state: BriefingsUiState, callbacks: BriefingsCallbac
             BriefingPolicy.timeLabel(state.quietStartMinutes / 60, state.quietStartMinutes % 60),
         ),
         onClick = callbacks::pickQuietStart,
+        kind = ActionRowKind.Navigation,
     )
     ActionRow(
         title = stringResource(R.string.briefing_quiet_end_title),
@@ -124,6 +128,7 @@ private fun DeliverySection(state: BriefingsUiState, callbacks: BriefingsCallbac
             BriefingPolicy.timeLabel(state.quietEndMinutes / 60, state.quietEndMinutes % 60),
         ),
         onClick = callbacks::pickQuietEnd,
+        kind = ActionRowKind.Navigation,
     )
     if (!state.notificationsEnabled) {
         InfoRow(
@@ -227,6 +232,7 @@ private fun BriefingEditorDialog(editor: BriefingEditor, callbacks: BriefingsCal
                     ),
                     subtitle = "",
                     onClick = callbacks::pickEditorTime,
+                    kind = ActionRowKind.Navigation,
                 )
                 ActionRow(
                     title = stringResource(
@@ -235,6 +241,7 @@ private fun BriefingEditorDialog(editor: BriefingEditor, callbacks: BriefingsCal
                     ),
                     subtitle = "",
                     onClick = callbacks::openDaysPicker,
+                    kind = ActionRowKind.Navigation,
                 )
                 SwitchRow(
                     title = stringResource(R.string.briefing_editor_speak),

@@ -1,30 +1,22 @@
 package dev.jude.assistant.ui.conversations
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,14 +27,13 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
+import dev.jude.assistant.ui.components.IconAction
+import dev.jude.assistant.ui.components.IconEmphasis
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.theme.LocalJudeTheme
@@ -156,48 +147,25 @@ private fun ConversationSearchBar(
             },
         )
         if (query.isNotEmpty()) {
-            IconButton(
+            IconAction(
+                painter = painterResource(R.drawable.ic_close),
+                contentDescription = clearLabel,
                 onClick = onClear,
-                modifier = Modifier.size(dimensionResource(R.dimen.icon_button_small)),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_close),
-                    contentDescription = clearLabel,
-                    tint = theme.colors.textMuted,
-                )
-            }
+                emphasis = IconEmphasis.Secondary,
+                compact = true,
+            )
         }
     }
 }
 
 @Composable
 private fun NewConversationRow(onClick: () -> Unit) {
-    val theme = LocalJudeTheme.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = LocalIndication.current,
-                onClick = onClick,
-            )
-            .semantics(mergeDescendants = true) { role = Role.Button }
-            .padding(vertical = dimensionResource(R.dimen.space_13)),
-    ) {
-        Text(
-            text = stringResource(R.string.conversations_new),
-            style = theme.type.bodyStrong.copy(fontSize = 16.sp, color = theme.colors.link),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(dimensionResource(R.dimen.space_2)))
-        Text(
-            text = stringResource(R.string.conversations_new_subtitle),
-            style = theme.type.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    ActionButton(
+        label = stringResource(R.string.conversations_new),
+        onClick = onClick,
+        modifier = Modifier.padding(vertical = dimensionResource(R.dimen.space_8)),
+        emphasis = ActionEmphasis.Primary,
+    )
 }
 
 @Composable

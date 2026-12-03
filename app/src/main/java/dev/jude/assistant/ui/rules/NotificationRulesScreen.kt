@@ -23,6 +23,7 @@ import dev.jude.assistant.automation.NotificationRuleMatch
 import dev.jude.assistant.automation.NotificationRuleMode
 import dev.jude.assistant.briefing.BriefingPolicy
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeDialog
 import dev.jude.assistant.ui.components.JudeScaffold
@@ -57,6 +58,7 @@ internal fun NotificationRulesScreen(
                         title = row.label,
                         subtitle = ruleSummary(row),
                         onClick = { callbacks.editRule(row.index) },
+                        kind = ActionRowKind.Navigation,
                     )
                 }
             }
@@ -65,6 +67,7 @@ internal fun NotificationRulesScreen(
                     title = stringResource(R.string.notif_rules_add),
                     subtitle = stringResource(R.string.notif_rules_add_summary),
                     onClick = callbacks::addRule,
+                    kind = ActionRowKind.Navigation,
                 )
             }
             item { SectionLabel(stringResource(R.string.notif_rules_quiet_hours_section)) }
@@ -74,6 +77,7 @@ internal fun NotificationRulesScreen(
                     title = stringResource(R.string.notif_rules_edit_quiet_hours),
                     subtitle = stringResource(R.string.notif_rules_edit_quiet_hours_summary),
                     onClick = callbacks::openBriefings,
+                    kind = ActionRowKind.Navigation,
                 )
             }
             if (!state.notificationAccess) {
@@ -176,6 +180,7 @@ private fun AppPickerDialog(picker: RuleAppPicker, callbacks: NotificationRulesC
                         title = stringResource(R.string.notif_rules_pick_app_package),
                         subtitle = "",
                         onClick = callbacks::openPackagePrompt,
+                        kind = ActionRowKind.Navigation,
                     )
                 }
             }
@@ -242,6 +247,7 @@ private fun RuleEditorDialog(editor: RuleEditor, callbacks: NotificationRulesCal
                     ),
                     subtitle = "",
                     onClick = callbacks::openModePicker,
+                    kind = ActionRowKind.Navigation,
                 )
                 TextFieldRow(
                     label = stringResource(R.string.notif_rules_field_sender),

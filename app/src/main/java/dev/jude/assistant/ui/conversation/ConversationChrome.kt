@@ -3,21 +3,17 @@ package dev.jude.assistant.ui.conversation
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,16 +28,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
 import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
+import dev.jude.assistant.ui.components.IconAction
+import dev.jude.assistant.ui.components.IconEmphasis
 import dev.jude.assistant.ui.components.textSizeResource
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import kotlinx.coroutines.delay
@@ -65,13 +60,12 @@ internal fun ConversationHeader(actions: ConversationActions) {
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = actions::openList) {
-            Icon(
-                painter = painterResource(R.drawable.ic_menu),
-                contentDescription = stringResource(R.string.conversations_title),
-                tint = theme.colors.textPrimary,
-            )
-        }
+        IconAction(
+            painter = painterResource(R.drawable.ic_menu),
+            contentDescription = stringResource(R.string.conversations_title),
+            onClick = actions::openList,
+            emphasis = IconEmphasis.Navigation,
+        )
         Spacer(Modifier.weight(1f))
         Text(
             text = stringResource(R.string.app_name),
@@ -79,21 +73,18 @@ internal fun ConversationHeader(actions: ConversationActions) {
             maxLines = 1,
         )
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = actions::shareTranscript) {
-            Icon(
-                painter = painterResource(R.drawable.ic_share),
-                contentDescription = stringResource(R.string.conversation_share),
-                tint = theme.colors.textPrimary,
-                modifier = Modifier.size(dimensionResource(R.dimen.space_24)),
-            )
-        }
-        IconButton(onClick = actions::openSettings) {
-            Icon(
-                painter = painterResource(R.drawable.ic_settings),
-                contentDescription = stringResource(R.string.settings_title),
-                tint = theme.colors.textPrimary,
-            )
-        }
+        IconAction(
+            painter = painterResource(R.drawable.ic_share),
+            contentDescription = stringResource(R.string.conversation_share),
+            onClick = actions::shareTranscript,
+            emphasis = IconEmphasis.Secondary,
+        )
+        IconAction(
+            painter = painterResource(R.drawable.ic_settings),
+            contentDescription = stringResource(R.string.settings_title),
+            onClick = actions::openSettings,
+            emphasis = IconEmphasis.Navigation,
+        )
     }
 }
 
@@ -185,17 +176,13 @@ private fun ScreenBanner(label: String, onStop: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        IconButton(
+        IconAction(
+            painter = painterResource(R.drawable.ic_close),
+            contentDescription = stringResource(R.string.conversation_screen_stop),
             onClick = onStop,
-            modifier = Modifier.size(dimensionResource(R.dimen.icon_button_small)),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_close),
-                contentDescription = stringResource(R.string.conversation_screen_stop),
-                tint = theme.colors.textMuted,
-                modifier = Modifier.size(dimensionResource(R.dimen.space_16)),
-            )
-        }
+            emphasis = IconEmphasis.Secondary,
+            compact = true,
+        )
     }
 }
 
@@ -205,28 +192,13 @@ private fun ScreenBanner(label: String, onStop: () -> Unit) {
  */
 @Composable
 private fun ReadScreenAction(onClick: () -> Unit) {
-    val theme = LocalJudeTheme.current
-    val label = stringResource(R.string.conversation_read_screen)
-    Text(
-        text = label,
-        style = theme.type.meta.copy(
-            fontSize = textSizeResource(R.dimen.text_secondary),
-            letterSpacing = 0.sp,
-        ),
-        color = theme.colors.link,
-        textAlign = TextAlign.Center,
+    ActionButton(
+        label = stringResource(R.string.conversation_read_screen),
+        onClick = onClick,
         modifier = Modifier
-            .heightIn(min = 48.dp)
-            .clickable(onClick = onClick)
-            .padding(
-                horizontal = dimensionResource(R.dimen.space_12),
-                vertical = dimensionResource(R.dimen.space_8),
-            )
-            .testTag(READ_SCREEN_TAG)
-            .semantics {
-                role = Role.Button
-                contentDescription = label
-            },
+            .padding(bottom = dimensionResource(R.dimen.space_8))
+            .testTag(READ_SCREEN_TAG),
+        emphasis = ActionEmphasis.Primary,
     )
 }
 

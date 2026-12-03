@@ -9,7 +9,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.McpServerRow
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.ErrorState
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeDialog
@@ -61,6 +64,7 @@ private fun McpReady(state: McpUiState.Ready, actions: McpActions) {
             title = stringResource(R.string.mcp_open_connection),
             subtitle = stringResource(R.string.mcp_open_connection_subtitle),
             onClick = actions.openConnection,
+            kind = ActionRowKind.Navigation,
         )
         return
     }
@@ -70,6 +74,7 @@ private fun McpReady(state: McpUiState.Ready, actions: McpActions) {
         title = stringResource(R.string.mcp_add_title),
         subtitle = stringResource(R.string.mcp_add_subtitle),
         onClick = actions.addServer,
+        kind = ActionRowKind.Navigation,
     )
     state.notice?.let { notice ->
         InfoRow(
@@ -84,10 +89,10 @@ private fun McpReady(state: McpUiState.Ready, actions: McpActions) {
                 title = stringResource(R.string.mcp_failed_title),
                 subtitle = state.error.ifBlank { stringResource(R.string.mcp_failed_unknown) },
             )
-            ActionRow(
-                title = stringResource(R.string.mcp_retry),
-                subtitle = stringResource(R.string.mcp_retry_subtitle),
+            ActionButton(
+                label = stringResource(R.string.mcp_retry),
                 onClick = actions.retry,
+                emphasis = ActionEmphasis.Primary,
             )
         }
 
@@ -100,10 +105,10 @@ private fun McpReady(state: McpUiState.Ready, actions: McpActions) {
     }
 
     SectionLabel(stringResource(R.string.mcp_section_restart))
-    ActionRow(
-        title = stringResource(R.string.mcp_restart_title),
-        subtitle = stringResource(R.string.mcp_restart_subtitle),
+    ActionButton(
+        label = stringResource(R.string.mcp_restart_title),
         onClick = actions.restart,
+        emphasis = ActionEmphasis.Danger,
     )
     Paragraph(stringResource(R.string.mcp_restart_note))
 }
@@ -120,11 +125,12 @@ private fun ServerRows(server: McpServerRow, actions: McpActions) {
         title = stringResource(R.string.mcp_edit_title),
         subtitle = stringResource(R.string.mcp_edit_subtitle),
         onClick = { actions.editServer(server) },
+        kind = ActionRowKind.Navigation,
     )
-    ActionRow(
-        title = stringResource(R.string.mcp_delete_title),
-        subtitle = stringResource(R.string.mcp_delete_subtitle),
+    ActionButton(
+        label = stringResource(R.string.mcp_delete_title),
         onClick = { actions.requestDelete(server) },
+        emphasis = ActionEmphasis.Danger,
     )
     if (server.connected && server.toolNames.isNotEmpty()) {
         InfoRow(

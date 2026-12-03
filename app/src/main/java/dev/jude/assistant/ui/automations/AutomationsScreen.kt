@@ -30,9 +30,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import dev.jude.assistant.R
+import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScaffold
+import dev.jude.assistant.ui.components.NavigationChevron
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.theme.LocalJudeTheme
@@ -92,9 +95,9 @@ internal fun AutomationsScreen(state: AutomationsUiState, actions: AutomationsAc
             }
             state.notice?.let { notice ->
                 item(key = "notice") {
-                    ActionRow(
-                        title = stringResource(R.string.close),
-                        subtitle = automationsNoticeText(notice),
+                    Paragraph(automationsNoticeText(notice))
+                    ActionButton(
+                        label = stringResource(R.string.close),
                         onClick = actions.onDismissNotice,
                     )
                 }
@@ -128,6 +131,7 @@ internal fun AutomationsScreen(state: AutomationsUiState, actions: AutomationsAc
                     title = stringResource(R.string.automations_add),
                     subtitle = stringResource(R.string.automations_add_subtitle),
                     onClick = actions.onAdd,
+                    kind = ActionRowKind.Navigation,
                 )
             }
         }
@@ -172,7 +176,7 @@ private fun AutomationListRow(
             .padding(vertical = dimensionResource(R.dimen.ui_row_vertical)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .weight(1f)
                 .clickable(
@@ -181,12 +185,16 @@ private fun AutomationListRow(
                     onClick = onOpen,
                 )
                 .semantics(mergeDescendants = true) { role = Role.Button },
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = row.title, style = theme.type.bodyStrong)
-            Spacer(Modifier.height(dimensionResource(R.dimen.space_2)))
-            Text(text = row.summary, style = theme.type.bodySmall)
-            Spacer(Modifier.height(dimensionResource(R.dimen.space_2)))
-            Text(text = row.lastRun, style = theme.type.bodySmall, color = theme.colors.textMuted)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = row.title, style = theme.type.bodyStrong)
+                Spacer(Modifier.height(dimensionResource(R.dimen.space_2)))
+                Text(text = row.summary, style = theme.type.bodySmall)
+                Spacer(Modifier.height(dimensionResource(R.dimen.space_2)))
+                Text(text = row.lastRun, style = theme.type.bodySmall, color = theme.colors.textMuted)
+            }
+            NavigationChevron()
         }
         Spacer(Modifier.width(dimensionResource(R.dimen.space_12)))
         Switch(

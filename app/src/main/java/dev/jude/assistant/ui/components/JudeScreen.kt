@@ -1,10 +1,5 @@
 package dev.jude.assistant.ui.components
 
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,36 +11,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import dev.jude.assistant.ui.theme.judeBackdrop
-
-/** The hairline around the back affordance, matching the stroke of `bg_icon_surface`. */
-private const val BACK_HAIRLINE_ALPHA = 0.22f
 
 /**
  * The shared screen frame without scrolling: painted backdrop, status and cutout insets, and an
@@ -130,34 +112,10 @@ fun JudeScreen(
 
 @Composable
 private fun BackAffordance(onBack: () -> Unit) {
-    val theme = LocalJudeTheme.current
-    val label = stringResource(R.string.jude_ui_back)
-    val target = dimensionResource(R.dimen.ui_back_target)
-    Box(
-        modifier = Modifier
-            .size(target)
-            .clip(CircleShape)
-            .background(color = theme.colors.surfaceHigh, shape = CircleShape)
-            .border(
-                width = 1.dp,
-                color = theme.colors.textMuted.copy(alpha = BACK_HAIRLINE_ALPHA),
-                shape = CircleShape,
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = LocalIndication.current,
-                onClick = onBack,
-            )
-            .semantics {
-                role = Role.Button
-                contentDescription = label
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_back),
-            contentDescription = null,
-            tint = theme.colors.textPrimary,
-        )
-    }
+    IconAction(
+        painter = painterResource(R.drawable.ic_back),
+        contentDescription = stringResource(R.string.jude_ui_back),
+        onClick = onBack,
+        emphasis = IconEmphasis.Navigation,
+    )
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
@@ -92,16 +93,19 @@ fun VoiceSettingsScreen(
                 VoiceProfile.character(state.defaultVoice),
             ),
             onClick = { showDefaultVoice = true },
+            kind = ActionRowKind.Navigation,
         )
         ActionRow(
             title = stringResource(R.string.voice_english_title),
             subtitle = overrideSubtitle(state.englishVoice),
             onClick = { languagePicker = "en" },
+            kind = ActionRowKind.Navigation,
         )
         ActionRow(
             title = stringResource(R.string.voice_hungarian_title),
             subtitle = overrideSubtitle(state.hungarianVoice),
             onClick = { languagePicker = "hu" },
+            kind = ActionRowKind.Navigation,
         )
         ActionRow(
             title = stringResource(R.string.voice_speed_title),
@@ -110,6 +114,7 @@ fun VoiceSettingsScreen(
                 VoiceProfile.speedLabel(state.speed),
             ),
             onClick = { showSpeed = true },
+            kind = ActionRowKind.Navigation,
         )
         state.previewError?.let { error ->
             Paragraph(stringResource(R.string.voice_preview_error, error))

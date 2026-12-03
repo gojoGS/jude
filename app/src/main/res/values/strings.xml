@@ -99,7 +99,6 @@
 
     <!-- Conversation list -->
     <string name="conversations_new">New conversation</string>
-    <string name="conversations_new_subtitle">Start a fresh thread</string>
     <string name="conversations_active">Active</string>
     <string name="conversation_no_messages">No messages</string>
     <string name="conversation_draft_preview">Draft · %1$s</string>
@@ -211,7 +210,6 @@
     <string name="settings_version_value">Jude %1$s</string>
     <string name="assistant_role">Digital assistant</string>
     <string name="assistant_role_held">Jude is the assistant. Long-press Power to open it.</string>
-    <string name="assistant_role_missing">Not set. Tap to make Jude the assistant, then long-press Power.</string>
     <string name="assistant_role_unavailable">This device does not let apps request the assistant role.</string>
     <string name="spotify_not_configured">Spotify not configured</string>
     <string name="spotify_connected">Spotify connected</string>
@@ -252,9 +250,7 @@
     <string name="settings_backend_token_label">Token</string>
     <string name="settings_backend_token_hint">Paste the token from the server</string>
     <string name="settings_backend_save">Save</string>
-    <string name="settings_backend_save_subtitle">Stores the URL and token on this phone. Saving two blank fields restores the build default.</string>
     <string name="settings_backend_test">Test connection</string>
-    <string name="settings_backend_test_subtitle">Calls /health with the values above. Nothing is saved.</string>
     <string name="settings_backend_release_note">A release build ships without an endpoint. Enter the URL and token your server prints; they are stored on this phone only.</string>
     <string name="settings_backend_token_note">The token is never logged, shown in a toast, or copied.</string>
     <string name="settings_backend_source_saved">Saved on this phone</string>
@@ -272,6 +268,7 @@
     <string name="actions_background_title">Keep actions in background</string>
     <string name="actions_background_subtitle">Keeps the bridge connected when the screen is off. Uses a low-priority notification.</string>
     <string name="bridge_title">Phone bridge</string>
+    <string name="bridge_start">Start phone bridge</string>
     <string name="bridge_status_connected">Connected to the backend.</string>
     <string name="bridge_status_connecting">Running, connecting to the backend.</string>
     <string name="bridge_status_stopped">Not running. Actions cannot reach this phone.</string>
@@ -339,9 +336,7 @@
     <string name="section_workspace">GOOGLE WORKSPACE</string>
     <string name="spotify">Spotify</string>
     <string name="spotify_disconnect_title">Disconnect Spotify</string>
-    <string name="spotify_disconnect_subtitle">Forget the Spotify tokens stored on this phone.</string>
     <string name="spotify_connect_title">Connect Spotify</string>
-    <string name="spotify_connect_subtitle">Opens Spotify\'s sign-in page in your browser. Jude never sees your password.</string>
     <string name="spotify_summary_unconfigured">NOT CONFIGURED · No spotify.clientId in local.properties. Tap for setup steps.</string>
     <string name="spotify_summary_connected">CONNECTED · Search, playback, and the current track.</string>
     <string name="spotify_summary_disconnected">NOT CONNECTED · Tap Connect Spotify to sign in.</string>
@@ -401,10 +396,8 @@
     <!-- Diagnostics screen -->
     <string name="diagnostics_title">Diagnostics</string>
     <string name="diagnostics_copy">Copy report</string>
-    <string name="diagnostics_copy_subtitle">Plain text for a chat. The token is never included.</string>
     <string name="diagnostics_copied">Diagnostics report copied.</string>
     <string name="diagnostics_refresh">Refresh</string>
-    <string name="diagnostics_refresh_subtitle">Runs /health again and reloads the model and step limit</string>
     <string name="section_report">REPORT</string>
     <string name="section_backend_status">BACKEND</string>
     <string name="section_assistant_status">ASSISTANT</string>
@@ -457,7 +450,6 @@
     <string name="devices_failed_title">Could not list devices</string>
     <string name="devices_failed_unknown">The server gave no reason.</string>
     <string name="devices_retry">Retry</string>
-    <string name="devices_retry_subtitle">Ask the server for the device list again.</string>
     <string name="devices_row_current">%1$s · This phone</string>
     <string name="devices_created">Created %1$s</string>
     <string name="devices_last_seen">Last seen %1$s</string>
@@ -468,7 +460,6 @@
     <string name="devices_open_connection">Open Connection</string>
     <string name="devices_open_connection_subtitle">Enter the server\'s host and a pairing code.</string>
     <string name="devices_rotate_title">Rotate this phone\'s token</string>
-    <string name="devices_rotate_subtitle">Issues a new token for this phone and stores it here. The old one stops working.</string>
     <string name="devices_rotate_legacy">Replaces the build-config token with a dedicated device token.</string>
     <string name="devices_rotate_confirm_title">Rotate this phone\'s token?</string>
     <string name="devices_rotate_confirm_body">The current token stops working immediately. Jude stores the new one before using it, so this phone keeps working.</string>
@@ -499,13 +490,11 @@
     <string name="mcp_failed_title">Could not list servers</string>
     <string name="mcp_failed_unknown">The server gave no reason.</string>
     <string name="mcp_retry">Retry</string>
-    <string name="mcp_retry_subtitle">Ask the server for its MCP list again.</string>
     <string name="mcp_add_title">Add server</string>
     <string name="mcp_add_subtitle">Name, URL, and an optional bearer token.</string>
     <string name="mcp_edit_title">Edit</string>
     <string name="mcp_edit_subtitle">Change the name, URL, or token.</string>
     <string name="mcp_delete_title">Delete</string>
-    <string name="mcp_delete_subtitle">Remove this server from the workspace.</string>
     <string name="mcp_delete_confirm_title">Delete %1$s?</string>
     <string name="mcp_delete_confirm_body">Jude stops using this server after the workspace is regenerated. Restart the running agent to drop it now.</string>
     <string name="mcp_delete_action">Delete</string>
@@ -524,7 +513,6 @@
     <string name="mcp_save">Save</string>
     <string name="mcp_cancel">Cancel</string>
     <string name="mcp_restart_title">Restart OpenCode</string>
-    <string name="mcp_restart_subtitle">Loads the edited server list into the running agent.</string>
     <string name="mcp_restart_note">Changing a server regenerates the workspace config. New sessions read it; an explicit restart loads it into the agent that is running now.</string>
     <string name="mcp_restart_failed">Restart failed: %1$s</string>
     <string name="mcp_saved">Server saved.</string>
@@ -561,7 +549,6 @@
     <string name="reliability_self_test_title">Reminder self-test</string>
     <string name="reliability_self_test_summary">Schedules a reminder one minute out through the normal reminder path. Lock the phone, then come back to this screen.</string>
     <string name="reliability_self_test_start">Run self-test</string>
-    <string name="reliability_self_test_start_subtitle">One reminder in about a minute. Nothing is sent to the backend.</string>
     <string name="reliability_self_test_scheduled_title">Self-test scheduled</string>
     <string name="reliability_self_test_scheduled_message">Lock the phone now. A notification should arrive in about a minute. Come back to this screen to see whether it did.</string>
     <string name="reliability_self_test_none">No self-test has run.</string>
@@ -686,9 +673,7 @@
     <string name="backup_settings_summary">One zip for history and phone data, plus a weekly automatic copy</string>
     <string name="backup_section_backup">BACKUP</string>
     <string name="backup_now_title">Back up now</string>
-    <string name="backup_now_subtitle">Conversations, memories, notes, lists, and this phone\'s reminders and settings</string>
     <string name="backup_restore_title">Restore from a file</string>
-    <string name="backup_restore_subtitle">Preview a Jude zip, then replace or merge</string>
     <string name="backup_status_title">Status</string>
     <string name="backup_status_working">Building the backup…</string>
     <string name="backup_status_phone_only">Backing up phone data only…</string>

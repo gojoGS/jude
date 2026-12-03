@@ -4,7 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
 import dev.jude.assistant.devices.DeviceRowView
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.ErrorState
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeDialog
@@ -71,6 +74,7 @@ private fun DevicesReady(
             title = stringResource(R.string.devices_open_connection),
             subtitle = stringResource(R.string.devices_open_connection_subtitle),
             onClick = onOpenConnection,
+            kind = ActionRowKind.Navigation,
         )
         return
     }
@@ -84,10 +88,10 @@ private fun DevicesReady(
                     stringResource(R.string.devices_failed_unknown)
                 },
             )
-            ActionRow(
-                title = stringResource(R.string.devices_retry),
-                subtitle = stringResource(R.string.devices_retry_subtitle),
+            ActionButton(
+                label = stringResource(R.string.devices_retry),
                 onClick = onRetry,
+                emphasis = ActionEmphasis.Primary,
             )
         }
 
@@ -106,16 +110,13 @@ private fun DevicesReady(
     }
 
     SectionLabel(stringResource(R.string.devices_section_admin))
-    ActionRow(
-        title = stringResource(R.string.devices_rotate_title),
-        subtitle = stringResource(
-            if (state.legacy) {
-                R.string.devices_rotate_legacy
-            } else {
-                R.string.devices_rotate_subtitle
-            },
-        ),
+    if (state.legacy) {
+        Paragraph(stringResource(R.string.devices_rotate_legacy))
+    }
+    ActionButton(
+        label = stringResource(R.string.devices_rotate_title),
         onClick = onRequestRotate,
+        emphasis = ActionEmphasis.Danger,
     )
     InfoRow(
         title = stringResource(R.string.devices_revoke_title),

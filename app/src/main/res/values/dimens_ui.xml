@@ -2,12 +2,12 @@
 <resources>
     <!-- Compose-only sizes. Existing spacing steps stay in dimens.xml. -->
     <dimen name="ui_header_height">56dp</dimen>
-    <dimen name="ui_back_target">44dp</dimen>
     <dimen name="ui_screen_horizontal">24dp</dimen>
     <dimen name="ui_screen_header_horizontal">20dp</dimen>
     <dimen name="ui_screen_bottom">32dp</dimen>
     <dimen name="ui_row_vertical">12dp</dimen>
     <dimen name="ui_row_min_height">48dp</dimen>
+    <dimen name="ui_row_trailing_icon">18dp</dimen>
     <dimen name="ui_switch_row_vertical">10dp</dimen>
     <dimen name="ui_field_gap">6dp</dimen>
     <dimen name="ui_chip_dot">5dp</dimen>

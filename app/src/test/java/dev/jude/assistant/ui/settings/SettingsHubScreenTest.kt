@@ -143,7 +143,7 @@ class SettingsHubScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("Digital assistant").performClick()
+        compose.onNodeWithText("Make Jude the digital assistant").performClick()
         assertEquals(1, requests)
     }
 }

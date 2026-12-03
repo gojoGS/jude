@@ -10,7 +10,9 @@ import dev.jude.assistant.R
 import dev.jude.assistant.diagnostics.ReliabilityGrants
 import dev.jude.assistant.diagnostics.ReliabilityItem
 import dev.jude.assistant.diagnostics.autostartGuide
+import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
@@ -51,9 +53,8 @@ internal fun ReliabilityScreen(
         if (regressions.isNotEmpty()) {
             SectionLabel(stringResource(R.string.reliability_reset_section))
             Paragraph(stringResource(R.string.reliability_reset_summary))
-            ActionRow(
-                title = stringResource(R.string.reliability_reset_dismiss_title),
-                subtitle = stringResource(R.string.reliability_reset_dismiss_subtitle),
+            ActionButton(
+                label = stringResource(R.string.reliability_reset_dismiss_title),
                 onClick = onDismissRegressions,
             )
         }
@@ -72,9 +73,8 @@ internal fun ReliabilityScreen(
             title = stringResource(R.string.reliability_self_test_title),
             subtitle = selfTestStatus(snapshot.selfTest, time),
         )
-        ActionRow(
-            title = stringResource(R.string.reliability_self_test_start),
-            subtitle = stringResource(R.string.reliability_self_test_start_subtitle),
+        ActionButton(
+            label = stringResource(R.string.reliability_self_test_start),
             onClick = onStartSelfTest,
         )
     }
@@ -130,12 +130,14 @@ internal fun ReliabilityChecklistRows(
             title = stringResource(R.string.reliability_battery_title),
             subtitle = stringResource(R.string.reliability_battery_missing),
             onClick = onBattery,
+            kind = ActionRowKind.Navigation,
         )
     }
     ActionRow(
         title = stringResource(R.string.reliability_autostart_title),
         subtitle = stringResource(R.string.reliability_autostart_manual, guide.label),
         onClick = onAutostart,
+        kind = ActionRowKind.Navigation,
     )
     if (grants.notificationsEnabled) {
         InfoRow(
@@ -147,6 +149,7 @@ internal fun ReliabilityChecklistRows(
             title = stringResource(R.string.reliability_notifications_title),
             subtitle = stringResource(R.string.reliability_notifications_missing),
             onClick = onNotifications,
+            kind = ActionRowKind.Navigation,
         )
     }
     if (grants.exactAlarmsAllowed) {
@@ -159,6 +162,7 @@ internal fun ReliabilityChecklistRows(
             title = stringResource(R.string.reliability_exact_alarms_title),
             subtitle = stringResource(R.string.reliability_exact_alarms_missing),
             onClick = onExactAlarms,
+            kind = ActionRowKind.Navigation,
         )
     }
 }

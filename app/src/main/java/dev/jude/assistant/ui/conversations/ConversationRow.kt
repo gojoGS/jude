@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
+import dev.jude.assistant.ui.components.NavigationChevron
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /**
@@ -75,6 +76,8 @@ internal fun ConversationRow(
                     color = theme.colors.textMuted,
                 )
             }
+            Spacer(Modifier.width(dimensionResource(R.dimen.space_8)))
+            NavigationChevron()
         }
         Spacer(Modifier.height(dimensionResource(R.dimen.space_2)))
         Text(

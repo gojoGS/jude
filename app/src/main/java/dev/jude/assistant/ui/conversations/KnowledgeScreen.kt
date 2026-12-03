@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
 import dev.jude.assistant.ui.components.ErrorState
 import dev.jude.assistant.ui.components.LoadingState
+import dev.jude.assistant.ui.components.NavigationChevron
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import dev.jude.contracts.ListDto
 import dev.jude.contracts.ListItemDto
@@ -321,6 +322,9 @@ internal fun KnowledgeRow(
                     color = if (destructive) theme.colors.danger else theme.colors.link,
                     onClick = onAction,
                 )
+            }
+            if (onClick != null) {
+                NavigationChevron()
             }
         }
         Text(
