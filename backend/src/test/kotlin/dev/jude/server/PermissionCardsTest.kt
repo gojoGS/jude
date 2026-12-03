@@ -147,7 +147,7 @@ class PermissionCardsTest {
     }
 
     @Test
-    fun `a filed bug names the issue and its number`() {
+    fun `a filed bug leaves the approval badge as the only record`() {
         val card = PermissionCards.feedback(
             buildJsonObject { put("kind", "bug"); put("title", "Badge missing") },
             ToolOutcome(
@@ -159,17 +159,13 @@ class PermissionCardsTest {
                     put("title", "Badge missing")
                 },
             ),
-        )!!
+        )
 
-        assertEquals(Card.ACTION, card.kind)
-        assertEquals("Bug report filed", card.title)
-        assertEquals("Badge missing", card.items.single().title)
-        assertEquals("#68", card.items.single().meta)
-        assertEquals("gojoGS/jude", card.items.single().detail)
+        assertNull(card)
     }
 
     @Test
-    fun `a declined bug names what was not filed`() {
+    fun `a declined bug leaves the approval badge as the only record`() {
         val card = PermissionCards.feedback(
             buildJsonObject { put("kind", "bug"); put("title", "Badge missing") },
             ToolOutcome(
@@ -181,11 +177,9 @@ class PermissionCardsTest {
                     put("title", "Badge missing")
                 },
             ),
-        )!!
+        )
 
-        assertEquals("Bug report not filed", card.title)
-        assertEquals("Badge missing", card.items.single().title)
-        assertTrue(card.note.contains("declined"))
+        assertNull(card)
     }
 
     @Test

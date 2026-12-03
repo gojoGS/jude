@@ -173,6 +173,21 @@ class ConversationRepositoryTest {
     }
 
     @Test
+    fun `a chip approved during the turn stays above the reply that followed it`() = runTest {
+        val conversation = repository.create()
+        repository.appendUser(conversation.id, "file the bug", null, "req-1")
+        repository.appendChip(conversation.id, "Allowed · Badge missing", true, null, null)
+
+        val updated = repository.upsertAssistant(conversation.id, "Filed bug #78.", null, null)
+
+        val messages = updated.messages
+        assertEquals("file the bug", messages[0].text)
+        assertEquals("Allowed · Badge missing", messages[1].chip?.text)
+        assertEquals("Filed bug #78.", messages[2].text)
+        assertNull(messages[2].chip)
+    }
+
+    @Test
     fun `replaceAssistant rewrites the last assistant turn without appending`() = runTest {
         val conversation = repository.create()
         repository.appendUser(conversation.id, "hello", null, "req-1")
