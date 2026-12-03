@@ -10,7 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.ErrorState
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeDialog
@@ -53,14 +56,13 @@ internal fun BackupScreen(
 @Composable
 private fun BackupReady(state: BackupUiState.Ready, actions: BackupActions) {
     SectionLabel(stringResource(R.string.backup_section_backup))
-    ActionRow(
-        title = stringResource(R.string.backup_now_title),
-        subtitle = stringResource(R.string.backup_now_subtitle),
+    ActionButton(
+        label = stringResource(R.string.backup_now_title),
         onClick = actions.backupNow,
+        emphasis = ActionEmphasis.Primary,
     )
-    ActionRow(
-        title = stringResource(R.string.backup_restore_title),
-        subtitle = stringResource(R.string.backup_restore_subtitle),
+    ActionButton(
+        label = stringResource(R.string.backup_restore_title),
         onClick = actions.restore,
     )
     state.status?.let { notice ->
@@ -81,6 +83,7 @@ private fun BackupReady(state: BackupUiState.Ready, actions: BackupActions) {
         title = stringResource(R.string.backup_folder_title),
         subtitle = state.schedule.folderLabel ?: stringResource(R.string.backup_folder_unset),
         onClick = actions.chooseFolder,
+        kind = ActionRowKind.Navigation,
     )
     InfoRow(
         title = stringResource(R.string.backup_last_run_title),

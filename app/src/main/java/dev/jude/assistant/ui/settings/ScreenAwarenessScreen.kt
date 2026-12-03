@@ -8,6 +8,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
@@ -32,6 +33,7 @@ fun ScreenAwarenessScreen(
             title = stringResource(R.string.screen_awareness_access_title),
             subtitle = accessSummary(state.access),
             onClick = onOpenAccessSettings,
+            kind = ActionRowKind.Navigation,
         )
 
         SectionLabel(stringResource(R.string.screen_awareness_section_opt_in))
@@ -53,6 +55,7 @@ fun ScreenAwarenessScreen(
             title = stringResource(R.string.screen_awareness_blocked_title),
             subtitle = blockedSummary(state.blockedCount),
             onClick = onBlockedApps,
+            kind = ActionRowKind.Navigation,
         )
 
         SectionLabel(stringResource(R.string.screen_awareness_section_notes))

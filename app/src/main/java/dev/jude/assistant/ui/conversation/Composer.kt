@@ -2,8 +2,6 @@ package dev.jude.assistant.ui.conversation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,11 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -25,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -33,14 +28,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
+import dev.jude.assistant.ui.components.IconAction
+import dev.jude.assistant.ui.components.IconEmphasis
 import dev.jude.assistant.ui.components.textSizeResource
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
@@ -55,7 +50,6 @@ internal fun Composer(
     actions: ConversationActions,
     modifier: Modifier = Modifier,
 ) {
-    val theme = LocalJudeTheme.current
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         state.attachment?.let { attachment ->
             AttachmentPreview(name = attachment.name, onRemove = actions::clearAttachment)
@@ -66,13 +60,12 @@ internal fun Composer(
                 .padding(top = dimensionResource(R.dimen.space_12)),
             verticalAlignment = Alignment.Bottom,
         ) {
-            IconButton(onClick = actions::chooseAttachment) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_plus),
-                    contentDescription = stringResource(R.string.conversation_add_attachment),
-                    tint = theme.colors.textPrimary,
-                )
-            }
+            IconAction(
+                painter = painterResource(R.drawable.ic_plus),
+                contentDescription = stringResource(R.string.conversation_add_attachment),
+                onClick = actions::chooseAttachment,
+                emphasis = IconEmphasis.Secondary,
+            )
             Spacer(Modifier.width(dimensionResource(R.dimen.space_6)))
             InputFrame(state = state, actions = actions, modifier = Modifier.weight(1f))
             SendButton(enabled = state.canSend, onClick = { actions.send(state.composerText) })
@@ -108,13 +101,13 @@ private fun AttachmentPreview(name: String, onRemove: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = dimensionResource(R.dimen.pending_attachment_name_max_width)),
         )
-        IconButton(onClick = onRemove) {
-            Icon(
-                painter = painterResource(R.drawable.ic_close),
-                contentDescription = stringResource(R.string.conversation_remove_attachment),
-                tint = theme.colors.textMuted,
-            )
-        }
+        IconAction(
+            painter = painterResource(R.drawable.ic_close),
+            contentDescription = stringResource(R.string.conversation_remove_attachment),
+            onClick = onRemove,
+            emphasis = IconEmphasis.Secondary,
+            compact = true,
+        )
     }
 }
 
@@ -160,23 +153,23 @@ private fun InputFrame(
         shape = theme.shapes.input,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         trailingIcon = {
-            IconButton(onClick = {
-                if (state.dictationActive) actions.stopDictation() else actions.startDictation()
-            }) {
-                Icon(
-                    painter = painterResource(
-                        if (state.dictationActive) R.drawable.ic_stop else R.drawable.ic_mic,
-                    ),
-                    contentDescription = stringResource(
-                        if (state.dictationActive) {
-                            R.string.conversation_dictation_stop
-                        } else {
-                            R.string.conversation_dictate
-                        },
-                    ),
-                    tint = theme.colors.textSecondary,
-                )
-            }
+            IconAction(
+                painter = painterResource(
+                    if (state.dictationActive) R.drawable.ic_stop else R.drawable.ic_mic,
+                ),
+                contentDescription = stringResource(
+                    if (state.dictationActive) {
+                        R.string.conversation_dictation_stop
+                    } else {
+                        R.string.conversation_dictate
+                    },
+                ),
+                onClick = {
+                    if (state.dictationActive) actions.stopDictation() else actions.startDictation()
+                },
+                emphasis = IconEmphasis.Secondary,
+                compact = true,
+            )
         },
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = theme.colors.textPrimary,
@@ -194,29 +187,16 @@ private fun InputFrame(
 
 @Composable
 private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
-    val theme = LocalJudeTheme.current
-    val description = stringResource(R.string.conversation_send)
-    Box(
+    IconAction(
+        painter = painterResource(R.drawable.ic_send),
+        contentDescription = stringResource(R.string.conversation_send),
+        onClick = onClick,
         modifier = Modifier
             .padding(start = dimensionResource(R.dimen.space_8))
-            .size(dimensionResource(R.dimen.control_height))
-            .alpha(if (enabled) 1f else 0.4f)
-            .clip(CircleShape)
-            .background(theme.colors.accent)
-            .clickable(enabled = enabled, onClick = onClick)
-            .testTag(SEND_TAG)
-            .semantics {
-                role = Role.Button
-                contentDescription = description
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_send),
-            contentDescription = null,
-            tint = theme.colors.sendIcon,
-        )
-    }
+            .testTag(SEND_TAG),
+        emphasis = IconEmphasis.Primary,
+        enabled = enabled,
+    )
 }
 
 /** Test tag of the transcript input; the route and tests use the same handle. */

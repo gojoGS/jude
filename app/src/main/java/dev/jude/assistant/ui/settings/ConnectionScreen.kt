@@ -18,7 +18,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.PairingLogic
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
@@ -155,6 +158,7 @@ private fun UnpairedContent(onPair: () -> Unit) {
         title = stringResource(R.string.connection_pair_title),
         subtitle = stringResource(R.string.connection_pair_subtitle),
         onClick = onPair,
+        kind = ActionRowKind.Navigation,
     )
     Paragraph(stringResource(R.string.connection_pair_setup))
 }
@@ -189,31 +193,25 @@ private fun PairedContent(
     }
 
     SectionLabel(stringResource(R.string.connection_section_actions))
-    ActionRow(
-        title = stringResource(R.string.connection_test_title),
-        subtitle = stringResource(R.string.connection_test_subtitle),
+    ActionButton(
+        label = stringResource(R.string.connection_test_title),
         onClick = onTest,
     )
-    ActionRow(
-        title = stringResource(R.string.connection_rotate_title),
-        subtitle = stringResource(
-            if (pairing.deviceId == "legacy") {
-                R.string.connection_rotate_subtitle_legacy
-            } else {
-                R.string.connection_rotate_subtitle
-            },
-        ),
+    ActionButton(
+        label = stringResource(R.string.connection_rotate_title),
         onClick = onRotate,
+        emphasis = ActionEmphasis.Danger,
     )
-    ActionRow(
-        title = stringResource(R.string.connection_unpair_title),
-        subtitle = stringResource(R.string.connection_unpair_subtitle),
+    ActionButton(
+        label = stringResource(R.string.connection_unpair_title),
         onClick = onUnpair,
+        emphasis = ActionEmphasis.Danger,
     )
     ActionRow(
         title = stringResource(R.string.connection_pair_another_title),
         subtitle = stringResource(R.string.connection_pair_another_subtitle),
         onClick = onPairAnother,
+        kind = ActionRowKind.Navigation,
     )
 }
 

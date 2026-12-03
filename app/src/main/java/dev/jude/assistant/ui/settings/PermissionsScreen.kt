@@ -5,9 +5,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
 import dev.jude.assistant.devices.BridgeState
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen
+import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.SwitchRow
 
@@ -45,11 +49,12 @@ fun PermissionsScreen(
             onCheckedChange = onToggleBackground,
         )
         if (state.bridgeStopped) {
-            ActionRow(
-                title = stringResource(R.string.bridge_title),
-                subtitle = stringResource(R.string.bridge_status_stopped_by_user),
+            ActionButton(
+                label = stringResource(R.string.bridge_start),
                 onClick = onStartBridge,
+                emphasis = ActionEmphasis.Primary,
             )
+            Paragraph(stringResource(R.string.bridge_status_stopped_by_user))
         } else {
             InfoRow(
                 title = stringResource(R.string.bridge_title),
@@ -66,6 +71,7 @@ fun PermissionsScreen(
                 missingText = stringResource(R.string.access_notifications_missing),
             ),
             onClick = onRequestNotifications,
+            kind = ActionRowKind.Navigation,
         )
         ActionRow(
             title = stringResource(R.string.access_dnd_title),
@@ -75,6 +81,7 @@ fun PermissionsScreen(
                 missingText = stringResource(R.string.access_dnd_missing),
             ),
             onClick = onRequestDnd,
+            kind = ActionRowKind.Navigation,
         )
         ActionRow(
             title = stringResource(R.string.access_full_screen_title),
@@ -84,16 +91,19 @@ fun PermissionsScreen(
                 missingText = stringResource(R.string.access_full_screen_missing),
             ),
             onClick = onRequestFullScreen,
+            kind = ActionRowKind.Navigation,
         )
         ActionRow(
             title = stringResource(R.string.access_contacts_title),
             subtitle = contactsPhoneSummary(state.access),
             onClick = onRequestContacts,
+            kind = ActionRowKind.Navigation,
         )
         ActionRow(
             title = stringResource(R.string.access_location_title),
             subtitle = locationSummary(state.access),
             onClick = onRequestLocation,
+            kind = ActionRowKind.Navigation,
         )
         ActionRow(
             title = stringResource(R.string.access_calendar_read_title),
@@ -103,6 +113,7 @@ fun PermissionsScreen(
                 missingText = stringResource(R.string.access_calendar_read_missing),
             ),
             onClick = onRequestCalendarRead,
+            kind = ActionRowKind.Navigation,
         )
         ActionRow(
             title = stringResource(R.string.access_calendar_write_title),
@@ -112,6 +123,7 @@ fun PermissionsScreen(
                 missingText = stringResource(R.string.access_calendar_write_missing),
             ),
             onClick = onRequestCalendarWrite,
+            kind = ActionRowKind.Navigation,
         )
         ActionRow(
             title = stringResource(R.string.access_sms_title),
@@ -121,6 +133,7 @@ fun PermissionsScreen(
                 missingText = stringResource(R.string.access_sms_missing),
             ),
             onClick = onRequestSms,
+            kind = ActionRowKind.Navigation,
         )
 
         SectionLabel(stringResource(R.string.section_tools))
@@ -138,6 +151,7 @@ fun PermissionsScreen(
             title = stringResource(R.string.apps_blocked_title),
             subtitle = blockedSummary(state.blockedCount),
             onClick = onBlockedApps,
+            kind = ActionRowKind.Navigation,
         )
     }
 }

@@ -11,7 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.BackendSource
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
@@ -33,19 +36,20 @@ fun IntegrationsScreen(
             title = stringResource(R.string.spotify),
             subtitle = spotifySummary(state),
             onClick = { showSpotifySetup = true },
+            kind = ActionRowKind.Navigation,
         )
         if (state.spotifyConfigured) {
             if (state.spotifyConnected) {
-                ActionRow(
-                    title = stringResource(R.string.spotify_disconnect_title),
-                    subtitle = stringResource(R.string.spotify_disconnect_subtitle),
+                ActionButton(
+                    label = stringResource(R.string.spotify_disconnect_title),
                     onClick = onDisconnectSpotify,
+                    emphasis = ActionEmphasis.Danger,
                 )
             } else {
-                ActionRow(
-                    title = stringResource(R.string.spotify_connect_title),
-                    subtitle = stringResource(R.string.spotify_connect_subtitle),
+                ActionButton(
+                    label = stringResource(R.string.spotify_connect_title),
                     onClick = onConnectSpotify,
+                    emphasis = ActionEmphasis.Primary,
                 )
             }
         } else {
@@ -57,6 +61,7 @@ fun IntegrationsScreen(
             title = stringResource(R.string.backend_settings_title),
             subtitle = backendSummary(state),
             onClick = onOpenBackend,
+            kind = ActionRowKind.Navigation,
         )
         Paragraph(stringResource(R.string.integrations_backend_note))
 

@@ -128,10 +128,10 @@ class PermissionsScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("Phone bridge").assertExists()
+        compose.onNodeWithText("Start phone bridge").assertExists()
         compose.onNodeWithText("Stopped from its notification. Tap to start it again.")
-            .performScrollTo()
-            .performClick()
+            .assertExists()
+        compose.onNodeWithText("Start phone bridge").performScrollTo().performClick()
         assertEquals(1, started)
     }
 

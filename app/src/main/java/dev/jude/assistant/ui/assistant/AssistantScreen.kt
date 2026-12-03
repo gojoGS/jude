@@ -15,7 +15,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.ModelOption
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeDialog
 import dev.jude.assistant.ui.components.JudeScreen
@@ -45,10 +48,10 @@ internal fun AssistantScreen(
                         stringResource(R.string.assistant_load_failed)
                     },
                 )
-                ActionRow(
-                    title = stringResource(R.string.assistant_retry),
-                    subtitle = stringResource(R.string.assistant_retry_subtitle),
+                ActionButton(
+                    label = stringResource(R.string.assistant_retry),
                     onClick = actions.retry,
+                    emphasis = ActionEmphasis.Primary,
                 )
             }
 
@@ -80,10 +83,10 @@ private fun AssistantReady(state: AssistantUiState.Ready, actions: AssistantActi
     }
     InfoRow(title = stringResource(R.string.assistant_current_model), subtitle = current)
     if (settings.model != null) {
-        ActionRow(
-            title = stringResource(R.string.assistant_use_agent_model),
-            subtitle = stringResource(R.string.assistant_use_agent_model_subtitle),
+        ActionButton(
+            label = stringResource(R.string.assistant_use_agent_model),
             onClick = actions.useAgentModel,
+            emphasis = ActionEmphasis.Secondary,
         )
     }
     Paragraph(stringResource(R.string.assistant_applies_note))
@@ -113,6 +116,7 @@ private fun AssistantReady(state: AssistantUiState.Ready, actions: AssistantActi
         title = stringResource(R.string.assistant_steps_change),
         subtitle = stringResource(R.string.assistant_steps_change_subtitle),
         onClick = actions.openSteps,
+        kind = ActionRowKind.Navigation,
     )
     Paragraph(stringResource(R.string.assistant_steps_note))
     if (state.busy) Paragraph(stringResource(R.string.assistant_saving))
@@ -195,20 +199,16 @@ private fun InstructionsSection(state: AssistantUiState.Ready, actions: Assistan
         style = theme.type.meta,
         modifier = Modifier.padding(top = dimensionResource(R.dimen.space_4)),
     )
-    ActionRow(
-        title = stringResource(R.string.assistant_save_instructions),
-        subtitle = pluralStringResource(
-            R.plurals.assistant_save_instructions_subtitle,
-            ASSISTANT_MAX_INSTRUCTIONS,
-            ASSISTANT_MAX_INSTRUCTIONS,
-        ),
+    ActionButton(
+        label = stringResource(R.string.assistant_save_instructions),
         onClick = { actions.saveInstructions(value) },
+        emphasis = ActionEmphasis.Primary,
     )
     if (state.settings.instructions.isNotEmpty() || value.isNotEmpty()) {
-        ActionRow(
-            title = stringResource(R.string.assistant_clear_instructions),
-            subtitle = stringResource(R.string.assistant_clear_instructions_subtitle),
+        ActionButton(
+            label = stringResource(R.string.assistant_clear_instructions),
             onClick = actions.clearInstructions,
+            emphasis = ActionEmphasis.Danger,
         )
     }
 }

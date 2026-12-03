@@ -6,7 +6,10 @@ import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.BuildConfig
 import dev.jude.assistant.R
 import dev.jude.assistant.devices.DevicesView
+import dev.jude.assistant.ui.components.ActionButton
+import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
+import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.SectionLabel
@@ -50,10 +53,10 @@ private fun AssistantSection(
             title = stringResource(R.string.assistant_role),
             subtitle = stringResource(R.string.assistant_role_held),
         )
-        state.maintenance.roleAvailable -> ActionRow(
-            title = stringResource(R.string.assistant_role),
-            subtitle = stringResource(R.string.assistant_role_missing),
+        state.maintenance.roleAvailable -> ActionButton(
+            label = stringResource(R.string.assistant_role_request),
             onClick = onRequestAssistantRole,
+            emphasis = ActionEmphasis.Primary,
         )
         else -> InfoRow(
             title = stringResource(R.string.assistant_role),
@@ -64,16 +67,19 @@ private fun AssistantSection(
         title = stringResource(R.string.settings_model_title),
         subtitle = stringResource(R.string.settings_model_summary),
         onClick = { onOpenRoute(JudeRoute.Assistant) },
+        kind = ActionRowKind.Navigation,
     )
     ActionRow(
         title = stringResource(R.string.settings_connection_title),
         subtitle = connectionSummary(state.connection),
         onClick = { onOpenRoute(JudeRoute.Connection) },
+        kind = ActionRowKind.Navigation,
     )
     ActionRow(
         title = stringResource(R.string.settings_devices_title),
         subtitle = devicesSummary(state.devices),
         onClick = { onOpenRoute(JudeRoute.Devices) },
+        kind = ActionRowKind.Navigation,
     )
 }
 
@@ -88,6 +94,7 @@ private fun AppearanceSection(state: SettingsHubState, onOpenRoute: (JudeRoute) 
             state.theme.tagline,
         ),
         onClick = { onOpenRoute(JudeRoute.Appearance) },
+        kind = ActionRowKind.Navigation,
     )
 }
 
@@ -104,11 +111,13 @@ private fun VoiceSection(state: SettingsHubState, onOpenRoute: (JudeRoute) -> Un
         title = stringResource(R.string.voice_settings_title),
         subtitle = stringResource(summary),
         onClick = { onOpenRoute(JudeRoute.Voice) },
+        kind = ActionRowKind.Navigation,
     )
     ActionRow(
         title = stringResource(R.string.settings_car_mode_title),
         subtitle = stringResource(R.string.settings_car_mode_summary),
         onClick = { onOpenRoute(JudeRoute.CarMode) },
+        kind = ActionRowKind.Navigation,
     )
 }
 
@@ -119,11 +128,13 @@ private fun ProactiveSection(state: SettingsHubState, onOpenRoute: (JudeRoute) -
         title = stringResource(R.string.briefings_title),
         subtitle = briefingsSummary(state.proactive.briefings),
         onClick = { onOpenRoute(JudeRoute.Briefings) },
+        kind = ActionRowKind.Navigation,
     )
     ActionRow(
         title = stringResource(R.string.automations_title),
         subtitle = automationsSummary(state.proactive.automations),
         onClick = { onOpenRoute(JudeRoute.Automations) },
+        kind = ActionRowKind.Navigation,
     )
 }
 
@@ -137,11 +148,13 @@ private fun IntegrationsSection(state: SettingsHubState, onOpenRoute: (JudeRoute
             spotifySummary(state.integrations),
         ),
         onClick = { onOpenRoute(JudeRoute.Integrations) },
+        kind = ActionRowKind.Navigation,
     )
     ActionRow(
         title = stringResource(R.string.settings_mcp_title),
         subtitle = stringResource(R.string.settings_mcp_summary),
         onClick = { onOpenRoute(JudeRoute.Mcp) },
+        kind = ActionRowKind.Navigation,
     )
 }
 
@@ -152,6 +165,7 @@ private fun ActionsSection(state: SettingsHubState, onOpenRoute: (JudeRoute) -> 
         title = stringResource(R.string.action_permissions_title),
         subtitle = actionSummary(state.actions),
         onClick = { onOpenRoute(JudeRoute.Permissions) },
+        kind = ActionRowKind.Navigation,
     )
 }
 
@@ -162,6 +176,7 @@ private fun NotificationsSection(state: SettingsHubState, onOpenRoute: (JudeRout
         title = stringResource(R.string.notif_rules_title),
         subtitle = notificationRulesSummary(state.maintenance.notificationRulesCount),
         onClick = { onOpenRoute(JudeRoute.NotificationRules) },
+        kind = ActionRowKind.Navigation,
     )
 }
 
@@ -172,6 +187,7 @@ private fun PrivacySection(state: SettingsHubState, onOpenScreenAwareness: () ->
         title = stringResource(R.string.screen_awareness_title),
         subtitle = screenAwarenessSummary(state.privacy),
         onClick = onOpenScreenAwareness,
+        kind = ActionRowKind.Navigation,
     )
 }
 
@@ -182,6 +198,7 @@ private fun HistorySection(state: SettingsHubState, onOpenRoute: (JudeRoute) -> 
         title = stringResource(R.string.action_history_title),
         subtitle = historySummary(state.maintenance.historyCount),
         onClick = { onOpenRoute(JudeRoute.History) },
+        kind = ActionRowKind.Navigation,
     )
 }
 
@@ -192,11 +209,13 @@ private fun ReliabilitySection(state: SettingsHubState, onOpenRoute: (JudeRoute)
         title = stringResource(R.string.settings_background_reliability_title),
         subtitle = reliabilitySummary(state.maintenance),
         onClick = { onOpenRoute(JudeRoute.Reliability) },
+        kind = ActionRowKind.Navigation,
     )
     ActionRow(
         title = stringResource(R.string.settings_diagnostics_title),
         subtitle = stringResource(R.string.settings_diagnostics_summary),
         onClick = { onOpenRoute(JudeRoute.Diagnostics) },
+        kind = ActionRowKind.Navigation,
     )
 }
 
@@ -219,6 +238,7 @@ private fun DataSection(onOpenRoute: (JudeRoute) -> Unit) {
         title = stringResource(R.string.backup_settings_title),
         subtitle = stringResource(R.string.backup_settings_summary),
         onClick = { onOpenRoute(JudeRoute.Backup) },
+        kind = ActionRowKind.Navigation,
     )
 }
 
@@ -229,6 +249,7 @@ private fun DeveloperSection(onOpenDeveloperTests: () -> Unit) {
         title = stringResource(R.string.settings_developer_tests),
         subtitle = stringResource(R.string.settings_developer_tests_subtitle),
         onClick = onOpenDeveloperTests,
+        kind = ActionRowKind.Navigation,
     )
 }
 

@@ -9,6 +9,5 @@
     <string name="reliability_reset_section">RESET BY THE SYSTEM</string>
     <string name="reliability_reset_summary">Android turned off a grant that was on before the last reboot. The rows below show what is missing.</string>
     <string name="reliability_reset_dismiss_title">Dismiss</string>
-    <string name="reliability_reset_dismiss_subtitle">Hide this note. The checklist below stays live.</string>
     <string name="settings_background_reliability_regressed">A grant was reset by the system; tap to turn it back on.</string>
 </resources>
