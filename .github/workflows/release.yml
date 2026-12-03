@@ -1,0 +1,118 @@
+name: Release
+
+# One release per push to main. The version is the highest existing v<major>.0 tag plus one, so
+# 1.0 is the baseline and every later release is 2.0, 3.0 and so on; a rerun on an already tagged
+# commit republishes that same version instead of consuming the next number.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # Tags are the version source, so the full history and every tag must be present.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        run: |
+          set -euo pipefail
+          at_head=$(git tag --points-at HEAD -l 'v*' | sed 's/^v//' | sort -V | tail -n1)
+          if [ -n "$at_head" ]; then
+            version="$at_head"
+            echo "HEAD is already tagged; republishing $version"
+          else
+            latest=$(git tag -l 'v*' | sed 's/^v//' | cut -d. -f1 | sort -n | tail -n1)
+            version="$(( ${latest:-0} + 1 )).0"
+          fi
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+          echo "code=${version%%.*}" >> "$GITHUB_OUTPUT"
+          echo "Releasing $version"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install SDK platform
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          TOOLS=$(ls -d "$SDK"/cmdline-tools/*/bin 2>/dev/null | head -n1)
+          yes | "$TOOLS/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.2"
+
+      # The APK must be signed to install, so a missing key fails the run instead of publishing
+      # an unsigned artifact. The keystore and its passwords are repository secrets.
+      - name: Write signing keys
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set; refusing to publish an unsigned APK."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/signing/release.jks"
+          {
+            echo "signing.storeFile=$RUNNER_TEMP/signing/release.jks"
+            echo "signing.storePassword=$KEYSTORE_PASSWORD"
+            echo "signing.keyAlias=$KEY_ALIAS"
+            echo "signing.keyPassword=$KEY_PASSWORD"
+          } >> local.properties
+
+      - name: Release APK
+        run: |
+          gradle :app:assembleRelease --console=plain \
+            -Pjude.versionName=${{ steps.version.outputs.name }} \
+            -Pjude.versionCode=${{ steps.version.outputs.code }}
+
+      - name: Backend image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Container references are lowercase; the owner name need not be.
+          image="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/jude-backend"
+          echo "$GH_TOKEN" | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+          docker build -f backend/Dockerfile \
+            -t "$image:${{ steps.version.outputs.name }}" \
+            -t "$image:latest" .
+          docker push "$image:${{ steps.version.outputs.name }}"
+          docker push "$image:latest"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v${{ steps.version.outputs.name }}"
+          image="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/jude-backend"
+          apk=app/build/outputs/apk/release/app-release.apk
+          notes="Backend image: \`$image:${{ steps.version.outputs.name }}\`"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+          else
+            gh release create "$tag" "$apk" \
+              --target "$GITHUB_SHA" \
+              --title "Jude ${{ steps.version.outputs.name }}" \
+              --notes "$notes"
+          fi

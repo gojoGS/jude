@@ -21,6 +21,19 @@ val localProps = Properties().apply {
 // back to opening the installed app's search screen.
 val spotifyClientId: String = localProps.getProperty("spotify.clientId", "").trim()
 
+// Release numbering comes from the release workflow, which derives both values from the last
+// v<major>.0 tag. Everything else builds as 1.0, the first release.
+val releaseVersionName: String = providers.gradleProperty("jude.versionName").getOrElse("1.0")
+val releaseVersionCode: Int = providers.gradleProperty("jude.versionCode").getOrElse("1").toInt()
+
+// Release signing keys are secrets, so they follow the same rule as every other key: they live
+// in the git-ignored local.properties, never in the repository. CI writes those four entries from
+// repository secrets. Without them the release APK stays unsigned, which is still a valid build.
+val signingStoreFile = localProps.getProperty("signing.storeFile")?.trim()?.takeIf { it.isNotEmpty() }
+val signingStorePassword = localProps.getProperty("signing.storePassword")
+val signingKeyAlias = localProps.getProperty("signing.keyAlias")
+val signingKeyPassword = localProps.getProperty("signing.keyPassword")
+
 val compileSdkLevel = 36
 
 android {
@@ -31,8 +44,8 @@ android {
         applicationId = "dev.jude.assistant"
         minSdk = 35
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = releaseVersionCode
+        versionName = releaseVersionName
     }
 
     buildFeatures {
@@ -71,6 +84,18 @@ android {
         }
     }
 
+    signingConfigs {
+        // Created only when local.properties carries the keys, so a plain clone still builds.
+        if (signingStoreFile != null) {
+            create("release") {
+                storeFile = rootProject.file(signingStoreFile)
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
@@ -83,6 +108,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
