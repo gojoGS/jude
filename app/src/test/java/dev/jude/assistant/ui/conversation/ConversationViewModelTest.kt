@@ -177,6 +177,20 @@ class ConversationViewModelTest {
     }
 
     @Test
+    fun `the screenshot read starts the capture without touching accessibility`() =
+        runTest(dispatcher.scheduler) {
+            var starts = 0
+            val screen = FakeScreenCaptureGateway(enabled = true, connected = true)
+            val viewModel = viewModel(screen = screen, screenshot = { starts++ })
+
+            viewModel.readScreenScreenshot()
+            advanceUntilIdle()
+
+            assertEquals(1, starts)
+            assertEquals(0, screen.captures)
+        }
+
+    @Test
     fun `asking first then confirming captures and attaches the screen`() =
         runTest(dispatcher.scheduler) {
             val gateway = FakeScreenCaptureGateway(
@@ -302,11 +316,20 @@ class ConversationViewModelTest {
         screen: ScreenCaptureGateway = ScreenCaptureGateway.Unavailable,
         gateway: ConversationGateway = ConversationGateway.Noop,
         settings: ConversationSettings = ConversationSettings.Off,
+        screenshot: ScreenshotCaptureGateway = ScreenshotCaptureGateway.Noop,
         acceptSuggestion: suspend (Long) -> Result<Unit> = {
             Result.failure(IllegalStateException("not paired"))
         },
     ): ConversationViewModel =
-        ConversationViewModel(session, repository, screen, gateway, settings, acceptSuggestion)
+        ConversationViewModel(
+            session = session,
+            repository = repository,
+            screenCapture = screen,
+            gateway = gateway,
+            settings = settings,
+            screenshotCapture = screenshot,
+            acceptSuggestion = acceptSuggestion,
+        )
 
     private fun suggestionEvent(
         id: Long = 7L,

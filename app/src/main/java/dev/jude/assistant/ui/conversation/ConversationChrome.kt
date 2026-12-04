@@ -107,6 +107,7 @@ internal fun BottomBar(state: ConversationScreenState, actions: ConversationActi
             ScreenBanner(label = label, onStop = actions::clearScreen)
         }
         if (state.readScreenAvailable) ReadScreenAction(onClick = actions::readScreen)
+        ScreenshotReadAction(onClick = actions::readScreenScreenshot)
         StatusPill(state = state)
         if (state.textMode) {
             Composer(state = state, actions = actions)
@@ -199,6 +200,22 @@ private fun ReadScreenAction(onClick: () -> Unit) {
             .padding(bottom = dimensionResource(R.dimen.space_8))
             .testTag(READ_SCREEN_TAG),
         emphasis = ActionEmphasis.Primary,
+    )
+}
+
+/**
+ * Proof of concept: the MediaProjection path. It does not need the accessibility grant, so it is
+ * offered even when the text read is unavailable.
+ */
+@Composable
+private fun ScreenshotReadAction(onClick: () -> Unit) {
+    ActionButton(
+        label = stringResource(R.string.conversation_read_screen_screenshot),
+        onClick = onClick,
+        modifier = Modifier
+            .padding(bottom = dimensionResource(R.dimen.space_8))
+            .testTag(SCREENSHOT_READ_TAG),
+        emphasis = ActionEmphasis.Secondary,
     )
 }
 

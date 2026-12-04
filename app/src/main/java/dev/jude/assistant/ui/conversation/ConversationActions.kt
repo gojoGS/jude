@@ -106,6 +106,9 @@ interface ConversationHostActions {
     /** Starts the Read screen flow: confirm when the setting asks, then capture. */
     fun readScreen()
 
+    /** Proof of concept: captures one screenshot of an app picked in the system consent sheet. */
+    fun readScreenScreenshot()
+
     fun confirmReadScreen()
 
     fun dismissReadScreen()

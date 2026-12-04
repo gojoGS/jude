@@ -182,6 +182,22 @@ class ConversationScreenTest {
     }
 
     @Test
+    fun `the screenshot read action is offered and reports its tap`() {
+        val actions = RecordingActions()
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                ConversationScreen(
+                    state = ConversationScreenState(),
+                    actions = actions,
+                )
+            }
+        }
+        compose.onNodeWithTag(SCREENSHOT_READ_TAG).assertExists().assertIsDisplayed()
+        compose.onNodeWithText("Read screen (screenshot)").performClick()
+        assertEquals(1, actions.screenshotReads)
+    }
+
+    @Test
     fun `screen banner shows the app and its stop action clears the capture`() {
         val actions = RecordingActions()
         compose.setContent {
@@ -277,6 +293,7 @@ class ConversationScreenTest {
         var acceptedSuggestion: Pair<Long, String>? = null
         var stopListeningCount = 0
         var clearScreenCount = 0
+        var screenshotReads = 0
 
         override fun send(text: String) {
             sent = text
@@ -335,6 +352,10 @@ class ConversationScreenTest {
         }
 
         override fun readScreen() = Unit
+
+        override fun readScreenScreenshot() {
+            screenshotReads++
+        }
 
         override fun confirmReadScreen() = Unit
 

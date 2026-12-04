@@ -60,6 +60,7 @@
     <string name="conversation_error_server_offline_type">Server offline — start the backend, or swipe up to type</string>
     <string name="conversation_error_mic_required">Microphone permission is required.</string>
     <string name="conversation_read_screen">Read screen</string>
+    <string name="conversation_read_screen_screenshot">Read screen (screenshot)</string>
     <string name="conversation_screen_reading">Reading the screen…</string>
     <string name="conversation_screen_attached">Screen text from %1$s · one turn · not saved</string>
     <string name="conversation_screen_stop">Dismiss screen text</string>

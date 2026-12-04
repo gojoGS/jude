@@ -61,6 +61,8 @@ internal class ConversationViewModel(
     private val screenCapture: ScreenCaptureGateway = ScreenCaptureGateway.Unavailable,
     private val gateway: ConversationGateway = ConversationGateway.Noop,
     private val settings: ConversationSettings = ConversationSettings.Off,
+    /** Proof of concept: the screenshot read path, independent of the accessibility grant. */
+    private val screenshotCapture: ScreenshotCaptureGateway = ScreenshotCaptureGateway.Noop,
     /** Accepts one queued memory suggestion; the screen's chip supplies the text to keep. */
     private val acceptSuggestion: suspend (Long) -> Result<Unit> = {
         Result.failure(IllegalStateException("not paired"))
@@ -79,6 +81,7 @@ internal class ConversationViewModel(
         session = AssistantSessionPort(session),
         repository = repository,
         screenCapture = AndroidScreenCaptureGateway(context),
+        screenshotCapture = AndroidScreenshotCaptureGateway(context),
         gateway = gateway,
         settings = settings,
         acceptSuggestion = { id -> knowledge.acceptSuggestion(id, null) },
@@ -549,6 +552,12 @@ internal class ConversationViewModel(
 
     /** The Read screen tap: availability first, then busy, then the ask-every-time gate. */
     fun readScreen() = captureController.read()
+
+    /**
+     * Proof of concept: opens the system consent sheet for one screenshot. The person can pick
+     * "a single app", which keeps capturing that app while Jude is full-screen.
+     */
+    fun readScreenScreenshot() = screenshotCapture.start()
 
     fun confirmReadScreen() = captureController.confirm()
 

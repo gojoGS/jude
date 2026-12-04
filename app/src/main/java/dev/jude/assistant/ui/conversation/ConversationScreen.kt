@@ -97,3 +97,6 @@ internal const val ORB_TAG = "conversation_orb"
 
 /** Test tag of the Read screen action. */
 internal const val READ_SCREEN_TAG = "conversation_read_screen"
+
+/** Test tag of the proof-of-concept screenshot read action. */
+internal const val SCREENSHOT_READ_TAG = "conversation_read_screen_screenshot"

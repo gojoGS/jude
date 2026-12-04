@@ -241,6 +241,8 @@ private class ConversationActionsAdapter(
 
     override fun readScreen() = viewModel.readScreen()
 
+    override fun readScreenScreenshot() = viewModel.readScreenScreenshot()
+
     override fun confirmReadScreen() = viewModel.confirmReadScreen()
 
     override fun dismissReadScreen() = viewModel.dismissReadScreen()

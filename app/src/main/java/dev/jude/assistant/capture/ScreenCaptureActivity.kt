@@ -3,6 +3,7 @@ package dev.jude.assistant.capture
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.os.Handler
@@ -43,7 +44,7 @@ class ScreenCaptureActivity : AppCompatActivity() {
             return
         }
         val manager = getSystemService(MediaProjectionManager::class.java)
-        val request = runCatching { manager?.createScreenCaptureIntent() }.getOrNull()
+        val request = consentIntent(manager)
         if (request == null) {
             Toast.makeText(this, getString(R.string.screen_capture_unavailable), Toast.LENGTH_LONG).show()
             finish()
@@ -56,6 +57,16 @@ class ScreenCaptureActivity : AppCompatActivity() {
             finish()
         }
     }
+
+    /**
+     * Proof of concept: ask the system for the user-choice projection, which offers a single app.
+     * A single-app projection keeps mirroring that app while Jude is full-screen. Devices without
+     * the choice fall back to the whole-display consent.
+     */
+    private fun consentIntent(manager: MediaProjectionManager?): Intent? =
+        runCatching {
+            manager?.createScreenCaptureIntent(MediaProjectionConfig.createConfigForUserChoice())
+        }.getOrNull() ?: runCatching { manager?.createScreenCaptureIntent() }.getOrNull()
 
     private fun requestCapture(resultCode: Int, data: Intent) {
         if (captureStarted) return
