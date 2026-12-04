@@ -60,12 +60,16 @@ internal fun OrbArea(state: ConversationScreenState, actions: ConversationAction
                 modifier = Modifier.align(Alignment.CenterStart),
             )
 
-            else -> RoundAction(
-                painter = R.drawable.ic_plus,
-                description = stringResource(R.string.conversation_add_attachment),
-                onClick = actions::chooseAttachment,
+            else -> AttachmentMenu(
+                actions = actions,
                 modifier = Modifier.align(Alignment.CenterStart),
-            )
+            ) { onClick ->
+                RoundAction(
+                    painter = R.drawable.ic_plus,
+                    description = stringResource(R.string.conversation_add_attachment),
+                    onClick = onClick,
+                )
+            }
         }
         JudeOrb(
             state = state.assistantState,

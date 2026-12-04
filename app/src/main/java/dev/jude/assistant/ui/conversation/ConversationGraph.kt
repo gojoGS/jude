@@ -211,6 +211,8 @@ private class ConversationActionsAdapter(
 
     override fun chooseAttachment() = callbacks.chooseAttachment.invoke()
 
+    override fun takePhoto() = viewModel.onCommand(ConversationCommand.TakePhoto)
+
     override fun clearAttachment() = viewModel.onCommand(ConversationCommand.ClearAttachment)
 
     override fun openAttachment(attachment: AttachmentMeta) = callbacks.openAttachment.invoke(attachment)

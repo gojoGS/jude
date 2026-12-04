@@ -60,12 +60,7 @@ internal fun Composer(
                 .padding(top = dimensionResource(R.dimen.space_12)),
             verticalAlignment = Alignment.Bottom,
         ) {
-            IconAction(
-                painter = painterResource(R.drawable.ic_plus),
-                contentDescription = stringResource(R.string.conversation_add_attachment),
-                onClick = actions::chooseAttachment,
-                emphasis = IconEmphasis.Secondary,
-            )
+            AttachmentMenuButton(actions = actions)
             Spacer(Modifier.width(dimensionResource(R.dimen.space_6)))
             InputFrame(state = state, actions = actions, modifier = Modifier.weight(1f))
             SendButton(enabled = state.canSend, onClick = { actions.send(state.composerText) })

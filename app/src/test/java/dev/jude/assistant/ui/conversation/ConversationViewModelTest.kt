@@ -204,6 +204,20 @@ class ConversationViewModelTest {
         }
 
     @Test
+    fun `taking a photo opens the camera without touching screen capture`() =
+        runTest(dispatcher.scheduler) {
+            var photos = 0
+            val screen = FakeScreenCaptureGateway(enabled = true, connected = true)
+            val viewModel = viewModel(screen = screen, photo = { photos++ })
+
+            viewModel.onCommand(ConversationCommand.TakePhoto)
+            advanceUntilIdle()
+
+            assertEquals(1, photos)
+            assertEquals(0, screen.captures)
+        }
+
+    @Test
     fun `asking first then confirming captures and attaches the screen`() =
         runTest(dispatcher.scheduler) {
             val gateway = FakeScreenCaptureGateway(
@@ -330,6 +344,7 @@ class ConversationViewModelTest {
         gateway: ConversationGateway = ConversationGateway.Noop,
         settings: ConversationSettings = ConversationSettings.Off,
         screenshot: ScreenshotCaptureGateway = ScreenshotCaptureGateway.Noop,
+        photo: PhotoCaptureGateway = PhotoCaptureGateway.Noop,
         acceptSuggestion: suspend (Long) -> Result<Unit> = {
             Result.failure(IllegalStateException("not paired"))
         },
@@ -341,6 +356,7 @@ class ConversationViewModelTest {
             gateway = gateway,
             settings = settings,
             screenshotCapture = screenshot,
+            photoCapture = photo,
             acceptSuggestion = acceptSuggestion,
         )
 

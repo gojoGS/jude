@@ -15,6 +15,9 @@ interface ConversationInputActions {
     /** Opens the system file picker through the screen's attachment flow. */
     fun chooseAttachment()
 
+    /** Opens the system camera; the photo is staged in the composer, never sent. */
+    fun takePhoto()
+
     fun clearAttachment()
 
     fun openAttachment(attachment: AttachmentMeta)

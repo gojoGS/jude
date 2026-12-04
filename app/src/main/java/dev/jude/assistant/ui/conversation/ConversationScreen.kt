@@ -95,8 +95,14 @@ private fun onBackPressed(state: ConversationScreenState, actions: ConversationA
 
 internal const val ORB_TAG = "conversation_orb"
 
-/** Test tag of the Read screen action. */
-internal const val READ_SCREEN_TAG = "conversation_read_screen"
+/** Test tag of the plus that opens the attach menu. */
+internal const val ATTACH_MENU_TAG = "conversation_attach_menu"
 
-/** Test tag of the proof-of-concept screenshot read action. */
-internal const val SCREENSHOT_READ_TAG = "conversation_read_screen_screenshot"
+/** Test tag of the screenshot read item in the attach menu. */
+internal const val ATTACH_READ_SCREEN_TAG = "conversation_attach_read_screen"
+
+/** Test tag of the camera item in the attach menu. */
+internal const val ATTACH_PHOTO_TAG = "conversation_attach_photo"
+
+/** Test tag of the file picker item in the attach menu. */
+internal const val ATTACH_FILE_TAG = "conversation_attach_file"

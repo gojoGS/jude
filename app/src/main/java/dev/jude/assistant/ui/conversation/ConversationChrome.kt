@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -33,8 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
 import dev.jude.assistant.conversation.AssistantState
-import dev.jude.assistant.ui.components.ActionButton
-import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.IconAction
 import dev.jude.assistant.ui.components.IconEmphasis
 import dev.jude.assistant.ui.components.textSizeResource
@@ -106,8 +103,6 @@ internal fun BottomBar(state: ConversationScreenState, actions: ConversationActi
         state.screenLabel?.let { label ->
             ScreenBanner(label = label, onStop = actions::clearScreen)
         }
-        if (state.readScreenAvailable) ReadScreenAction(onClick = actions::readScreen)
-        ScreenshotReadAction(onClick = actions::readScreenScreenshot)
         StatusPill(state = state)
         if (state.textMode) {
             Composer(state = state, actions = actions)
@@ -185,38 +180,6 @@ private fun ScreenBanner(label: String, onStop: () -> Unit) {
             compact = true,
         )
     }
-}
-
-/**
- * The old `binding.readScreen` text action: a link-colored, 48dp-tall control above the status
- * pill. Visibility comes from precomputed state, never from settings reads in composition.
- */
-@Composable
-private fun ReadScreenAction(onClick: () -> Unit) {
-    ActionButton(
-        label = stringResource(R.string.conversation_read_screen),
-        onClick = onClick,
-        modifier = Modifier
-            .padding(bottom = dimensionResource(R.dimen.space_8))
-            .testTag(READ_SCREEN_TAG),
-        emphasis = ActionEmphasis.Primary,
-    )
-}
-
-/**
- * Proof of concept: the MediaProjection path. It does not need the accessibility grant, so it is
- * offered even when the text read is unavailable.
- */
-@Composable
-private fun ScreenshotReadAction(onClick: () -> Unit) {
-    ActionButton(
-        label = stringResource(R.string.conversation_read_screen_screenshot),
-        onClick = onClick,
-        modifier = Modifier
-            .padding(bottom = dimensionResource(R.dimen.space_8))
-            .testTag(SCREENSHOT_READ_TAG),
-        emphasis = ActionEmphasis.Secondary,
-    )
 }
 
 /** Sending, thinking, connecting, and speaking each get one short pill. */

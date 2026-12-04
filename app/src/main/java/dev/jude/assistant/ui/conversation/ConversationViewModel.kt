@@ -63,6 +63,8 @@ internal class ConversationViewModel(
     private val settings: ConversationSettings = ConversationSettings.Off,
     /** Proof of concept: the screenshot read path, independent of the accessibility grant. */
     private val screenshotCapture: ScreenshotCaptureGateway = ScreenshotCaptureGateway.Noop,
+    /** Opens the system camera; the result is staged in the composer. */
+    private val photoCapture: PhotoCaptureGateway = PhotoCaptureGateway.Noop,
     /** Accepts one queued memory suggestion; the screen's chip supplies the text to keep. */
     private val acceptSuggestion: suspend (Long) -> Result<Unit> = {
         Result.failure(IllegalStateException("not paired"))
@@ -82,6 +84,7 @@ internal class ConversationViewModel(
         repository = repository,
         screenCapture = AndroidScreenCaptureGateway(context),
         screenshotCapture = AndroidScreenshotCaptureGateway(context),
+        photoCapture = AndroidPhotoCaptureGateway(context),
         gateway = gateway,
         settings = settings,
         acceptSuggestion = { id -> knowledge.acceptSuggestion(id, null) },
@@ -243,6 +246,7 @@ internal class ConversationViewModel(
             is ConversationCommand.ClearAttachment,
             ConversationCommand.StartDictation,
             ConversationCommand.StopDictation,
+            ConversationCommand.TakePhoto,
             -> onComposerCommand(command)
 
             is ConversationCommand.SetMode,
@@ -281,6 +285,7 @@ internal class ConversationViewModel(
             ConversationCommand.ClearAttachment -> session.clearAttachment()
             ConversationCommand.StartDictation -> session.startDictation(viewState.value.composerText)
             ConversationCommand.StopDictation -> session.stopDictation()
+            ConversationCommand.TakePhoto -> photoCapture.start()
             else -> Unit
         }
     }

@@ -44,6 +44,13 @@
     <string name="conversation_stop_speaking">Stop speaking</string>
     <string name="conversation_cancel_voice_turn">Cancel voice turn</string>
     <string name="conversation_add_attachment">Add attachment</string>
+    <string name="conversation_attach_menu">Add to message</string>
+    <string name="conversation_attach_read_screen">Read the screen</string>
+    <string name="conversation_attach_read_screen_hint">Capture one app behind Jude as a picture.</string>
+    <string name="conversation_attach_photo">Take a photo</string>
+    <string name="conversation_attach_photo_hint">Opens the camera, then attaches it.</string>
+    <string name="conversation_attach_file">Choose a file</string>
+    <string name="conversation_attach_file_hint">Documents, images, and audio.</string>
     <string name="conversation_orb_talk">Talk</string>
     <string name="conversation_orb_stop_listening">Stop listening</string>
     <string name="conversation_orb_resume_listening">Resume listening</string>
@@ -59,8 +66,6 @@
     <string name="conversation_error_backend_missing">Backend not configured. Add the URL and token in Settings &gt; Integrations.</string>
     <string name="conversation_error_server_offline_type">Server offline — start the backend, or swipe up to type</string>
     <string name="conversation_error_mic_required">Microphone permission is required.</string>
-    <string name="conversation_read_screen">Read screen</string>
-    <string name="conversation_read_screen_screenshot">Read screen (screenshot)</string>
     <string name="conversation_screen_reading">Reading the screen…</string>
     <string name="conversation_screen_attached">Screen text from %1$s · one turn · not saved</string>
     <string name="conversation_screen_stop">Dismiss screen text</string>
