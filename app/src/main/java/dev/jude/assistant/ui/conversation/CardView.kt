@@ -49,7 +49,7 @@ import kotlinx.coroutines.delay
 internal fun CardView(
     card: Card,
     onCancelTimer: (Long) -> Unit,
-    onOpenAttachment: (AttachmentMeta) -> Unit,
+    onSaveAttachment: (AttachmentMeta) -> Unit,
 ) {
     if (card.items.isEmpty()) return
     val theme = LocalJudeTheme.current
@@ -89,7 +89,7 @@ internal fun CardView(
             }
         }
         card.items.forEach { item ->
-            CardRow(card = card, item = item, onOpenAttachment = onOpenAttachment)
+            CardRow(card = card, item = item, onSaveAttachment = onSaveAttachment)
         }
         if (card.note.isNotBlank()) {
             Text(
@@ -103,11 +103,11 @@ internal fun CardView(
 }
 
 @Composable
-private fun CardRow(card: Card, item: CardItem, onOpenAttachment: (AttachmentMeta) -> Unit) {
+private fun CardRow(card: Card, item: CardItem, onSaveAttachment: (AttachmentMeta) -> Unit) {
     val theme = LocalJudeTheme.current
     val open = if (card.kind == Card.FILE && item.attachmentId.isNotBlank()) {
         Modifier.clickable {
-            onOpenAttachment(
+            onSaveAttachment(
                 AttachmentMeta(
                     name = item.title,
                     mime = item.mime,
@@ -153,7 +153,7 @@ private fun CardRow(card: Card, item: CardItem, onOpenAttachment: (AttachmentMet
 
 @Composable
 private fun cardItemMeta(card: Card, item: CardItem): String {
-    if (card.kind == Card.FILE) return stringResource(R.string.attachment_open_file)
+    if (card.kind == Card.FILE) return stringResource(R.string.card_download_file)
     if (card.kind == Card.TIMER) {
         val end = item.endsAt
         if (end > 0L) return timerText(end)

@@ -562,6 +562,9 @@ internal class ConversationViewModel(
     fun openAttachment(activity: Activity, attachment: AttachmentMeta) =
         session.openAttachment(activity, attachment)
 
+    fun saveAttachment(activity: Activity, attachment: AttachmentMeta) =
+        session.saveAttachment(activity, attachment)
+
     /** Plain text for ACTION_SEND, or null while the conversation has nothing to share. */
     fun sharePayload(): SharePayload? {
         val id = session.state.value.conversationId

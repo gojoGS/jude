@@ -541,6 +541,9 @@ internal class AssistantSession internal constructor(
     fun openAttachment(activity: Activity, attachment: AttachmentMeta) =
         attachments.open(activity, attachment)
 
+    fun saveAttachment(activity: Activity, attachment: AttachmentMeta) =
+        attachments.save(activity, attachment)
+
     fun clearAttachment() = attachments.clear()
 
     // ----------------------------------------------------------- reply/turn

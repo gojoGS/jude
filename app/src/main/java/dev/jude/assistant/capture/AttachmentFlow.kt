@@ -2,11 +2,14 @@ package dev.jude.assistant.capture
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.MimeTypeMap
@@ -19,6 +22,7 @@ import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.diagnostics.EventLog
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 
 /**
@@ -145,9 +149,18 @@ internal class AttachmentFlow(
      * are the only thing this screen ever writes to disk, under an id the backend already owns.
      */
     fun open(activity: Activity, attachment: AttachmentMeta) {
+        withCached(activity, attachment) { file -> openCached(activity, file, attachment) }
+    }
+
+    /** Saves a file the agent produced into public Downloads/Jude, then opens it when possible. */
+    fun save(activity: Activity, attachment: AttachmentMeta) {
+        withCached(activity, attachment) { file -> saveCached(activity, file, attachment) }
+    }
+
+    private fun withCached(activity: Activity, attachment: AttachmentMeta, ready: (File) -> Unit) {
         val cached = AttachmentCache.existing(activity, attachment)
         if (cached != null) {
-            openCached(activity, cached, attachment)
+            ready(cached)
             return
         }
         val target = AttachmentCache.fileFor(activity, attachment)
@@ -175,7 +188,7 @@ internal class AttachmentFlow(
                     if (file == null) {
                         callbacks.onError("Could not download attachment: the stored file is empty")
                     } else {
-                        openCached(activity, file, attachment)
+                        ready(file)
                     }
                 }.onFailure { e ->
                     EventLog.add("Attachment download failed: ${e.message}")
@@ -189,14 +202,63 @@ internal class AttachmentFlow(
     private fun openCached(activity: Activity, file: File, attachment: AttachmentMeta) {
         val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
         val mime = attachment.mime?.takeIf { it.isNotBlank() } ?: "application/octet-stream"
+        EventLog.add("Opening attachment ${AttachmentCache.displayName(attachment)}")
+        openUri(activity, uri, mime)
+    }
+
+    /**
+     * Copies the bytes into the system Downloads collection. The file survives cache eviction and
+     * is visible in the Files app; the viewer is best effort because the save already succeeded.
+     */
+    private fun saveCached(activity: Activity, file: File, attachment: AttachmentMeta) {
+        val name = DownloadNames.forAttachment(attachment, file)
+        val mime = attachment.mime?.takeIf { it.isNotBlank() } ?: "application/octet-stream"
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, mime)
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + DownloadNames.FOLDER)
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val resolver = activity.contentResolver
+        val uri = try {
+            resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        } catch (_: SecurityException) {
+            null
+        }
+        if (uri == null) {
+            callbacks.onError(activity.getString(R.string.attachment_download_unavailable))
+            return
+        }
+        try {
+            resolver.openOutputStream(uri)?.use { output ->
+                file.inputStream().use { input -> input.copyTo(output) }
+            } ?: throw IOException("no output stream")
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        } catch (e: IOException) {
+            resolver.delete(uri, null, null)
+            callbacks.onError(activity.getString(R.string.attachment_download_failed, e.message.orEmpty()))
+            return
+        }
+        Toast.makeText(
+            activity,
+            activity.getString(R.string.attachment_download_saved, name),
+            Toast.LENGTH_LONG,
+        ).show()
+        EventLog.add("Saved attachment $name to Downloads/${DownloadNames.FOLDER}")
+        // The save already succeeded; a missing viewer must not look like a failed download.
+        openUri(activity, uri, mime, reportMissing = false)
+    }
+
+    private fun openUri(activity: Activity, uri: Uri, mime: String, reportMissing: Boolean = true) {
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        EventLog.add("Opening attachment ${AttachmentCache.displayName(attachment)}")
         try {
             activity.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            callbacks.onError("No app can open this file")
+            if (reportMissing) callbacks.onError(activity.getString(R.string.attachment_no_viewer))
         }
     }
 

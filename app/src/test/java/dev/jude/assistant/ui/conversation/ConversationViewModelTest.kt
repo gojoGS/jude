@@ -646,6 +646,8 @@ class ConversationViewModelTest {
         }
 
         override fun openAttachment(activity: Activity, attachment: AttachmentMeta) = Unit
+
+        override fun saveAttachment(activity: Activity, attachment: AttachmentMeta) = Unit
     }
 
     private class FakeRepository : ConversationRepository {

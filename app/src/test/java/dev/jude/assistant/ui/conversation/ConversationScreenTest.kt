@@ -343,6 +343,8 @@ class ConversationScreenTest {
 
         override fun openAttachment(attachment: AttachmentMeta) = Unit
 
+        override fun saveAttachment(attachment: AttachmentMeta) = Unit
+
         override fun regenerate(messageId: Long) = Unit
 
         override fun openConversation(id: String) = Unit

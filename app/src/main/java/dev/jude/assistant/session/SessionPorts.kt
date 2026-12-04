@@ -147,6 +147,7 @@ internal interface AttachmentPort {
     fun choose(launch: (Array<String>) -> Unit)
     fun load(uri: Uri)
     fun open(activity: Activity, attachment: AttachmentMeta)
+    fun save(activity: Activity, attachment: AttachmentMeta)
     fun clear()
     fun restore(meta: AttachmentMeta?)
 }

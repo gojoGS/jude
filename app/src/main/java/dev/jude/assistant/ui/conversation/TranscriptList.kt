@@ -77,7 +77,7 @@ private fun StoredRow(
                 CardView(
                     card = card,
                     onCancelTimer = actions::cancelTimer,
-                    onOpenAttachment = actions::openAttachment,
+                    onSaveAttachment = actions::saveAttachment,
                 )
             }
             AssistantBubble(
@@ -103,7 +103,7 @@ private fun StreamingBubble(reply: StreamingReply, actions: ConversationActions)
             CardView(
                 card = card,
                 onCancelTimer = actions::cancelTimer,
-                onOpenAttachment = actions::openAttachment,
+                onSaveAttachment = actions::saveAttachment,
             )
         }
         AssistantBubble(text = reply.text, messageId = null, actions = actions)

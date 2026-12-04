@@ -464,6 +464,7 @@ class AssistantSessionTest {
         override fun choose(launch: (Array<String>) -> Unit) = Unit
         override fun load(uri: Uri) = Unit
         override fun open(activity: Activity, attachment: AttachmentMeta) = Unit
+        override fun save(activity: Activity, attachment: AttachmentMeta) = Unit
         override fun clear() = Unit
         override fun restore(meta: AttachmentMeta?) = Unit
     }
