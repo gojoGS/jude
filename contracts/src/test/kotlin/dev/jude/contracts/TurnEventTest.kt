@@ -55,6 +55,22 @@ class TurnEventTest {
     }
 
     @Test
+    fun `notice event carries its error state`() {
+        val event = TurnEvent.Notice("Could not file the bug report", ok = false)
+        val encoded = JudeJson.encodeToString(TurnEvent.serializer(), event)
+
+        assertEquals(
+            """{"type":"notice","text":"Could not file the bug report","ok":false}""",
+            encoded,
+        )
+        assertEquals(event, JudeJson.decodeFromString(TurnEvent.serializer(), encoded))
+        assertEquals(TurnEvent.Notice("Session reset"), JudeJson.decodeFromString(
+            TurnEvent.serializer(),
+            """{"type":"notice","text":"Session reset"}""",
+        ))
+    }
+
+    @Test
     fun `message usage round-trips inside the snapshot`() {
         val usage = UsageStats(costUsd = 0.0012, inputTokens = 90, outputTokens = 12, cachedInputTokens = 800)
         val message = ChatMessage(fromUser = false, text = "hi", usage = usage)

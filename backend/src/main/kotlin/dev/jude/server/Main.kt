@@ -1,6 +1,7 @@
 package dev.jude.server
 
 import dev.jude.contracts.ToolOutcome
+import dev.jude.contracts.TurnEvent
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStatelessStreamableHttp
 import io.ktor.server.engine.EngineConnectorBuilder
 import io.ktor.server.engine.EngineSSLConnectorBuilder
@@ -164,7 +165,11 @@ fun main(args: Array<String>) {
             ToolOutcome(false, "unknown feedback tool: $name")
         } else {
             val outcome = feedbackTool(feedback, device, turns, args)
-            PermissionCards.feedback(args, outcome)?.let { card -> turns.soleTurn()?.card(card) }
+            val turn = turns.soleTurn()
+            PermissionCards.feedback(args, outcome)?.let { card -> turn?.card(card) }
+            PermissionCards.feedbackError(args, outcome)?.let { text ->
+                turn?.send(TurnEvent.Notice(text, ok = false))
+            }
             outcome
         }
     }.server
