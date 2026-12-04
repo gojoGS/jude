@@ -87,6 +87,10 @@ private fun SettingsHubRoute(
         onOpenDeveloperTests = {
             ConversationLaunch.start(context, devTests = true)
         },
+        obtainium = ObtainiumActions(
+            openSource = { ObtainiumSource.open(context, ObtainiumSource.addIntent()) },
+            openReleases = { ObtainiumSource.open(context, ObtainiumSource.releasesIntent()) },
+        ),
     )
 }
 
