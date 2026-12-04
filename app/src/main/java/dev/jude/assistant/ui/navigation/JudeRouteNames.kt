@@ -27,7 +27,6 @@ internal object JudeRouteNames {
         "rules" to JudeRoute.NotificationRules,
         "permissions" to JudeRoute.Permissions,
         "reliability" to JudeRoute.Reliability,
-        "screen_awareness" to JudeRoute.ScreenAwareness,
         "integrations" to JudeRoute.Integrations,
         "mcp" to JudeRoute.Mcp,
         "diagnostics" to JudeRoute.Diagnostics,

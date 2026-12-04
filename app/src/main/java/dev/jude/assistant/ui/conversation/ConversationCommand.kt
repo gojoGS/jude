@@ -30,6 +30,8 @@ internal sealed interface ConversationCommand {
 
     data object ClearAttachment : ConversationCommand
 
+    data object TakePhoto : ConversationCommand
+
     data class Regenerate(val messageId: Long) : ConversationCommand
 
     data object NewConversation : ConversationCommand
@@ -51,8 +53,6 @@ internal sealed interface ConversationCommand {
     data object EditAsText : ConversationCommand
 
     data object OrbTap : ConversationCommand
-
-    data object ClearScreen : ConversationCommand
 
     data object DismissDevPanel : ConversationCommand
 

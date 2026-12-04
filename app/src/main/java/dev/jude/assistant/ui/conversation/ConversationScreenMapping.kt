@@ -36,9 +36,6 @@ internal data class ViewState(
     val suggestion: SuggestionChip? = null,
     /** Staged hand-off text waiting for a conversation switch to finish loading its draft. */
     val stagedText: String? = null,
-    val readScreenAvailable: Boolean = false,
-    val readScreenConfirm: Boolean = false,
-    val screenMessage: ReadScreenMessage? = null,
 )
 
 /**
@@ -52,7 +49,6 @@ internal fun conversationScreenState(
     ui: AssistantUiState,
     stored: Conversation?,
     view: ViewState,
-    screenLabel: String?,
     greeting: Greeting,
 ): ConversationScreenState {
     val conversation = stored?.takeIf { it.id == ui.conversationId }
@@ -84,10 +80,6 @@ internal fun conversationScreenState(
         attachment = ui.attachment,
         error = ui.error?.message,
         notice = ui.notice,
-        screenLabel = screenLabel,
-        readScreenAvailable = view.readScreenAvailable,
-        readScreenConfirm = view.readScreenConfirm,
-        screenMessage = view.screenMessage,
         backendReachable = ui.backendReachable,
         textMode = ui.textMode,
         dictationActive = ui.dictationActive,

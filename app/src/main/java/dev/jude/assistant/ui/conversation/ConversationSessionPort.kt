@@ -2,7 +2,6 @@ package dev.jude.assistant.ui.conversation
 
 import android.app.Activity
 import android.net.Uri
-import dev.jude.assistant.capture.ScreenCaptureResult
 import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.Conversation
 import dev.jude.assistant.conversation.ConversationUiEvent
@@ -32,9 +31,6 @@ internal interface ConversationSessionPort :
     val listening: Boolean
 
     val devTestsShown: Boolean
-
-    /** App whose visible text is attached to the next turn, or null. */
-    val screenLabel: StateFlow<String?>
 
     /** True while the session still owns a reply; a remote pull must not reload under it. */
     val replyAwaiting: Boolean
@@ -82,12 +78,6 @@ internal interface ConversationPortTurnCommands {
     fun setActiveConversationId(id: String)
 
     suspend fun newConversation(): Conversation
-
-    /** Drops the attached screen text at the user's request. */
-    fun clearScreen()
-
-    /** Attaches one capture to the next turn; false when the session is busy. */
-    fun attachScreen(result: ScreenCaptureResult): Boolean
 
     /** Whether the conversation screen is in front; hands-free never opens the mic behind it. */
     fun setConversationVisible(visible: Boolean)
@@ -152,8 +142,6 @@ internal class AssistantSessionPort(private val session: AssistantSession) : Con
 
     override val devTestsShown: Boolean get() = session.devTestsShown
 
-    override val screenLabel: StateFlow<String?> get() = session.screenLabel
-
     override val replyAwaiting: Boolean get() = session.replyAwaiting
 
     override val replyConversationId: String get() = session.replyConversationId
@@ -193,11 +181,6 @@ internal class AssistantSessionPort(private val session: AssistantSession) : Con
     override fun setActiveConversationId(id: String) = session.setActiveConversationId(id)
 
     override suspend fun newConversation(): Conversation = session.newConversation()
-
-    override fun clearScreen() = session.clearScreen()
-
-    override fun attachScreen(result: ScreenCaptureResult): Boolean =
-        session.attachScreen(result)
 
     override fun setConversationVisible(visible: Boolean) =
         session.setConversationVisible(visible)

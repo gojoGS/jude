@@ -33,6 +33,9 @@ class PhotoCaptureActivity : AppCompatActivity() {
             finish()
             return@registerForActivityResult
         }
+        // The camera owns the screen while the photo is taken, so the host can be recreated
+        // before it reads the launch intent; the block keeps the path until the composer claims it.
+        CaptureStaging.putPending(CaptureStaging.read(text = null, imagePaths = listOf(file.path)))
         ConversationLaunch.start(this, stagedImages = listOf(file.path))
         finish()
     }

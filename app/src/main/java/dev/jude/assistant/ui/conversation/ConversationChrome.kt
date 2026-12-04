@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -33,8 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
 import dev.jude.assistant.conversation.AssistantState
-import dev.jude.assistant.ui.components.ActionButton
-import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.IconAction
 import dev.jude.assistant.ui.components.IconEmphasis
 import dev.jude.assistant.ui.components.textSizeResource
@@ -103,10 +100,6 @@ internal fun BottomBar(state: ConversationScreenState, actions: ConversationActi
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (state.partial.isNotBlank()) PartialBubble(text = state.partial.trim())
-        state.screenLabel?.let { label ->
-            ScreenBanner(label = label, onStop = actions::clearScreen)
-        }
-        if (state.readScreenAvailable) ReadScreenAction(onClick = actions::readScreen)
         StatusPill(state = state)
         if (state.textMode) {
             Composer(state = state, actions = actions)
@@ -135,70 +128,6 @@ private fun PartialBubble(text: String) {
                 horizontal = dimensionResource(R.dimen.space_16),
                 vertical = dimensionResource(R.dimen.space_11),
             ),
-    )
-}
-
-/**
- * The old capture banner: a status dot, the app name, and a dismiss button. It sits above the
- * composer while screen text is attached to the next turn.
- */
-@Composable
-private fun ScreenBanner(label: String, onStop: () -> Unit) {
-    val theme = LocalJudeTheme.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = dimensionResource(R.dimen.space_10))
-            .clip(theme.shapes.chip)
-            .background(theme.colors.surfaceHigh)
-            .padding(
-                start = dimensionResource(R.dimen.space_14),
-                end = dimensionResource(R.dimen.space_4),
-                top = dimensionResource(R.dimen.space_6),
-                bottom = dimensionResource(R.dimen.space_6),
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(dimensionResource(R.dimen.space_7))
-                .background(theme.colors.accentAlt, CircleShape),
-        )
-        Spacer(Modifier.size(dimensionResource(R.dimen.space_9)))
-        Text(
-            text = stringResource(R.string.conversation_screen_attached, label),
-            style = theme.type.meta.copy(
-                fontSize = textSizeResource(R.dimen.text_secondary),
-                letterSpacing = 0.sp,
-            ),
-            color = theme.colors.textSecondary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        IconAction(
-            painter = painterResource(R.drawable.ic_close),
-            contentDescription = stringResource(R.string.conversation_screen_stop),
-            onClick = onStop,
-            emphasis = IconEmphasis.Secondary,
-            compact = true,
-        )
-    }
-}
-
-/**
- * The old `binding.readScreen` text action: a link-colored, 48dp-tall control above the status
- * pill. Visibility comes from precomputed state, never from settings reads in composition.
- */
-@Composable
-private fun ReadScreenAction(onClick: () -> Unit) {
-    ActionButton(
-        label = stringResource(R.string.conversation_read_screen),
-        onClick = onClick,
-        modifier = Modifier
-            .padding(bottom = dimensionResource(R.dimen.space_8))
-            .testTag(READ_SCREEN_TAG),
-        emphasis = ActionEmphasis.Primary,
     )
 }
 

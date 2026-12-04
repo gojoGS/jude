@@ -165,36 +165,63 @@ class ConversationScreenTest {
     }
 
     @Test
-    fun `read screen action follows availability`() {
-        var available by mutableStateOf(false)
+    fun `the attach menu offers screen, camera, and file`() {
         compose.setContent {
             JudeTheme(JudeThemeId.SEVEN_INCH) {
                 ConversationScreen(
-                    state = ConversationScreenState(readScreenAvailable = available),
+                    state = ConversationScreenState(textMode = true),
                     actions = RecordingActions(),
                 )
             }
         }
-        compose.onNodeWithTag(READ_SCREEN_TAG).assertDoesNotExist()
-        compose.runOnIdle { available = true }
-        compose.onNodeWithTag(READ_SCREEN_TAG).assertExists().assertIsDisplayed()
-        compose.onNodeWithText("Read screen").assertIsDisplayed()
+        compose.onNodeWithTag(ATTACH_MENU_TAG).assertExists().assertIsDisplayed()
+        compose.onNodeWithTag(ATTACH_READ_SCREEN_TAG).assertDoesNotExist()
+
+        compose.onNodeWithTag(ATTACH_MENU_TAG).performClick()
+
+        compose.onNodeWithTag(ATTACH_READ_SCREEN_TAG).assertExists().assertIsDisplayed()
+        compose.onNodeWithText("Read the screen").assertIsDisplayed()
+        compose.onNodeWithTag(ATTACH_PHOTO_TAG).assertExists().assertIsDisplayed()
+        compose.onNodeWithTag(ATTACH_FILE_TAG).assertExists().assertIsDisplayed()
     }
 
     @Test
-    fun `screen banner shows the app and its stop action clears the capture`() {
+    fun `the attach menu items report their taps`() {
         val actions = RecordingActions()
         compose.setContent {
             JudeTheme(JudeThemeId.SEVEN_INCH) {
                 ConversationScreen(
-                    state = ConversationScreenState(screenLabel = "Chrome"),
+                    state = ConversationScreenState(textMode = true),
                     actions = actions,
                 )
             }
         }
-        compose.onNodeWithText("Screen text from Chrome · one turn · not saved").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Dismiss screen text").performClick()
-        assertEquals(1, actions.clearScreenCount)
+
+        compose.onNodeWithTag(ATTACH_MENU_TAG).performClick()
+        compose.onNodeWithTag(ATTACH_READ_SCREEN_TAG).performClick()
+        assertEquals(1, actions.screenshotReads)
+
+        compose.onNodeWithTag(ATTACH_MENU_TAG).performClick()
+        compose.onNodeWithTag(ATTACH_PHOTO_TAG).performClick()
+        assertEquals(1, actions.photoReads)
+
+        compose.onNodeWithTag(ATTACH_MENU_TAG).performClick()
+        compose.onNodeWithTag(ATTACH_FILE_TAG).performClick()
+        assertEquals(1, actions.fileChoices)
+    }
+
+    @Test
+    fun `the old read screen buttons are gone`() {
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                ConversationScreen(
+                    state = ConversationScreenState(textMode = true),
+                    actions = RecordingActions(),
+                )
+            }
+        }
+        compose.onNodeWithText("Read screen").assertDoesNotExist()
+        compose.onNodeWithText("Read screen (screenshot)").assertDoesNotExist()
     }
 
     @Test
@@ -276,7 +303,9 @@ class ConversationScreenTest {
         var confirmed: Boolean? = null
         var acceptedSuggestion: Pair<Long, String>? = null
         var stopListeningCount = 0
-        var clearScreenCount = 0
+        var screenshotReads = 0
+        var photoReads = 0
+        var fileChoices = 0
 
         override fun send(text: String) {
             sent = text
@@ -302,7 +331,13 @@ class ConversationScreenTest {
 
         override fun stopDictation() = Unit
 
-        override fun chooseAttachment() = Unit
+        override fun chooseAttachment() {
+            fileChoices++
+        }
+
+        override fun takePhoto() {
+            photoReads++
+        }
 
         override fun clearAttachment() = Unit
 
@@ -330,15 +365,9 @@ class ConversationScreenTest {
 
         override fun dismissConfirmation() = Unit
 
-        override fun clearScreen() {
-            clearScreenCount++
+        override fun readScreenScreenshot() {
+            screenshotReads++
         }
-
-        override fun readScreen() = Unit
-
-        override fun confirmReadScreen() = Unit
-
-        override fun dismissReadScreen() = Unit
 
         override fun setComposer(text: String) = Unit
 

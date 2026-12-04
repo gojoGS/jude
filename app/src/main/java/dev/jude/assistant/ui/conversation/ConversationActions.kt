@@ -15,6 +15,9 @@ interface ConversationInputActions {
     /** Opens the system file picker through the screen's attachment flow. */
     fun chooseAttachment()
 
+    /** Opens the system camera; the photo is staged in the composer, never sent. */
+    fun takePhoto()
+
     fun clearAttachment()
 
     fun openAttachment(attachment: AttachmentMeta)
@@ -100,15 +103,8 @@ interface ConversationHostActions {
 
     fun dismissConfirmation()
 
-    /** Drops the attached screen text so the next turn no longer carries it. */
-    fun clearScreen()
-
-    /** Starts the Read screen flow: confirm when the setting asks, then capture. */
-    fun readScreen()
-
-    fun confirmReadScreen()
-
-    fun dismissReadScreen()
+    /** Opens the system consent sheet for one screenshot of an app behind Jude. */
+    fun readScreenScreenshot()
 }
 
 /** Developer voice tests, reachable once per entry. */

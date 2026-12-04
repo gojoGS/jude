@@ -312,10 +312,7 @@ class AssistantSessionTest {
 
         override fun tokens(connection: BackendConnection): TokenProvider = TokenProvider(null)
 
-        override fun backend(
-            connection: BackendConnection,
-            screen: () -> TurnContextBuilder.ScreenValues?,
-        ): BackendPort = object : BackendPort {
+        override fun backend(connection: BackendConnection): BackendPort = object : BackendPort {
             override val configured: Boolean = false
             override val transport: ChatTransport = FakeTransport
             override val raw: JudeBackend? = null

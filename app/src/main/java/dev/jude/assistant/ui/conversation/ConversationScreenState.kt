@@ -107,24 +107,6 @@ enum class Greeting {
     EVENING,
 }
 
-/** The transient hint the Read screen action leaves under the bubble. */
-enum class ReadScreenHint {
-    OFF,
-    BUSY,
-    READING,
-    ATTACHED,
-    BLOCKED,
-    OWN_APP,
-    EMPTY,
-}
-
-/** One Read screen message; [label] names the app for the attached and blocked copies. */
-@Immutable
-data class ReadScreenMessage(
-    val hint: ReadScreenHint,
-    val label: String = "",
-)
-
 /** The guidance line under the orb; the screen resolves it to a string resource. */
 enum class ConversationHint {
     IDLE,
@@ -156,14 +138,6 @@ data class ConversationScreenState(
     val attachment: AttachmentMeta? = null,
     val error: String? = null,
     val notice: String? = null,
-    /** App whose visible text is attached to the next turn, or null when none is. */
-    val screenLabel: String? = null,
-    /** True when the setting is on and the accessibility service is connected. */
-    val readScreenAvailable: Boolean = false,
-    /** True while the ask-every-time confirmation is showing. */
-    val readScreenConfirm: Boolean = false,
-    /** The last Read screen result shown in the hint area. */
-    val screenMessage: ReadScreenMessage? = null,
     val backendReachable: Boolean? = null,
     val textMode: Boolean = false,
     val dictationActive: Boolean = false,

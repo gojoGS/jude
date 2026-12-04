@@ -17,9 +17,6 @@ abstract class SettingsBindings {
     abstract fun actionPermissionStore(impl: ActionPermissionData): ActionPermissionStore
 
     @Binds
-    abstract fun screenAwarenessStore(impl: ScreenAwarenessData): ScreenAwarenessStore
-
-    @Binds
     abstract fun connectionApi(impl: LiveConnectionApi): ConnectionApi
 
     @Binds

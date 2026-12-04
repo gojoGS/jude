@@ -21,7 +21,6 @@ data class SettingsHubState(
     val proactive: HubProactiveState,
     val integrations: HubSpotify,
     val actions: HubAccess,
-    val privacy: HubScreen,
     val maintenance: HubMaintenance,
 )
 
@@ -92,7 +91,6 @@ class SettingsHubViewModel @Inject constructor(
             ),
             integrations = snapshot.spotify,
             actions = snapshot.access,
-            privacy = snapshot.screen,
             maintenance = snapshot.maintenance,
         )
     }

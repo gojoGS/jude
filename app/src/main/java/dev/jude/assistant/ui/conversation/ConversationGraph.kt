@@ -146,6 +146,7 @@ internal fun ConversationRoute(
     val lifecycleOwner = LocalLifecycleOwner.current
     LifecycleResumeEffect(viewModel) {
         viewModel.onScreenResumed()
+        viewModel.applyPendingCapture()
         onPauseOrDispose { }
     }
     LaunchedEffect(viewModel, lifecycleOwner) {
@@ -210,6 +211,8 @@ private class ConversationActionsAdapter(
 
     override fun chooseAttachment() = callbacks.chooseAttachment.invoke()
 
+    override fun takePhoto() = viewModel.onCommand(ConversationCommand.TakePhoto)
+
     override fun clearAttachment() = viewModel.onCommand(ConversationCommand.ClearAttachment)
 
     override fun openAttachment(attachment: AttachmentMeta) = callbacks.openAttachment.invoke(attachment)
@@ -237,13 +240,7 @@ private class ConversationActionsAdapter(
 
     override fun dismissConfirmation() = viewModel.onCommand(ConversationCommand.DismissConfirmation)
 
-    override fun clearScreen() = viewModel.onCommand(ConversationCommand.ClearScreen)
-
-    override fun readScreen() = viewModel.readScreen()
-
-    override fun confirmReadScreen() = viewModel.confirmReadScreen()
-
-    override fun dismissReadScreen() = viewModel.dismissReadScreen()
+    override fun readScreenScreenshot() = viewModel.readScreenScreenshot()
 
     override fun setComposer(text: String) =
         viewModel.onCommand(ConversationCommand.SetComposer(text))

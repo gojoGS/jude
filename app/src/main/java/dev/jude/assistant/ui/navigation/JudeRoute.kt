@@ -62,10 +62,6 @@ sealed interface JudeRoute {
     @Serializable
     data object Reliability : JudeRoute
 
-    /** Which apps the assistant may read from the screen, and what it may do with them. */
-    @Serializable
-    data object ScreenAwareness : JudeRoute
-
     @Serializable
     data object Integrations : JudeRoute
 

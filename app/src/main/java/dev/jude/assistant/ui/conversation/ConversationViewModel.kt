@@ -10,7 +10,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jude.assistant.actions.ActionEventSource
 import dev.jude.assistant.actions.ConfirmationRequest
 import dev.jude.assistant.capture.CaptureStaging
-import dev.jude.assistant.capture.ScreenTileHandoff
 import dev.jude.assistant.conversation.AssistantState
 import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.Conversation
@@ -50,17 +49,19 @@ private const val DRAFT_DEBOUNCE_MS = 300L
  * forwarded to the session, which keeps the turn, speech, capture, and outbox alive across screens.
  *
  * The class is the coordinator, not the whole screen. The session port lives in
- * `ConversationSessionPort.kt`, the command vocabulary in `ConversationCommand.kt`, the state fold
- * in `ConversationScreenMapping.kt`, the flow subscriptions in `ConversationBridge.kt`, and the
- * Read screen flow in `ReadScreenController.kt`.
+ * `ConversationSessionPort.kt`, the command vocabulary in `ConversationCommand.kt`, and the state
+ * fold in `ConversationScreenMapping.kt`.
  */
 @HiltViewModel
 internal class ConversationViewModel(
     private val session: ConversationSessionPort,
     private val repository: ConversationRepository,
-    private val screenCapture: ScreenCaptureGateway = ScreenCaptureGateway.Unavailable,
     private val gateway: ConversationGateway = ConversationGateway.Noop,
     private val settings: ConversationSettings = ConversationSettings.Off,
+    /** The screenshot read path: one frame of an app picked in the system consent sheet. */
+    private val screenshotCapture: ScreenshotCaptureGateway = ScreenshotCaptureGateway.Noop,
+    /** Opens the system camera; the result is staged in the composer. */
+    private val photoCapture: PhotoCaptureGateway = PhotoCaptureGateway.Noop,
     /** Accepts one queued memory suggestion; the screen's chip supplies the text to keep. */
     private val acceptSuggestion: suspend (Long) -> Result<Unit> = {
         Result.failure(IllegalStateException("not paired"))
@@ -78,7 +79,8 @@ internal class ConversationViewModel(
     ) : this(
         session = AssistantSessionPort(session),
         repository = repository,
-        screenCapture = AndroidScreenCaptureGateway(context),
+        screenshotCapture = AndroidScreenshotCaptureGateway(context),
+        photoCapture = AndroidPhotoCaptureGateway(context),
         gateway = gateway,
         settings = settings,
         acceptSuggestion = { id -> knowledge.acceptSuggestion(id, null) },
@@ -90,7 +92,6 @@ internal class ConversationViewModel(
             // the bridge loads that thread's draft.
             conversationId = "",
             composerText = "",
-            readScreenAvailable = screenCapture.isEnabled() && screenCapture.isConnected(),
         ),
     )
 
@@ -110,9 +111,8 @@ internal class ConversationViewModel(
         session.state,
         conversation,
         viewState,
-        session.screenLabel,
-    ) { ui, stored, view, screen ->
-        conversationScreenState(ui, stored, view, screen, greeting)
+    ) { ui, stored, view ->
+        conversationScreenState(ui, stored, view, greeting)
     }
         .stateIn(
             scope = viewModelScope,
@@ -121,17 +121,9 @@ internal class ConversationViewModel(
                 session.state.value,
                 null,
                 viewState.value,
-                session.screenLabel.value,
                 greeting,
             ),
         )
-
-    private val captureController = ReadScreenController(
-        session = session,
-        screenCapture = screenCapture,
-        viewState = viewState,
-        scope = viewModelScope,
-    )
 
     private val bridge = ConversationBridge(
         session = session,
@@ -150,7 +142,6 @@ internal class ConversationViewModel(
 
     init {
         bridge.start()
-        captureController.refresh()
     }
 
     override fun onCleared() {
@@ -160,6 +151,23 @@ internal class ConversationViewModel(
     fun startActionChips(events: ActionEventSource? = null) = bridge.startActionChips(events)
     fun stopActionChips() = bridge.stopActionChips()
     // ------------------------------------------------------------------ entry
+
+    /**
+     * Claims a screenshot whose launch intent did not survive the return from the captured app.
+     * A pending screen the intent hand-off already attached is dropped; any other attachment is
+     * replaced, because this tap is the newer request and the fallback is its only delivery path.
+     */
+    fun applyPendingCapture() {
+        val staged = CaptureStaging.takePending() ?: return
+        val pendingName = staged.imagePaths.firstOrNull()?.let { File(it).name }
+        if (pendingName != null && session.state.value.attachment?.name == pendingName) return
+        applyEntry(
+            ConversationEntry(
+                stagedText = staged.text.ifEmpty { null },
+                stagedImages = staged.imagePaths,
+            ),
+        )
+    }
 
     /** Applies the host's one-shot entry: target thread, staged draft, and the dev panel. */
     fun applyEntry(entry: ConversationEntry) {
@@ -225,6 +233,7 @@ internal class ConversationViewModel(
             is ConversationCommand.ClearAttachment,
             ConversationCommand.StartDictation,
             ConversationCommand.StopDictation,
+            ConversationCommand.TakePhoto,
             -> onComposerCommand(command)
 
             is ConversationCommand.SetMode,
@@ -237,7 +246,6 @@ internal class ConversationViewModel(
             ConversationCommand.EditAsText,
             ConversationCommand.OrbTap,
             ConversationCommand.NewConversation,
-            ConversationCommand.ClearScreen,
             -> onTurnCommand(command)
 
             is ConversationCommand.Regenerate,
@@ -263,6 +271,7 @@ internal class ConversationViewModel(
             ConversationCommand.ClearAttachment -> session.clearAttachment()
             ConversationCommand.StartDictation -> session.startDictation(viewState.value.composerText)
             ConversationCommand.StopDictation -> session.stopDictation()
+            ConversationCommand.TakePhoto -> photoCapture.start()?.let { session.showError(it) }
             else -> Unit
         }
     }
@@ -279,7 +288,6 @@ internal class ConversationViewModel(
             ConversationCommand.EditAsText -> editAsText()
             ConversationCommand.OrbTap -> orbTap()
             ConversationCommand.NewConversation -> viewModelScope.launch { session.newConversation() }
-            ConversationCommand.ClearScreen -> session.clearScreen()
             else -> Unit
         }
     }
@@ -501,9 +509,8 @@ internal class ConversationViewModel(
     }
 
     /**
-     * Resume work: adopt a pairing changed in Settings, retry the queue immediately, re-check
-     * screen awareness, then pull newer remote snapshots and refresh the transcript when anything
-     * merged.
+     * Resume work: adopt a pairing changed in Settings, retry the queue immediately, then pull
+     * newer remote snapshots and refresh the transcript when anything merged.
      *
      * Settings is the only place the endpoint changes. The session is process-scoped, so without
      * this swap its clients keep the previous pairing until the app restarts.
@@ -514,10 +521,6 @@ internal class ConversationViewModel(
             probeBackend()
         }
         gateway.retryOutbox()
-        refreshReadScreen()
-        // A Quick Settings tile captured another app before Jude came forward; the host claimed
-        // that launch, so this is the one place it is handed to the read-screen gate.
-        ScreenTileHandoff.consume()?.let(captureController::acceptStaged)
         viewModelScope.launch {
             if (gateway.pullRemote()) refreshTranscript()
         }
@@ -542,17 +545,15 @@ internal class ConversationViewModel(
         }
     }
 
-    // ------------------------------------------------------------ screen text
+    // ------------------------------------------------------------ screen capture
 
-    /** Recomputes the action's availability; also drops a stale capture when the opt-in is off. */
-    fun refreshReadScreen() = captureController.refresh()
-
-    /** The Read screen tap: availability first, then busy, then the ask-every-time gate. */
-    fun readScreen() = captureController.read()
-
-    fun confirmReadScreen() = captureController.confirm()
-
-    fun dismissReadScreen() = captureController.dismiss()
+    /**
+     * Opens the system consent sheet for one screenshot. The person can pick "a single app", which
+     * keeps capturing that app while Jude is full-screen.
+     */
+    fun readScreenScreenshot() {
+        screenshotCapture.start()?.let { session.showError(it) }
+    }
 
     fun chooseAttachment(launch: (Array<String>) -> Unit) = session.chooseAttachment(launch)
 

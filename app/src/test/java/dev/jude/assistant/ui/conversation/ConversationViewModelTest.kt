@@ -7,8 +7,7 @@ import dev.jude.assistant.actions.ActionEvent
 import dev.jude.assistant.actions.ActionEventSource
 import dev.jude.assistant.actions.MemorySuggestionRef
 import dev.jude.assistant.actions.ToolPayloads
-import dev.jude.assistant.capture.ScreenCaptureResult
-import dev.jude.assistant.capture.ScreenCaptureStatus
+import dev.jude.assistant.capture.CaptureStaging
 import dev.jude.assistant.conversation.AssistantState
 import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.Conversation
@@ -22,6 +21,7 @@ import dev.jude.assistant.data.ConversationSettings
 import dev.jude.assistant.session.AssistantUiState
 import dev.jude.assistant.ui.settings.MainDispatcherRule
 import dev.jude.contracts.CalendarWriteResult
+import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -39,8 +39,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class ConversationViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
@@ -165,44 +170,100 @@ class ConversationViewModelTest {
         }
 
     @Test
-    fun `a read screen tap with the feature off sets the off hint`() = runTest(dispatcher.scheduler) {
-        val viewModel = viewModel(
-            screen = FakeScreenCaptureGateway(enabled = false, connected = false),
-        )
+    fun `the screenshot read starts the capture`() =
+        runTest(dispatcher.scheduler) {
+            var starts = 0
+            val viewModel = viewModel(screenshot = { starts++; null })
 
-        viewModel.readScreen()
-        advanceUntilIdle()
+            viewModel.readScreenScreenshot()
+            advanceUntilIdle()
 
-        assertEquals(ReadScreenHint.OFF, viewModel.state.value.screenMessage?.hint)
-    }
+            assertEquals(1, starts)
+            assertEquals(null, session.error)
+        }
 
     @Test
-    fun `asking first then confirming captures and attaches the screen`() =
+    fun `a capture that cannot open reports why`() =
         runTest(dispatcher.scheduler) {
-            val gateway = FakeScreenCaptureGateway(
-                enabled = true,
-                connected = true,
-                askEveryTime = true,
-                result = ScreenCaptureResult(
-                    status = ScreenCaptureStatus.CAPTURED,
-                    appLabel = "Chrome",
-                    packageName = "com.android.chrome",
-                    text = "Visible text",
-                ),
+            val viewModel = viewModel(screenshot = { "That needs Jude open on screen." })
+
+            viewModel.readScreenScreenshot()
+            advanceUntilIdle()
+
+            assertEquals("That needs Jude open on screen.", session.error)
+        }
+
+    @Test
+    fun `a pending capture is applied when the screen resumes`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel()
+            CaptureStaging.putPending(CaptureStaging.read("from the screen", null))
+
+            viewModel.applyPendingCapture()
+
+            assertEquals("from the screen", viewModel.state.value.composerText)
+            assertNull(CaptureStaging.takePending())
+        }
+
+    @Test
+    fun `a pending screenshot becomes the composer attachment`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel()
+            CaptureStaging.putPending(
+                CaptureStaging.read(null, listOf("/cache/screenshots/screenshot-1.png")),
             )
-            val viewModel = viewModel(screen = gateway)
 
-            viewModel.readScreen()
+            viewModel.applyPendingCapture()
+
+            assertEquals(
+                Uri.fromFile(File("/cache/screenshots/screenshot-1.png")),
+                session.loadedAttachment,
+            )
+            assertNull(CaptureStaging.takePending())
+        }
+
+    @Test
+    fun `a pending screenshot already attached by the intent hand-off is dropped`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel()
+            session.update { it.copy(attachment = AttachmentMeta("screenshot-1.png")) }
+            CaptureStaging.putPending(
+                CaptureStaging.read(null, listOf("/cache/screenshots/screenshot-1.png")),
+            )
+
+            viewModel.applyPendingCapture()
+
+            assertNull(CaptureStaging.takePending())
+            assertNull(session.loadedAttachment)
+        }
+
+    @Test
+    fun `a pending screenshot replaces an unrelated attachment`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel()
+            session.update { it.copy(attachment = AttachmentMeta("notes.txt", "text/plain")) }
+            CaptureStaging.putPending(
+                CaptureStaging.read(null, listOf("/cache/screenshots/screenshot-1.png")),
+            )
+
+            viewModel.applyPendingCapture()
+
+            assertEquals(
+                Uri.fromFile(File("/cache/screenshots/screenshot-1.png")),
+                session.loadedAttachment,
+            )
+        }
+
+    @Test
+    fun `taking a photo opens the camera`() =
+        runTest(dispatcher.scheduler) {
+            var photos = 0
+            val viewModel = viewModel(photo = { photos++; null })
+
+            viewModel.onCommand(ConversationCommand.TakePhoto)
             advanceUntilIdle()
-            assertEquals(true, viewModel.state.value.readScreenConfirm)
-            assertNull(session.attachedScreen)
 
-            viewModel.confirmReadScreen()
-            advanceUntilIdle()
-
-            assertEquals(1, gateway.captures)
-            assertEquals("Chrome", session.attachedScreen?.appLabel)
-            assertEquals(ReadScreenHint.ATTACHED, viewModel.state.value.screenMessage?.hint)
+            assertEquals(1, photos)
         }
 
     @Test
@@ -299,14 +360,23 @@ class ConversationViewModelTest {
     }
 
     private fun viewModel(
-        screen: ScreenCaptureGateway = ScreenCaptureGateway.Unavailable,
         gateway: ConversationGateway = ConversationGateway.Noop,
         settings: ConversationSettings = ConversationSettings.Off,
+        screenshot: ScreenshotCaptureGateway = ScreenshotCaptureGateway.Noop,
+        photo: PhotoCaptureGateway = PhotoCaptureGateway.Noop,
         acceptSuggestion: suspend (Long) -> Result<Unit> = {
             Result.failure(IllegalStateException("not paired"))
         },
     ): ConversationViewModel =
-        ConversationViewModel(session, repository, screen, gateway, settings, acceptSuggestion)
+        ConversationViewModel(
+            session = session,
+            repository = repository,
+            gateway = gateway,
+            settings = settings,
+            screenshotCapture = screenshot,
+            photoCapture = photo,
+            acceptSuggestion = acceptSuggestion,
+        )
 
     private fun suggestionEvent(
         id: Long = 7L,
@@ -438,6 +508,10 @@ class ConversationViewModelTest {
 
         var probes = 0
 
+        var error: String? = null
+
+        var loadedAttachment: Uri? = null
+
         private val uiState = MutableStateFlow(
             AssistantUiState(
                 conversationId = "c1",
@@ -478,20 +552,11 @@ class ConversationViewModelTest {
 
         override val devTestsShown: Boolean get() = false
 
-        override val screenLabel: StateFlow<String?> = MutableStateFlow(null)
-
         override val replyAwaiting: Boolean get() = false
 
         override val busy: Boolean get() = false
 
         override val isConfigured: Boolean get() = true
-
-        var attachedScreen: ScreenCaptureResult? = null
-
-        override fun attachScreen(result: ScreenCaptureResult): Boolean {
-            attachedScreen = result
-            return true
-        }
 
         override fun sendTyped(text: String) {
             sent += text
@@ -530,8 +595,6 @@ class ConversationViewModelTest {
             newConversations++
             return Conversation("c2", "New", 0L, emptyList())
         }
-
-        override fun clearScreen() = Unit
 
         var screenVisible: Boolean? = null
 
@@ -572,35 +635,17 @@ class ConversationViewModelTest {
 
         override fun settleReply() = Unit
 
-        override fun showError(message: String) = Unit
+        override fun showError(message: String) {
+            error = message
+        }
 
         override fun clearAttachment() = Unit
 
-        override fun loadAttachment(uri: Uri) = Unit
+        override fun loadAttachment(uri: Uri) {
+            loadedAttachment = uri
+        }
 
         override fun openAttachment(activity: Activity, attachment: AttachmentMeta) = Unit
-    }
-
-    /** A screen gateway that never touches Android; the test chooses each answer. */
-    private class FakeScreenCaptureGateway(
-        var enabled: Boolean = false,
-        var connected: Boolean = false,
-        var askEveryTime: Boolean = true,
-        var result: ScreenCaptureResult = ScreenCaptureResult(ScreenCaptureStatus.EMPTY),
-    ) : ScreenCaptureGateway {
-
-        var captures: Int = 0
-
-        override fun isEnabled(): Boolean = enabled
-
-        override fun isConnected(): Boolean = connected
-
-        override fun askEveryTime(): Boolean = askEveryTime
-
-        override suspend fun capture(): ScreenCaptureResult {
-            captures++
-            return result
-        }
     }
 
     private class FakeRepository : ConversationRepository {

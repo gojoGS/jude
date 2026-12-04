@@ -20,7 +20,6 @@ internal class ConversationSwitcherDeps(
     val reply: () -> ReplyPort,
     val voice: () -> VoicePort,
     val stopEverything: () -> Unit,
-    val clearScreen: () -> Unit,
     val clearAttachment: () -> Unit,
     val hasDraft: suspend (String) -> Boolean,
 )
@@ -71,7 +70,6 @@ internal class ConversationSwitcher : ConversationSwitching {
         deps.reply().invalidate()
         deps.voice().cancelDictation()
         deps.stopEverything()
-        deps.clearScreen()
     }
 
     private fun reuse(conversation: Conversation) {

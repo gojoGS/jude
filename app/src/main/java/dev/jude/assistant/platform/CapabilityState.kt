@@ -11,8 +11,6 @@ import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
-import dev.jude.assistant.capture.ScreenReaderService
-import dev.jude.assistant.capture.ScreenSettings
 
 /**
  * Android permission and special-access state. This is deliberately separate from
@@ -72,30 +70,6 @@ object CapabilityState {
     fun fullScreenIntentAccess(context: Context): Boolean =
         context.applicationContext.getSystemService(NotificationManager::class.java)
             ?.canUseFullScreenIntent() ?: false
-
-    /**
-     * True when this app is listed in the system's enabled accessibility services. The service
-     * may still be reconnecting, so the conversation action also checks [ScreenReaderService.connected].
-     */
-    fun accessibilityGranted(context: Context): Boolean {
-        val raw = runCatching {
-            Settings.Secure.getString(
-                context.applicationContext.contentResolver,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-            )
-        }.getOrNull()
-        return ScreenSettings.serviceEntries(raw).any { entry ->
-            ScreenSettings.matchesService(
-                entry,
-                context.packageName,
-                ScreenReaderService::class.java.name,
-            )
-        }
-    }
-
-    /** Opens the system screen where Jude's screen reader is enabled. */
-    fun accessibilitySettingsIntent(): android.content.Intent =
-        android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
 
     /** Whether the app may post notifications at all. Android 13+ also needs POST_NOTIFICATIONS. */
     fun notificationsEnabled(context: Context): Boolean =

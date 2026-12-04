@@ -37,8 +37,6 @@ internal class ReplyPipelineDeps(
 internal class ReplyPipelineHost(
     val applyState: (AssistantState) -> Unit,
     val fail: (String) -> Unit,
-    val clearScreen: () -> Unit,
-    val screenInTurn: () -> Boolean,
 )
 
 /**
@@ -123,7 +121,6 @@ internal class ReplyPipeline(
     override fun onCancelled(text: String) {
         speech.cancel()
         finish(text)
-        host.clearScreen()
         if (state.value.assistantState != AssistantState.LISTENING) {
             host.applyState(AssistantState.IDLE)
         }
@@ -178,7 +175,6 @@ internal class ReplyPipeline(
         attachment: ChatAttachment?,
     ): Boolean {
         if (requestId == null) return false
-        if (host.screenInTurn()) host.clearScreen()
         val conversationId = reply().conversationId
         host.applyState(AssistantState.IDLE)
         outbox.queue(conversationId, requestId, userText, language, attachment)
@@ -241,7 +237,6 @@ internal class ReplyPipeline(
         }
         replyCard = null
         reply().clearReplacement()
-        if (host.screenInTurn()) host.clearScreen()
         if (!speech.active && !speech.hasPending &&
             state.value.assistantState != AssistantState.LISTENING
         ) {

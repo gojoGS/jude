@@ -79,11 +79,8 @@ internal class AndroidAssistantSessionDeps(
 
     override fun tokens(connection: BackendConnection): TokenProvider = TokenProvider(connection)
 
-    override fun backend(
-        connection: BackendConnection,
-        screen: () -> TurnContextBuilder.ScreenValues?,
-    ): BackendPort {
-        val client = JudeBackend(connection) { TurnContextBuilder.build(context, screen()) }
+    override fun backend(connection: BackendConnection): BackendPort {
+        val client = JudeBackend(connection) { TurnContextBuilder.build(context, null) }
         return object : BackendPort {
             override val configured: Boolean get() = client.isConfigured
             override val transport: ChatTransport get() = client

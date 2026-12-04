@@ -7,7 +7,6 @@
     <dimen name="space_4">4dp</dimen>
     <dimen name="space_5">5dp</dimen>
     <dimen name="space_6">6dp</dimen>
-    <dimen name="space_7">7dp</dimen>
     <dimen name="space_8">8dp</dimen>
     <dimen name="space_9">9dp</dimen>
     <dimen name="space_10">10dp</dimen>
@@ -33,6 +32,7 @@
 
     <!-- Text run limits. -->
     <dimen name="pending_attachment_name_max_width">220dp</dimen>
+    <dimen name="attach_menu_min_width">280dp</dimen>
     <dimen name="attachment_text_max_width">260dp</dimen>
     <dimen name="chip_text_max_width">280dp</dimen>
     <dimen name="bubble_max_width">320dp</dimen>
