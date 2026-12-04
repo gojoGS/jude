@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
+import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import dev.jude.contracts.Card
 import dev.jude.contracts.CardItem
@@ -45,7 +46,11 @@ import kotlinx.coroutines.delay
 
 /** Structured card drawn above the reply text, with a live countdown for timers. */
 @Composable
-internal fun CardView(card: Card, onCancelTimer: (Long) -> Unit) {
+internal fun CardView(
+    card: Card,
+    onCancelTimer: (Long) -> Unit,
+    onOpenAttachment: (AttachmentMeta) -> Unit,
+) {
     if (card.items.isEmpty()) return
     val theme = LocalJudeTheme.current
     val shape = RoundedCornerShape(16.dp)
@@ -84,7 +89,7 @@ internal fun CardView(card: Card, onCancelTimer: (Long) -> Unit) {
             }
         }
         card.items.forEach { item ->
-            CardRow(card = card, item = item)
+            CardRow(card = card, item = item, onOpenAttachment = onOpenAttachment)
         }
         if (card.note.isNotBlank()) {
             Text(
@@ -98,9 +103,23 @@ internal fun CardView(card: Card, onCancelTimer: (Long) -> Unit) {
 }
 
 @Composable
-private fun CardRow(card: Card, item: CardItem) {
+private fun CardRow(card: Card, item: CardItem, onOpenAttachment: (AttachmentMeta) -> Unit) {
     val theme = LocalJudeTheme.current
-    Column(Modifier.padding(top = dimensionResource(R.dimen.space_6))) {
+    val open = if (card.kind == Card.FILE && item.attachmentId.isNotBlank()) {
+        Modifier.clickable {
+            onOpenAttachment(
+                AttachmentMeta(
+                    name = item.title,
+                    mime = item.mime,
+                    size = item.size,
+                    id = item.attachmentId,
+                ),
+            )
+        }
+    } else {
+        Modifier
+    }
+    Column(Modifier.padding(top = dimensionResource(R.dimen.space_6)).then(open)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = cardItemTitle(card, item),
@@ -134,6 +153,7 @@ private fun CardRow(card: Card, item: CardItem) {
 
 @Composable
 private fun cardItemMeta(card: Card, item: CardItem): String {
+    if (card.kind == Card.FILE) return stringResource(R.string.attachment_open_file)
     if (card.kind == Card.TIMER) {
         val end = item.endsAt
         if (end > 0L) return timerText(end)
@@ -167,6 +187,7 @@ private fun cardHeading(card: Card): String = when (card.kind) {
     Card.REMINDERS -> stringResource(R.string.card_reminders)
     Card.EVENTS -> stringResource(R.string.card_calendar)
     Card.LIST -> card.title.ifEmpty { stringResource(R.string.card_list) }
+    Card.FILE -> stringResource(R.string.card_file)
     Card.WEATHER -> card.title.ifEmpty { stringResource(R.string.card_weather) }.let { place ->
         if (place == stringResource(R.string.card_weather)) {
             place

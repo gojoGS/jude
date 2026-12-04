@@ -24,6 +24,7 @@ class CatalogTest {
         "notes" to NotesTools.all,
         "conversation" to ConversationTools.all,
         "weather" to WeatherTools.all,
+        "files" to FileTools.all,
     )
 
     @Test
@@ -95,6 +96,23 @@ class CatalogTest {
         )
         assertEquals(listOf("conversation_search"), ConversationTools.all.map { it.name })
         assertEquals(listOf("weather"), WeatherTools.all.map { it.name })
+        assertEquals(listOf("file_save"), FileTools.all.map { it.name })
+    }
+
+    @Test
+    fun `file save schema requires the download url and carries the shared limits`() {
+        val tool = FileTools.all.single()
+        val properties = tool.inputSchema["properties"] as JsonObject
+
+        assertEquals(FileSaveLimits.URL_MAX, properties.limit("url", "maxLength"))
+        assertEquals(FileSaveLimits.NAME_MAX, properties.limit("name", "maxLength"))
+        assertEquals(FileSaveLimits.MIME_MAX, properties.limit("mime", "maxLength"))
+        assertEquals(
+            listOf("url"),
+            (tool.inputSchema["required"] as JsonArray).map { (it as JsonPrimitive).content },
+        )
+        assertTrue(tool.description.contains("file store"))
+        assertTrue(FileTools.instructions.contains("file_save"))
     }
 
     @Test

@@ -1,6 +1,7 @@
 package dev.jude.server
 
 import dev.jude.contracts.ConversationTools
+import dev.jude.contracts.FileTools
 import dev.jude.contracts.MemoryTools
 import dev.jude.contracts.NotesTools
 import dev.jude.contracts.ToolOutcome
@@ -181,6 +182,9 @@ class AssistantToolRouter(
     private val weather: suspend (String, JsonObject) -> ToolOutcome = { _, _ ->
         ToolOutcome(false, "weather is not configured")
     },
+    private val files: suspend (String, JsonObject) -> ToolOutcome = { _, _ ->
+        ToolOutcome(false, "file tools are not configured")
+    },
     /** One presentation card per successful tool result the phone knows how to draw. */
     private val onCard: suspend (dev.jude.contracts.Card) -> Unit = {},
     /** One queued memory suggestion the running turn should offer as a tap-to-accept chip. */
@@ -190,6 +194,7 @@ class AssistantToolRouter(
     private val notesNames = NotesTools.all.mapTo(hashSetOf()) { it.name }
     private val conversationNames = ConversationTools.all.mapTo(hashSetOf()) { it.name }
     private val weatherNames = WeatherTools.all.mapTo(hashSetOf()) { it.name }
+    private val fileNames = FileTools.all.mapTo(hashSetOf()) { it.name }
 
     suspend fun call(name: String, args: JsonObject): ToolOutcome {
         val outcome = when {
@@ -197,6 +202,7 @@ class AssistantToolRouter(
             name in memoryNames -> memory(name, args)
             name in conversationNames -> conversations(name, args)
             name in weatherNames -> weather(name, args)
+            name in fileNames -> files(name, args)
             else -> phone(name, args)
         }
         (Cards.forTool(name, args, outcome) ?: PermissionCards.forTool(name, args, outcome))

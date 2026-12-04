@@ -34,6 +34,14 @@ class AgentPermissionsTest {
     }
 
     @Test
+    fun `file tools are allowed after the wildcard deny`() {
+        val allowed = permissions
+            .filter { it.str("effect") == "allow" }
+            .map { it.str("action") }
+        assertTrue(allowed.contains("file_*"))
+    }
+
+    @Test
     fun `every allow comes after the deny it carves out of`() {
         val denyIndex = permissions.indexOfFirst {
             it.str("action") == "google-workspace_modify_*" && it.str("effect") == "deny"

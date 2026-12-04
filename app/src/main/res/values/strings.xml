@@ -73,6 +73,7 @@
     <string name="card_reminders">Reminders</string>
     <string name="card_calendar">Calendar</string>
     <string name="card_list">List</string>
+    <string name="card_file">File</string>
     <string name="card_weather">Weather</string>
     <string name="card_weather_place">Weather · %1$s</string>
     <string name="card_cancel">Cancel</string>

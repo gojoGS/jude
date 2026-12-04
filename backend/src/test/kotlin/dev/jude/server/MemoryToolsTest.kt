@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import dev.jude.contracts.ConversationTools
+import dev.jude.contracts.FileTools
 import dev.jude.contracts.MemoryTools
 import dev.jude.contracts.NotesTools
 import dev.jude.contracts.PhoneTools
@@ -40,6 +41,7 @@ class MemoryToolsTest {
     fun `memory names route to the store and phone tools stay on the phone`() = runTest {
         val phoneCalls = mutableListOf<String>()
         val memoryCalls = mutableListOf<String>()
+        val fileCalls = mutableListOf<String>()
         val router = AssistantToolRouter(
             phone = { name, _ ->
                 phoneCalls += name
@@ -50,6 +52,10 @@ class MemoryToolsTest {
                 ToolOutcome(true, "memory")
             },
             notes = { _, _ -> ToolOutcome(false, "unexpected notes call") },
+            files = { name, _ ->
+                fileCalls += name
+                ToolOutcome(true, "file")
+            },
         )
 
         for (tool in MemoryTools.all) {
@@ -60,6 +66,9 @@ class MemoryToolsTest {
         assertEquals("phone", router.call("set_timer", JsonObject(emptyMap())).message)
         assertEquals("phone", router.call("not_a_tool", JsonObject(emptyMap())).message)
         assertEquals(listOf("set_timer", "not_a_tool"), phoneCalls)
+
+        assertEquals("file", router.call(FileTools.SAVE, JsonObject(emptyMap())).message)
+        assertEquals(listOf(FileTools.SAVE), fileCalls)
     }
 
     @Test
@@ -69,13 +78,15 @@ class MemoryToolsTest {
 
         assertEquals(
             PhoneTools.all.size + MemoryTools.all.size + NotesTools.all.size +
-                ConversationTools.all.size + WeatherTools.all.size,
+                ConversationTools.all.size + WeatherTools.all.size + FileTools.all.size,
             names.size,
         )
         assertEquals(names.size, names.toSet().size)
         assertTrue(names.containsAll(PhoneTools.all.map { it.name }))
         assertTrue(names.containsAll(MemoryTools.all.map { it.name }))
+        assertTrue(names.containsAll(FileTools.all.map { it.name }))
         assertTrue(phoneServerInstructions.contains(MemoryTools.instructions))
+        assertTrue(phoneServerInstructions.contains(FileTools.instructions))
     }
 
     @Test

@@ -68,14 +68,16 @@ internal val phoneServerTools: List<ToolDefinition> =
         dev.jude.contracts.MemoryTools.all +
         dev.jude.contracts.NotesTools.all +
         dev.jude.contracts.ConversationTools.all +
-        dev.jude.contracts.WeatherTools.all
+        dev.jude.contracts.WeatherTools.all +
+        dev.jude.contracts.FileTools.all
 
 internal val phoneServerInstructions: String =
     dev.jude.contracts.PhoneTools.instructions + " " +
         dev.jude.contracts.MemoryTools.instructions + " " +
         dev.jude.contracts.NotesTools.instructions + " " +
         dev.jude.contracts.ConversationTools.instructions + " " +
-        dev.jude.contracts.WeatherTools.instructions
+        dev.jude.contracts.WeatherTools.instructions + " " +
+        dev.jude.contracts.FileTools.instructions
 
 fun phoneToolServer(call: suspend (String, JsonObject) -> ToolOutcome) = McpToolServer(
     serverName = "jude-phone",

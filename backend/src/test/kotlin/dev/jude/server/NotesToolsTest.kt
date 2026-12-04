@@ -1,6 +1,7 @@
 package dev.jude.server
 
 import dev.jude.contracts.ConversationTools
+import dev.jude.contracts.FileTools
 import dev.jude.contracts.MemoryTools
 import dev.jude.contracts.NotesTools
 import dev.jude.contracts.PhoneTools
@@ -90,11 +91,12 @@ class NotesToolsTest {
 
         assertEquals(
             PhoneTools.all.size + MemoryTools.all.size + NotesTools.all.size +
-                ConversationTools.all.size + WeatherTools.all.size,
+                ConversationTools.all.size + WeatherTools.all.size + FileTools.all.size,
             names.size,
         )
         assertEquals(names.size, names.toSet().size)
         assertTrue(names.containsAll(NotesTools.all.map { it.name }))
+        assertTrue(names.containsAll(FileTools.all.map { it.name }))
         assertTrue(phoneServerInstructions.contains(NotesTools.instructions))
     }
 

@@ -239,6 +239,9 @@ internal object ConversationCodec {
                     meta = it.meta.trim(),
                     startsAt = it.startsAt.coerceAtLeast(0L),
                     endsAt = it.endsAt.coerceAtLeast(0L),
+                    attachmentId = it.attachmentId.trim(),
+                    mime = it.mime.trim(),
+                    size = it.size.coerceAtLeast(0L),
                 )
             }
             .filter { it.title.isNotEmpty() || it.detail.isNotEmpty() || it.meta.isNotEmpty() }

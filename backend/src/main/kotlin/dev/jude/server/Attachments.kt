@@ -37,28 +37,34 @@ class Attachments(
         } catch (err: IllegalArgumentException) {
             throw AttachmentRejected("attachment data must be base64", err)
         }
-        if (bytes.isEmpty()) throw AttachmentRejected("attachment is empty")
-        if (bytes.size > MAX_BYTES) throw AttachmentRejected("attachment too large")
-
-        val safeName = name.trim().take(120).ifEmpty { "attachment" }
-        val safeMime = mime.trim().take(120).ifEmpty { "application/octet-stream" }
-        val id = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-
-        database.attachment(id)?.let { existing ->
-            return@withContext AttachmentInfo(id, existing.name, existing.mime, existing.size)
-        }
-        val target = pathFor(id)
-        if (!Files.exists(target)) {
-            Files.createDirectories(directory)
-            val temp = Files.createTempFile(directory, "upload-", ".tmp")
-            Files.write(temp, bytes)
-            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            log.info("stored attachment {} ({} bytes)", id, bytes.size)
-        }
-        val info = AttachmentInfo(id = id, name = safeName, mime = safeMime, size = bytes.size.toLong())
-        database.insertAttachment(info)
-        info
+        putBytes(name, mime, bytes)
     }
+
+    /** Stores already-decoded bytes, e.g. a file the backend fetched from another server. */
+    suspend fun putBytes(name: String, mime: String, bytes: ByteArray): AttachmentInfo =
+        withContext(Dispatchers.IO) {
+            if (bytes.isEmpty()) throw AttachmentRejected("attachment is empty")
+            if (bytes.size > MAX_BYTES) throw AttachmentRejected("attachment too large")
+
+            val safeName = name.trim().take(120).ifEmpty { "attachment" }
+            val safeMime = mime.trim().take(120).ifEmpty { "application/octet-stream" }
+            val id = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+            database.attachment(id)?.let { existing ->
+                return@withContext AttachmentInfo(id, existing.name, existing.mime, existing.size)
+            }
+            val target = pathFor(id)
+            if (!Files.exists(target)) {
+                Files.createDirectories(directory)
+                val temp = Files.createTempFile(directory, "upload-", ".tmp")
+                Files.write(temp, bytes)
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                log.info("stored attachment {} ({} bytes)", id, bytes.size)
+            }
+            val info = AttachmentInfo(id = id, name = safeName, mime = safeMime, size = bytes.size.toLong())
+            database.insertAttachment(info)
+            info
+        }
 
     suspend fun info(id: String): AttachmentInfo? {
         if (!ID.matches(id)) return null
