@@ -56,6 +56,8 @@ jobs:
 
       # Tests, lint, detekt, and the AST pattern gates.
       - name: Tests, lint, and static analysis
+        env:
+          TEST_LOG: started
         run: gradle verify --continue --console=plain
 
       # Baselines, suppressions, budget increases, and gate settings. Reads the lint report

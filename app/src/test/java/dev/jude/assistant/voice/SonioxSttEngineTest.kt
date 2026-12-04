@@ -293,9 +293,12 @@ class SonioxSttEngineTest {
         assertEquals(SendResult.Closed, harness.engine.sendAudio(harness.frame()))
     }
 
+    /** Waits up to five seconds for the thread to block on the session lock or to finish. */
     private fun awaitBlockedOrFinished(thread: Thread) {
+        val deadline = System.currentTimeMillis() + 5_000
         while (thread.isAlive && thread.state != Thread.State.BLOCKED) {
-            Thread.onSpinWait()
+            if (System.currentTimeMillis() > deadline) return
+            thread.join(10)
         }
     }
 }

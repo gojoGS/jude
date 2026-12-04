@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 
 plugins {
@@ -172,6 +173,18 @@ tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
     reports {
         html.required.set(true)
         sarif.required.set(true)
+    }
+}
+
+// A stalled test worker logs nothing, so CI sets TEST_LOG=started and names each test as it
+// starts; a run that has to be cancelled then ends with the test it was executing.
+tasks.withType<Test>().configureEach {
+    // A single stuck test must fail the task instead of holding the job. A full run takes about
+    // a minute even on a cold CI runner.
+    timeout.set(Duration.ofMinutes(15))
+    when (providers.environmentVariable("TEST_LOG").orNull) {
+        "started" -> testLogging { events("started", "failed") }
+        "failed" -> testLogging { events("failed") }
     }
 }
 
