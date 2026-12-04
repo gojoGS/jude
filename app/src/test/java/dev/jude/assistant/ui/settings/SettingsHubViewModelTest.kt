@@ -40,7 +40,6 @@ class SettingsHubViewModelTest {
             automations = HubAutomations(total = 4, enabledCount = 0),
             spotify = HubSpotify(configured = true, connected = false),
             access = HubAccess(missing = 2, enabledTools = 7),
-            screen = HubScreen(enabled = true, access = false, askEveryTime = true),
             maintenance = HubMaintenance(
                 historyCount = 9,
                 notificationRulesCount = 5,

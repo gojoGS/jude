@@ -67,12 +67,6 @@ internal sealed interface ConversationUiEvent {
 
     data object PendingAttachmentChanged : ConversationUiEvent
 
-    /** One on-demand screen read is attached to the next turn; [appLabel] names its source app. */
-    data class ScreenAttached(val appLabel: String) : ConversationUiEvent
-
-    /** The attached screen text was used, dismissed, or dropped with its turn. */
-    data object ScreenCleared : ConversationUiEvent
-
     data class Level(val level: Float) : ConversationUiEvent
 
     data class DictationUi(val active: Boolean) : ConversationUiEvent

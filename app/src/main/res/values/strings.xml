@@ -66,16 +66,6 @@
     <string name="conversation_error_backend_missing">Backend not configured. Add the URL and token in Settings &gt; Integrations.</string>
     <string name="conversation_error_server_offline_type">Server offline — start the backend, or swipe up to type</string>
     <string name="conversation_error_mic_required">Microphone permission is required.</string>
-    <string name="conversation_screen_reading">Reading the screen…</string>
-    <string name="conversation_screen_attached">Screen text from %1$s · one turn · not saved</string>
-    <string name="conversation_screen_stop">Dismiss screen text</string>
-    <string name="conversation_screen_empty">No readable text in that app.</string>
-    <string name="conversation_screen_blocked">Screen awareness is off for %1$s.</string>
-    <string name="conversation_screen_own_app">Switch to another app, then open Jude and tap Read screen.</string>
-    <string name="conversation_screen_busy">Wait for this turn to finish before reading the screen.</string>
-    <string name="conversation_screen_confirm_title">Read this screen?</string>
-    <string name="conversation_screen_confirm_message">Jude will read the visible text of the app behind this one and attach it to your next message. The text is used for one turn and never saved.</string>
-    <string name="conversation_screen_confirm_read">Read screen</string>
 
     <!-- Structured cards -->
     <string name="card_timer">Timer</string>
@@ -159,43 +149,6 @@
     <string name="section_voice_input">VOICE &amp; INPUT</string>
     <string name="section_integrations">INTEGRATIONS</string>
     <string name="section_actions">ACTIONS</string>
-    <string name="section_privacy">PRIVACY</string>
-    <string name="screen_awareness_title">Screen awareness</string>
-    <string name="screen_awareness_service_description">Reads the visible text of the app behind Jude only when you tap Read screen. Never runs in the background and never saves what it reads.</string>
-    <string name="screen_awareness_settings_summary_off">Off · read a screen only when you ask</string>
-    <string name="screen_awareness_settings_summary_missing">On · accessibility access is not granted</string>
-    <string name="screen_awareness_settings_summary_ask">On · asks before every read</string>
-    <string name="screen_awareness_settings_summary_direct">On · reads when you tap Read screen</string>
-    <string name="screen_awareness_section_about">TEXT ONLY, ON DEMAND</string>
-    <string name="screen_awareness_about">Jude can read the visible text of the app behind it when you tap Read screen. It reads only on that tap, attaches the text to one message, and drops it when the turn ends. Nothing is saved, and Jude never reads in the background.</string>
-    <string name="screen_awareness_section_access">ACCESS</string>
-    <string name="screen_awareness_access_title">Accessibility access</string>
-    <string name="screen_awareness_access_granted">Jude\'s screen reader is enabled.</string>
-    <string name="screen_awareness_access_missing">Tap to open Accessibility settings and turn on Jude.</string>
-    <string name="screen_awareness_access_disconnected">Enabled, but the service is reconnecting. Tap to check the grant.</string>
-    <string name="screen_awareness_section_opt_in">OPT-IN</string>
-    <string name="screen_awareness_allow_title">Allow Read screen</string>
-    <string name="screen_awareness_allow_subtitle">Shows a Read screen action in the conversation. Off means Jude cannot read any app.</string>
-    <string name="screen_awareness_ask_title">Ask every time</string>
-    <string name="screen_awareness_ask_subtitle">Confirm before each read. On by default; off makes the Read screen tap immediate.</string>
-    <string name="screen_awareness_section_apps">APPS</string>
-    <string name="screen_awareness_blocked_title">Apps Jude may not read</string>
-    <string name="screen_awareness_blocked_none">No apps opted out</string>
-    <plurals name="screen_awareness_blocked_count">
-        <item quantity="one">%1$d app opted out</item>
-        <item quantity="other">%1$d apps opted out</item>
-    </plurals>
-    <plurals name="screen_awareness_blocked_capped">
-        <item quantity="one">Only the first %1$d app is kept.</item>
-        <item quantity="other">Only the first %1$d apps are kept.</item>
-    </plurals>
-    <string name="screen_awareness_permission_title">Accessibility access needed</string>
-    <string name="screen_awareness_permission_message">Screen awareness needs Jude\'s accessibility service. Android shows a warning because accessibility services are powerful; Jude reads text only when you tap Read screen, and never in the background.</string>
-    <string name="screen_awareness_permission_open">Open settings</string>
-    <string name="screen_awareness_section_notes">HOW IT WORKS</string>
-    <string name="screen_awareness_note_trigger">Read screen reads the app behind Jude, so switch to the app first, then come back.</string>
-    <string name="screen_awareness_note_safe">Password fields and one-time-code fields are skipped. Screen text is capped at 4,000 characters.</string>
-    <string name="screen_awareness_note_share">A plain text share from another app still lands in the composer as before.</string>
     <string name="section_developer">DEVELOPER</string>
     <string name="section_about">ABOUT</string>
     <string name="section_connection">CONNECTION</string>

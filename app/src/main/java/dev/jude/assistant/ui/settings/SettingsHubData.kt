@@ -10,7 +10,6 @@ import dev.jude.assistant.automation.NotificationRules
 import dev.jude.assistant.backend.BackendConfig
 import dev.jude.assistant.backend.SpotifyAuth
 import dev.jude.assistant.briefing.BriefingStore
-import dev.jude.assistant.capture.ScreenSettings
 import dev.jude.assistant.devices.DevicesSummaryCache
 import dev.jude.assistant.diagnostics.EventLog
 import dev.jude.assistant.diagnostics.ReliabilityGrants
@@ -30,7 +29,6 @@ data class HubSnapshot(
     val automations: HubAutomations,
     val spotify: HubSpotify,
     val access: HubAccess,
-    val screen: HubScreen,
     val maintenance: HubMaintenance,
 )
 
@@ -52,8 +50,6 @@ data class HubAutomations(val total: Int, val enabledCount: Int)
 data class HubSpotify(val configured: Boolean, val connected: Boolean)
 
 data class HubAccess(val missing: Int, val enabledTools: Int)
-
-data class HubScreen(val enabled: Boolean, val access: Boolean, val askEveryTime: Boolean)
 
 data class HubMaintenance(
     val historyCount: Int,
@@ -119,11 +115,6 @@ class StoreSettingsHubData @Inject constructor(
             access = HubAccess(
                 missing = missingAccessCount(),
                 enabledTools = PhoneAction.entries.count { ActionSettings.isToolEnabled(context, it.id) },
-            ),
-            screen = HubScreen(
-                enabled = ScreenSettings.enabled(context),
-                access = CapabilityState.accessibilityGranted(context),
-                askEveryTime = ScreenSettings.askEveryTime(context),
             ),
             maintenance = HubMaintenance(
                 historyCount = EventLog.actionHistory(context).size,

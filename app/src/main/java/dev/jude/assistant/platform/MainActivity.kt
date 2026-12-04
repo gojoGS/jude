@@ -17,7 +17,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import dagger.hilt.android.AndroidEntryPoint
 import dev.jude.assistant.capture.CaptureStaging
-import dev.jude.assistant.capture.ScreenTileHandoff
 import dev.jude.assistant.conversation.ConversationLaunch
 import dev.jude.assistant.data.SettingsRepository
 import dev.jude.assistant.ui.conversation.ConversationEntry
@@ -53,12 +52,9 @@ class MainActivity : ComponentActivity() {
     /** Set when a voice entry must wait for the keyguard or the first window focus. */
     private var voiceEntryPending = false
 
-    /** True when this host start is the Quick Settings tile handoff claimed below. */
-    private var screenTileEntry = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val incoming = readEntry(intent, freshLaunch = savedInstanceState == null)
+        val incoming = readEntry(intent)
         entry = incoming.copy(voiceEntry = false)
         if (incoming.voiceEntry) beginVoiceEntry()
 
@@ -91,7 +87,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val incoming = readEntry(intent, freshLaunch = true)
+        val incoming = readEntry(intent)
         entry = incoming.copy(voiceEntry = false)
         // The debug harness names a screen with a route extra; a live host must still honor it.
         JudeRouteNames.from(intent.getStringExtra(JudeRouteNames.EXTRA_ROUTE))?.let { route ->
@@ -102,7 +98,7 @@ class MainActivity : ComponentActivity() {
         }.getOrNull() != null
         val target = when {
             incoming.conversationId != null -> JudeRoute.Conversation(incoming.conversationId)
-            (incoming.hasContent || screenTileEntry) && !onConversation ->
+            (incoming.hasContent) && !onConversation ->
                 JudeRoute.Conversation()
             else -> null
         }
@@ -145,20 +141,11 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Reads and removes the one-shot extras so rotation and plain launches stay plain.
-     *
-     * A fresh host start that is not the tile handoff clears a capture left by a launch that never
-     * completed, so a later plain open cannot attach it. A recreated activity keeps an unconsumed
-     * handoff; the conversation still consumes it exactly once.
      */
-    private fun readEntry(source: Intent?, freshLaunch: Boolean): ConversationEntry {
-        if (source == null) {
-            if (freshLaunch) ScreenTileHandoff.clear()
-            return ConversationEntry()
-        }
-        screenTileEntry = ScreenTileHandoff.claimIntent(source)
-        if (freshLaunch && !screenTileEntry) ScreenTileHandoff.clear()
-        // The tile and shortcut carry the action; the assistant session and the shared launch
-        // helper carry the extra. Either one means the user asked to talk.
+    private fun readEntry(source: Intent?): ConversationEntry {
+        if (source == null) return ConversationEntry()
+        // The shortcut carries the action; the assistant session and the shared launch helper carry
+        // the extra. Either one means the user asked to talk.
         val voiceEntry = VoiceEntry.isVoiceEntry(
             source.action,
             source.getBooleanExtra(ConversationLaunch.EXTRA_VOICE_ENTRY, false),

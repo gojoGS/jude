@@ -215,29 +215,13 @@ class ConversationScreenTest {
         compose.setContent {
             JudeTheme(JudeThemeId.SEVEN_INCH) {
                 ConversationScreen(
-                    state = ConversationScreenState(textMode = true, readScreenAvailable = true),
+                    state = ConversationScreenState(textMode = true),
                     actions = RecordingActions(),
                 )
             }
         }
         compose.onNodeWithText("Read screen").assertDoesNotExist()
         compose.onNodeWithText("Read screen (screenshot)").assertDoesNotExist()
-    }
-
-    @Test
-    fun `screen banner shows the app and its stop action clears the capture`() {
-        val actions = RecordingActions()
-        compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
-                ConversationScreen(
-                    state = ConversationScreenState(screenLabel = "Chrome"),
-                    actions = actions,
-                )
-            }
-        }
-        compose.onNodeWithText("Screen text from Chrome · one turn · not saved").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Dismiss screen text").performClick()
-        assertEquals(1, actions.clearScreenCount)
     }
 
     @Test
@@ -319,7 +303,6 @@ class ConversationScreenTest {
         var confirmed: Boolean? = null
         var acceptedSuggestion: Pair<Long, String>? = null
         var stopListeningCount = 0
-        var clearScreenCount = 0
         var screenshotReads = 0
         var photoReads = 0
         var fileChoices = 0
@@ -382,19 +365,9 @@ class ConversationScreenTest {
 
         override fun dismissConfirmation() = Unit
 
-        override fun clearScreen() {
-            clearScreenCount++
-        }
-
-        override fun readScreen() = Unit
-
         override fun readScreenScreenshot() {
             screenshotReads++
         }
-
-        override fun confirmReadScreen() = Unit
-
-        override fun dismissReadScreen() = Unit
 
         override fun setComposer(text: String) = Unit
 

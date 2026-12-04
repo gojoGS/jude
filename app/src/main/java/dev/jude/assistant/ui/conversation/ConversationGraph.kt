@@ -240,15 +240,7 @@ private class ConversationActionsAdapter(
 
     override fun dismissConfirmation() = viewModel.onCommand(ConversationCommand.DismissConfirmation)
 
-    override fun clearScreen() = viewModel.onCommand(ConversationCommand.ClearScreen)
-
-    override fun readScreen() = viewModel.readScreen()
-
     override fun readScreenScreenshot() = viewModel.readScreenScreenshot()
-
-    override fun confirmReadScreen() = viewModel.confirmReadScreen()
-
-    override fun dismissReadScreen() = viewModel.dismissReadScreen()
 
     override fun setComposer(text: String) =
         viewModel.onCommand(ConversationCommand.SetComposer(text))

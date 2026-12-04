@@ -44,7 +44,6 @@ class SettingsHubScreenTest {
         ),
         integrations = HubSpotify(configured = true, connected = true),
         actions = HubAccess(missing = 0, enabledTools = 3),
-        privacy = HubScreen(enabled = true, access = true, askEveryTime = true),
         maintenance = HubMaintenance(
             historyCount = 4,
             notificationRulesCount = 1,
@@ -62,7 +61,6 @@ class SettingsHubScreenTest {
                     state = state(),
                     onBack = {},
                     onOpenRoute = {},
-                    onOpenScreenAwareness = {},
                     onRequestAssistantRole = {},
                     onOpenDeveloperTests = {},
                 )
@@ -76,7 +74,6 @@ class SettingsHubScreenTest {
             "INTEGRATIONS",
             "ACTIONS",
             "NOTIFICATIONS",
-            "PRIVACY",
             "HISTORY",
             "RELIABILITY",
             "DATA",
@@ -99,7 +96,6 @@ class SettingsHubScreenTest {
                     state = state(),
                     onBack = {},
                     onOpenRoute = { opened += it },
-                    onOpenScreenAwareness = {},
                     onRequestAssistantRole = {},
                     onOpenDeveloperTests = {},
                 )
@@ -137,7 +133,6 @@ class SettingsHubScreenTest {
                     state = state(roleAvailable = true),
                     onBack = {},
                     onOpenRoute = {},
-                    onOpenScreenAwareness = {},
                     onRequestAssistantRole = { requests++ },
                     onOpenDeveloperTests = {},
                 )

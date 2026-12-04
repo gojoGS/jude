@@ -10,7 +10,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jude.assistant.actions.ActionEventSource
 import dev.jude.assistant.actions.ConfirmationRequest
 import dev.jude.assistant.capture.CaptureStaging
-import dev.jude.assistant.capture.ScreenTileHandoff
 import dev.jude.assistant.conversation.AssistantState
 import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.Conversation
@@ -50,18 +49,16 @@ private const val DRAFT_DEBOUNCE_MS = 300L
  * forwarded to the session, which keeps the turn, speech, capture, and outbox alive across screens.
  *
  * The class is the coordinator, not the whole screen. The session port lives in
- * `ConversationSessionPort.kt`, the command vocabulary in `ConversationCommand.kt`, the state fold
- * in `ConversationScreenMapping.kt`, the flow subscriptions in `ConversationBridge.kt`, and the
- * Read screen flow in `ReadScreenController.kt`.
+ * `ConversationSessionPort.kt`, the command vocabulary in `ConversationCommand.kt`, and the state
+ * fold in `ConversationScreenMapping.kt`.
  */
 @HiltViewModel
 internal class ConversationViewModel(
     private val session: ConversationSessionPort,
     private val repository: ConversationRepository,
-    private val screenCapture: ScreenCaptureGateway = ScreenCaptureGateway.Unavailable,
     private val gateway: ConversationGateway = ConversationGateway.Noop,
     private val settings: ConversationSettings = ConversationSettings.Off,
-    /** Proof of concept: the screenshot read path, independent of the accessibility grant. */
+    /** The screenshot read path: one frame of an app picked in the system consent sheet. */
     private val screenshotCapture: ScreenshotCaptureGateway = ScreenshotCaptureGateway.Noop,
     /** Opens the system camera; the result is staged in the composer. */
     private val photoCapture: PhotoCaptureGateway = PhotoCaptureGateway.Noop,
@@ -82,7 +79,6 @@ internal class ConversationViewModel(
     ) : this(
         session = AssistantSessionPort(session),
         repository = repository,
-        screenCapture = AndroidScreenCaptureGateway(context),
         screenshotCapture = AndroidScreenshotCaptureGateway(context),
         photoCapture = AndroidPhotoCaptureGateway(context),
         gateway = gateway,
@@ -96,7 +92,6 @@ internal class ConversationViewModel(
             // the bridge loads that thread's draft.
             conversationId = "",
             composerText = "",
-            readScreenAvailable = screenCapture.isEnabled() && screenCapture.isConnected(),
         ),
     )
 
@@ -116,9 +111,8 @@ internal class ConversationViewModel(
         session.state,
         conversation,
         viewState,
-        session.screenLabel,
-    ) { ui, stored, view, screen ->
-        conversationScreenState(ui, stored, view, screen, greeting)
+    ) { ui, stored, view ->
+        conversationScreenState(ui, stored, view, greeting)
     }
         .stateIn(
             scope = viewModelScope,
@@ -127,17 +121,9 @@ internal class ConversationViewModel(
                 session.state.value,
                 null,
                 viewState.value,
-                session.screenLabel.value,
                 greeting,
             ),
         )
-
-    private val captureController = ReadScreenController(
-        session = session,
-        screenCapture = screenCapture,
-        viewState = viewState,
-        scope = viewModelScope,
-    )
 
     private val bridge = ConversationBridge(
         session = session,
@@ -156,7 +142,6 @@ internal class ConversationViewModel(
 
     init {
         bridge.start()
-        captureController.refresh()
     }
 
     override fun onCleared() {
@@ -259,7 +244,6 @@ internal class ConversationViewModel(
             ConversationCommand.EditAsText,
             ConversationCommand.OrbTap,
             ConversationCommand.NewConversation,
-            ConversationCommand.ClearScreen,
             -> onTurnCommand(command)
 
             is ConversationCommand.Regenerate,
@@ -302,7 +286,6 @@ internal class ConversationViewModel(
             ConversationCommand.EditAsText -> editAsText()
             ConversationCommand.OrbTap -> orbTap()
             ConversationCommand.NewConversation -> viewModelScope.launch { session.newConversation() }
-            ConversationCommand.ClearScreen -> session.clearScreen()
             else -> Unit
         }
     }
@@ -537,10 +520,6 @@ internal class ConversationViewModel(
             probeBackend()
         }
         gateway.retryOutbox()
-        refreshReadScreen()
-        // A Quick Settings tile captured another app before Jude came forward; the host claimed
-        // that launch, so this is the one place it is handed to the read-screen gate.
-        ScreenTileHandoff.consume()?.let(captureController::acceptStaged)
         viewModelScope.launch {
             if (gateway.pullRemote()) refreshTranscript()
         }
@@ -565,23 +544,13 @@ internal class ConversationViewModel(
         }
     }
 
-    // ------------------------------------------------------------ screen text
-
-    /** Recomputes the action's availability; also drops a stale capture when the opt-in is off. */
-    fun refreshReadScreen() = captureController.refresh()
-
-    /** The Read screen tap: availability first, then busy, then the ask-every-time gate. */
-    fun readScreen() = captureController.read()
+    // ------------------------------------------------------------ screen capture
 
     /**
-     * Proof of concept: opens the system consent sheet for one screenshot. The person can pick
-     * "a single app", which keeps capturing that app while Jude is full-screen.
+     * Opens the system consent sheet for one screenshot. The person can pick "a single app", which
+     * keeps capturing that app while Jude is full-screen.
      */
     fun readScreenScreenshot() = screenshotCapture.start()
-
-    fun confirmReadScreen() = captureController.confirm()
-
-    fun dismissReadScreen() = captureController.dismiss()
 
     fun chooseAttachment(launch: (Array<String>) -> Unit) = session.chooseAttachment(launch)
 

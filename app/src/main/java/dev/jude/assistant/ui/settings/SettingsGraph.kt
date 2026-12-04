@@ -50,9 +50,6 @@ fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
     composable<JudeRoute.Reliability> {
         ReliabilityRoute(onBack = { navController.popBackStack() })
     }
-    composable<JudeRoute.ScreenAwareness> {
-        ScreenAwarenessRoute(onBack = { navController.popBackStack() })
-    }
     composable<JudeRoute.History> {
         ActionHistoryRoute(onBack = { navController.popBackStack() })
     }
@@ -73,7 +70,6 @@ private fun SettingsHubRoute(
         state = state,
         onBack = onBack,
         onOpenRoute = onOpenRoute,
-        onOpenScreenAwareness = { onOpenRoute(JudeRoute.ScreenAwareness) },
         onRequestAssistantRole = {
             val roles = context.getSystemService(android.app.role.RoleManager::class.java)
             if (roles?.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT) == true) {

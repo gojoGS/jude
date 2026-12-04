@@ -180,10 +180,7 @@ internal interface AssistantSessionDeps {
 
     fun tokens(connection: BackendConnection): TokenProvider
 
-    fun backend(
-        connection: BackendConnection,
-        screen: () -> TurnContextBuilder.ScreenValues?,
-    ): BackendPort
+    fun backend(connection: BackendConnection): BackendPort
 
     fun voice(
         tokens: () -> TokenProvider,

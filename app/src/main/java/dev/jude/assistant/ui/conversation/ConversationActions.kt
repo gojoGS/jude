@@ -103,18 +103,8 @@ interface ConversationHostActions {
 
     fun dismissConfirmation()
 
-    /** Drops the attached screen text so the next turn no longer carries it. */
-    fun clearScreen()
-
-    /** Starts the Read screen flow: confirm when the setting asks, then capture. */
-    fun readScreen()
-
-    /** Proof of concept: captures one screenshot of an app picked in the system consent sheet. */
+    /** Opens the system consent sheet for one screenshot of an app behind Jude. */
     fun readScreenScreenshot()
-
-    fun confirmReadScreen()
-
-    fun dismissReadScreen()
 }
 
 /** Developer voice tests, reachable once per entry. */

@@ -54,8 +54,6 @@ internal sealed interface ConversationCommand {
 
     data object OrbTap : ConversationCommand
 
-    data object ClearScreen : ConversationCommand
-
     data object DismissDevPanel : ConversationCommand
 
     data class DevSpeak(val text: String, val language: String) : ConversationCommand

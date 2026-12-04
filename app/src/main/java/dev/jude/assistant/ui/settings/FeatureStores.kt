@@ -12,8 +12,6 @@ import dev.jude.assistant.backend.BackendPairingState
 import dev.jude.assistant.backend.PairingApi
 import dev.jude.assistant.backend.SpotifyAuth
 import dev.jude.assistant.backend.TokenProvider
-import dev.jude.assistant.capture.ScreenReaderService
-import dev.jude.assistant.capture.ScreenSettings
 import dev.jude.assistant.data.SettingsRepository
 import dev.jude.assistant.diagnostics.EventLog
 import dev.jude.assistant.diagnostics.SelfTestRecord
@@ -109,48 +107,6 @@ class ActionPermissionData @Inject constructor(
 
     override fun setBridgeStopped(stopped: Boolean) {
         ActionSettings.setBridgeStopped(context, stopped)
-    }
-}
-
-/**
- * Screen awareness has its own opt-in and opt-out stores in [ScreenSettings]. The repository does
- * not expose them, so this seam keeps the screen off SharedPreferences and system APIs.
- */
-interface ScreenAwarenessStore {
-    fun enabled(): Boolean
-    fun askEveryTime(): Boolean
-    fun accessibilityGranted(): Boolean
-    fun serviceConnected(): Boolean
-    fun blockedPackages(): Set<String>
-    fun setEnabled(enabled: Boolean)
-    fun setAskEveryTime(ask: Boolean)
-    fun setBlockedPackages(packages: Set<String>)
-}
-
-class ScreenAwarenessData @Inject constructor(
-    @ApplicationContext private val context: Context,
-) : ScreenAwarenessStore {
-
-    override fun enabled(): Boolean = ScreenSettings.enabled(context)
-
-    override fun askEveryTime(): Boolean = ScreenSettings.askEveryTime(context)
-
-    override fun accessibilityGranted(): Boolean = CapabilityState.accessibilityGranted(context)
-
-    override fun serviceConnected(): Boolean = ScreenReaderService.connected()
-
-    override fun blockedPackages(): Set<String> = ScreenSettings.blockedPackages(context)
-
-    override fun setEnabled(enabled: Boolean) {
-        ScreenSettings.setEnabled(context, enabled)
-    }
-
-    override fun setAskEveryTime(ask: Boolean) {
-        ScreenSettings.setAskEveryTime(context, ask)
-    }
-
-    override fun setBlockedPackages(packages: Set<String>) {
-        ScreenSettings.setBlockedPackages(context, packages)
     }
 }
 

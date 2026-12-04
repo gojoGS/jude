@@ -68,16 +68,6 @@ internal fun ConversationScreen(
             onDismiss = actions::dismissConfirmation,
         )
     }
-    if (state.readScreenConfirm) {
-        JudeDialog(
-            title = stringResource(R.string.conversation_screen_confirm_title),
-            text = stringResource(R.string.conversation_screen_confirm_message),
-            confirmLabel = stringResource(R.string.conversation_screen_confirm_read),
-            onConfirm = actions::confirmReadScreen,
-            onDismiss = actions::dismissReadScreen,
-            dismissLabel = stringResource(R.string.confirmation_cancel),
-        )
-    }
     if (state.devPanel) DevTestsDialog(actions = actions)
 }
 

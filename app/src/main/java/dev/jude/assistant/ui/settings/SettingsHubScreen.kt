@@ -20,7 +20,6 @@ fun SettingsHubScreen(
     state: SettingsHubState,
     onBack: () -> Unit,
     onOpenRoute: (JudeRoute) -> Unit,
-    onOpenScreenAwareness: () -> Unit,
     onRequestAssistantRole: () -> Unit,
     onOpenDeveloperTests: () -> Unit,
 ) {
@@ -32,7 +31,6 @@ fun SettingsHubScreen(
         IntegrationsSection(state, onOpenRoute)
         ActionsSection(state, onOpenRoute)
         NotificationsSection(state, onOpenRoute)
-        PrivacySection(state, onOpenScreenAwareness)
         HistorySection(state, onOpenRoute)
         ReliabilitySection(state, onOpenRoute)
         DataSection(onOpenRoute)
@@ -176,17 +174,6 @@ private fun NotificationsSection(state: SettingsHubState, onOpenRoute: (JudeRout
         title = stringResource(R.string.notif_rules_title),
         subtitle = notificationRulesSummary(state.maintenance.notificationRulesCount),
         onClick = { onOpenRoute(JudeRoute.NotificationRules) },
-        kind = ActionRowKind.Navigation,
-    )
-}
-
-@Composable
-private fun PrivacySection(state: SettingsHubState, onOpenScreenAwareness: () -> Unit) {
-    SectionLabel(stringResource(R.string.section_privacy))
-    ActionRow(
-        title = stringResource(R.string.screen_awareness_title),
-        subtitle = screenAwarenessSummary(state.privacy),
-        onClick = onOpenScreenAwareness,
         kind = ActionRowKind.Navigation,
     )
 }
@@ -340,16 +327,6 @@ private fun actionSummary(state: HubAccess): String {
     )
     return stringResource(R.string.settings_action_summary, access, tools)
 }
-
-@Composable
-private fun screenAwarenessSummary(state: HubScreen): String = stringResource(
-    when {
-        !state.enabled -> R.string.screen_awareness_settings_summary_off
-        !state.access -> R.string.screen_awareness_settings_summary_missing
-        state.askEveryTime -> R.string.screen_awareness_settings_summary_ask
-        else -> R.string.screen_awareness_settings_summary_direct
-    },
-)
 
 @Composable
 private fun notificationRulesSummary(count: Int): String {

@@ -6,7 +6,6 @@ import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.ChatAttachment
-import dev.jude.assistant.capture.ScreenCaptureResult
 import dev.jude.assistant.conversation.AssistantState
 import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.ConversationUiEvent
@@ -69,7 +68,7 @@ internal class AssistantSession internal constructor(
     private var tokens = deps.tokens(connectionValue)
 
     @Volatile
-    private var backend: BackendPort = deps.backend(connectionValue) { screenValues() }
+    private var backend: BackendPort = deps.backend(connectionValue)
 
     private val _state = MutableStateFlow(
         AssistantUiState(
@@ -102,16 +101,6 @@ internal class AssistantSession internal constructor(
 
     /** Transcript events that are not a restorable snapshot value. */
     val events: SharedFlow<ConversationUiEvent> = _events.asSharedFlow()
-
-    private val _screenLabel = MutableStateFlow<String?>(null)
-
-    /** The app whose screen text is attached to the next turn, or null. */
-    val screenLabel: StateFlow<String?> = _screenLabel.asStateFlow()
-
-    @Volatile
-    private var attachedScreen: ScreenCaptureResult? = null
-
-    private var screenInTurn = false
 
     /** The bubble a reply in flight should rewrite, kept so a reattached screen can rebuild it. */
     val replyTargetMessageId: Long? get() = replyPipeline.replyTargetMessageId
@@ -172,8 +161,6 @@ internal class AssistantSession internal constructor(
             host = ReplyPipelineHost(
                 applyState = { applySessionState(_state, it, deps.strings) },
                 fail = { message -> showError(message) },
-                clearScreen = { clearScreen() },
-                screenInTurn = { screenInTurn },
             ),
             reply = { reply },
         )
@@ -184,16 +171,6 @@ internal class AssistantSession internal constructor(
     }
 
     private val text: (Int) -> String = deps.strings::get
-
-    private val screenValues: () -> TurnContextBuilder.ScreenValues? = {
-        attachedScreen?.takeIf { screenInTurn && it.hasText }?.let { capture ->
-            TurnContextBuilder.ScreenValues(
-                appLabel = capture.appLabel,
-                packageName = capture.packageName,
-                text = capture.text,
-            )
-        }
-    }
 
     private val applyState: (AssistantState) -> Unit = { newState ->
         applySessionState(_state, newState, deps.strings)
@@ -209,7 +186,6 @@ internal class AssistantSession internal constructor(
             val conversationId = settledConversationId()
             appendUserTurn(conversations, scope, conversationId, text, meta, requestId)
             clearAttachment()
-            screenInTurn = attachedScreen != null
             replyPipeline.expectReplacement(null, null)
             reply.start(text, language, attachment, replaceOrdinal = null, requestId = requestId)
         }
@@ -223,7 +199,6 @@ internal class AssistantSession internal constructor(
                 reply = { reply },
                 voice = { voice },
                 stopEverything = { stopEverything() },
-                clearScreen = { clearScreen() },
                 clearAttachment = { clearAttachment() },
                 hasDraft = { id -> conversations.draft(id).isNotEmpty() },
             ),
@@ -407,7 +382,6 @@ internal class AssistantSession internal constructor(
         voice.abort()
         reply.settle()
         speech.cancel()
-        if (screenInTurn) clearScreen()
         replyPipeline.clearTarget()
         _state.update {
             it.copy(
@@ -452,7 +426,7 @@ internal class AssistantSession internal constructor(
         if (updated == connectionValue) return false
         if (busy) return false
         tokens = deps.tokens(updated)
-        backend = deps.backend(updated) { screenValues() }
+        backend = deps.backend(updated)
         connectionValue = updated
         if (state.value.assistantState == AssistantState.ERROR) applyState(AssistantState.IDLE)
         return true
@@ -528,7 +502,6 @@ internal class AssistantSession internal constructor(
         handsFree.noteTypedTurn()
         replyPipeline.expectReplacement(assistantId, target.assistantOrdinalFromEnd)
         // Regenerating an old turn is not a new screen question; never leak a pending capture into it.
-        screenInTurn = false
         reply.start(
             target.userText,
             typedLanguage(),
@@ -554,7 +527,6 @@ internal class AssistantSession internal constructor(
             val conversationId = settledConversationId()
             appendUserTurn(conversations, scope, conversationId, text, meta, requestId)
             clearAttachment()
-            screenInTurn = attachedScreen != null
             replyPipeline.expectReplacement(null, null)
             reply.start(text, typedLanguage(), attachment, replaceOrdinal = null, requestId = requestId)
         }
@@ -571,30 +543,6 @@ internal class AssistantSession internal constructor(
 
     fun clearAttachment() = attachments.clear()
 
-    // ----------------------------------------------------------- screen text
-
-    /**
-     * Attaches a screen read to the next turn. The text stays in memory until that turn ends or the
-     * user dismisses the banner; it never reaches a store, draft, outbox entry, or event log.
-     */
-    fun attachScreen(capture: ScreenCaptureResult): Boolean {
-        if (!capture.hasText) return false
-        attachedScreen = capture
-        screenInTurn = false
-        _screenLabel.value = capture.appLabel
-        _events.tryEmit(ConversationUiEvent.ScreenAttached(capture.appLabel))
-        return true
-    }
-
-    /** The banner's Stop action and every turn/error path that ends a capture. */
-    fun clearScreen() {
-        attachedScreen = null
-        screenInTurn = false
-        if (_screenLabel.value == null) return
-        _screenLabel.value = null
-        _events.tryEmit(ConversationUiEvent.ScreenCleared)
-    }
-
     // ----------------------------------------------------------- reply/turn
 
     /** Interrupt: drop capture, speech, and the turn, keeping whatever text was streamed. */
@@ -605,7 +553,6 @@ internal class AssistantSession internal constructor(
         speech.resetBuffer()
         reply.stop()
         // Only a capture already given to a turn ends here; a fresh capture still waits for its turn.
-        if (screenInTurn) clearScreen()
         val settled = reply.textSnapshot
         _state.update {
             it.copy(

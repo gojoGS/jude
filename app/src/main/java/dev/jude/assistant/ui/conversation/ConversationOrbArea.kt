@@ -118,7 +118,6 @@ internal fun OrbArea(state: ConversationScreenState, actions: ConversationAction
 
 @Composable
 private fun hintText(state: ConversationScreenState): String {
-    state.screenMessage?.let { return screenMessageText(it) }
     state.error?.let { return it }
     state.notice?.let { return it }
     return stringResource(
@@ -134,18 +133,6 @@ private fun hintText(state: ConversationScreenState): String {
             ConversationHint.NONE -> R.string.conversation_hint_tap_to_speak
         },
     )
-}
-
-/** The Read screen copy, matching every branch of the old `captureScreen` when-block. */
-@Composable
-private fun screenMessageText(message: ReadScreenMessage): String = when (message.hint) {
-    ReadScreenHint.OFF -> stringResource(R.string.screen_awareness_settings_summary_off)
-    ReadScreenHint.BUSY -> stringResource(R.string.conversation_screen_busy)
-    ReadScreenHint.READING -> stringResource(R.string.conversation_screen_reading)
-    ReadScreenHint.ATTACHED -> stringResource(R.string.conversation_screen_attached, message.label)
-    ReadScreenHint.BLOCKED -> stringResource(R.string.conversation_screen_blocked, message.label)
-    ReadScreenHint.OWN_APP -> stringResource(R.string.conversation_screen_own_app)
-    ReadScreenHint.EMPTY -> stringResource(R.string.conversation_screen_empty)
 }
 
 /** A 44dp circular action on the orb's side slots, matching `bg_icon_surface`. */

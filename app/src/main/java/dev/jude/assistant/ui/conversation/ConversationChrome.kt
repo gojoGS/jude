@@ -100,9 +100,6 @@ internal fun BottomBar(state: ConversationScreenState, actions: ConversationActi
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (state.partial.isNotBlank()) PartialBubble(text = state.partial.trim())
-        state.screenLabel?.let { label ->
-            ScreenBanner(label = label, onStop = actions::clearScreen)
-        }
         StatusPill(state = state)
         if (state.textMode) {
             Composer(state = state, actions = actions)
@@ -132,54 +129,6 @@ private fun PartialBubble(text: String) {
                 vertical = dimensionResource(R.dimen.space_11),
             ),
     )
-}
-
-/**
- * The old capture banner: a status dot, the app name, and a dismiss button. It sits above the
- * composer while screen text is attached to the next turn.
- */
-@Composable
-private fun ScreenBanner(label: String, onStop: () -> Unit) {
-    val theme = LocalJudeTheme.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = dimensionResource(R.dimen.space_10))
-            .clip(theme.shapes.chip)
-            .background(theme.colors.surfaceHigh)
-            .padding(
-                start = dimensionResource(R.dimen.space_14),
-                end = dimensionResource(R.dimen.space_4),
-                top = dimensionResource(R.dimen.space_6),
-                bottom = dimensionResource(R.dimen.space_6),
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(dimensionResource(R.dimen.space_7))
-                .background(theme.colors.accentAlt, CircleShape),
-        )
-        Spacer(Modifier.size(dimensionResource(R.dimen.space_9)))
-        Text(
-            text = stringResource(R.string.conversation_screen_attached, label),
-            style = theme.type.meta.copy(
-                fontSize = textSizeResource(R.dimen.text_secondary),
-                letterSpacing = 0.sp,
-            ),
-            color = theme.colors.textSecondary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        IconAction(
-            painter = painterResource(R.drawable.ic_close),
-            contentDescription = stringResource(R.string.conversation_screen_stop),
-            onClick = onStop,
-            emphasis = IconEmphasis.Secondary,
-            compact = true,
-        )
-    }
 }
 
 /** Sending, thinking, connecting, and speaking each get one short pill. */
