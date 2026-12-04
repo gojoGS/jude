@@ -52,9 +52,11 @@
         (android:usesCleartextTraffic is deprecated for targetSdk 38+; move to a network security
         config before raising targetSdk.)
 
-        Backup stays off: conversation history, action logs, reminders, and the Spotify session
-        are deliberately device-local. Users lose cloud backup/restore and, on most devices,
-        device-to-device transfer; a few OEM migration tools can still copy app files.
+        Android backup stays off: conversation history, action logs, and the Spotify session are
+        deliberately device-local. Users lose cloud backup/restore and, on most devices,
+        device-to-device transfer; a few OEM migration tools can still copy app files. Reminders
+        are mirrored to the user's own backend by the app, not by Android, so a reinstall restores
+        them from there.
     -->
     <application
         android:name=".platform.JudeApplication"

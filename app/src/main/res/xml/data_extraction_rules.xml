@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Backup stays off (android:allowBackup="false"). Android 12+ reads these rules for cloud backup
-  and device-to-device transfer, so they restate the same intent: nothing leaves the phone.
+  Android backup stays off (android:allowBackup="false"). Android 12+ reads these rules for cloud
+  backup and device-to-device transfer, so they restate the same intent: nothing leaves the phone
+  through Android. Reminders are mirrored to the user's own backend by the app, not by this path.
 -->
 <data-extraction-rules>
     <cloud-backup>

@@ -10,6 +10,7 @@ import dev.jude.assistant.backend.BackendPairingState
 import dev.jude.assistant.backend.BackendSaveResult
 import dev.jude.assistant.backend.JudeBackend
 import dev.jude.assistant.backend.ModelSelection
+import dev.jude.assistant.reminders.ReminderSync
 import dev.jude.assistant.theme.JudeTheme
 import dev.jude.assistant.theme.ThemeStore
 import dev.jude.assistant.voice.VoiceSettings
@@ -85,6 +86,8 @@ class SettingsRepository @Inject constructor(
     suspend fun savePairing(pairing: BackendPairingState): Boolean {
         val saved = backendConfig.savePairing(pairing)
         invalidate()
+        // A fresh install pairs before it has any local reminders; restore the server copy now.
+        if (saved) ReminderSync.sync(context)
         return saved
     }
 

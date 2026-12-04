@@ -11,6 +11,7 @@ import dev.jude.assistant.conversation.OutboxWorker
 import dev.jude.assistant.devices.DeviceBridgePolicy
 import dev.jude.assistant.devices.DeviceBridgeService
 import dev.jude.assistant.diagnostics.EventLog
+import dev.jude.assistant.reminders.ReminderSync
 import dev.jude.assistant.ui.car.CarModeSettings
 
 /**
@@ -36,6 +37,9 @@ class JudeApplication : Application() {
         OutboxNetwork.install(this)
         OutboxScheduler(this).armNext()
         OutboxWorker.attemptNow(this, "app start")
+        // A reinstall starts with an empty local store; restore the backend copy before the user
+        // opens the Knowledge tab.
+        ReminderSync.sync(this)
         // A killed car mode could leave spoken replies borrowed; a process start is never live car mode.
         CarModeSettings(this).releaseStaleBorrow()
         registerActivityLifecycleCallbacks(BridgeLifecycle())

@@ -207,13 +207,11 @@ fun Application.module(app: AppContext) {
         get("/health") {
             call.respond(HttpStatusCode.OK, app.health())
         }
-
         get("/tls/fingerprint") {
             val fingerprint = app.tlsFingerprint
                 ?: return@get call.respond(HttpStatusCode.NotFound, ErrorBody("TLS is not enabled"))
             call.respond(HttpStatusCode.OK, TlsFingerprintResponse(fingerprint))
         }
-
         // Code-gated pairing, so a phone never has to carry a 64-character secret by hand. Errors
         // stay identical for every failure so a caller cannot probe device names or codes.
         post("/pair") {
@@ -673,6 +671,8 @@ fun Application.module(app: AppContext) {
                     call.respond(HttpStatusCode.BadRequest, ErrorBody(invalid.message ?: "invalid list name"))
                 }
             }
+
+            reminderRoutes(ReminderMirror(app.config.remindersFile))
 
             get("/assistant/settings") {
                 try {

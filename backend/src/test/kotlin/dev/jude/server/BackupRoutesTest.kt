@@ -19,6 +19,9 @@ import dev.jude.contracts.MemoriesResponse
 import dev.jude.contracts.ModelOption
 import dev.jude.contracts.ModelSelection
 import dev.jude.contracts.NotesResponse
+import dev.jude.contracts.ReminderRecord
+import dev.jude.contracts.RemindersResponse
+import dev.jude.contracts.RemindersUpdate
 import dev.jude.contracts.UsageStats
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -458,6 +461,35 @@ class BackupRoutesTest {
         assertEquals("milk", JudeJson.decodeFromString<ListsResponse>(lists.bodyAsText()).lists.single().items.single().text)
         val memories = builder.client.get("/memories") { bearer(BOOTSTRAP) }
         assertTrue(JudeJson.decodeFromString<MemoriesResponse>(memories.bodyAsText()).memories.isEmpty())
+    }
+
+    @Test
+    fun `the paired phone can store and read back its reminder mirror`() = withApp { builder, _ ->
+        val device = builder.client.device("Pixel 8")
+        val row = ReminderRecord(
+            id = 77L,
+            triggerAt = 1_786_000_000_000L,
+            label = "Pay the One bill",
+            note = "Account 1234",
+            createdAt = 1_767_000_000_000L,
+        )
+        val body = JudeJson.encodeToString(
+            RemindersUpdate.serializer(),
+            RemindersUpdate(listOf(row)),
+        )
+
+        val written = builder.client.put("/reminders") {
+            bearer(device.token)
+            json()
+            setBody(body)
+        }
+        assertEquals(HttpStatusCode.OK, written.status)
+
+        val read = builder.client.get("/reminders") { bearer(device.token) }
+        assertEquals(HttpStatusCode.OK, read.status)
+        val snapshot = JudeJson.decodeFromString<RemindersResponse>(read.bodyAsText())
+        assertEquals(listOf(row), snapshot.reminders)
+        assertTrue(snapshot.updatedAt > 0L)
     }
 
     private companion object {

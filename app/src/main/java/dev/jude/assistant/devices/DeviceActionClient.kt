@@ -17,6 +17,7 @@ import dev.jude.assistant.automation.AutomationHookRun
 import dev.jude.assistant.backend.BackendConnection
 import dev.jude.assistant.backend.BackendHttp
 import dev.jude.assistant.diagnostics.EventLog
+import dev.jude.assistant.reminders.ReminderSync
 import dev.jude.contracts.AutomationHookArgs
 import dev.jude.contracts.AutomationHookResult
 import dev.jude.contracts.DeviceCallFrame
@@ -131,6 +132,8 @@ class DeviceActionClient(
                         backoffMs = 1_000L
                         onConnectionChanged(true)
                         EventLog.add("Device bridge connected")
+                        // The backend may have been down at process start; retry the restore now.
+                        ReminderSync.sync(appContext)
                         try {
                             while (running && !call.isCanceled()) {
                                 val line = source.readUtf8Line() ?: break

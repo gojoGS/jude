@@ -60,6 +60,8 @@ data class ServerConfig(
     val settingsFile: Path = home.resolve("settings.json"),
     /** User-configured remote MCP servers; may carry bearer tokens, so it stays owner-only. */
     val mcpFile: Path = home.resolve("mcp.json"),
+    /** The phone's task list, mirrored here so a reinstall can restore it. */
+    val remindersFile: Path = home.resolve("reminders.json"),
 ) {
     companion object {
         private val repoCandidates = listOf(

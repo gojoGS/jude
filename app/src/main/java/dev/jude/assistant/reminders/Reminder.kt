@@ -78,15 +78,23 @@ class ReminderStore(context: Context) {
         save(all().filterNot { it.id == id })
     }
 
+    /** Restores the backend copy without echoing it straight back as a new push. */
+    @Synchronized
+    fun replaceAll(reminders: List<Reminder>) {
+        save(reminders, mirror = false)
+    }
+
     fun nextId(): Long =
         System.currentTimeMillis() * 1000L + Random.nextInt(1000)
 
-    private fun save(reminders: List<Reminder>) {
+    private fun save(reminders: List<Reminder>, mirror: Boolean = true) {
         // The prefs file and key are unchanged: an older build still reads this array.
         prefs.edit { putString(KEY, ReminderJson.encode(reminders)) }
         // The home-screen widget shows the next reminder, so a save from any path (agent tool,
         // notification action, Knowledge edit, boot reschedule) must redraw it.
         JudeWidgetProvider.requestUpdate(appContext)
+        // The backend keeps a durable copy so a reinstall can restore the tasks.
+        if (mirror) ReminderSync.pushAsync(appContext, reminders)
     }
 
     private companion object {
