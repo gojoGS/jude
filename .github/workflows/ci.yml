@@ -14,8 +14,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Agent machinery self-test
-        run: bash scripts/agent/selftest.sh
+      # The contract, scope and fail-before gates the local orchestrator enforces.
+      - name: Agent gate self-test
+        run: node scripts/agent/gates.mjs selftest
 
       - uses: actions/setup-java@v4
         with:
@@ -68,64 +69,3 @@ jobs:
       # Build context is the repository root; see backend/Dockerfile.
       - name: Backend image
         run: docker build -f backend/Dockerfile -t jude-backend:ci .
-
-  # Gate for agent pull requests: the issue's acceptance command must fail on
-  # main and pass here, and the diff must stay inside the issue's scope. It is
-  # skipped for every other pull request; a skipped required check is satisfied.
-  contract:
-    if: startsWith(github.head_ref, 'agent/')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Fetch the base branch
-        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Install SDK platform
-        run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          TOOLS=$(ls -d "$SDK"/cmdline-tools/*/bin 2>/dev/null | head -n1)
-          yes | "$TOOLS/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.9.2"
-
-      - name: Load the issue contract
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          body=$(gh pr view "${{ github.event.pull_request.number }}" --json body --jq .body)
-          issue=$(printf '%s\n' "$body" | sed -n 's/.*agent-contract issue=\([0-9]*\).*/\1/p' | head -n1)
-          if [ -z "$issue" ]; then
-            echo "FAIL: the pull request body has no agent-contract marker." >&2
-            exit 1
-          fi
-          gh issue view "$issue" --json body --jq .body > "$RUNNER_TEMP/issue.md"
-          bash scripts/agent/contract.sh check "$RUNNER_TEMP/issue.md" > "$RUNNER_TEMP/contract.txt"
-          bash scripts/agent/contract.sh acceptance "$RUNNER_TEMP/issue.md" > "$RUNNER_TEMP/acceptance.txt"
-          bash scripts/agent/contract.sh scope "$RUNNER_TEMP/issue.md" > "$RUNNER_TEMP/scope.txt"
-          cat "$RUNNER_TEMP/contract.txt"
-
-      - name: Scope
-        run: bash scripts/agent/scope-guard.sh "$RUNNER_TEMP/scope.txt" origin/main
-
-      - name: Fail before
-        run: |
-          FAIL_BEFORE_OUT="$RUNNER_TEMP/fail-before.log" \
-            bash scripts/agent/fail-before.sh "$(cat "$RUNNER_TEMP/acceptance.txt")" origin/main
-
-      - name: Acceptance
-        run: bash -c "$(cat "$RUNNER_TEMP/acceptance.txt")"

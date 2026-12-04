@@ -36,3 +36,14 @@ Only what the repository cannot tell you by reading it.
 - If blocked, write `.agent/blocked.md` with what you tried, the exact failing
   command and the smallest question, then stop.
 - Write `.agent/summary.md` with what changed and how it was verified.
+
+## Local agent loop
+
+`node scripts/agent/orchestrator.mjs launch --issue N` creates a worktree under
+`.worktrees/issue-N` and a named OpenCode session for the issue, and has the
+implementer investigate it. `publish` runs the contract gates and opens the
+pull request; `review` starts a fresh reviewer session; `respond` sends the
+findings back to the implementer session; `rebase` puts the branch back on
+`origin/main`; `merge` squash-merges and removes the worktree. Only the
+orchestrator holds a GitHub token; the implementer cannot push and merging
+stays manual.

@@ -1,7 +1,7 @@
 You implement exactly one issue in this repository.
 
 The issue below carries the contract: one acceptance command and a list of scope
-paths. The workflow, not you, commits, pushes and opens the pull request.
+paths. The orchestrator, not you, commits, pushes and opens the pull request.
 
 Rules:
 
@@ -22,6 +22,6 @@ Rules:
 - If the issue cannot be done as written, write .agent/blocked.md with what you
   tried, the exact failing command and its output, and the smallest question
   that would unblock it. Then stop. Do not guess and do not widen the scope.
-- Do not commit, push, tag or open a pull request. The workflow does that.
+- Do not commit, push, tag or open a pull request. The orchestrator does that.
 - Do not print secrets. Do not read config/config.json, local.properties, or
   anything under .agent/ other than your own files.
