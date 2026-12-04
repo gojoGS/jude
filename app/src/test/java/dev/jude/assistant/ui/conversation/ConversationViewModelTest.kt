@@ -7,6 +7,7 @@ import dev.jude.assistant.actions.ActionEvent
 import dev.jude.assistant.actions.ActionEventSource
 import dev.jude.assistant.actions.MemorySuggestionRef
 import dev.jude.assistant.actions.ToolPayloads
+import dev.jude.assistant.capture.CaptureStaging
 import dev.jude.assistant.capture.ScreenCaptureResult
 import dev.jude.assistant.capture.ScreenCaptureStatus
 import dev.jude.assistant.conversation.AssistantState
@@ -188,6 +189,18 @@ class ConversationViewModelTest {
 
             assertEquals(1, starts)
             assertEquals(0, screen.captures)
+        }
+
+    @Test
+    fun `a pending capture is applied when the screen resumes`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel()
+            CaptureStaging.putPending(CaptureStaging.read("from the screen", null))
+
+            viewModel.applyPendingCapture()
+
+            assertEquals("from the screen", viewModel.state.value.composerText)
+            assertNull(CaptureStaging.takePending())
         }
 
     @Test

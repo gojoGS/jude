@@ -121,6 +121,9 @@ class ScreenCaptureService : Service() {
             finish(receiver, null, AttachmentLimits.TOO_LARGE_MESSAGE)
             return
         }
+        // Kept for the case where the consent activity is recreated before it can deliver the
+        // result; a resumed conversation claims it exactly once.
+        CaptureStaging.putPending(CaptureStaging.read(text = null, imagePaths = listOf(saved.path)))
         finish(receiver, saved, null)
     }
 

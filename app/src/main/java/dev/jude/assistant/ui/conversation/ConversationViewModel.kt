@@ -164,6 +164,21 @@ internal class ConversationViewModel(
     fun stopActionChips() = bridge.stopActionChips()
     // ------------------------------------------------------------------ entry
 
+    /**
+     * Claims a screenshot whose launch intent did not survive the return from the captured app.
+     * The normal hand-off wins when it already attached something.
+     */
+    fun applyPendingCapture() {
+        val staged = CaptureStaging.takePending() ?: return
+        if (session.state.value.attachment != null) return
+        applyEntry(
+            ConversationEntry(
+                stagedText = staged.text.ifEmpty { null },
+                stagedImages = staged.imagePaths,
+            ),
+        )
+    }
+
     /** Applies the host's one-shot entry: target thread, staged draft, and the dev panel. */
     fun applyEntry(entry: ConversationEntry) {
         // The first entry establishes the screen. Later intents may still carry staged content or

@@ -47,6 +47,25 @@ object CaptureStaging {
     }
 
     /**
+     * Process-local fallback for the capture hand-off. The projection result can outlive the
+     * activity that launched it: on HyperOS the host is recreated as the captured app is brought
+     * forward, so the launch intent's extras are gone by the time the conversation composes. The
+     * slot keeps the path until a resumed conversation claims it once.
+     */
+    @Volatile
+    private var pending: Staged? = null
+
+    fun putPending(staged: Staged) {
+        if (!staged.isEmpty) pending = staged
+    }
+
+    fun takePending(): Staged? {
+        val staged = pending
+        pending = null
+        return staged
+    }
+
+    /**
      * Reads and removes the extras. Removing them is what makes the handoff one-shot: a rotation
      * after the conversation opened must not re-attach the image.
      */

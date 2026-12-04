@@ -4,6 +4,7 @@ import dev.jude.assistant.capture.AttachmentLimits
 import dev.jude.assistant.capture.CaptureStaging
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,5 +42,23 @@ class CaptureStagingTest {
         val staged = CaptureStaging.read(null, paths)
 
         assertEquals(AttachmentLimits.MAX_SHARE_IMAGES, staged.imagePaths.size)
+    }
+
+    @Test
+    fun `a pending capture is claimed exactly once`() {
+        val staged = CaptureStaging.read(null, listOf("/tmp/shot.png"))
+        CaptureStaging.putPending(staged)
+
+        assertEquals(staged, CaptureStaging.takePending())
+        assertNull(CaptureStaging.takePending())
+    }
+
+    @Test
+    fun `an empty hand-off never replaces a pending capture`() {
+        val staged = CaptureStaging.read(null, listOf("/tmp/shot.png"))
+        CaptureStaging.putPending(staged)
+        CaptureStaging.putPending(CaptureStaging.read(null, null))
+
+        assertEquals(staged, CaptureStaging.takePending())
     }
 }

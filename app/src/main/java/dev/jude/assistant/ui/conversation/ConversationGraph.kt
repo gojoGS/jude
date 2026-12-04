@@ -146,6 +146,7 @@ internal fun ConversationRoute(
     val lifecycleOwner = LocalLifecycleOwner.current
     LifecycleResumeEffect(viewModel) {
         viewModel.onScreenResumed()
+        viewModel.applyPendingCapture()
         onPauseOrDispose { }
     }
     LaunchedEffect(viewModel, lifecycleOwner) {
