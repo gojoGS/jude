@@ -89,6 +89,41 @@ class ConversationCodecTest {
     }
 
     @Test
+    fun `round trip keeps a file card's attachment id and type`() {
+        val attachmentId = "a".repeat(64)
+        val original = Conversation(
+            id = "conv-file",
+            title = "Tickets",
+            updatedAt = 1_700_000_000_000L,
+            messages = listOf(
+                StoredMessage(
+                    fromUser = false,
+                    text = "The ticket is ready.",
+                    card = Card(
+                        kind = Card.FILE,
+                        items = listOf(
+                            CardItem(
+                                title = "ticket.pdf",
+                                attachmentId = attachmentId,
+                                mime = "application/pdf",
+                                size = 2_048L,
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val decoded = ConversationCodec.decode(ConversationCodec.encode(original))
+
+        val row = decoded?.messages?.single()?.card?.items?.single()
+        assertEquals(attachmentId, row?.attachmentId)
+        assertEquals("application/pdf", row?.mime)
+        assertEquals(2_048L, row?.size)
+        assertEquals(original, decoded)
+    }
+
+    @Test
     fun `a card without rows is dropped instead of drawing empty`() {
         val raw = """
             {"id":"conv-x","title":"x","updatedAt":1,"messages":[

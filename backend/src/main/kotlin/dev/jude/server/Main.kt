@@ -75,6 +75,7 @@ fun main(args: Array<String>) {
         },
     )
     val weather = WeatherService()
+    val fileService = FileService(attachments)
     val mcpServers = McpServers(
         file = config.mcpFile,
         onChange = { Workspace.write(config, log) },
@@ -146,6 +147,7 @@ fun main(args: Array<String>) {
         notes = { name, args -> notes.call(name, args) },
         conversations = { name, args -> conversations.call(name, args) },
         weather = { name, args -> weather.call(name, args) },
+        files = { name, args -> fileService.call(name, args) },
         onCard = { card -> turns.soleTurn()?.card(card) },
         onMemorySuggestion = { id, key, value ->
             turns.soleTurn()?.memorySuggestion(id, key, value)

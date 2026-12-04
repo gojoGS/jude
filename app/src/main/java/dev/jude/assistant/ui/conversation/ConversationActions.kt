@@ -22,6 +22,9 @@ interface ConversationInputActions {
 
     fun openAttachment(attachment: AttachmentMeta)
 
+    /** Saves a file the agent produced into public Downloads/Jude, then opens it when possible. */
+    fun saveAttachment(attachment: AttachmentMeta)
+
     fun startDictation()
 
     fun stopDictation()

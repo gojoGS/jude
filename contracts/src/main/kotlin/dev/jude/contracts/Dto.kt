@@ -131,6 +131,10 @@ data class CardItem(
     val done: Boolean = false,
     val startsAt: Long = 0,
     val endsAt: Long = 0,
+    /** Set on a file card row: the backend attachment id the phone downloads on tap. */
+    val attachmentId: String = "",
+    val mime: String = "",
+    val size: Long = 0,
 )
 
 /**
@@ -153,6 +157,9 @@ data class Card(
         const val EVENTS = "events"
         const val LIST = "list"
         const val WEATHER = "weather"
+
+        /** One stored file the user can download and open on tap. */
+        const val FILE = "file"
 
         /** A one-row card for a permission-gated action that has no richer shape. */
         const val ACTION = "action"

@@ -55,6 +55,21 @@ class AttachmentsTest {
     }
 
     @Test
+    fun `already-decoded bytes are stored once with their name and mime`() = runTest {
+        fixture().use { f ->
+            val first = f.store.putBytes("ticket.pdf", "application/pdf", "ticket".toByteArray())
+            val second = f.store.putBytes("renamed.pdf", "application/pdf", "ticket".toByteArray())
+
+            assertEquals(first.id, second.id)
+            assertEquals(first.name, second.name)
+            assertEquals("application/pdf", first.mime)
+            assertEquals(6L, first.size)
+            assertTrue(Files.isRegularFile(f.store.pathFor(first.id)))
+            assertEquals(1, f.database.attachments().size)
+        }
+    }
+
+    @Test
     fun `non-base64 and empty payloads are rejected`() = runTest {
         fixture().use { f ->
             assertFailsWith<AttachmentRejected> { f.store.put("a.txt", "text/plain", "not base64!!") }

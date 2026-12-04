@@ -1,6 +1,7 @@
 package dev.jude.server
 
 import dev.jude.contracts.ConversationTools
+import dev.jude.contracts.FileTools
 import dev.jude.contracts.MemoryTools
 import dev.jude.contracts.PhoneTools
 import dev.jude.contracts.WeatherTools
@@ -24,7 +25,7 @@ class AgentPromptTest {
     }
 
     private val catalogNames: Set<String> by lazy {
-        (PhoneTools.all + MemoryTools.all + ConversationTools.all + WeatherTools.all)
+        (PhoneTools.all + MemoryTools.all + ConversationTools.all + WeatherTools.all + FileTools.all)
             .map { it.name }
             .toSet()
     }
@@ -45,6 +46,7 @@ class AgentPromptTest {
             "automation_pause",
             "automation_update",
             "automation_delete",
+            "file_save",
         )
         for (name in named) {
             assertTrue("persona must name $name", prompt.contains(name))

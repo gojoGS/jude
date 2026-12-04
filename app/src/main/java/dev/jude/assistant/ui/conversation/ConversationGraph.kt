@@ -101,9 +101,6 @@ internal fun ConversationRoute(
             chooseAttachment = {
                 viewModel.chooseAttachment { types -> attachmentPicker.launch(types) }
             },
-            openAttachment = { attachment ->
-                if (activity != null) viewModel.openAttachment(activity, attachment)
-            },
             openConversation = onOpenConversation,
             openList = onOpenList,
             openSettings = onOpenSettings,
@@ -112,8 +109,8 @@ internal fun ConversationRoute(
             cancelTimer = { id -> cancelTimer(context, id) },
         )
     }
-    val actions = remember(viewModel, callbacks) {
-        ConversationActionsAdapter(viewModel = viewModel, callbacks = callbacks)
+    val actions = remember(viewModel, callbacks, activity) {
+        ConversationActionsAdapter(viewModel = viewModel, callbacks = callbacks, activity = activity)
     }
 
     val host = remember(viewModel) {
@@ -174,7 +171,6 @@ internal fun ConversationRoute(
 private class ConversationRouteCallbacks(
     val share: () -> Unit,
     val chooseAttachment: () -> Unit,
-    val openAttachment: (AttachmentMeta) -> Unit,
     val openConversation: (String) -> Unit,
     val openList: () -> Unit,
     val openSettings: () -> Unit,
@@ -187,6 +183,7 @@ private class ConversationRouteCallbacks(
 private class ConversationActionsAdapter(
     private val viewModel: ConversationViewModel,
     private val callbacks: ConversationRouteCallbacks,
+    private val activity: Activity?,
 ) : ConversationActions {
 
     override fun send(text: String) = viewModel.onCommand(ConversationCommand.Send(text))
@@ -215,7 +212,13 @@ private class ConversationActionsAdapter(
 
     override fun clearAttachment() = viewModel.onCommand(ConversationCommand.ClearAttachment)
 
-    override fun openAttachment(attachment: AttachmentMeta) = callbacks.openAttachment.invoke(attachment)
+    override fun openAttachment(attachment: AttachmentMeta) {
+        activity?.let { viewModel.openAttachment(it, attachment) }
+    }
+
+    override fun saveAttachment(attachment: AttachmentMeta) {
+        activity?.let { viewModel.saveAttachment(it, attachment) }
+    }
 
     override fun regenerate(messageId: Long) =
         viewModel.onCommand(ConversationCommand.Regenerate(messageId))

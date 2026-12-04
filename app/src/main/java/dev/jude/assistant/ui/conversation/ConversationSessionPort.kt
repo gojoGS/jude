@@ -101,6 +101,9 @@ internal interface ConversationPortQueueCommands {
 
     /** Downloads (when needed) and opens an attachment with an external viewer. */
     fun openAttachment(activity: Activity, attachment: AttachmentMeta)
+
+    /** Saves a file the agent produced into public Downloads/Jude, then opens it when possible. */
+    fun saveAttachment(activity: Activity, attachment: AttachmentMeta)
 }
 
 /** Reachability probing and the developer voice tests. */
@@ -225,4 +228,7 @@ internal class AssistantSessionPort(private val session: AssistantSession) : Con
 
     override fun openAttachment(activity: Activity, attachment: AttachmentMeta) =
         session.openAttachment(activity, attachment)
+
+    override fun saveAttachment(activity: Activity, attachment: AttachmentMeta) =
+        session.saveAttachment(activity, attachment)
 }

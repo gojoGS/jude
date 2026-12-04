@@ -37,6 +37,7 @@ internal object Cards {
             "list_add", "list_show", "list_done" -> list(name, outcome.data as? JsonObject ?: return null)
             "list_lists" -> lists(outcome.data)
             "weather" -> weather(outcome.data as? JsonObject ?: return null)
+            "file_save" -> file(outcome.data as? JsonObject ?: return null)
             else -> null
         }
     }
@@ -151,6 +152,22 @@ internal object Cards {
             CardItem(title = row.str("list"), meta = "${row.int("remaining")} left")
         }
         return Card(kind = Card.LIST, title = "Lists", items = bounded(rows)).takeIf { rows.isNotEmpty() }
+    }
+
+    private fun file(data: JsonObject): Card? {
+        val id = data.str("id")
+        if (id.isEmpty()) return null
+        return Card(
+            kind = Card.FILE,
+            items = listOf(
+                CardItem(
+                    title = data.str("name").ifEmpty { "File" },
+                    attachmentId = id,
+                    mime = data.str("mime"),
+                    size = data.long("size"),
+                ),
+            ),
+        )
     }
 
     private fun weather(data: JsonObject): Card? {

@@ -202,6 +202,9 @@ private class AttachmentAdapter(private val delegate: AttachmentFlow) : Attachme
     override fun open(activity: android.app.Activity, attachment: dev.jude.assistant.conversation.AttachmentMeta) =
         delegate.open(activity, attachment)
 
+    override fun save(activity: android.app.Activity, attachment: dev.jude.assistant.conversation.AttachmentMeta) =
+        delegate.save(activity, attachment)
+
     override fun clear() = delegate.clear()
     override fun restore(meta: dev.jude.assistant.conversation.AttachmentMeta?) = delegate.restore(meta)
 }

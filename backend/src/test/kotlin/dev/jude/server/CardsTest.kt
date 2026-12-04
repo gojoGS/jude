@@ -244,6 +244,30 @@ class CardsTest {
     }
 
     @Test
+    fun `a saved file draws a card that names its attachment`() {
+        val card = Cards.forTool(
+            "file_save",
+            buildJsonObject { put("url", "http://localhost:8000/attachments/ticket") },
+            ToolOutcome(
+                true,
+                data = buildJsonObject {
+                    put("id", "a".repeat(64))
+                    put("name", "ticket.pdf")
+                    put("mime", "application/pdf")
+                    put("size", 2048L)
+                },
+            ),
+        )!!
+
+        val row = card.items.single()
+        assertEquals(Card.FILE, card.kind)
+        assertEquals("ticket.pdf", row.title)
+        assertEquals("a".repeat(64), row.attachmentId)
+        assertEquals("application/pdf", row.mime)
+        assertEquals(2048L, row.size)
+    }
+
+    @Test
     fun `a failed tool never draws a card`() {
         val card = Cards.forTool(
             "set_timer",

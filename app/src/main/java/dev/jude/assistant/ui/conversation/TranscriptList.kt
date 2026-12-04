@@ -73,7 +73,13 @@ private fun StoredRow(
         )
 
         is TranscriptRow.Assistant -> Column(Modifier.fillMaxWidth()) {
-            row.card?.let { card -> CardView(card = card, onCancelTimer = actions::cancelTimer) }
+            row.card?.let { card ->
+                CardView(
+                    card = card,
+                    onCancelTimer = actions::cancelTimer,
+                    onSaveAttachment = actions::saveAttachment,
+                )
+            }
             AssistantBubble(
                 text = row.text,
                 messageId = row.id,
@@ -93,7 +99,13 @@ private fun StoredRow(
 @Composable
 private fun StreamingBubble(reply: StreamingReply, actions: ConversationActions) {
     Column(Modifier.fillMaxWidth()) {
-        reply.card?.let { card -> CardView(card = card, onCancelTimer = actions::cancelTimer) }
+        reply.card?.let { card ->
+            CardView(
+                card = card,
+                onCancelTimer = actions::cancelTimer,
+                onSaveAttachment = actions::saveAttachment,
+            )
+        }
         AssistantBubble(text = reply.text, messageId = null, actions = actions)
     }
 }

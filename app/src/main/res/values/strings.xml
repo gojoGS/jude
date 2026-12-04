@@ -73,6 +73,8 @@
     <string name="card_reminders">Reminders</string>
     <string name="card_calendar">Calendar</string>
     <string name="card_list">List</string>
+    <string name="card_file">File</string>
+    <string name="card_download_file">Download</string>
     <string name="card_weather">Weather</string>
     <string name="card_weather_place">Weather · %1$s</string>
     <string name="card_cancel">Cancel</string>
@@ -89,6 +91,10 @@
     <string name="attachment_missing_note">No stored copy of this file is available.</string>
     <string name="attachment_no_stored_copy">No stored copy of this file is available</string>
     <string name="attachment_downloading">Downloading…</string>
+    <string name="attachment_download_saved">Saved %1$s to Downloads/Jude</string>
+    <string name="attachment_download_failed">Could not save to Downloads: %1$s</string>
+    <string name="attachment_download_unavailable">Could not save the file to Downloads</string>
+    <string name="attachment_no_viewer">No app can open this file</string>
     <string name="file_size_mb">%1$s MB</string>
     <string name="file_size_kb">%1$d KB</string>
     <string name="file_size_b">%1$d B</string>
