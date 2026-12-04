@@ -143,9 +143,9 @@ internal class ReplyPipeline(
         }
     }
 
-    override fun onNotice(text: String) {
-        events.tryEmit(ConversationUiEvent.TranscriptNotice(text))
-        appendChip(reply().conversationId, text, true, null)
+    override fun onNotice(text: String, ok: Boolean) {
+        events.tryEmit(ConversationUiEvent.TranscriptNotice(text, ok))
+        appendChip(reply().conversationId, text, ok, null)
     }
 
     override fun onRecall(

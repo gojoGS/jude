@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jude · permission result + created resource</title>
+  <style>
+    :root {
+      --paper: #f4efe5;
+      --paper-deep: #e8e0d0;
+      --ink: #25221d;
+      --muted: #7d7568;
+      --line: #cfc4b2;
+      --surface: #fbf8f1;
+      --surface-high: #efe8da;
+      --accent: #2f7d5b;
+      --danger: #b44d3a;
+      --link: #355f8a;
+      --shadow: 0 18px 60px rgba(58, 47, 34, .15);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 18% 8%, rgba(255,255,255,.85), transparent 34rem),
+        linear-gradient(135deg, var(--paper), var(--paper-deep));
+      color: var(--ink);
+      font-family: "Nunito", "Segoe UI", system-ui, sans-serif;
+      line-height: 1.5;
+    }
+
+    a { color: var(--link); }
+
+    .topbar {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.25rem clamp(1rem, 4vw, 3rem);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .wordmark {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: -.02em;
+    }
+
+    .topbar-meta {
+      color: var(--muted);
+      font-size: .82rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1rem, 4vw, 3rem) 5rem;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(240px, .7fr);
+      gap: 2rem;
+      align-items: end;
+      margin-bottom: 3rem;
+    }
+
+    .kicker {
+      margin: 0 0 .6rem;
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(2.6rem, 7vw, 5.4rem);
+      line-height: .96;
+      letter-spacing: -.045em;
+    }
+
+    h1 em {
+      color: var(--accent);
+      font-style: italic;
+    }
+
+    .lede {
+      max-width: 46rem;
+      margin: 1.2rem 0 0;
+      color: #4e493f;
+      font-size: 1.05rem;
+    }
+
+    .hero-note {
+      padding: 1.2rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(251, 248, 241, .7);
+      box-shadow: var(--shadow);
+    }
+
+    .hero-note strong {
+      display: block;
+      margin-bottom: .35rem;
+      font-size: .78rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .hero-note p { margin: 0; }
+
+    .rule {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 0 0 3rem;
+    }
+
+    .rule-card {
+      padding: 1.35rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .rule-card h2 {
+      margin: .6rem 0 .35rem;
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 400;
+      font-size: 1.55rem;
+    }
+
+    .rule-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: .93rem;
+    }
+
+    .rule-card.permission { border-top: 4px solid var(--accent); }
+    .rule-card.resource { border-top: 4px solid var(--link); }
+
+    .section-label {
+      margin: 2.8rem 0 1rem;
+      color: var(--muted);
+      font-size: .76rem;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .stage {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 380px));
+      gap: 1.4rem;
+      align-items: start;
+    }
+
+    .phone {
+      border: 10px solid #1d1b17;
+      border-radius: 44px;
+      background: #0e0d0b;
+      padding: 10px;
+      box-shadow: 0 24px 70px rgba(28, 23, 18, .32);
+    }
+
+    .screen {
+      display: flex;
+      flex-direction: column;
+      min-height: 730px;
+      padding: 1.05rem .95rem 1.2rem;
+      border-radius: 32px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .statusbar {
+      display: flex;
+      justify-content: space-between;
+      padding: .15rem .35rem .65rem;
+      color: var(--muted);
+      font-size: .72rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+
+    .appbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .1rem .2rem .8rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .appbar strong {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 1.25rem;
+      font-weight: 500;
+    }
+
+    .appbar span {
+      color: var(--muted);
+      font-size: .78rem;
+    }
+
+    .thread {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: .85rem;
+      padding: 1rem .1rem .5rem;
+      overflow: hidden;
+    }
+
+    .daymark {
+      margin: .2rem 0 .3rem;
+      color: var(--muted);
+      font-size: .66rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .msg { display: flex; }
+    .msg.user { justify-content: flex-end; }
+    .msg.jude { justify-content: flex-start; }
+
+    .bubble {
+      max-width: 88%;
+      padding: .7rem .85rem;
+      border-radius: 18px;
+      font-size: .86rem;
+    }
+
+    .msg.user .bubble {
+      background: var(--ink);
+      color: #fbf8f1;
+      border-bottom-right-radius: 6px;
+    }
+
+    .msg.jude .bubble {
+      background: var(--surface-high);
+      border-bottom-left-radius: 6px;
+    }
+
+    .reply-stack {
+      display: flex;
+      max-width: 94%;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: .5rem;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      max-width: 100%;
+      padding: .5rem .7rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-high);
+      color: #4b455c;
+      font-size: .73rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .pill .dot {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .pill.error .dot { background: var(--danger); }
+    .pill.error { color: var(--danger); }
+
+    .pill .pill-detail {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .resource-card {
+      width: 100%;
+      padding: .85rem .9rem;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: 0 8px 24px rgba(58, 47, 34, .07);
+    }
+
+    .resource-card .card-kind {
+      margin-bottom: .25rem;
+      color: var(--muted);
+      font-size: .64rem;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .resource-card h3 {
+      margin: 0;
+      font-size: .92rem;
+      line-height: 1.3;
+    }
+
+    .resource-card .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .35rem .7rem;
+      margin-top: .45rem;
+      color: var(--muted);
+      font-size: .72rem;
+    }
+
+    .resource-card .meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: .25rem;
+    }
+
+    .resource-card .meta b {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .resource-card .note {
+      margin: .55rem 0 0;
+      padding-top: .5rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .7rem;
+    }
+
+    .msg-meta {
+      margin: .25rem 0 0 .35rem;
+      color: var(--muted);
+      font-size: .62rem;
+      font-weight: 700;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: .55rem;
+      margin-top: auto;
+      padding: .5rem .6rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-high);
+      color: var(--muted);
+      font-size: .75rem;
+    }
+
+    .composer .send {
+      display: grid;
+      width: 1.9rem;
+      height: 1.9rem;
+      margin-left: auto;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--surface);
+      font-size: .8rem;
+    }
+
+    .annotations {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-top: 1.2rem;
+    }
+
+    .annotation {
+      padding: 1rem 1.1rem;
+      border-left: 3px solid var(--line);
+      color: var(--muted);
+      font-size: .86rem;
+    }
+
+    .annotation b { color: var(--ink); }
+
+    table {
+      width: 100%;
+      margin-top: 1rem;
+      border-collapse: collapse;
+      font-size: .88rem;
+    }
+
+    th, td {
+      padding: .75rem .8rem;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: .7rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    code {
+      padding: .1rem .3rem;
+      border-radius: 5px;
+      background: var(--surface-high);
+      font-family: "IBM Plex Mono", Consolas, monospace;
+      font-size: .82em;
+    }
+
+    .footer-note {
+      margin-top: 3rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .82rem;
+    }
+
+    @media (max-width: 840px) {
+      .hero, .rule, .stage, .annotations { grid-template-columns: 1fr; }
+      .stage { justify-items: center; }
+      .phone { width: min(100%, 390px); }
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="wordmark" href="index.html">Jude</a>
+  <span class="topbar-meta">Design demo · issue #88</span>
+</header>
+
+<main>
+  <section class="hero">
+    <div>
+      <p class="kicker">Permission result + created resource</p>
+      <h1>One pill.<br>One <em>object.</em></h1>
+      <p class="lede">
+        The permission ask has one job: say what the user allowed or declined. The card has a
+        different job: show the resource that now exists because of that decision. No card repeats
+        the permission wording, and no permission result is drawn twice.
+      </p>
+    </div>
+    <aside class="hero-note">
+      <strong>Rule of thumb</strong>
+      <p>A chip is a receipt for the answer. A card is a window into the thing that was made.</p>
+    </aside>
+  </section>
+
+  <section class="rule" aria-label="Component responsibilities">
+    <article class="rule-card permission">
+      <span class="pill"><i class="dot"></i>Allowed <span class="pill-detail">· File bug report</span></span>
+      <h2>Permission pill</h2>
+      <p>Stores the answer only: allowed, declined, or not answered. It never describes the
+        resource and it never appears twice.</p>
+    </article>
+    <article class="rule-card resource">
+      <div class="resource-card" style="margin-top:.9rem">
+        <div class="card-kind">GitHub issue</div>
+        <h3>Timer stops when the screen turns off</h3>
+        <div class="meta"><span><b>#91</b></span><span>gojoGS/jude</span><span>bug</span></div>
+      </div>
+      <h2>Resource card</h2>
+      <p>Shows the created thing: issue number, repo, event time, reminder, automation, or file.
+        Its shape belongs to the resource, not to the permission.</p>
+    </article>
+  </section>
+
+  <p class="section-label">Conversation states</p>
+  <section class="stage">
+
+    <div class="phone">
+      <div class="screen">
+        <div class="statusbar"><span>9:41</span><span>Jude</span><span>5G</span></div>
+        <div class="appbar"><span>‹</span><strong>Jude</strong><span>•••</span></div>
+        <div class="thread">
+          <p class="daymark">Filed bug · allowed</p>
+          <div class="msg user"><div class="bubble">File a bug about the timer stopping when the screen turns off.</div></div>
+          <div class="msg jude">
+            <div class="reply-stack">
+              <span class="pill"><i class="dot"></i>Allowed <span class="pill-detail">· File bug report</span></span>
+              <div class="resource-card">
+                <div class="card-kind">GitHub issue</div>
+                <h3>Timer stops when the screen turns off</h3>
+                <div class="meta"><span><b>#91</b></span><span>gojoGS/jude</span><span>bug</span></div>
+                <p class="note">Filed after you allowed it.</p>
+              </div>
+              <div class="bubble">Filed bug #91. The report has the steps and the device details.</div>
+              <p class="msg-meta">Jude · 09:41</p>
+            </div>
+          </div>
+        </div>
+        <div class="composer"><span>Write a message</span><span class="send">↑</span></div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="screen">
+        <div class="statusbar"><span>9:41</span><span>Jude</span><span>5G</span></div>
+        <div class="appbar"><span>‹</span><strong>Jude</strong><span>•••</span></div>
+        <div class="thread">
+          <p class="daymark">Declined · no resource</p>
+          <div class="msg user"><div class="bubble">File a feature request for a sleep timer.</div></div>
+          <div class="msg jude">
+            <div class="reply-stack">
+              <span class="pill error"><i class="dot"></i>Declined <span class="pill-detail">· File feature request</span></span>
+              <div class="bubble">Nothing was filed. I can try again if you change your mind.</div>
+              <p class="msg-meta">Jude · 09:42</p>
+            </div>
+          </div>
+
+          <p class="daymark" style="margin-top:1.2rem">Allowed · creation failed</p>
+          <div class="msg user"><div class="bubble">File that bug again.</div></div>
+          <div class="msg jude">
+            <div class="reply-stack">
+              <span class="pill"><i class="dot"></i>Allowed <span class="pill-detail">· File bug report</span></span>
+              <span class="pill error"><i class="dot"></i>Couldn’t file the bug <span class="pill-detail">· GitHub rejected the report</span></span>
+              <div class="bubble">The issue was not created, so there is no card to show.</div>
+            </div>
+          </div>
+        </div>
+        <div class="composer"><span>Write a message</span><span class="send">↑</span></div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="screen">
+        <div class="statusbar"><span>9:41</span><span>Jude</span><span>5G</span></div>
+        <div class="appbar"><span>‹</span><strong>Jude</strong><span>•••</span></div>
+        <div class="thread">
+          <p class="daymark">Calendar · allowed</p>
+          <div class="msg user"><div class="bubble">Move the dentist to 2:30.</div></div>
+          <div class="msg jude">
+            <div class="reply-stack">
+              <span class="pill"><i class="dot"></i>Allowed <span class="pill-detail">· Change a calendar event</span></span>
+              <div class="resource-card">
+                <div class="card-kind">Calendar event</div>
+                <h3>Dentist</h3>
+                <div class="meta"><span><b>14:30–15:00</b></span><span>Today</span><span>Phone calendar</span></div>
+                <p class="note">Changed after you allowed it.</p>
+              </div>
+              <div class="bubble">Moved the dentist to 2:30.</div>
+            </div>
+          </div>
+        </div>
+        <div class="composer"><span>Write a message</span><span class="send">↑</span></div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="screen">
+        <div class="statusbar"><span>9:41</span><span>Jude</span><span>5G</span></div>
+        <div class="appbar"><span>‹</span><strong>Jude</strong><span>•••</span></div>
+        <div class="thread">
+          <p class="daymark">No permission · resource only</p>
+          <div class="msg user"><div class="bubble">Set a 10 minute timer for the pasta.</div></div>
+          <div class="msg jude">
+            <div class="reply-stack">
+              <div class="resource-card">
+                <div class="card-kind">Timer</div>
+                <h3>Pasta</h3>
+                <div class="meta"><span><b>09:51</b></span><span>10 minutes</span></div>
+                <p class="note">Counts down on this phone.</p>
+              </div>
+              <div class="bubble">Ten minutes. I’ll keep the timer here.</div>
+            </div>
+          </div>
+        </div>
+        <div class="composer"><span>Write a message</span><span class="send">↑</span></div>
+      </div>
+    </div>
+
+  </section>
+
+  <div class="annotations">
+    <p class="annotation"><b>One ask, one pill.</b> The phone’s existing action chip stays as the permission receipt. The backend stops emitting a second permission-shaped card.</p>
+    <p class="annotation"><b>Card after the fact.</b> The resource card arrives once the issue, event, reminder, or other object exists. If creation fails, there is no card.</p>
+    <p class="annotation"><b>Failure stays separate.</b> When a permission is allowed but creation fails, the error is its own short pill. It never renders as a resource card and never rewrites the permission result.</p>
+    <p class="annotation"><b>No-permission tools keep the card.</b> Timers, alarms, lists, weather, and reads never had a permission pill; they still draw the resource card only.</p>
+  </div>
+
+  <p class="section-label">Card contract</p>
+  <table>
+    <thead>
+      <tr><th>Field</th><th>Purpose</th><th>Example</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>kind</code></td><td>Names the resource type.</td><td><code>GitHub issue</code>, <code>Calendar event</code>, <code>Timer</code></td></tr>
+      <tr><td><code>title</code></td><td>The resource’s own name, never “Allowed” or “Declined”.</td><td><code>Timer stops when the screen turns off</code></td></tr>
+      <tr><td><code>meta</code></td><td>Identifiers and facts read from the resource.</td><td><code>#91</code>, <code>gojoGS/jude</code>, <code>14:30–15:00</code></td></tr>
+      <tr><td><code>note</code></td><td>One short provenance line, not a restatement of the permission.</td><td><code>Filed after you allowed it.</code></td></tr>
+    </tbody>
+  </table>
+
+  <p class="footer-note">
+    Static demo only. No app code changed. Compare against
+    <code>PermissionCards.forTool</code>, <code>PermissionCards.feedback</code>, and
+    <code>ActionChipRecorder</code>.
+  </p>
+</main>
+
+</body>
+</html>

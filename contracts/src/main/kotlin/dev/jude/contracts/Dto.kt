@@ -259,12 +259,13 @@ sealed interface TurnEvent {
     ) : TurnEvent
 
     /**
-     * Informational line for the transcript, such as a reset OpenCode session. It is never spoken
-     * and older clients ignore it.
+     * Informational line for the transcript, such as a reset OpenCode session or a failed
+     * backend action. [ok] picks the chip's success or error dot. It is never spoken and older
+     * clients ignore it.
      */
     @Serializable
     @SerialName(WireEvents.NOTICE)
-    data class Notice(val text: String) : TurnEvent
+    data class Notice(val text: String, val ok: Boolean = true) : TurnEvent
 
     /**
      * What the turn used, read from OpenCode's assistant message after execution. A zero cost means

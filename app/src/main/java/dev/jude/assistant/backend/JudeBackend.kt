@@ -75,7 +75,7 @@ class JudeBackend(
         fun onUsage(usage: TurnUsage) {}
 
         /** Informational transcript line, such as a reset session; never spoken. */
-        fun onNotice(text: String) {}
+        fun onNotice(text: String, ok: Boolean = true) {}
 
         /** One earlier conversation the agent recalled; drawn as a chip that opens it. */
         fun onRecall(conversationId: String, title: String, updatedAt: Long, snippet: String) {}
@@ -461,9 +461,7 @@ class JudeBackend(
             }
             return
         }
-        if (!sawTerminal && !call.isCanceled()) {
-            listener.onDone(full.toString())
-        }
+        if (!sawTerminal && !call.isCanceled()) listener.onDone(full.toString())
     }
 
     private fun decodeEvent(line: String): TurnEvent? = line.takeIf { it.startsWith("data:") }
@@ -484,7 +482,9 @@ class JudeBackend(
             is TurnEvent.Tool -> if (event.name.isNotEmpty()) {
                 listener.onTool(event.name, event.phase != WireEvents.FINISHED)
             }
-            is TurnEvent.Notice -> if (event.text.isNotEmpty()) listener.onNotice(event.text)
+            is TurnEvent.Notice -> if (event.text.isNotEmpty()) {
+                listener.onNotice(event.text, event.ok)
+            }
             is TurnEvent.Recall -> listener.onRecall(
                 event.conversationId,
                 event.title,

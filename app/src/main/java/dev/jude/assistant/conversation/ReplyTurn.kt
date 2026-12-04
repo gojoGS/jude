@@ -57,7 +57,7 @@ internal class ReplyTurn(
         fun onUsage(usage: TurnUsage) {}
 
         /** Informational transcript line, such as a reset session; never spoken. */
-        fun onNotice(text: String) {}
+        fun onNotice(text: String, ok: Boolean = true) {}
 
         /** One earlier conversation the agent recalled; drawn as a chip that opens it. */
         fun onRecall(conversationId: String, title: String, updatedAt: Long, snippet: String) {}
@@ -208,9 +208,9 @@ internal class ReplyTurn(
                     callbacks.onUsage(usage)
                 } }
 
-                override fun onNotice(text: String) { post {
+                override fun onNotice(text: String, ok: Boolean) { post {
                     if (disposed || turn != generation || !awaiting) return@post
-                    callbacks.onNotice(text)
+                    callbacks.onNotice(text, ok)
                 } }
 
                 override fun onRecall(

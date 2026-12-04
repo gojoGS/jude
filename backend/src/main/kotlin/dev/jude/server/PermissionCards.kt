@@ -11,18 +11,16 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 
 /**
- * Cards for actions that asked the user to allow them. The chip says what ran; this card keeps the
- * structured detail next to it, so a permission-gated action looks like a timer: badge plus card.
+ * Cards for resources created by permission-gated actions. The phone's action chip records what
+ * the user allowed or declined; these cards only describe the resource that exists afterwards, so
+ * a permission result is never drawn twice.
  *
- * Only tools in the phone catalog with `confirm = true`, an explicit `request_confirmation`, and
- * feedback filing reach this. A failed or unanswered permission request never becomes a "Declined"
- * card. Feedback filing draws no card once it is allowed or declined: the approval badge is the
- * record.
+ * Only tools in the phone catalog with `confirm = true` and feedback filing reach this. A failed or
+ * unanswered permission request never becomes a resource card.
  */
 internal object PermissionCards {
 
     fun forTool(name: String, args: JsonObject, outcome: ToolOutcome): Card? {
-        if (name == "request_confirmation") return confirmation(args, outcome)
         if (PhoneTools.all.none { it.name == name && it.confirm }) return null
         val data = outcome.data as? JsonObject
         if (!outcome.ok) return declined(data)
@@ -36,56 +34,47 @@ internal object PermissionCards {
     }
 
     /**
-     * Only a prompt that never reached the user draws a card for `file_issue`. A filed or declined
-     * filing is already recorded by the allow/deny badge, so a card here would repeat it.
+     * The GitHub issue that was filed, or null when nothing was created. A declined or failed
+     * filing leaves the phone's permission chip as the only transcript record.
      */
     fun feedback(args: JsonObject, outcome: ToolOutcome): Card? {
+        if (!outcome.ok) return null
         val data = outcome.data as? JsonObject ?: return null
         if (data.bool("declined")) return null
-        if (data.bool("failed") || !outcome.ok) {
-            val title = data.str("title").ifEmpty { args.str("title") }.ifEmpty { "Feedback" }
-            return failureCard(title, outcome.message)
-        }
-        return null
+        val title = data.str("title").ifEmpty { args.str("title") }.ifEmpty { "Issue" }
+        val number = data.str("number")
+        val repo = data.str("repo")
+        val kind = kindLabel(data.str("kind").ifEmpty { args.str("kind") })
+        return Card(
+            kind = Card.ACTION,
+            title = "GitHub issue",
+            items = listOf(
+                CardItem(
+                    title = title,
+                    meta = if (number.isEmpty()) "" else "#$number",
+                    detail = listOf(repo, kind).filter { it.isNotEmpty() }.joinToString(" · "),
+                ),
+            ),
+            note = "Filed after you allowed it.",
+        )
     }
 
-    /** A model-requested confirmation has no tool result shape of its own. */
-    private fun confirmation(args: JsonObject, outcome: ToolOutcome): Card {
+    /**
+     * The short error chip when an allowed feedback filing could not create an issue. A decline is
+     * left to the permission chip, and a success is left to [feedback].
+     */
+    fun feedbackError(args: JsonObject, outcome: ToolOutcome): String? {
+        if (outcome.ok) return null
         val data = outcome.data as? JsonObject
-        val title = data?.str("title").orEmpty()
-            .ifEmpty { args.str("title") }
-            .ifEmpty { "Action" }
-        if (!outcome.ok || data == null || data["allowed"] == null) {
-            return failureCard(title, outcome.message)
-        }
-        return when {
-            data.bool("declined") -> declinedCard(data, title)
-            data.bool("allowed") -> allowedCard(data, title)
-            // A timeout or a closed screen is not the user declining; only Cancel sets `declined`.
-            else -> notAnsweredCard(data, title)
+        if (data?.bool("declined") == true) return null
+        val kind = kindLabel(data?.str("kind").orEmpty().ifEmpty { args.str("kind") })
+        val reason = outcome.message.trim()
+        return if (reason.isEmpty()) {
+            "Couldn't file the $kind"
+        } else {
+            "Couldn't file the $kind · ${clip(reason)}"
         }
     }
-
-    private fun allowedCard(data: JsonObject, title: String): Card = Card(
-        kind = Card.ACTION,
-        title = "Allowed",
-        items = detailItems(title, data),
-        note = "You allowed this action.",
-    )
-
-    private fun declinedCard(data: JsonObject, title: String): Card = Card(
-        kind = Card.ACTION,
-        title = "Declined",
-        items = detailItems(title, data),
-        note = DECLINED_NOTE,
-    )
-
-    private fun notAnsweredCard(data: JsonObject, title: String): Card = Card(
-        kind = Card.ACTION,
-        title = "Not answered",
-        items = detailItems(title, data),
-        note = NOT_ANSWERED_NOTE,
-    )
 
     /** A confirm tool reports a decline with the sheet's own title and fields. */
     private fun declined(data: JsonObject?): Card? {
@@ -94,15 +83,11 @@ internal object PermissionCards {
         return declinedCard(data, title)
     }
 
-    private fun failureCard(title: String, message: String): Card = Card(
+    private fun declinedCard(data: JsonObject, title: String): Card = Card(
         kind = Card.ACTION,
-        title = "Confirmation failed",
-        items = listOf(
-            CardItem(
-                title = title,
-                detail = message.ifBlank { "The confirmation could not be shown." },
-            ),
-        ),
+        title = "Declined",
+        items = detailItems(title, data),
+        note = DECLINED_NOTE,
     )
 
     private fun detailItems(title: String, data: JsonObject): List<CardItem> {
@@ -176,6 +161,17 @@ internal object PermissionCards {
         )
     }
 
+    private fun kindLabel(kind: String): String = when (kind) {
+        "bug" -> "bug report"
+        "feature" -> "feature request"
+        else -> "feedback"
+    }
+
+    private fun clip(message: String, limit: Int = 80): String {
+        val line = message.lineSequence().firstOrNull()?.trim().orEmpty().trimEnd('.')
+        return if (line.length <= limit) line else line.take(limit - 1).trimEnd() + "…"
+    }
+
     private fun dndMode(mode: String): String = when (mode) {
         "off" -> "Off"
         "priority" -> "Priority notifications only"
@@ -194,5 +190,4 @@ internal object PermissionCards {
         (this[key] as? JsonPrimitive)?.contentOrNull == "true"
 
     private const val DECLINED_NOTE = "You declined this action, so nothing was run."
-    private const val NOT_ANSWERED_NOTE = "The confirmation was not answered, so nothing was run."
 }

@@ -10,7 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Permission-gated actions get a structured card next to their chip. */
+/** Permission-gated actions keep a chip for the answer and a card for the resource they create. */
 class PermissionCardsTest {
 
     @Test
@@ -57,20 +57,37 @@ class PermissionCardsTest {
     }
 
     @Test
-    fun `a failed confirmation is not reported as declined`() {
-        val card = PermissionCards.forTool(
-            "request_confirmation",
-            buildJsonObject { put("title", "File a bug report") },
-            ToolOutcome(
-                ok = false,
-                message = "Phone not connected. Open the Jude app on the phone.",
-                data = buildJsonObject { put("allowed", false) },
-            ),
-        )!!
+    fun `a confirmation draws no card because its chip is the permission record`() {
+        val args = buildJsonObject { put("title", "File a bug report") }
 
-        assertEquals("Confirmation failed", card.title)
-        assertTrue(card.items.single().detail.contains("Phone not connected"))
-        assertTrue(card.note.isBlank())
+        assertNull(
+            PermissionCards.forTool(
+                "request_confirmation",
+                args,
+                ToolOutcome(
+                    ok = false,
+                    message = "Phone not connected. Open the Jude app on the phone.",
+                    data = buildJsonObject { put("allowed", false) },
+                ),
+            ),
+        )
+        assertNull(
+            PermissionCards.forTool(
+                "request_confirmation",
+                args,
+                ToolOutcome(ok = true, data = buildJsonObject { put("allowed", true) }),
+            ),
+        )
+        assertNull(
+            PermissionCards.forTool(
+                "request_confirmation",
+                args,
+                ToolOutcome(
+                    ok = true,
+                    data = buildJsonObject { put("allowed", false); put("declined", true) },
+                ),
+            ),
+        )
     }
 
     @Test
@@ -85,57 +102,6 @@ class PermissionCardsTest {
     }
 
     @Test
-    fun `an explicit confirmation request draws the approved request`() {
-        val card = PermissionCards.forTool(
-            "request_confirmation",
-            buildJsonObject {
-                put("title", "File a bug report")
-                put("message", "Files this bug report on GitHub after you allow it.")
-            },
-            ToolOutcome(ok = true, data = buildJsonObject { put("allowed", true) }),
-        )!!
-
-        assertEquals("Allowed", card.title)
-        assertEquals("File a bug report", card.items.single().title)
-    }
-
-    @Test
-    fun `a declined explicit confirmation says nothing was run`() {
-        val card = PermissionCards.forTool(
-            "request_confirmation",
-            buildJsonObject { put("title", "File a bug report") },
-            ToolOutcome(
-                ok = true,
-                data = buildJsonObject { put("allowed", false); put("declined", true) },
-            ),
-        )!!
-
-        assertEquals("Declined", card.title)
-        assertTrue(card.note.contains("nothing was run"))
-    }
-
-    @Test
-    fun `an unanswered explicit confirmation is not reported as declined`() {
-        val card = PermissionCards.forTool(
-            "request_confirmation",
-            buildJsonObject { put("title", "File a bug report") },
-            ToolOutcome(
-                ok = true,
-                message = "The user did not answer \"File a bug report\".",
-                data = buildJsonObject {
-                    put("allowed", false)
-                    put("declined", false)
-                    put("title", "File a bug report")
-                },
-            ),
-        )!!
-
-        assertEquals("Not answered", card.title)
-        assertEquals("File a bug report", card.items.single().title)
-        assertTrue(card.note.contains("not answered"))
-    }
-
-    @Test
     fun `a tool without a confirmation never draws a permission card`() {
         assertNull(
             PermissionCards.forTool(
@@ -147,89 +113,95 @@ class PermissionCardsTest {
     }
 
     @Test
-    fun `a filed bug leaves the approval badge as the only record`() {
-        val card = PermissionCards.feedback(
-            buildJsonObject { put("kind", "bug"); put("title", "Badge missing") },
-            ToolOutcome(
-                ok = true,
-                data = buildJsonObject {
-                    put("number", 68)
-                    put("repo", "gojoGS/jude")
-                    put("kind", "bug")
-                    put("title", "Badge missing")
-                },
-            ),
+    fun `a filed bug becomes a GitHub issue card`() {
+        val args = buildJsonObject { put("kind", "bug"); put("title", "Badge missing") }
+        val outcome = ToolOutcome(
+            ok = true,
+            data = buildJsonObject {
+                put("number", 68)
+                put("repo", "gojoGS/jude")
+                put("kind", "bug")
+                put("title", "Badge missing")
+            },
         )
 
-        assertNull(card)
+        val card = PermissionCards.feedback(args, outcome)!!
+        val item = card.items.single()
+
+        assertEquals(Card.ACTION, card.kind)
+        assertEquals("GitHub issue", card.title)
+        assertEquals("Badge missing", item.title)
+        assertEquals("#68", item.meta)
+        assertTrue(item.detail.contains("gojoGS/jude"))
+        assertTrue(item.detail.contains("bug report"))
+        assertTrue(card.note.contains("Filed"))
+        assertNull(PermissionCards.feedbackError(args, outcome))
     }
 
     @Test
-    fun `a declined bug leaves the approval badge as the only record`() {
-        val card = PermissionCards.feedback(
-            buildJsonObject { put("kind", "bug"); put("title", "Badge missing") },
-            ToolOutcome(
-                ok = false,
-                message = "The user did not allow filing the bug report. Nothing was sent.",
-                data = buildJsonObject {
-                    put("declined", true)
-                    put("kind", "bug")
-                    put("title", "Badge missing")
-                },
-            ),
+    fun `a declined bug leaves the permission chip as the only record`() {
+        val args = buildJsonObject { put("kind", "bug"); put("title", "Badge missing") }
+        val outcome = ToolOutcome(
+            ok = false,
+            message = "The user did not allow filing the bug report. Nothing was sent.",
+            data = buildJsonObject {
+                put("declined", true)
+                put("kind", "bug")
+                put("title", "Badge missing")
+            },
         )
 
-        assertNull(card)
+        assertNull(PermissionCards.feedback(args, outcome))
+        assertNull(PermissionCards.feedbackError(args, outcome))
     }
 
     @Test
-    fun `an unanswered feedback prompt is a failure card, not a decline`() {
-        val card = PermissionCards.feedback(
-            buildJsonObject { put("kind", "bug"); put("title", "Badge missing") },
-            ToolOutcome(
-                ok = false,
-                message = "The confirmation was not answered, so the bug report was not filed.",
-                data = buildJsonObject {
-                    put("declined", false)
-                    put("kind", "bug")
-                    put("title", "Badge missing")
-                },
-            ),
-        )!!
-
-        assertEquals("Confirmation failed", card.title)
-        assertEquals("Badge missing", card.items.single().title)
-        assertTrue(card.items.single().detail.contains("not answered"))
-    }
-
-    @Test
-    fun `a feedback prompt that could not be shown is a failure card`() {
-        val card = PermissionCards.feedback(
-            buildJsonObject { put("kind", "bug"); put("title", "Badge missing") },
-            ToolOutcome(
-                ok = false,
-                message = "Could not ask for confirmation: Phone not connected.",
-                data = buildJsonObject {
-                    put("failed", true)
-                    put("kind", "bug")
-                    put("title", "Badge missing")
-                },
-            ),
-        )!!
-
-        assertEquals("Confirmation failed", card.title)
-        assertEquals("Badge missing", card.items.single().title)
-        assertTrue(card.items.single().detail.contains("Phone not connected"))
-    }
-
-    @Test
-    fun `invalid feedback arguments draw no card`() {
-        assertNull(
-            PermissionCards.feedback(
-                buildJsonObject { put("kind", "bug") },
-                ToolOutcome(ok = false, message = "title is required."),
-            ),
+    fun `an unanswered feedback prompt becomes an error pill`() {
+        val args = buildJsonObject { put("kind", "bug"); put("title", "Badge missing") }
+        val outcome = ToolOutcome(
+            ok = false,
+            message = "The confirmation was not answered, so the bug report was not filed.",
+            data = buildJsonObject {
+                put("declined", false)
+                put("kind", "bug")
+                put("title", "Badge missing")
+            },
         )
+
+        assertNull(PermissionCards.feedback(args, outcome))
+        val error = PermissionCards.feedbackError(args, outcome)!!
+        assertTrue(error.startsWith("Couldn't file the bug report"))
+        assertTrue(error.contains("not answered"))
+    }
+
+    @Test
+    fun `a feedback prompt that could not be shown becomes an error pill`() {
+        val args = buildJsonObject { put("kind", "bug"); put("title", "Badge missing") }
+        val outcome = ToolOutcome(
+            ok = false,
+            message = "Could not ask for confirmation: Phone not connected.",
+            data = buildJsonObject {
+                put("failed", true)
+                put("kind", "bug")
+                put("title", "Badge missing")
+            },
+        )
+
+        assertNull(PermissionCards.feedback(args, outcome))
+        val error = PermissionCards.feedbackError(args, outcome)!!
+        assertTrue(error.startsWith("Couldn't file the bug report"))
+        assertTrue(error.contains("Phone not connected"))
+    }
+
+    @Test
+    fun `invalid feedback arguments become an error pill`() {
+        val args = buildJsonObject { put("kind", "bug") }
+        val outcome = ToolOutcome(ok = false, message = "title is required.")
+
+        assertNull(PermissionCards.feedback(args, outcome))
+        val error = PermissionCards.feedbackError(args, outcome)!!
+        assertTrue(error.startsWith("Couldn't file the bug report"))
+        assertTrue(error.contains("title is required"))
     }
 
     private fun declinedData(title: String, label: String, value: String) = buildJsonObject {
