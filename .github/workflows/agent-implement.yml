@@ -14,7 +14,7 @@ on:
         options: [fresh, changes]
         default: fresh
       dry_run:
-        description: Parse the contract and run the gates without an agent
+        description: Claim the issue and stop before implementing
         type: boolean
         default: true
 
@@ -53,9 +53,11 @@ jobs:
           fi
           running=$(gh issue list --state open --label 'agent:running' --json number \
             --jq "[.[] | select(.number != $ISSUE)] | length")
+          # The branch names the issue: agent/issue-<n>-<slug>. A continued run reuses
+          # the branch already on the open pull request, whatever slug the title has now.
           if [ "$MODE" = "changes" ]; then
-            branch=$(gh pr list --state open --json headRefName,body \
-              --jq "[.[] | select(.body | contains(\"agent-contract issue=$ISSUE\"))][0].headRefName // empty")
+            branch=$(gh pr list --state open --json headRefName \
+              --jq "[.[] | .headRefName | select(startswith(\"agent/issue-$ISSUE-\"))][0] // empty")
             if [ -z "$branch" ]; then
               echo "No open agent PR for issue #$ISSUE."
               exit 1
@@ -112,32 +114,12 @@ jobs:
         with:
           gradle-version: "9.9.2"
 
-      - name: Read the issue contract
+      - name: Read the issue
         if: steps.claim.outputs.claimed == 'true'
         run: |
           set -euo pipefail
-          echo contract > "$RUNNER_TEMP/stage"
+          echo issue > "$RUNNER_TEMP/stage"
           gh issue view "$ISSUE" --json body --jq .body > "$RUNNER_TEMP/issue.md"
-          bash scripts/agent/contract.sh check "$RUNNER_TEMP/issue.md" > "$RUNNER_TEMP/contract.txt"
-          bash scripts/agent/contract.sh acceptance "$RUNNER_TEMP/issue.md" > "$RUNNER_TEMP/acceptance.txt"
-          bash scripts/agent/contract.sh scope "$RUNNER_TEMP/issue.md" > "$RUNNER_TEMP/scope.txt"
-          cat "$RUNNER_TEMP/contract.txt"
-
-      - name: Baseline on the base branch
-        if: steps.claim.outputs.claimed == 'true' && env.MODE == 'fresh'
-        run: |
-          set -euo pipefail
-          echo baseline > "$RUNNER_TEMP/stage"
-          acceptance=$(cat "$RUNNER_TEMP/acceptance.txt")
-          set +e
-          bash -c "$acceptance" > "$RUNNER_TEMP/baseline.log" 2>&1
-          code=$?
-          set -e
-          tail -n 40 "$RUNNER_TEMP/baseline.log"
-          if [ "$code" -eq 0 ]; then
-            echo "FAIL: the acceptance command already passes on the base branch." >&2
-            exit 1
-          fi
 
       - name: Implement
         if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
@@ -149,9 +131,6 @@ jobs:
             echo
             echo "--- ISSUE #$ISSUE ---"
             cat "$RUNNER_TEMP/issue.md"
-            echo
-            echo "--- CONTRACT ---"
-            cat "$RUNNER_TEMP/contract.txt"
           } > "$RUNNER_TEMP/prompt.md"
           export AGENT_PROMPT
           AGENT_PROMPT=$(cat "$RUNNER_TEMP/prompt.md")
@@ -161,6 +140,8 @@ jobs:
 
       - name: Commit and push
         if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
+        env:
+          BRANCH: ${{ steps.claim.outputs.branch }}
         run: |
           set -euo pipefail
           echo commit > "$RUNNER_TEMP/stage"
@@ -179,49 +160,25 @@ jobs:
           git -c user.name=gojoGS -c user.email=76857171+gojoGS@users.noreply.github.com \
             commit -m "agent: issue #$ISSUE"
           gh auth setup-git
-          git push -u origin "HEAD:${{ steps.claim.outputs.branch }}"
-
-      - name: Scope guard
-        if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
-        run: |
-          echo gates > "$RUNNER_TEMP/stage"
-          bash scripts/agent/scope-guard.sh "$RUNNER_TEMP/scope.txt"
-
-      - name: Fail before
-        if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
-        run: |
-          echo fail-before > "$RUNNER_TEMP/stage"
-          FAIL_BEFORE_OUT="$RUNNER_TEMP/fail-before.log" \
-            bash scripts/agent/fail-before.sh "$(cat "$RUNNER_TEMP/acceptance.txt")"
-
-      - name: Acceptance on the branch
-        if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
-        run: |
-          set -euo pipefail
-          echo acceptance > "$RUNNER_TEMP/stage"
-          bash -c "$(cat "$RUNNER_TEMP/acceptance.txt")" > "$RUNNER_TEMP/result.log" 2>&1
-          tail -n 40 "$RUNNER_TEMP/result.log"
+          git push -u origin "HEAD:$BRANCH"
 
       - name: Open the pull request
         if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN != 'true' && env.AGENT_CMD != ''
+        env:
+          BRANCH: ${{ steps.claim.outputs.branch }}
         run: |
           set -euo pipefail
           echo pr > "$RUNNER_TEMP/stage"
-          if [ ! -s "$RUNNER_TEMP/baseline.log" ]; then
-            printf 'Re-run on an existing agent branch; the original description holds the base run.\n' \
-              > "$RUNNER_TEMP/baseline.log"
-          fi
           git diff --stat "origin/main"...HEAD > "$RUNNER_TEMP/files.txt"
-          bash scripts/agent/pr-body.sh "$ISSUE" "$(cat "$RUNNER_TEMP/acceptance.txt")" \
-            "$RUNNER_TEMP/baseline.log" "$RUNNER_TEMP/result.log" \
+          bash scripts/agent/pr-body.sh "$ISSUE" \
             "$RUNNER_TEMP/files.txt" "$RUNNER_TEMP/summary.md" > "$RUNNER_TEMP/pr-body.md"
-          existing=$(gh pr list --state open --json number,body \
-            --jq "[.[] | select(.body | contains(\"agent-contract issue=$ISSUE\"))][0].number // empty")
+          existing=$(gh pr list --state open --head "$BRANCH" \
+            --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
             gh pr edit "$existing" --body-file "$RUNNER_TEMP/pr-body.md"
             pr=$existing
           else
-            url=$(gh pr create --base main --head "${{ steps.claim.outputs.branch }}" \
+            url=$(gh pr create --base main --head "$BRANCH" \
               --title "$(gh issue view "$ISSUE" --json title --jq .title)" \
               --body-file "$RUNNER_TEMP/pr-body.md")
             pr=${url##*/}
@@ -235,7 +192,7 @@ jobs:
         if: steps.claim.outputs.claimed == 'true' && env.DRY_RUN == 'true'
         run: |
           gh issue comment "$ISSUE" --body \
-            "Dry run: the contract parsed and the baseline failed as expected. Nothing was implemented."
+            "Dry run: the issue was read and the workflow stopped before implementing."
           gh issue edit "$ISSUE" --remove-label 'agent:running' --add-label 'agent:ready' 2>/dev/null || true
 
       - name: Report blocked
@@ -248,8 +205,6 @@ jobs:
             echo
             echo '```text'
             tail -n 60 "$RUNNER_TEMP/agent.log" 2>/dev/null || true
-            tail -n 60 "$RUNNER_TEMP/result.log" 2>/dev/null || true
-            tail -n 60 "$RUNNER_TEMP/baseline.log" 2>/dev/null || true
             [ -f .agent/blocked.md ] && cat .agent/blocked.md
             echo '```'
           } > "$RUNNER_TEMP/blocked.md"

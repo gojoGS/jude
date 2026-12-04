@@ -18,13 +18,14 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
       REPO: ${{ github.repository }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
     steps:
       - name: Close the loop on the issue
         run: |
           set -euo pipefail
-          body=$(gh pr view "$PR" --repo "$REPO" --json body --jq .body)
-          issue=$(printf '%s\n' "$body" | sed -n 's/.*agent-contract issue=\([0-9]*\).*/\1/p' | head -n1)
-          [ -n "$issue" ] || exit 0
+          # The branch names the issue: agent/issue-<n>-<slug>.
+          [[ $HEAD_REF =~ ^agent/issue-([0-9]+)(-|$) ]] || exit 0
+          issue=${BASH_REMATCH[1]}
           gh issue edit "$issue" --repo "$REPO" \
             --remove-label 'agent:review' --remove-label 'agent:approved' \
             --remove-label 'agent:changes' --add-label 'agent:done' 2>/dev/null || true

@@ -32,7 +32,7 @@ Only what the repository cannot tell you by reading it.
 
 ## Working an issue
 
-- Change only files under the issue's Scope paths.
+- Change only what the issue needs; unrelated edits make the review harder.
 - If blocked, write `.agent/blocked.md` with what you tried, the exact failing
   command and the smallest question, then stop.
 - Write `.agent/summary.md` with what changed and how it was verified.

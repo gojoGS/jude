@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
 # Deterministic review of an agent pull request.
 #
-# Arguments: <scope-file> [base-ref]
+# Arguments: [base-ref]
 #
-# The rubric is contract conformance, not taste: the change stays in scope, no
-# existing test assertion was removed, and a new helper does not duplicate one
-# that already exists. Whether the acceptance command fails before and passes
-# after is decided by the `contract` CI job; this script does not repeat it.
+# The rubric is not taste: no existing test assertion was removed, and a new
+# helper does not duplicate one that already exists.
 #
 # Prints a review body and exits 1 when it finds something.
 set -euo pipefail
 
-scope_file=${1:?scope file required}
-base=${2:-${GITHUB_BASE_REF:-main}}
+base=${1:-${GITHUB_BASE_REF:-main}}
 base=$(git merge-base "origin/$base" HEAD 2>/dev/null || git merge-base "$base" HEAD)
-here=$(cd "$(dirname "$0")" && pwd)
 
 findings=0
 out=$(mktemp)
@@ -26,13 +22,6 @@ finding() {
 }
 
 printf '### Agent review\n\n' >"$out"
-
-if ! scope_report=$(bash "$here/scope-guard.sh" "$scope_file" "$base" 2>&1); then
-  printf '**Scope**\n\n```text\n%s\n```\n\n' "$scope_report" >>"$out"
-  findings=$((findings + 1))
-else
-  printf '**Scope** ok.\n\n' >>"$out"
-fi
 
 printf '**Tests**\n\n' >>"$out"
 while IFS=$'\t' read -r status file; do

@@ -50,22 +50,21 @@ jobs:
           done
           timeout 2700 gh pr checks "$PR" --watch --fail-fast
 
-      - name: Review against the contract
+      - name: Review the change
         id: review
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          body=$(gh pr view "$PR" --json body --jq .body)
-          issue=$(printf '%s\n' "$body" | sed -n 's/.*agent-contract issue=\([0-9]*\).*/\1/p' | head -n1)
-          if [ -z "$issue" ]; then
-            echo "FAIL: the pull request has no agent-contract marker." >&2
+          branch=$(gh pr view "$PR" --json headRefName --jq .headRefName)
+          # The branch names the issue: agent/issue-<n>-<slug>.
+          if [[ ! $branch =~ ^agent/issue-([0-9]+)(-|$) ]]; then
+            echo "FAIL: branch '$branch' does not name an issue (expected agent/issue-<n>-<slug>)." >&2
             exit 1
           fi
+          issue=${BASH_REMATCH[1]}
           echo "ISSUE=$issue" >> "$GITHUB_ENV"
-          gh issue view "$issue" --json body --jq .body > "$RUNNER_TEMP/issue.md"
-          bash scripts/agent/contract.sh scope "$RUNNER_TEMP/issue.md" > "$RUNNER_TEMP/scope.txt"
-          if bash scripts/agent/review.sh "$RUNNER_TEMP/scope.txt" origin/main > "$RUNNER_TEMP/review.md" 2>&1; then
+          if bash scripts/agent/review.sh origin/main > "$RUNNER_TEMP/review.md" 2>&1; then
             echo "pass=true" >> "$GITHUB_OUTPUT"
           else
             echo "pass=false" >> "$GITHUB_OUTPUT"
