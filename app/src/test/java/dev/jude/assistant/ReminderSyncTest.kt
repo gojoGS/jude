@@ -21,8 +21,8 @@ class ReminderSyncTest {
         id = 41L,
         kind = "task",
         triggerAt = 1_786_000_000_000L,
-        label = "Pay the One bill",
-        note = "Account 1234",
+        label = "Renew the passport",
+        note = "Reference 1234",
         createdAt = 1_767_000_000_000L,
     )
 
