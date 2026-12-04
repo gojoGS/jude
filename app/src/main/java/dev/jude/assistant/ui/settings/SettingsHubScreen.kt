@@ -1,6 +1,10 @@
 package dev.jude.assistant.ui.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.jude.assistant.BuildConfig
@@ -11,6 +15,7 @@ import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
+import dev.jude.assistant.ui.components.JudeDialog
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.navigation.JudeRoute
@@ -23,6 +28,7 @@ fun SettingsHubScreen(
     onOpenScreenAwareness: () -> Unit,
     onRequestAssistantRole: () -> Unit,
     onOpenDeveloperTests: () -> Unit,
+    obtainium: ObtainiumActions,
 ) {
     JudeScreen(title = stringResource(R.string.settings_title), onBack = onBack) {
         AssistantSection(state, onOpenRoute, onRequestAssistantRole)
@@ -37,6 +43,7 @@ fun SettingsHubScreen(
         ReliabilitySection(state, onOpenRoute)
         DataSection(onOpenRoute)
         DeveloperSection(onOpenDeveloperTests)
+        AppSection(obtainium)
         AboutSection()
     }
 }
@@ -251,6 +258,31 @@ private fun DeveloperSection(onOpenDeveloperTests: () -> Unit) {
         onClick = onOpenDeveloperTests,
         kind = ActionRowKind.Navigation,
     )
+}
+
+@Composable
+private fun AppSection(obtainium: ObtainiumActions) {
+    SectionLabel(stringResource(R.string.section_app))
+    var obtainiumMissing by rememberSaveable { mutableStateOf(false) }
+    ActionRow(
+        title = stringResource(R.string.settings_obtainium_title),
+        subtitle = stringResource(R.string.settings_obtainium_summary),
+        onClick = { if (!obtainium.openSource()) obtainiumMissing = true },
+        kind = ActionRowKind.Navigation,
+    )
+    if (obtainiumMissing) {
+        JudeDialog(
+            title = stringResource(R.string.settings_obtainium_missing_title),
+            text = stringResource(R.string.settings_obtainium_missing_body),
+            confirmLabel = stringResource(R.string.settings_obtainium_open_releases),
+            onConfirm = {
+                obtainiumMissing = false
+                obtainium.openReleases()
+            },
+            onDismiss = { obtainiumMissing = false },
+            dismissLabel = stringResource(R.string.close),
+        )
+    }
 }
 
 @Composable

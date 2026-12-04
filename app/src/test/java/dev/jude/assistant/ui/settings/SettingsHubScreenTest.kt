@@ -65,6 +65,7 @@ class SettingsHubScreenTest {
                     onOpenScreenAwareness = {},
                     onRequestAssistantRole = {},
                     onOpenDeveloperTests = {},
+                    obtainium = ObtainiumActions(openSource = { true }, openReleases = {}),
                 )
             }
         }
@@ -81,6 +82,7 @@ class SettingsHubScreenTest {
             "RELIABILITY",
             "DATA",
             "DEVELOPER",
+            "APP",
             "ABOUT",
         ).forEach { label ->
             compose.onNodeWithText(label).assertExists()
@@ -102,6 +104,7 @@ class SettingsHubScreenTest {
                     onOpenScreenAwareness = {},
                     onRequestAssistantRole = {},
                     onOpenDeveloperTests = {},
+                    obtainium = ObtainiumActions(openSource = { true }, openReleases = {}),
                 )
             }
         }
@@ -140,10 +143,63 @@ class SettingsHubScreenTest {
                     onOpenScreenAwareness = {},
                     onRequestAssistantRole = { requests++ },
                     onOpenDeveloperTests = {},
+                    obtainium = ObtainiumActions(openSource = { true }, openReleases = {}),
                 )
             }
         }
         compose.onNodeWithText("Make Jude the digital assistant").performClick()
         assertEquals(1, requests)
+    }
+
+    @Test
+    fun `obtainium row hands the repository to Obtainium`() {
+        var opens = 0
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                SettingsHubScreen(
+                    state = state(),
+                    onBack = {},
+                    onOpenRoute = {},
+                    onOpenScreenAwareness = {},
+                    onRequestAssistantRole = {},
+                    onOpenDeveloperTests = {},
+                    obtainium = ObtainiumActions(
+                        openSource = {
+                            opens++
+                            true
+                        },
+                        openReleases = {},
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithText("Add to Obtainium").performScrollTo().performClick()
+        assertEquals(1, opens)
+        compose.onNodeWithText("Obtainium is not installed").assertDoesNotExist()
+    }
+
+    @Test
+    fun `missing Obtainium offers the GitHub releases page`() {
+        var releases = 0
+        compose.setContent {
+            JudeTheme(JudeThemeId.SEVEN_INCH) {
+                SettingsHubScreen(
+                    state = state(),
+                    onBack = {},
+                    onOpenRoute = {},
+                    onOpenScreenAwareness = {},
+                    onRequestAssistantRole = {},
+                    onOpenDeveloperTests = {},
+                    obtainium = ObtainiumActions(
+                        openSource = { false },
+                        openReleases = { releases++ },
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithText("Add to Obtainium").performScrollTo().performClick()
+        compose.onNodeWithText("Obtainium is not installed").assertExists()
+        compose.onNodeWithText("Open GitHub releases").performClick()
+        assertEquals(1, releases)
     }
 }

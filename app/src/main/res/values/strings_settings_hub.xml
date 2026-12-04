@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="assistant_role_request">Make Jude the digital assistant</string>
+    <string name="section_app">APP</string>
+    <string name="settings_obtainium_title">Add to Obtainium</string>
+    <string name="settings_obtainium_summary">Get new releases automatically</string>
+    <string name="settings_obtainium_missing_title">Obtainium is not installed</string>
+    <string name="settings_obtainium_missing_body">Install Obtainium from its releases page, or download the latest Jude APK from GitHub.</string>
+    <string name="settings_obtainium_open_releases">Open GitHub releases</string>
     <string name="settings_connection_title">Connection</string>
     <string name="settings_connection_unpaired">Not paired. Tap to enter your server\'s host and a pairing code.</string>
     <string name="settings_connection_paired">%1$s · %2$s</string>
