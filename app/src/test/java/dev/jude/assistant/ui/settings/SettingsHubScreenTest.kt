@@ -155,7 +155,6 @@ class SettingsHubScreenTest {
                     state = state(),
                     onBack = {},
                     onOpenRoute = {},
-                    onOpenScreenAwareness = {},
                     onRequestAssistantRole = {},
                     onOpenDeveloperTests = {},
                     obtainium = ObtainiumActions(
@@ -182,7 +181,6 @@ class SettingsHubScreenTest {
                     state = state(),
                     onBack = {},
                     onOpenRoute = {},
-                    onOpenScreenAwareness = {},
                     onRequestAssistantRole = {},
                     onOpenDeveloperTests = {},
                     obtainium = ObtainiumActions(
