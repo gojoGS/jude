@@ -21,6 +21,7 @@ import dev.jude.assistant.data.ConversationSettings
 import dev.jude.assistant.session.AssistantUiState
 import dev.jude.assistant.ui.settings.MainDispatcherRule
 import dev.jude.contracts.CalendarWriteResult
+import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -38,8 +39,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class ConversationViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
@@ -167,12 +173,24 @@ class ConversationViewModelTest {
     fun `the screenshot read starts the capture`() =
         runTest(dispatcher.scheduler) {
             var starts = 0
-            val viewModel = viewModel(screenshot = { starts++ })
+            val viewModel = viewModel(screenshot = { starts++; null })
 
             viewModel.readScreenScreenshot()
             advanceUntilIdle()
 
             assertEquals(1, starts)
+            assertEquals(null, session.error)
+        }
+
+    @Test
+    fun `a capture that cannot open reports why`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel(screenshot = { "That needs Jude open on screen." })
+
+            viewModel.readScreenScreenshot()
+            advanceUntilIdle()
+
+            assertEquals("That needs Jude open on screen.", session.error)
         }
 
     @Test
@@ -188,10 +206,59 @@ class ConversationViewModelTest {
         }
 
     @Test
+    fun `a pending screenshot becomes the composer attachment`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel()
+            CaptureStaging.putPending(
+                CaptureStaging.read(null, listOf("/cache/screenshots/screenshot-1.png")),
+            )
+
+            viewModel.applyPendingCapture()
+
+            assertEquals(
+                Uri.fromFile(File("/cache/screenshots/screenshot-1.png")),
+                session.loadedAttachment,
+            )
+            assertNull(CaptureStaging.takePending())
+        }
+
+    @Test
+    fun `a pending screenshot already attached by the intent hand-off is dropped`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel()
+            session.update { it.copy(attachment = AttachmentMeta("screenshot-1.png")) }
+            CaptureStaging.putPending(
+                CaptureStaging.read(null, listOf("/cache/screenshots/screenshot-1.png")),
+            )
+
+            viewModel.applyPendingCapture()
+
+            assertNull(CaptureStaging.takePending())
+            assertNull(session.loadedAttachment)
+        }
+
+    @Test
+    fun `a pending screenshot replaces an unrelated attachment`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel()
+            session.update { it.copy(attachment = AttachmentMeta("notes.txt", "text/plain")) }
+            CaptureStaging.putPending(
+                CaptureStaging.read(null, listOf("/cache/screenshots/screenshot-1.png")),
+            )
+
+            viewModel.applyPendingCapture()
+
+            assertEquals(
+                Uri.fromFile(File("/cache/screenshots/screenshot-1.png")),
+                session.loadedAttachment,
+            )
+        }
+
+    @Test
     fun `taking a photo opens the camera`() =
         runTest(dispatcher.scheduler) {
             var photos = 0
-            val viewModel = viewModel(photo = { photos++ })
+            val viewModel = viewModel(photo = { photos++; null })
 
             viewModel.onCommand(ConversationCommand.TakePhoto)
             advanceUntilIdle()
@@ -441,6 +508,10 @@ class ConversationViewModelTest {
 
         var probes = 0
 
+        var error: String? = null
+
+        var loadedAttachment: Uri? = null
+
         private val uiState = MutableStateFlow(
             AssistantUiState(
                 conversationId = "c1",
@@ -564,11 +635,15 @@ class ConversationViewModelTest {
 
         override fun settleReply() = Unit
 
-        override fun showError(message: String) = Unit
+        override fun showError(message: String) {
+            error = message
+        }
 
         override fun clearAttachment() = Unit
 
-        override fun loadAttachment(uri: Uri) = Unit
+        override fun loadAttachment(uri: Uri) {
+            loadedAttachment = uri
+        }
 
         override fun openAttachment(activity: Activity, attachment: AttachmentMeta) = Unit
     }

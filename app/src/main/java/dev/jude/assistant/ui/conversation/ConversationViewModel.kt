@@ -154,11 +154,13 @@ internal class ConversationViewModel(
 
     /**
      * Claims a screenshot whose launch intent did not survive the return from the captured app.
-     * The normal hand-off wins when it already attached something.
+     * A pending screen the intent hand-off already attached is dropped; any other attachment is
+     * replaced, because this tap is the newer request and the fallback is its only delivery path.
      */
     fun applyPendingCapture() {
         val staged = CaptureStaging.takePending() ?: return
-        if (session.state.value.attachment != null) return
+        val pendingName = staged.imagePaths.firstOrNull()?.let { File(it).name }
+        if (pendingName != null && session.state.value.attachment?.name == pendingName) return
         applyEntry(
             ConversationEntry(
                 stagedText = staged.text.ifEmpty { null },
@@ -269,7 +271,7 @@ internal class ConversationViewModel(
             ConversationCommand.ClearAttachment -> session.clearAttachment()
             ConversationCommand.StartDictation -> session.startDictation(viewState.value.composerText)
             ConversationCommand.StopDictation -> session.stopDictation()
-            ConversationCommand.TakePhoto -> photoCapture.start()
+            ConversationCommand.TakePhoto -> photoCapture.start()?.let { session.showError(it) }
             else -> Unit
         }
     }
@@ -507,9 +509,8 @@ internal class ConversationViewModel(
     }
 
     /**
-     * Resume work: adopt a pairing changed in Settings, retry the queue immediately, re-check
-     * screen awareness, then pull newer remote snapshots and refresh the transcript when anything
-     * merged.
+     * Resume work: adopt a pairing changed in Settings, retry the queue immediately, then pull
+     * newer remote snapshots and refresh the transcript when anything merged.
      *
      * Settings is the only place the endpoint changes. The session is process-scoped, so without
      * this swap its clients keep the previous pairing until the app restarts.
@@ -550,7 +551,9 @@ internal class ConversationViewModel(
      * Opens the system consent sheet for one screenshot. The person can pick "a single app", which
      * keeps capturing that app while Jude is full-screen.
      */
-    fun readScreenScreenshot() = screenshotCapture.start()
+    fun readScreenScreenshot() {
+        screenshotCapture.start()?.let { session.showError(it) }
+    }
 
     fun chooseAttachment(launch: (Array<String>) -> Unit) = session.chooseAttachment(launch)
 
