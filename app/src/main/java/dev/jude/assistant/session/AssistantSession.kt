@@ -444,9 +444,8 @@ internal class AssistantSession internal constructor(
 
     /**
      * Settings is the only place the endpoint changes. Rebuild the clients on return instead of
-     * waiting for a process restart, but never while a turn or reply is in flight.
-     *
-     * Returns true when the clients were rebuilt, so the screen can reset the reachability hint.
+     * waiting for a process restart, but never while a turn or reply is in flight. A connection
+     * error from the old setup is stale, and a true return tells the screen to reset its hint.
      */
     fun refreshEnginesIfEndpointChanged(): Boolean {
         val updated = deps.settings.connection()
@@ -455,6 +454,7 @@ internal class AssistantSession internal constructor(
         tokens = deps.tokens(updated)
         backend = deps.backend(updated) { screenValues() }
         connectionValue = updated
+        if (state.value.assistantState == AssistantState.ERROR) applyState(AssistantState.IDLE)
         return true
     }
 

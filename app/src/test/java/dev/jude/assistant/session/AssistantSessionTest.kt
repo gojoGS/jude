@@ -82,6 +82,20 @@ class AssistantSessionTest {
     }
 
     @Test
+    fun `changing the endpoint clears the stale connection error`() {
+        val deps = FakeDeps()
+        val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
+        session.showError("Backend not configured. Add the URL and token in Settings.")
+        assertEquals(AssistantState.ERROR, session.state.value.assistantState)
+
+        deps.connection = BackendConnection("https://server.example", "token", BackendSource.SAVED)
+
+        assertTrue(session.refreshEnginesIfEndpointChanged())
+        assertEquals(AssistantState.IDLE, session.state.value.assistantState)
+        assertNull(session.state.value.error)
+    }
+
+    @Test
     fun `text mode refuses while a reply is awaiting`() {
         val deps = FakeDeps()
         val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
@@ -273,10 +287,11 @@ class AssistantSessionTest {
         var replyCallbacks: ReplyTurn.Callbacks? = null
         var speechCallbacks: SpeechQueue.Callbacks? = null
 
+        var connection = BackendConnection("", "", BackendSource.DEFAULT)
+
         override val conversations: ConversationRepository = FakeConversationRepository(conversation)
         override val settings = object : SessionSettings {
-            override fun connection(): BackendConnection =
-                BackendConnection("", "", BackendSource.DEFAULT)
+            override fun connection(): BackendConnection = connection
         }
         override val voiceInput: SessionVoiceSettings = voiceInputState
         override val strings = SessionStrings { id -> "string-$id" }
