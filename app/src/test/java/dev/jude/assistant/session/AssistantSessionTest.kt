@@ -19,10 +19,13 @@ import dev.jude.assistant.conversation.OutboxQueueResult
 import dev.jude.assistant.conversation.ReplyTurn
 import dev.jude.assistant.conversation.TurnContextBuilder
 import dev.jude.assistant.conversation.TurnUsage
+import dev.jude.assistant.data.CardJson
 import dev.jude.assistant.data.ConversationRepository
 import dev.jude.assistant.voice.SpeechQueue
 import dev.jude.assistant.voice.VoiceTurnController
 import dev.jude.assistant.voice.VoiceTurnOrigin
+import dev.jude.contracts.Card
+import dev.jude.contracts.CardItem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +120,37 @@ class AssistantSessionTest {
 
         assertEquals("conv-1", session.state.value.conversationId)
     }
+
+    @Test
+    fun `two saved files in one reply keep both cards in the stored transcript`() {
+        val deps = FakeDeps()
+        val session = AssistantSession(deps, ConversationSwitcher(), VoiceTestControlsImpl())
+        assertEquals(false, session.busy)
+
+        deps.replyCallbacks?.onTurnStarted("en")
+        deps.replyCallbacks?.onCard(fileCard("first-id", "first.pdf"))
+        deps.replyCallbacks?.onCard(fileCard("second-id", "second.pdf"))
+        deps.replyCallbacks?.onFinished("Saved both files.")
+
+        val cards = CardJson.decode(deps.repository.lastCardsJson)
+        assertEquals(listOf(Card.FILE, Card.FILE), cards.map { it.kind })
+        assertEquals(
+            listOf("first-id", "second-id"),
+            cards.flatMap { it.items }.map { it.attachmentId },
+        )
+    }
+
+    private fun fileCard(id: String, name: String): Card = Card(
+        kind = Card.FILE,
+        items = listOf(
+            CardItem(
+                title = name,
+                attachmentId = id,
+                mime = "application/pdf",
+                size = 2_048L,
+            ),
+        ),
+    )
 
     // ------------------------------------------------------------------ fakes
 
@@ -277,6 +311,7 @@ class AssistantSessionTest {
         continuous: Boolean = false,
     ) : AssistantSessionDeps {
         val conversation = Conversation("conv-1", "Test", 0L, emptyList())
+        val repository = FakeConversationRepository(conversation)
         val voice = FakeVoice()
         val speech = FakeSpeech()
         val reply = FakeReply()
@@ -289,7 +324,7 @@ class AssistantSessionTest {
 
         var connection = BackendConnection("", "", BackendSource.DEFAULT)
 
-        override val conversations: ConversationRepository = FakeConversationRepository(conversation)
+        override val conversations: ConversationRepository = repository
         override val settings = object : SessionSettings {
             override fun connection(): BackendConnection = connection
         }
@@ -490,6 +525,8 @@ class AssistantSessionTest {
     private class FakeConversationRepository(
         private val conversation: Conversation,
     ) : ConversationRepository {
+        var lastCardsJson: String? = null
+
         override fun observeAll(): Flow<List<Conversation>> = flowOf(listOf(conversation))
 
         override fun observeSummaries(): Flow<List<ConversationSummary>> = flowOf(
@@ -530,16 +567,22 @@ class AssistantSessionTest {
             conversationId: String,
             text: String,
             usage: TurnUsage?,
-            cardJson: String?,
-        ): Conversation = conversation
+            cardsJson: String?,
+        ): Conversation {
+            lastCardsJson = cardsJson
+            return conversation
+        }
 
         override suspend fun replaceAssistant(
             conversationId: String,
             ordinalFromEnd: Int,
             text: String,
             usage: TurnUsage?,
-            cardJson: String?,
-        ): Conversation? = conversation
+            cardsJson: String?,
+        ): Conversation? {
+            lastCardsJson = cardsJson
+            return conversation
+        }
 
         override suspend fun setDelivery(
             conversationId: String,

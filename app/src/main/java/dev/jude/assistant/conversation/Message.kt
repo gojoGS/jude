@@ -43,8 +43,8 @@ data class Message(
     val deliveryError: String? = null,
     /** Outbox request id; identifies the queued turn for cancel, retry, and delivery. */
     val requestId: String? = null,
-    /** Structured card above this assistant turn; null on user turns and plain replies. */
-    val card: Card? = null,
+    /** Structured cards above this assistant turn; empty on user turns and plain replies. */
+    val cards: List<Card> = emptyList(),
 )
 
 /** Display metadata for a queued attachment; the bytes stay in the request. */

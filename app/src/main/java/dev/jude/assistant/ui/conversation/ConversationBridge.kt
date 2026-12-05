@@ -99,7 +99,7 @@ internal class ConversationBridge(
                 conversationId = id,
                 composerText = composer,
                 stagedText = null,
-                streamCard = null,
+                streamCards = emptyList(),
                 streamOrdinal = null,
                 settled = null,
                 expandedChips = emptySet(),
@@ -118,12 +118,12 @@ internal class ConversationBridge(
     private fun onSessionEvent(event: ConversationUiEvent) {
         when (event) {
             is ConversationUiEvent.TranscriptCardEvent ->
-                viewState.update { it.copy(streamCard = event.card) }
+                viewState.update { it.copy(streamCards = it.streamCards + event.card) }
 
             ConversationUiEvent.ReplyStarted, is ConversationUiEvent.RegenerateStarted ->
                 viewState.update {
                     it.copy(
-                        streamCard = null,
+                        streamCards = emptyList(),
                         streamOrdinal = session.state.value.streamingTargetOrdinal,
                         settled = null,
                         suggestion = null,
@@ -156,11 +156,11 @@ internal class ConversationBridge(
         val view = viewState.value
         viewState.update {
             it.copy(
-                streamCard = null,
+                streamCards = emptyList(),
                 settled = if (text.isBlank()) {
                     null
                 } else {
-                    SettledReply(text = text, card = view.streamCard, ordinal = view.streamOrdinal)
+                    SettledReply(text = text, cards = view.streamCards, ordinal = view.streamOrdinal)
                 },
             )
         }

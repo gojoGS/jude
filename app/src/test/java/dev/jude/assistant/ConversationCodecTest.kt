@@ -69,16 +69,18 @@ class ConversationCodecTest {
                 StoredMessage(
                     fromUser = false,
                     text = "Two events today.",
-                    card = Card(
-                        kind = Card.EVENTS,
-                        items = listOf(
-                            CardItem(
-                                title = "Dentist",
-                                detail = "Clinic",
-                                startsAt = 1_700_000_000_000L,
-                                endsAt = 1_700_000_360_000L,
+                    cards = listOf(
+                        Card(
+                            kind = Card.EVENTS,
+                            items = listOf(
+                                CardItem(
+                                    title = "Dentist",
+                                    detail = "Clinic",
+                                    startsAt = 1_700_000_000_000L,
+                                    endsAt = 1_700_000_360_000L,
+                                ),
+                                CardItem(title = "Call", done = true),
                             ),
-                            CardItem(title = "Call", done = true),
                         ),
                     ),
                 ),
@@ -99,14 +101,16 @@ class ConversationCodecTest {
                 StoredMessage(
                     fromUser = false,
                     text = "The ticket is ready.",
-                    card = Card(
-                        kind = Card.FILE,
-                        items = listOf(
-                            CardItem(
-                                title = "ticket.pdf",
-                                attachmentId = attachmentId,
-                                mime = "application/pdf",
-                                size = 2_048L,
+                    cards = listOf(
+                        Card(
+                            kind = Card.FILE,
+                            items = listOf(
+                                CardItem(
+                                    title = "ticket.pdf",
+                                    attachmentId = attachmentId,
+                                    mime = "application/pdf",
+                                    size = 2_048L,
+                                ),
                             ),
                         ),
                     ),
@@ -116,11 +120,48 @@ class ConversationCodecTest {
 
         val decoded = ConversationCodec.decode(ConversationCodec.encode(original))
 
-        val row = decoded?.messages?.single()?.card?.items?.single()
+        val row = decoded?.messages?.single()?.cards?.single()?.items?.single()
         assertEquals(attachmentId, row?.attachmentId)
         assertEquals("application/pdf", row?.mime)
         assertEquals(2_048L, row?.size)
         assertEquals(original, decoded)
+    }
+
+    @Test
+    fun `round trip keeps two file cards from one reply`() {
+        val original = Conversation(
+            id = "conv-files",
+            title = "Invoices",
+            updatedAt = 1_700_000_000_000L,
+            messages = listOf(
+                StoredMessage(
+                    fromUser = false,
+                    text = "Both invoices are ready.",
+                    cards = listOf(
+                        Card(
+                            kind = Card.FILE,
+                            items = listOf(
+                                CardItem(title = "first.pdf", attachmentId = "a".repeat(64)),
+                            ),
+                        ),
+                        Card(
+                            kind = Card.FILE,
+                            items = listOf(
+                                CardItem(title = "second.pdf", attachmentId = "b".repeat(64)),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val decoded = ConversationCodec.decode(ConversationCodec.encode(original))
+
+        assertEquals(original, decoded)
+        assertEquals(
+            listOf("a".repeat(64), "b".repeat(64)),
+            decoded?.messages?.single()?.cards?.map { it.items.single().attachmentId },
+        )
     }
 
     @Test
@@ -132,7 +173,7 @@ class ConversationCodecTest {
         """.trimIndent()
 
         val decoded = ConversationCodec.decode(raw)!!
-        assertNull(decoded.messages.single().card)
+        assertTrue(decoded.messages.single().cards.isEmpty())
         assertEquals("hi", decoded.messages.single().text)
     }
 

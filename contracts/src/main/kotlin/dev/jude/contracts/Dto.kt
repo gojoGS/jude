@@ -362,6 +362,7 @@ data class Chip(
 )
 
 /** Flat attachment fields mirror what the app already persists, so snapshots round-trip. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ChatMessage(
     val fromUser: Boolean = false,
@@ -371,8 +372,12 @@ data class ChatMessage(
     val attachmentSize: Long? = null,
     val attachmentId: String? = null,
     val chip: Chip? = null,
-    /** Presentation card drawn above the assistant text; never part of the spoken answer. */
-    val card: Card? = null,
+    /** Presentation cards drawn above the assistant text; never part of the spoken answer. */
+    val cards: List<Card> = emptyList(),
+    /** One-card transcripts written before cards became plural. */
+    @SerialName("card")
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val legacyCard: Card? = null,
     /** Usage of the assistant reply, when known; null for user turns and old transcripts. */
     val usage: UsageStats? = null,
 )

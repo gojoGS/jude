@@ -331,7 +331,7 @@ class ChatsViewModelTest {
             conversationId: String,
             text: String,
             usage: TurnUsage?,
-            cardJson: String?,
+            cardsJson: String?,
         ): Conversation = throw UnsupportedOperationException("unused")
 
         override suspend fun replaceAssistant(
@@ -339,7 +339,7 @@ class ChatsViewModelTest {
             ordinalFromEnd: Int,
             text: String,
             usage: TurnUsage?,
-            cardJson: String?,
+            cardsJson: String?,
         ): Conversation? = throw UnsupportedOperationException("unused")
 
         override suspend fun setDelivery(

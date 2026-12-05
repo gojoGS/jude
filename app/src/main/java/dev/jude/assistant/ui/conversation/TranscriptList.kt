@@ -73,7 +73,7 @@ private fun StoredRow(
         )
 
         is TranscriptRow.Assistant -> Column(Modifier.fillMaxWidth()) {
-            row.card?.let { card ->
+            row.cards.forEach { card ->
                 CardView(
                     card = card,
                     onCancelTimer = actions::cancelTimer,
@@ -95,11 +95,11 @@ private fun StoredRow(
     }
 }
 
-/** The live reply: its card sits above the accumulating text. */
+/** The live reply: its cards sit above the accumulating text. */
 @Composable
 private fun StreamingBubble(reply: StreamingReply, actions: ConversationActions) {
     Column(Modifier.fillMaxWidth()) {
-        reply.card?.let { card ->
+        reply.cards.forEach { card ->
             CardView(
                 card = card,
                 onCancelTimer = actions::cancelTimer,

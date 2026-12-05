@@ -21,6 +21,8 @@ import dev.jude.assistant.data.ConversationSettings
 import dev.jude.assistant.session.AssistantUiState
 import dev.jude.assistant.ui.settings.MainDispatcherRule
 import dev.jude.contracts.CalendarWriteResult
+import dev.jude.contracts.Card
+import dev.jude.contracts.CardItem
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -86,6 +88,28 @@ class ConversationViewModelTest {
         assertEquals(3, state.rows.size)
         assertTrue(state.transcriptItems().last() is TranscriptItem.Live)
     }
+
+    @Test
+    fun `two streamed cards stay together while the reply is live`() = runTest(dispatcher.scheduler) {
+        repository.conversation.value = conversation()
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        session.emit(ConversationUiEvent.TranscriptCardEvent(fileCard("first-id", "first.pdf")))
+        session.emit(ConversationUiEvent.TranscriptCardEvent(fileCard("second-id", "second.pdf")))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("first-id", "second-id"),
+            viewModel.state.value.streaming?.cards?.flatMap { card -> card.items }
+                ?.map { it.attachmentId },
+        )
+    }
+
+    private fun fileCard(id: String, name: String): Card = Card(
+        kind = Card.FILE,
+        items = listOf(CardItem(title = name, attachmentId = id, mime = "application/pdf")),
+    )
 
     @Test
     fun `a regenerate reply replaces its stored row in place`() = runTest(dispatcher.scheduler) {
@@ -709,7 +733,7 @@ class ConversationViewModelTest {
             conversationId: String,
             text: String,
             usage: dev.jude.assistant.conversation.TurnUsage?,
-            cardJson: String?,
+            cardsJson: String?,
         ): Conversation = checkNotNull(conversation.value)
 
         override suspend fun replaceAssistant(
@@ -717,7 +741,7 @@ class ConversationViewModelTest {
             ordinalFromEnd: Int,
             text: String,
             usage: dev.jude.assistant.conversation.TurnUsage?,
-            cardJson: String?,
+            cardsJson: String?,
         ): Conversation? = null
 
         override suspend fun setDelivery(
