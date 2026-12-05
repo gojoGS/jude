@@ -31,7 +31,7 @@ sealed interface TranscriptRow {
         override val id: Long,
         val text: String,
         val usage: TurnUsage? = null,
-        val card: Card? = null,
+        val cards: List<Card> = emptyList(),
     ) : TranscriptRow
 
     @Immutable
@@ -72,7 +72,7 @@ data class SuggestionChip(
 @Immutable
 data class StreamingReply(
     val text: String,
-    val card: Card? = null,
+    val cards: List<Card> = emptyList(),
     /** Assistant turn counted from the end that this reply rewrites, or null for a fresh turn. */
     val targetOrdinal: Int? = null,
 )
@@ -295,7 +295,7 @@ internal fun storedRows(
                 id = index.toLong(),
                 text = message.text,
                 usage = message.usage,
-                card = message.card,
+                cards = message.cards,
             )
         }
     }

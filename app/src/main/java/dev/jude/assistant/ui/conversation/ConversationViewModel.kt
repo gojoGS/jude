@@ -371,7 +371,7 @@ internal class ConversationViewModel(
         if (id.isNotBlank()) {
             viewModelScope.launch { repository.saveDraft(id, "") }
         }
-        viewState.update { it.copy(composerText = "", streamCard = null, settled = null) }
+        viewState.update { it.copy(composerText = "", streamCards = emptyList(), settled = null) }
         session.sendTyped(trimmed)
     }
 

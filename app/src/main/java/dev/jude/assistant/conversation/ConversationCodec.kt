@@ -5,6 +5,9 @@ import dev.jude.contracts.Card
 import dev.jude.contracts.ChatMessage
 import dev.jude.contracts.ConversationsResponse
 import dev.jude.contracts.SnapshotLimits
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 
@@ -135,7 +138,7 @@ internal object ConversationCodec {
         attachmentSize = message.attachment?.size ?: 0L,
         attachmentId = message.attachment?.id?.takeIf { it.isNotBlank() },
         chip = message.chip?.let(::toStored),
-        card = message.card?.sanitized(),
+        cards = message.cards.mapNotNull { it.sanitized() },
         usage = message.usage?.takeUnless { it.isEmpty() }?.let {
             StoredUsage(it.costUsd, it.inputTokens, it.outputTokens, it.cachedInputTokens)
         },
@@ -151,8 +154,9 @@ internal object ConversationCodec {
             )
         }
         val chip = turn.chip?.toModel()
-        val card = turn.card?.sanitized()
-        val hasContent = chip != null || card != null || turn.text.isNotEmpty() || attachment != null
+        val cards = (turn.cards + listOfNotNull(turn.legacyCard)).mapNotNull { it.sanitized() }
+        val hasContent = chip != null || cards.isNotEmpty() ||
+            turn.text.isNotEmpty() || attachment != null
         if (!hasContent) return null
         return StoredMessage(
             fromUser = turn.fromUser,
@@ -163,7 +167,7 @@ internal object ConversationCodec {
             delivery = MessageDelivery.entries.firstOrNull { it.name == turn.delivery },
             deliveryError = turn.deliveryError?.takeIf { it.isNotBlank() },
             requestId = turn.requestId?.takeIf { it.isNotBlank() },
-            card = card,
+            cards = cards,
         )
     }
 
@@ -205,7 +209,7 @@ internal object ConversationCodec {
         usage = message.usage?.let {
             TurnUsage(it.costUsd, it.inputTokens, it.outputTokens, it.cachedInputTokens)
         }?.takeUnless { it.isEmpty() },
-        card = message.card?.sanitized(),
+        cards = (message.cards + listOfNotNull(message.legacyCard)).mapNotNull { it.sanitized() },
     )
 
     private fun StoredChipJson.toModel(): StoredChip? {
@@ -269,6 +273,7 @@ internal object ConversationCodec {
         val cachedInputTokens: Long = 0L,
     )
 
+    @OptIn(ExperimentalSerializationApi::class)
     @Serializable
     private data class StoredTurn(
         val fromUser: Boolean = false,
@@ -281,7 +286,11 @@ internal object ConversationCodec {
         val attachmentSize: Long = 0L,
         val attachmentId: String? = null,
         val chip: StoredChipJson? = null,
-        val card: Card? = null,
+        val cards: List<Card> = emptyList(),
+        /** One-card transcripts written before cards became plural. */
+        @SerialName("card")
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val legacyCard: Card? = null,
         val usage: StoredUsage? = null,
     )
 

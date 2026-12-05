@@ -10,8 +10,8 @@ import dev.jude.assistant.conversation.ConversationUiEvent
 import dev.jude.assistant.conversation.ReplyTurn
 import dev.jude.assistant.conversation.TurnUsage
 import dev.jude.assistant.conversation.toMeta
+import dev.jude.assistant.data.CardJson
 import dev.jude.assistant.data.ConversationRepository
-import dev.jude.assistant.data.LocalJson
 import dev.jude.contracts.Card
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -60,7 +60,7 @@ internal class ReplyPipeline(
 
     private var pendingReplaceId: Long? = null
     private var pendingReplaceOrdinal: Int? = null
-    private var replyCard: Card? = null
+    private val replyCards = mutableListOf<Card>()
 
     /** The bubble a reply in flight rewrites, kept so a reattached screen can rebuild it. */
     var replyTargetMessageId: Long? = null
@@ -83,7 +83,7 @@ internal class ReplyPipeline(
     override fun onTurnStarted(language: String) {
         speech.replyLanguage = language
         speech.resetBuffer()
-        replyCard = null
+        replyCards.clear()
         val target = pendingReplaceId
         val ordinal = pendingReplaceOrdinal
         pendingReplaceId = null
@@ -109,7 +109,7 @@ internal class ReplyPipeline(
     }
 
     override fun onCard(card: Card) {
-        replyCard = card
+        replyCards += card
         events.tryEmit(ConversationUiEvent.TranscriptCardEvent(card))
     }
 
@@ -201,7 +201,7 @@ internal class ReplyPipeline(
         usage: TurnUsage?,
     ): Conversation? {
         scope.launch {
-            val updated = conversations.upsertAssistant(conversationId, text, usage, cardJson())
+            val updated = conversations.upsertAssistant(conversationId, text, usage, cardsJson())
             conversations.push(updated)
         }
         // Deliberately null for the synchronous callback: the launched write pushes the update.
@@ -215,7 +215,6 @@ internal class ReplyPipeline(
     private fun finish(text: String) {
         speech.finishReply()
         val usage = reply().reportedUsage
-        val card = replyCard
         state.update {
             it.copy(streamingText = "", streamingTargetOrdinal = null, replyUsage = usage)
         }
@@ -223,19 +222,19 @@ internal class ReplyPipeline(
         events.tryEmit(ConversationUiEvent.ReplyFinished(text, usage))
         val ordinal = reply().replaceOrdinal
         val conversationId = reply().conversationId
-        val cardJson = cardJson()
+        val cardsJson = cardsJson()
         scope.launch {
             // One write per turn: streaming deltas only touch the UI. Regenerate rewrites the turn
             // that was long-pressed instead of appending a second assistant reply.
             if (ordinal != null) {
-                conversations.replaceAssistant(conversationId, ordinal, text, usage, cardJson)
+                conversations.replaceAssistant(conversationId, ordinal, text, usage, cardsJson)
                     ?.let { conversations.push(it) }
             } else {
-                val updated = conversations.upsertAssistant(conversationId, text, usage, cardJson)
+                val updated = conversations.upsertAssistant(conversationId, text, usage, cardsJson)
                 conversations.push(updated)
             }
         }
-        replyCard = null
+        replyCards.clear()
         reply().clearReplacement()
         if (!speech.active && !speech.hasPending &&
             state.value.assistantState != AssistantState.LISTENING
@@ -256,6 +255,6 @@ internal class ReplyPipeline(
         }
     }
 
-    private fun cardJson(): String? = replyCard?.let { LocalJson.encode(Card.serializer(), it) }
+    private fun cardsJson(): String? = CardJson.encode(replyCards)
 }
 

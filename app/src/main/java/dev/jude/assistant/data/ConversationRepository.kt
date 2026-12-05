@@ -113,7 +113,7 @@ interface ConversationRepository {
         conversationId: String,
         text: String,
         usage: TurnUsage?,
-        cardJson: String?,
+        cardsJson: String?,
     ): Conversation
 
     /** Rewrites the nth assistant turn counting from the end, zero-based; null when nothing changed. */
@@ -122,7 +122,7 @@ interface ConversationRepository {
         ordinalFromEnd: Int,
         text: String,
         usage: TurnUsage?,
-        cardJson: String?,
+        cardsJson: String?,
     ): Conversation?
 
     /** Stores an answer for a queued turn directly after its question. */
@@ -359,12 +359,12 @@ class RoomConversationRepository @Inject constructor(
         conversationId: String,
         text: String,
         usage: TurnUsage?,
-        cardJson: String?,
+        cardsJson: String?,
     ): Conversation {
         ensureReady()
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return current(conversationId)
-        val card = CardJson.decode(cardJson)
+        val cards = CardJson.decode(cardsJson)
         return database.withTransaction {
             val row = dao.load(conversationId)
                 ?: error("Conversation $conversationId does not exist")
@@ -381,13 +381,13 @@ class RoomConversationRepository @Inject constructor(
                         usageInputTokens = usage?.inputTokens ?: 0L,
                         usageOutputTokens = usage?.outputTokens ?: 0L,
                         usageCachedInputTokens = usage?.cachedInputTokens ?: 0L,
-                        card = RowJson.encodeCard(card),
+                        cards = RowJson.encodeCards(cards),
                     ),
                 )
             } else {
                 // Chips arrived before this reply was composed, so the reply belongs after them.
                 val insertAt = messages.maxPosition(conversationId) + 1L
-                val message = StoredMessage(false, trimmed, usage = usage, card = card)
+                val message = StoredMessage(false, trimmed, usage = usage, cards = cards)
                 messages.insertMessage(message.toEntity(conversationId, insertAt))
             }
             dao.touch(conversationId, stamp(row))
@@ -400,7 +400,7 @@ class RoomConversationRepository @Inject constructor(
         ordinalFromEnd: Int,
         text: String,
         usage: TurnUsage?,
-        cardJson: String?,
+        cardsJson: String?,
     ): Conversation? {
         ensureReady()
         val trimmed = text.trim()
@@ -421,7 +421,7 @@ class RoomConversationRepository @Inject constructor(
                     usageInputTokens = usage?.inputTokens ?: 0L,
                     usageOutputTokens = usage?.outputTokens ?: 0L,
                     usageCachedInputTokens = usage?.cachedInputTokens ?: 0L,
-                    card = RowJson.encodeCard(CardJson.decode(cardJson)),
+                    cards = RowJson.encodeCards(CardJson.decode(cardsJson)),
                 ),
             )
             dao.touch(conversationId, stamp(row))

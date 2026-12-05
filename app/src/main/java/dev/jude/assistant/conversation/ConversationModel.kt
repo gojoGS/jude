@@ -26,8 +26,8 @@ data class StoredMessage(
     val deliveryError: String? = null,
     /** Outbox request id, so the transcript row can be found after a restart. */
     val requestId: String? = null,
-    /** Structured card shown above the reply; presentation only. */
-    val card: Card? = null,
+    /** Structured cards shown above the reply; presentation only. */
+    val cards: List<Card> = emptyList(),
 )
 
 /** A conversation's metadata and its text transcript. */

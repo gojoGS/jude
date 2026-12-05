@@ -90,8 +90,8 @@ data class MessageEntity(
     val delivery: String? = null,
     @ColumnInfo(name = "delivery_error") val deliveryError: String? = null,
     @ColumnInfo(name = "request_id") val requestId: String? = null,
-    /** JSON of the structured card drawn above the reply; presentation only. */
-    val card: String? = null,
+    /** JSON array of the structured cards drawn above the reply; presentation only. */
+    @ColumnInfo(name = "card") val cards: String? = null,
 )
 
 /** The single-row selection state: which conversation the assistant currently talks to. */
@@ -168,7 +168,7 @@ data class ConversationSummaryRow(
 /**
  * JSON for the two nested values a row carries verbatim.
  *
- * Both are presented, never queried: a card and a chip's labelled facts. Columns hold the queryable
+ * Both are presented, never queried: cards and a chip's labelled facts. Columns hold the queryable
  * parts (chip text, ok, kind, summary, note, link), so ordering, pruning, and delivery updates
  * never parse JSON.
  */
@@ -179,6 +179,7 @@ internal object RowJson {
     }
 
     private val facts = ListSerializer(DetailFact.serializer())
+    private val cardList = ListSerializer(Card.serializer())
 
     fun encodeFacts(fields: List<DetailFact>): String? =
         fields.takeIf { it.isNotEmpty() }?.let { json.encodeToString(facts, it) }
@@ -188,12 +189,20 @@ internal object RowJson {
         return runCatching { json.decodeFromString(facts, raw) }.getOrDefault(emptyList())
     }
 
-    fun encodeCard(card: Card?): String? =
-        card?.let { runCatching { json.encodeToString(Card.serializer(), it) }.getOrNull() }
+    fun encodeCards(cards: List<Card>): String? =
+        cards.takeIf { it.isNotEmpty() }
+            ?.let { runCatching { json.encodeToString(cardList, it) }.getOrNull() }
 
-    fun decodeCard(raw: String?): Card? {
-        if (raw.isNullOrBlank()) return null
-        return runCatching { json.decodeFromString(Card.serializer(), raw) }.getOrNull()
+    /** Older rows hold one card object; newer rows hold an array of cards. */
+    fun decodeCards(raw: String?): List<Card> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            when (val element = json.parseToJsonElement(raw)) {
+                is kotlinx.serialization.json.JsonArray ->
+                    json.decodeFromJsonElement(cardList, element)
+                else -> listOf(json.decodeFromJsonElement(Card.serializer(), element))
+            }
+        }.getOrDefault(emptyList())
     }
 }
 
@@ -221,7 +230,7 @@ internal fun StoredMessage.toEntity(conversationId: String, position: Long): Mes
     delivery = delivery?.name,
     deliveryError = deliveryError?.takeIf { it.isNotBlank() },
     requestId = requestId?.takeIf { it.isNotBlank() },
-    card = RowJson.encodeCard(card),
+    cards = RowJson.encodeCards(cards),
 )
 
 internal fun MessageEntity.toModel(): StoredMessage? {    val attachment = attachmentName?.takeIf { it.isNotBlank() }?.let { name ->
@@ -251,8 +260,8 @@ internal fun MessageEntity.toModel(): StoredMessage? {    val attachment = attac
         outputTokens = usageOutputTokens,
         cachedInputTokens = usageCachedInputTokens,
     ).takeIf { usagePresent }
-    val card = RowJson.decodeCard(card)
-    // A row that lost its text, attachment, chip, and card is not a transcript entry.
+    val decodedCards = RowJson.decodeCards(cards)
+    // A row that lost its text, attachment, chip, and cards is not a transcript entry.
     if (!hasRenderableContent()) return null
     return StoredMessage(
         fromUser = fromUser,
@@ -263,13 +272,13 @@ internal fun MessageEntity.toModel(): StoredMessage? {    val attachment = attac
         delivery = MessageDelivery.entries.firstOrNull { it.name == delivery },
         deliveryError = deliveryError?.takeIf { it.isNotBlank() },
         requestId = requestId?.takeIf { it.isNotBlank() },
-        card = card,
+        cards = decodedCards,
     )
 }
 
 private fun MessageEntity.hasRenderableContent(): Boolean {
     if (text.isNotEmpty() || !attachmentName.isNullOrBlank()) return true
-    return !chipText.isNullOrBlank() || !card.isNullOrBlank()
+    return !chipText.isNullOrBlank() || !cards.isNullOrBlank()
 }
 
 internal fun Conversation.toEntity(): ConversationEntity = ConversationEntity(

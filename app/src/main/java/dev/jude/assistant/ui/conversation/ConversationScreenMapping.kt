@@ -17,7 +17,7 @@ import dev.jude.contracts.Card
  */
 
 /** One settled reply kept on screen until the stored transcript catches up with it. */
-internal data class SettledReply(val text: String, val card: Card?, val ordinal: Int?)
+internal data class SettledReply(val text: String, val cards: List<Card>, val ordinal: Int?)
 
 /** Screen-only input that never belongs to the session. */
 internal data class ViewState(
@@ -29,7 +29,7 @@ internal data class ViewState(
     val devPanel: Boolean = false,
     val autoSend: Boolean = false,
     val level: Float = 0f,
-    val streamCard: Card? = null,
+    val streamCards: List<Card> = emptyList(),
     val streamOrdinal: Int? = null,
     val settled: SettledReply? = null,
     /** The live memory-suggestion chip; screen-only until the user accepts it. */
@@ -55,15 +55,15 @@ internal fun conversationScreenState(
     val rows = storedRows(conversation?.messages.orEmpty(), view.suggestion?.storedText)
     val settled = view.settled?.takeIf { !storedReflects(stored, it) }
     val streaming = when {
-        ui.streamingText.isNotEmpty() || view.streamCard != null -> StreamingReply(
+        ui.streamingText.isNotEmpty() || view.streamCards.isNotEmpty() -> StreamingReply(
             text = ui.streamingText,
-            card = view.streamCard,
+            cards = view.streamCards,
             targetOrdinal = ui.streamingTargetOrdinal,
         )
 
         settled != null -> StreamingReply(
             text = settled.text,
-            card = settled.card,
+            cards = settled.cards,
             targetOrdinal = settled.ordinal,
         )
 
@@ -142,5 +142,5 @@ internal fun storedMessage(index: Int, stored: StoredMessage): Message = Message
     delivery = stored.delivery,
     deliveryError = stored.deliveryError,
     requestId = stored.requestId,
-    card = stored.card,
+    cards = stored.cards,
 )

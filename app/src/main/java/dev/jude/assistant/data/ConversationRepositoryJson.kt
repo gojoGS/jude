@@ -5,6 +5,7 @@ import dev.jude.assistant.conversation.DetailFact
 import dev.jude.assistant.data.LocalJson
 import dev.jude.contracts.Card
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 
 /**
  * JSON form of an [ActionDetail] for [ConversationRepository.appendChip].
@@ -47,8 +48,14 @@ object ActionDetailJson {
     private data class FactDto(val label: String = "", val value: String = "")
 }
 
-/** Decodes the card JSON the transcript stores; null and malformed input stay absent. */
+/** Encodes the card list the transcript stores; malformed input decodes to an empty list. */
 internal object CardJson {
 
-    fun decode(raw: String?): Card? = LocalJson.decodeOrNull(raw, Card.serializer())
+    private val cardList = ListSerializer(Card.serializer())
+
+    fun encode(cards: List<Card>): String? =
+        cards.takeIf { it.isNotEmpty() }?.let { LocalJson.encode(cardList, it) }
+
+    fun decode(raw: String?): List<Card> =
+        LocalJson.decodeOrNull(raw, cardList).orEmpty()
 }
