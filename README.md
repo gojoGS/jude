@@ -65,7 +65,10 @@ audio, UI, and device actions.
 
 5. Optional: Google Workspace. Add the `google-workspace` MCP server (`uvx workspace-mcp`) to your
    global OpenCode config. Writes stay denied except the allowlist in the generated workspace
-   `opencode.json`.
+   `opencode.json`. When the backend and the sidecar share a Docker network, name the sidecar
+   service `google-mcp` and point the MCP URL at `http://google-mcp:8000/mcp`; the sidecar image
+   advertises `WORKSPACE_EXTERNAL_URL=http://google-mcp:8000` so attachment links are reachable
+   from the backend.
 
 6. Start the backend:
 
