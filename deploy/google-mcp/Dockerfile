@@ -10,6 +10,7 @@ ENV PYTHONUNBUFFERED=1 \
     WORKSPACE_MCP_TRANSPORT=streamable-http \
     WORKSPACE_MCP_HOST=0.0.0.0 \
     WORKSPACE_MCP_PORT=8000 \
+    WORKSPACE_EXTERNAL_URL=http://google-mcp:8000 \
     WORKSPACE_MCP_CREDENTIALS_DIR=/data/credentials \
     GOOGLE_CLIENT_SECRET_PATH=/data/client_secret.json
 
