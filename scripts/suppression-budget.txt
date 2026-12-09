@@ -42,7 +42,7 @@ backend/src/main/kotlin/dev/jude/server/Cards.kt 1
 backend/src/main/kotlin/dev/jude/server/Config.kt 1
 backend/src/main/kotlin/dev/jude/server/Database.kt 6
 backend/src/main/kotlin/dev/jude/server/Feedback.kt 1
-backend/src/main/kotlin/dev/jude/server/Http.kt 6
+backend/src/main/kotlin/dev/jude/server/Http.kt 4
 backend/src/main/kotlin/dev/jude/server/Main.kt 3
 backend/src/main/kotlin/dev/jude/server/McpServers.kt 2
 backend/src/main/kotlin/dev/jude/server/Opencode.kt 1

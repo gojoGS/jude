@@ -99,7 +99,7 @@ class AssistantSettingsTest {
         val workspaceBefore = Files.readString(dir.resolve("opencode.json"))
 
         assertFailsWith<IllegalArgumentException> { service.setSteps(0) }
-        assertFailsWith<IllegalArgumentException> { service.setSteps(51) }
+        assertFailsWith<IllegalArgumentException> { service.setSteps(61) }
 
         assertEquals(settingsBefore, Files.readString(dir.resolve("settings.json")))
         assertEquals(workspaceBefore, Files.readString(dir.resolve("opencode.json")))

@@ -6,6 +6,6 @@ app/src/main/java/dev/jude/assistant/data/ConversationRepository.kt 600
 app/src/main/java/dev/jude/assistant/session/AssistantSession.kt 633
 app/src/main/java/dev/jude/assistant/theme/JudeSkin.kt 772
 backend/src/main/kotlin/dev/jude/server/Database.kt 1693
-backend/src/main/kotlin/dev/jude/server/Http.kt 827
+backend/src/main/kotlin/dev/jude/server/Http.kt 665
 contracts/src/main/kotlin/dev/jude/contracts/PhoneTools.kt 1099
 contracts/src/main/kotlin/dev/jude/contracts/ToolPayloads.kt 959

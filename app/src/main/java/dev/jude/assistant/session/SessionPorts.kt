@@ -163,6 +163,17 @@ internal interface BackendPort {
     fun probe(onResult: (Boolean) -> Unit)
 }
 
+/** Process-level hold for one running turn; production raises a foreground notification. */
+internal interface TurnPresence {
+    fun active()
+    fun idle()
+}
+
+internal object NoTurnPresence : TurnPresence {
+    override fun active() = Unit
+    override fun idle() = Unit
+}
+
 /**
  * Android-free seam for [AssistantSession].
  *
@@ -178,6 +189,9 @@ internal interface AssistantSessionDeps {
     val io: CoroutineDispatcher
     val log: SessionLog
     val outbox: OutboxPort
+
+    /** No-op in JVM tests; production raises the turn notification. */
+    val turnPresence: TurnPresence get() = NoTurnPresence
 
     fun tokens(connection: BackendConnection): TokenProvider
 

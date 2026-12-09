@@ -367,6 +367,8 @@ data class Chip(
 data class ChatMessage(
     val fromUser: Boolean = false,
     val text: String = "",
+    /** Client-generated turn id; preserved so a recovered reply is not appended twice. */
+    val requestId: String? = null,
     val attachment: String? = null,
     val attachmentMime: String? = null,
     val attachmentSize: Long? = null,

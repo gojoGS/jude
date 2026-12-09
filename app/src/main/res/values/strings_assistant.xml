@@ -41,15 +41,19 @@
     </plurals>
     <string name="assistant_steps_default">OpenCode\'s default (not set in the agent config)</string>
     <string name="assistant_steps_change">Change step limit</string>
-    <string name="assistant_steps_change_subtitle">1–50. Applies to new sessions; OpenCode reloads the workspace config.</string>
+    <string name="assistant_steps_change_subtitle">1–60. Applies to new sessions; OpenCode reloads the workspace config.</string>
     <string name="assistant_steps_note">A step is one agentic model iteration before OpenCode forces a text-only answer.</string>
     <string name="assistant_saving">Saving…</string>
     <string name="assistant_steps_dialog_title">Tool step limit</string>
-    <string name="assistant_steps_dialog_message">How many agent iterations may one turn use? Enter 1 to 50.</string>
-    <string name="assistant_steps_dialog_hint">1 to 50</string>
-    <string name="assistant_steps_dialog_error">Enter a number from 1 to 50</string>
+    <string name="assistant_steps_dialog_message">How many agent iterations may one turn use? Enter 1 to 60.</string>
+    <string name="assistant_steps_dialog_hint">1 to 60</string>
+    <string name="assistant_steps_dialog_error">Enter a number from 1 to 60</string>
     <string name="assistant_save">Save</string>
     <string name="assistant_cancel">Cancel</string>
+    <string name="turn_service_channel_name">Answering</string>
+    <string name="turn_service_channel_description">Keeps a reply running while Jude is in the background</string>
+    <string name="turn_service_title">Jude is answering…</string>
+    <string name="turn_service_text">You can leave the app; the reply will be here when you return.</string>
     <string name="assistant_status_title">Status</string>
     <string name="assistant_dot_separator">" · "</string>
 

@@ -3,6 +3,9 @@ package dev.jude.server
 import dev.jude.contracts.JudeJson
 import dev.jude.contracts.TurnEvent
 import dev.jude.contracts.UsageStats
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -114,6 +117,45 @@ class TurnRegistryTest {
         registry.onEvent("session.execution.interrupted", buildJsonObject { put("sessionID", "s1") })
 
         assertEquals(TurnEvent.Cancelled(""), events.single())
+    }
+
+    @Test
+    fun `an active turn is not cut off by the idle deadline`() = runTest {
+        val turn = Turn(
+            conversationId = "c1",
+            sessionID = "s1",
+            sink = { events += it },
+            clock = { testScheduler.currentTime },
+        )
+        var finished: Boolean? = null
+        val waiter = launch { finished = turn.awaitDoneOrIdle(1_000) }
+
+        advanceTimeBy(800)
+        turn.delta("still working")
+        advanceTimeBy(800)
+        assertNull(finished, "activity must push the idle deadline out")
+
+        turn.succeed()
+        advanceUntilIdle()
+        assertEquals(true, finished)
+        waiter.join()
+    }
+
+    @Test
+    fun `a silent turn hits the idle deadline`() = runTest {
+        val turn = Turn(
+            conversationId = "c1",
+            sessionID = "s1",
+            sink = { events += it },
+            clock = { testScheduler.currentTime },
+        )
+        var finished: Boolean? = null
+        launch { finished = turn.awaitDoneOrIdle(1_000) }
+
+        advanceTimeBy(1_100)
+        advanceUntilIdle()
+
+        assertEquals(false, finished)
     }
 
     @Test

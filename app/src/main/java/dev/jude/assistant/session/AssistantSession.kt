@@ -161,6 +161,8 @@ internal class AssistantSession internal constructor(
             host = ReplyPipelineHost(
                 applyState = { applySessionState(_state, it, deps.strings) },
                 fail = { message -> showError(message) },
+                turnStarted = { deps.turnPresence.active() },
+                turnEnded = { deps.turnPresence.idle() },
             ),
             reply = { reply },
         )

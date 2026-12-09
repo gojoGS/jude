@@ -40,7 +40,7 @@ class AssistantSettingsService(
 ) {
     companion object {
         const val MIN_STEPS = 1
-        const val MAX_STEPS = 50
+        const val MAX_STEPS = 60
 
         private val pretty = Json {
             prettyPrint = true

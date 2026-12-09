@@ -167,6 +167,18 @@
                 android:value="User-initiated connection to the user's own assistant backend for device actions" />
         </service>
 
+        <!-- Keeps one interactive chat turn alive while the screen is off or the app is in the
+             background. The turn itself is process-scoped; this notification is the reason the
+             process may not be killed while it runs. -->
+        <service
+            android:name=".conversation.TurnService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps one user-initiated chat turn to the user's own assistant backend alive while the app is backgrounded" />
+        </service>
+
         <!-- One-shot MediaProjection capture; releases the projection after a single frame. -->
         <service
             android:name=".capture.ScreenCaptureService"

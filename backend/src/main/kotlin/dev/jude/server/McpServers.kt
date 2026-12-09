@@ -286,7 +286,7 @@ class McpServers(
 
         /** Names the generated template already owns, so a user server cannot shadow them. */
         private val RESERVED_NAMES =
-            setOf("phone", "feedback", "google-workspace", "google_workspace")
+            setOf("phone", "feedback", "browse", "google-workspace", "google_workspace")
     }
 }
 

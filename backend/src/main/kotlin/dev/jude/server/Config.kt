@@ -31,6 +31,8 @@ private data class ConfigFile(
     val serverName: String? = null,
     val tls: Boolean? = null,
     val pairingFile: String? = null,
+    /** Whether the local `browse` MCP server is available; off where no browser runs. */
+    val browse: Boolean? = null,
 )
 
 /** Validated, path-resolved configuration. Nothing downstream re-reads or re-checks these values. */
@@ -62,6 +64,8 @@ data class ServerConfig(
     val mcpFile: Path = home.resolve("mcp.json"),
     /** The phone's task list, mirrored here so a reinstall can restore it. */
     val remindersFile: Path = home.resolve("reminders.json"),
+    /** The local `browse` MCP server needs a browser on the backend host. */
+    val browse: Boolean = true,
 ) {
     companion object {
         private val repoCandidates = listOf(
@@ -88,6 +92,14 @@ data class ServerConfig(
                 .toAbsolutePath()
                 .normalize()
         }
+
+        /** A deployment flag such as `JUDE_BROWSE=0`; anything unrecognised keeps the default. */
+        private fun envFlag(name: String, fallback: Boolean): Boolean =
+            when (System.getenv(name)?.trim()?.lowercase(java.util.Locale.ROOT)) {
+                "0", "false", "no", "off" -> false
+                "1", "true", "yes", "on" -> true
+                else -> fallback
+            }
 
         /**
          * Explicit path wins, then `JUDE_CONFIG`, then `home/config.json`, then the known repo
@@ -149,11 +161,13 @@ data class ServerConfig(
                     ?: base.resolve("../local.properties").normalize()
                         .takeIf { Files.isRegularFile(it) },
                 requestTimeoutMs = raw.requestTimeoutMs ?: 45_000,
-                turnIdleTimeoutMs = raw.turnIdleTimeoutMs ?: 180_000,
+                // A turn that may use 60 model steps needs more than the old three-minute cap.
+                turnIdleTimeoutMs = raw.turnIdleTimeoutMs ?: 600_000,
                 serverName = raw.serverName?.trim()?.takeIf { it.isNotEmpty() } ?: "Jude",
                 tls = raw.tls == true,
                 pairingFile = resolve(raw.pairingFile, "pairing.txt"),
                 settingsFile = home.resolve("settings.json"),
+                browse = raw.browse ?: envFlag("JUDE_BROWSE", true),
             )
         }
     }

@@ -85,6 +85,22 @@ class AgentPermissionsTest {
     }
 
     @Test
+    fun `browse tools are allowed after the wildcard deny`() {
+        val allowed = permissions
+            .filter { it.str("effect") == "allow" }
+            .map { it.str("action") }
+        assertTrue(allowed.contains("browse_*"))
+
+        val denyIndex = permissions.indexOfFirst {
+            it.str("action") == "*" && it.str("effect") == "deny"
+        }
+        val allowIndex = permissions.indexOfFirst {
+            it.str("action") == "browse_*" && it.str("effect") == "allow"
+        }
+        assertTrue("browse_* must be allowed after the wildcard deny", allowIndex > denyIndex)
+    }
+
+    @Test
     fun `the default deny stays the first rule`() {
         val first = permissions.first()
         assertEquals("*", first.str("action"))

@@ -3,7 +3,6 @@ package dev.jude.server
 import dev.jude.contracts.AttachmentPayload
 import dev.jude.contracts.BackupPayload
 import dev.jude.contracts.BackupRestoreModes
-import dev.jude.contracts.ChatRequest
 import dev.jude.contracts.ConversationRef
 import dev.jude.contracts.ConversationsResponse
 import dev.jude.contracts.CreateDeviceRequest
@@ -64,7 +63,6 @@ import io.ktor.server.request.receive
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondOutputStream
-import io.ktor.server.response.respondTextWriter
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
@@ -74,7 +72,6 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -86,7 +83,7 @@ import java.util.UUID
 
 private val startedAtKey = AttributeKey<Long>("jude.startedAt")
 
-private const val SESSION_RESET_NOTICE =
+internal const val SESSION_RESET_NOTICE =
     "Session reset - earlier context in this conversation was not carried over."
 
 /** The config token is the bootstrap/admin credential; devices carry their own tokens. */
@@ -312,166 +309,7 @@ fun Application.module(app: AppContext) {
             // The device stream, its results, and the automation hook route.
             deviceRoutes(app)
 
-            post("/chat") {
-                val body = call.receive<ChatRequest>()
-                val conversationId = body.conversationId.ifBlank { "default" }
-                val text = body.text.trim()
-                val files = mutableListOf<JsonObject>()
-                body.attachment?.let { attachment ->
-                    files += buildJsonObject {
-                        put("uri", "data:${attachment.mime};base64,${attachment.data}")
-                        put("name", attachment.name)
-                    }
-                }
-                body.attachmentId?.let { id ->
-                    val stored = app.attachments.dataUrl(id)
-                        ?: return@post call.respond(HttpStatusCode.NotFound, ErrorBody("attachment not found"))
-                    val (name, url) = stored
-                    files += buildJsonObject {
-                        put("uri", url)
-                        put("name", name)
-                    }
-                }
-
-                when {
-                    text.isEmpty() && files.isEmpty() ->
-                        return@post call.respond(HttpStatusCode.BadRequest, ErrorBody("text or attachment required"))
-
-                    !app.limits.chat.tryAcquire() ->
-                        return@post call.respond(HttpStatusCode.TooManyRequests, ErrorBody("too many turns, retry shortly"))
-
-                    !app.bridge.waitForTools() ->
-                        return@post call.respond(
-                            HttpStatusCode.ServiceUnavailable,
-                            ErrorBody("assistant tools are still starting"),
-                        )
-                }
-
-                if (!app.turns.claim()) {
-                    return@post call.respond(HttpStatusCode.Conflict, ErrorBody("turn already running"))
-                }
-                try {
-                    val handle = try {
-                        app.sessions.ensure(conversationId)
-                    } catch (
-                        // Session creation spans OpenCode and the database; any failure is a 503 here.
-                        @Suppress("TooGenericExceptionCaught") err: Exception,
-                    ) {
-                        log.error("session create failed for conversation={}", conversationId, err)
-                        return@post call.respond(
-                            HttpStatusCode.ServiceUnavailable,
-                            ErrorBody("assistant session could not be created"),
-                        )
-                    }
-
-                    val deviceId = call.authenticatedDeviceId()
-                    val memoryBlock = memoryPromptBlock(app.database.memories())
-                    val instructionsBlock = instructionsPromptBlock(app.settings.instructions())
-                    val contextBlock = turnContextBlock(body.context)
-
-                    call.respondTextWriter(ContentType.Text.EventStream) {
-                        val sink: suspend (TurnEvent) -> Unit = { event ->
-                            write("data: ${JudeJson.encodeToString(TurnEvent.serializer(), event)}\n\n")
-                            flush()
-                        }
-                        val turnStartedAt = System.currentTimeMillis()
-                        fun turnFor(sessionID: String) = Turn(
-                            conversationId = conversationId,
-                            sessionID = sessionID,
-                            deviceId = deviceId,
-                            usageReader = { app.bridge.usage(sessionID, turnStartedAt) },
-                            usageSink = { usage -> app.database.addUsage(conversationId, usage) },
-                            sink = sink,
-                        )
-                        var turn = turnFor(handle.id)
-                        if (!app.turns.register(turn)) {
-                            runCatching { sink(TurnEvent.Failed("turn already running")) }
-                            return@respondTextWriter
-                        }
-                        val message = text.ifEmpty { "Please look at the attached file." }
-                        val promptText = composePrompt(
-                            replyLanguageDirective(body.language),
-                            contextBlock,
-                            memoryBlock,
-                            instructionsBlock,
-                            message,
-                        )
-                        try {
-                            turn.send(TurnEvent.Start(turn.sessionID))
-                            if (handle.recreated) turn.send(TurnEvent.Notice(SESSION_RESET_NOTICE))
-                            val model = app.settings.model()
-                            if (model != null && !app.bridge.switchModel(turn.sessionID, model)) {
-                                turn.finish(
-                                    TurnEvent.Failed(
-                                        "model ${model.providerID}/${model.id} could not be applied",
-                                    ),
-                                )
-                                return@respondTextWriter
-                            }
-                            var prompt = app.bridge.prompt(turn.sessionID, promptText, files)
-                            if (prompt.status == 404) {
-                                // The stored session vanished under us (workspace moved, OpenCode data
-                                // cleared). Start a fresh one and retry the prompt exactly once.
-                                app.turns.remove(turn)
-                                val recreated = try {
-                                    app.sessions.recreate(conversationId)
-                                } catch (
-                                    // Recreating spans OpenCode and the database; report and stop the turn.
-                                    @Suppress("TooGenericExceptionCaught") err: Exception,
-                                ) {
-                                    log.error("session recreate failed for conversation={}", conversationId, err)
-                                    runCatching { sink(TurnEvent.Failed("assistant session could not be recreated")) }
-                                    return@respondTextWriter
-                                }
-                                turn = turnFor(recreated)
-                                if (!app.turns.register(turn)) {
-                                    runCatching { sink(TurnEvent.Failed("turn already running")) }
-                                    return@respondTextWriter
-                                }
-                                turn.send(TurnEvent.Start(turn.sessionID))
-                                turn.send(TurnEvent.Notice(SESSION_RESET_NOTICE))
-                                if (model != null && !app.bridge.switchModel(turn.sessionID, model)) {
-                                    turn.finish(
-                                        TurnEvent.Failed(
-                                            "model ${model.providerID}/${model.id} could not be applied",
-                                        ),
-                                    )
-                                    return@respondTextWriter
-                                }
-                                prompt = app.bridge.prompt(turn.sessionID, promptText, files)
-                            }
-                            if (!prompt.ok) {
-                                turn.finish(
-                                    TurnEvent.Failed("prompt rejected: ${prompt.status} ${prompt.text.take(200)}"),
-                                )
-                                return@respondTextWriter
-                            }
-                            val finished = withTimeoutOrNull(app.config.turnIdleTimeoutMs) { turn.done.await() }
-                            if (finished == null) {
-                                turn.finish(TurnEvent.Failed("turn timed out"))
-                            }
-                        } catch (disconnect: java.io.IOException) {
-                            // The phone dropped mid-turn: stop the agent instead of letting it run on.
-                            log.info("client disconnected from conversation={}: {}", conversationId, disconnect.message)
-                            runCatching { app.bridge.interrupt(turn.sessionID) }
-                        } finally {
-                            app.turns.remove(turn)
-                        }
-                    }
-                } finally {
-                    app.turns.release()
-                }
-            }
-
-            post("/chat/cancel") {
-                val body = call.receive<ConversationRef>()
-                val conversationId = body.conversationId.ifBlank { "default" }
-                val turn = app.turns.find(conversationId)
-                    ?: return@post call.respond(HttpStatusCode.NotFound, ErrorBody("no active turn"))
-                app.bridge.interrupt(turn.sessionID)
-                turn.finish(TurnEvent.Cancelled(turn.text()))
-                call.respond(HttpStatusCode.OK, OkBody(ok = true))
-            }
+            chatRoutes(app)
 
             post("/conversation/reset") {
                 val body = call.receive<ConversationRef>()

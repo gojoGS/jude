@@ -29,7 +29,7 @@ object Workspace {
     private const val MARKER = ".jude-workspace"
 
     /** The template's own MCP servers; a user entry may never shadow one of these. */
-    private val BUILT_IN_SERVERS = setOf("phone", "feedback")
+    private val BUILT_IN_SERVERS = setOf("phone", "feedback", "browse")
 
     private val pretty = Json {
         prettyPrint = true
@@ -80,16 +80,29 @@ object Workspace {
      *
      * Enabled remote MCP servers are added under `mcp.servers`, beside the built-in `phone` and
      * `feedback` entries, which are never replaced. Disabled servers are omitted so OpenCode does
-     * not connect to them at all.
+     * not connect to them at all. The built-in `browse` server is toggled with `disabled`, not
+     * removed, so a deployment without a browser can keep the template intact.
      */
     fun render(
         template: JsonObject,
         agent: String,
         settings: JsonObject,
         mcpServers: List<RemoteMcpServer> = emptyList(),
+        browse: Boolean = true,
     ): JsonObject {
         val withSteps = renderSteps(template, agent, settings)
-        return renderMcpServers(withSteps, mcpServers)
+        val withMcp = renderMcpServers(withSteps, mcpServers)
+        return renderBrowse(withMcp, browse)
+    }
+
+    private fun renderBrowse(template: JsonObject, enabled: Boolean): JsonObject {
+        val mcp = template["mcp"] as? JsonObject ?: return template
+        val servers = mcp["servers"] as? JsonObject ?: return template
+        val server = servers["browse"] as? JsonObject ?: return template
+        val updated = JsonObject(server + ("disabled" to JsonPrimitive(!enabled)))
+        return JsonObject(
+            template + ("mcp" to JsonObject(mcp + ("servers" to JsonObject(servers + ("browse" to updated))))),
+        )
     }
 
     private fun renderSteps(template: JsonObject, agent: String, settings: JsonObject): JsonObject {
@@ -146,7 +159,7 @@ object Workspace {
     private fun writeConfig(config: ServerConfig, workspace: Path, log: Logger) {
         val settings = readSettings(config.settingsFile, log)
         val servers = McpStore.read(config.mcpFile, log)
-        val merged = render(template(), config.agent, settings, servers)
+        val merged = render(template(), config.agent, settings, servers, config.browse)
         val target = workspace.resolve("opencode.json")
         atomicReplace(
             target,

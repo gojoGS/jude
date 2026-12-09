@@ -566,7 +566,7 @@ class ChatRouteTest {
     fun `step limit is validated and written to the workspace config`() = withApp { builder, _, _, _ ->
         val rejected = builder.client.put("/assistant/steps") {
             authorize(this)
-            setBody("""{"steps":51}""")
+            setBody("""{"steps":61}""")
         }
         assertEquals(HttpStatusCode.BadRequest, rejected.status)
 

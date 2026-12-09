@@ -5,11 +5,15 @@ import dev.jude.contracts.UsageStats
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
+
+/** Terminal state of a turn; [RUNNING] until a terminal frame arrives. */
+enum class TurnStatus { RUNNING, DONE, FAILED, CANCELLED }
 
 /**
  * One in-flight chat turn. Everything that writes to the phone goes through [mutex], so the event
@@ -24,10 +28,23 @@ class Turn(
     private val usageReader: (suspend () -> UsageStats?)? = null,
     /** Persists the usage before the terminal frame is written. */
     private val usageSink: (suspend (UsageStats) -> Unit)? = null,
+    /** Wall clock for the idle deadline; tests pass the virtual-time scheduler. */
+    private val clock: () -> Long = System::currentTimeMillis,
     private val sink: suspend (TurnEvent) -> Unit,
 ) {
     private val mutex = Mutex()
     private val textBuilder = StringBuilder()
+    private val cards = mutableListOf<dev.jude.contracts.Card>()
+
+    @Volatile
+    private var lastActivity = clock()
+
+    @Volatile
+    private var usage: UsageStats? = null
+
+    @Volatile
+    var status: TurnStatus = TurnStatus.RUNNING
+        private set
 
     /** Tool call id -> the running call, for calls currently running in this turn. */
     private val activeTools = LinkedHashMap<String, ActiveTool>()
@@ -46,6 +63,7 @@ class Turn(
     suspend fun delta(text: String) {
         mutex.withLock {
             if (closed) return@withLock
+            lastActivity = clock()
             textBuilder.append(text)
             sink(TurnEvent.Delta(text))
         }
@@ -54,6 +72,13 @@ class Turn(
     suspend fun finish(event: TurnEvent) {
         mutex.withLock {
             if (closed) return@withLock
+            lastActivity = clock()
+            status = when (event) {
+                is TurnEvent.Done -> TurnStatus.DONE
+                is TurnEvent.Failed -> TurnStatus.FAILED
+                is TurnEvent.Cancelled -> TurnStatus.CANCELLED
+                else -> TurnStatus.RUNNING
+            }
             sink(event)
             closed = true
             finished = true
@@ -65,7 +90,23 @@ class Turn(
     suspend fun send(event: TurnEvent) {
         mutex.withLock {
             if (closed) return@withLock
+            lastActivity = clock()
             sink(event)
+        }
+    }
+
+    /**
+     * Waits for the turn to finish, giving up only after [idleMs] with no event. Deltas, tool
+     * status changes, and terminal frames all count as activity, so a long but progressing turn
+     * is not cut off by a total wall-clock budget.
+     */
+    suspend fun awaitDoneOrIdle(idleMs: Long): Boolean {
+        while (true) {
+            if (done.isCompleted) return true
+            val remaining = idleMs - (clock() - lastActivity)
+            if (remaining <= 0) return false
+            // Re-check periodically so a delta can push the deadline out from under the wait.
+            if (withTimeoutOrNull(minOf(remaining, 1_000)) { done.await() } != null) return true
         }
     }
 
@@ -76,6 +117,7 @@ class Turn(
     suspend fun toolStarted(callId: String?, name: String, input: JsonObject? = null) {
         mutex.withLock {
             if (closed) return@withLock
+            lastActivity = clock()
             if (!callId.isNullOrBlank()) activeTools[callId] = ActiveTool(name, input)
             sink(TurnEvent.Tool(name, TurnEvent.Tool.RUNNING))
         }
@@ -88,6 +130,7 @@ class Turn(
     suspend fun toolFinished(callId: String?, ok: Boolean) {
         mutex.withLock {
             if (closed) return@withLock
+            lastActivity = clock()
             val tool = activeTools.remove(callId) ?: return@withLock
             if (activeTools.isEmpty()) sink(TurnEvent.Tool(tool.name, TurnEvent.Tool.FINISHED))
             if (GoogleWrites.isWrite(tool.name)) {
@@ -119,7 +162,12 @@ class Turn(
      * answer. Sent as a non-terminal frame so it can arrive before, during, or after the deltas.
      */
     suspend fun card(card: dev.jude.contracts.Card) {
-        send(TurnEvent.CardEvent(card))
+        mutex.withLock {
+            if (closed) return@withLock
+            lastActivity = clock()
+            cards += card
+            sink(TurnEvent.CardEvent(card))
+        }
     }
 
     /** One queued memory suggestion; the phone offers a tap-to-accept chip. Never spoken. */
@@ -129,6 +177,11 @@ class Turn(
 
     suspend fun text(): String = mutex.withLock { textBuilder.toString() }
 
+    /** Presentation cards already streamed for this reply; used by the recovery archive. */
+    suspend fun cards(): List<dev.jude.contracts.Card> = mutex.withLock { cards.toList() }
+
+    fun usage(): UsageStats? = usage
+
     /**
      * Closes a successful turn. Usage is read before `done` so the phone can attach it to the
      * reply it is about to commit; a missing or failed reading never blocks the reply.
@@ -136,6 +189,7 @@ class Turn(
     suspend fun succeed() {
         val usage = runCatching { usageReader?.invoke() }.getOrNull()
         if (usage != null && !usage.isEmpty()) {
+            this.usage = usage
             runCatching { usageSink?.invoke(usage) }
             send(
                 TurnEvent.Usage(

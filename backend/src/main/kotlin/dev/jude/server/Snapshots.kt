@@ -61,6 +61,7 @@ private fun sanitizeMessage(raw: ChatMessage): ChatMessage? {
     return ChatMessage(
         fromUser = raw.fromUser,
         text = text,
+        requestId = raw.requestId?.take(MAX_CONVERSATION_ID_CHARS)?.trim()?.ifEmpty { null },
         attachment = name.ifEmpty { null },
         attachmentMime = raw.attachmentMime?.take(120),
         attachmentSize = raw.attachmentSize?.takeIf { it > 0 },

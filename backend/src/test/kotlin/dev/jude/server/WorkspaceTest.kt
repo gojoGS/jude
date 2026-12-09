@@ -58,7 +58,7 @@ class WorkspaceTest {
         assertTrue(marker["createdAt"]!!.jsonPrimitive.content.isNotBlank())
         val generated = readJson(workspace.resolve("opencode.json"))
         assertEquals("jude", generated["default_agent"]!!.jsonPrimitive.content)
-        assertEquals("6", judeSteps(generated))
+        assertEquals("60", judeSteps(generated))
     }
 
     @Test
@@ -83,7 +83,7 @@ class WorkspaceTest {
 
         val generated = readJson(config.workspace.resolve("opencode.json"))
         assertNull(generated["stale"])
-        assertEquals("6", judeSteps(generated))
+        assertEquals("60", judeSteps(generated))
         assertNotNull(generated["mcp"])
     }
 
@@ -138,7 +138,7 @@ class WorkspaceTest {
         val servers = readJson(config.workspace.resolve("opencode.json"))["mcp"]!!
             .jsonObject["servers"]!!
             .jsonObject
-        assertEquals(setOf("phone", "feedback", "Home Assistant", "No Auth"), servers.keys)
+        assertEquals(setOf("phone", "feedback", "browse", "Home Assistant", "No Auth"), servers.keys)
         assertNull(servers["Switched Off"])
 
         val homeAssistant = servers["Home Assistant"]!!.jsonObject
@@ -173,7 +173,22 @@ class WorkspaceTest {
         val servers = readJson(config.workspace.resolve("opencode.json"))["mcp"]!!
             .jsonObject["servers"]!!
             .jsonObject
-        assertEquals(setOf("phone", "feedback"), servers.keys)
+        assertEquals(setOf("phone", "feedback", "browse"), servers.keys)
+    }
+
+    @Test
+    fun `browse is enabled by default and disabled by the deployment flag`() {
+        val enabledHome = Files.createTempDirectory("jude-workspace-browse-on")
+        Workspace.prepare(config(enabledHome), log)
+        val enabled = readJson(enabledHome.resolve("workspace/opencode.json"))["mcp"]!!
+            .jsonObject["servers"]!!.jsonObject["browse"]!!.jsonObject
+        assertEquals("false", enabled["disabled"]!!.jsonPrimitive.content)
+
+        val disabledHome = Files.createTempDirectory("jude-workspace-browse-off")
+        Workspace.prepare(config(disabledHome).copy(browse = false), log)
+        val disabled = readJson(disabledHome.resolve("workspace/opencode.json"))["mcp"]!!
+            .jsonObject["servers"]!!.jsonObject["browse"]!!.jsonObject
+        assertEquals("true", disabled["disabled"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -181,6 +196,6 @@ class WorkspaceTest {
         val template = Workspace.template()
 
         assertEquals("jude", template["default_agent"]!!.jsonPrimitive.content)
-        assertEquals("6", judeSteps(template))
+        assertEquals("60", judeSteps(template))
     }
 }

@@ -185,6 +185,7 @@ internal object ConversationCodec {
     private fun toModel(message: ChatMessage): StoredMessage = StoredMessage(
         fromUser = message.fromUser,
         text = message.text,
+        requestId = message.requestId?.takeIf { it.isNotBlank() },
         attachment = message.attachment?.takeIf { it.isNotBlank() }?.let { name ->
             AttachmentMeta(
                 name = name,

@@ -62,6 +62,11 @@ internal class AndroidAssistantSessionDeps(
             EventLog.addAction(context, tool, ok, summary)
     }
 
+    override val turnPresence = object : TurnPresence {
+        override fun active() = dev.jude.assistant.conversation.TurnService.active(context)
+        override fun idle() = dev.jude.assistant.conversation.TurnService.idle(context)
+    }
+
     override val outbox = object : OutboxPort {
         override suspend fun enqueue(entry: OutboxEntry, bytes: ByteArray?): OutboxQueueResult =
             outboxRepository.enqueue(entry, bytes)

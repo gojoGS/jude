@@ -218,6 +218,6 @@ internal class AssistantViewModel @Inject constructor(
 
     private companion object {
         const val MIN_STEPS = 1
-        const val MAX_STEPS = 50
+        const val MAX_STEPS = 60
     }
 }

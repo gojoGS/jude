@@ -59,6 +59,14 @@ class AgentPromptTest {
     }
 
     @Test
+    fun `the persona is a personal assistant, not a coding agent`() {
+        assertTrue(prompt.contains("personal assistant"))
+        assertTrue(prompt.contains("not a coding assistant"))
+        assertTrue(prompt.contains("not invoked as a coding agent"))
+        assertFalse(prompt.contains("one to three short sentences"))
+    }
+
+    @Test
     fun `weather routes to the weather tool and not to websearch`() {
         val websearch = prompt
             .substringAfter("You can use the websearch tool", "")

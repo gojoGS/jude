@@ -37,6 +37,8 @@ internal class ReplyPipelineDeps(
 internal class ReplyPipelineHost(
     val applyState: (AssistantState) -> Unit,
     val fail: (String) -> Unit,
+    val turnStarted: () -> Unit = {},
+    val turnEnded: () -> Unit = {},
 )
 
 /**
@@ -81,6 +83,7 @@ internal class ReplyPipeline(
     override fun isActive(): Boolean = true
 
     override fun onTurnStarted(language: String) {
+        host.turnStarted()
         speech.replyLanguage = language
         speech.resetBuffer()
         replyCards.clear()
@@ -166,7 +169,10 @@ internal class ReplyPipeline(
         )
     }
 
-    override fun onError(message: String) = host.fail(message)
+    override fun onError(message: String) {
+        host.turnEnded()
+        host.fail(message)
+    }
 
     override fun onUnreachable(
         requestId: String?,
@@ -174,6 +180,7 @@ internal class ReplyPipeline(
         language: String,
         attachment: ChatAttachment?,
     ): Boolean {
+        host.turnEnded()
         if (requestId == null) return false
         val conversationId = reply().conversationId
         host.applyState(AssistantState.IDLE)
@@ -213,6 +220,7 @@ internal class ReplyPipeline(
     }
 
     private fun finish(text: String) {
+        host.turnEnded()
         speech.finishReply()
         val usage = reply().reportedUsage
         state.update {
