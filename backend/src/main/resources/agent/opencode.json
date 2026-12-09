@@ -35,6 +35,8 @@
         { "action": "file_*", "resource": "*", "effect": "allow" },
         { "action": "feedback_*", "resource": "*", "effect": "allow" },
         { "action": "websearch", "resource": "*", "effect": "allow" },
+        { "action": "webfetch", "resource": "*", "effect": "allow" },
+        { "action": "execute", "resource": "*", "effect": "allow" },
         { "action": "google-workspace_*", "resource": "*", "effect": "allow" },
         { "action": "google-workspace_send_gmail_message", "resource": "*", "effect": "deny" },
         { "action": "google-workspace_manage_*", "resource": "*", "effect": "deny" },

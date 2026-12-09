@@ -42,6 +42,25 @@ class AgentPermissionsTest {
     }
 
     @Test
+    fun `code mode and web fetch are allowed after the wildcard deny`() {
+        val allowed = permissions
+            .filter { it.str("effect") == "allow" }
+            .map { it.str("action") }
+        assertTrue(allowed.contains("execute"))
+        assertTrue(allowed.contains("webfetch"))
+
+        val denyIndex = permissions.indexOfFirst {
+            it.str("action") == "*" && it.str("effect") == "deny"
+        }
+        for (action in listOf("execute", "webfetch")) {
+            val allowIndex = permissions.indexOfFirst {
+                it.str("action") == action && it.str("effect") == "allow"
+            }
+            assertTrue("$action must be allowed after the wildcard deny", allowIndex > denyIndex)
+        }
+    }
+
+    @Test
     fun `every allow comes after the deny it carves out of`() {
         val denyIndex = permissions.indexOfFirst {
             it.str("action") == "google-workspace_modify_*" && it.str("effect") == "deny"
