@@ -16,9 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.textSizeResource
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /**
@@ -143,4 +146,47 @@ private fun EmptyGreeting(greeting: Greeting, modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun TranscriptListPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    TranscriptList(
+        state = ConversationScreenState(
+            rows = listOf(
+                TranscriptRow.User(id = 0L, text = "What is on my plate today?"),
+                TranscriptRow.Assistant(
+                    id = 1L,
+                    text = "Two reminders and one event after lunch.",
+                ),
+            ),
+        ),
+        actions = PreviewConversationActions,
+        modifier = Modifier,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun StoredRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    StoredRow(
+        row = TranscriptRow.Assistant(id = 1L, text = "Added it to your reminders."),
+        state = ConversationScreenState(),
+        actions = PreviewConversationActions,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun StreamingBubblePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    StreamingBubble(
+        reply = StreamingReply(text = "Checking your calendar", cards = emptyList()),
+        actions = PreviewConversationActions,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun EmptyGreetingPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    EmptyGreeting(greeting = Greeting.MORNING, modifier = Modifier)
 }

@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.McpServerRow
 import dev.jude.assistant.ui.components.ActionButton
@@ -22,6 +23,8 @@ import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.SwitchRow
 import dev.jude.assistant.ui.components.TextFieldRow
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 @Composable
@@ -244,4 +247,62 @@ private fun DeleteDialog(server: McpServerRow, actions: McpActions) {
         dismissLabel = stringResource(R.string.mcp_cancel),
         destructive = true,
     )
+}
+
+private val PreviewMcpServer = McpServerRow(
+    id = "server-1",
+    name = "home-assistant",
+    url = "http://192.168.1.20:8123/mcp",
+    enabled = true,
+    hasToken = true,
+    connected = true,
+    toolCount = 8,
+    toolNames = listOf("turn_on", "turn_off"),
+    toolsKnown = true,
+)
+
+private val PreviewMcpReady = McpUiState.Ready(
+    paired = true,
+    servers = listOf(PreviewMcpServer),
+    notice = McpNotice.Saved,
+)
+
+@Preview(showBackground = true)
+@Composable
+internal fun McpScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    McpScreen(state = PreviewMcpReady, onBack = {}, actions = McpActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun McpReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    McpReady(state = PreviewMcpReady, actions = McpActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ServerRowsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ServerRows(server = PreviewMcpServer, actions = McpActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun McpFormDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    McpFormDialog(
+        form = McpForm(
+            serverId = "server-1",
+            name = "home-assistant",
+            url = "http://192.168.1.20:8123/mcp",
+            token = "",
+            hadToken = true,
+            error = McpFormError.Message("Connection refused"),
+        ),
+        actions = McpActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DeleteDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DeleteDialog(server = PreviewMcpServer, actions = McpActions())
 }

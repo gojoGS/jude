@@ -34,11 +34,15 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
 import dev.jude.assistant.conversation.ActionDetail
+import dev.jude.assistant.conversation.DetailFact
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.textSizeResource
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /**
@@ -257,3 +261,59 @@ private fun ChipDetail(detail: ActionDetail) {
 private const val CHIP_OK_TAG = "jude_chip_ok"
 
 private const val CHIP_FAIL_TAG = "jude_chip_fail"
+
+@Preview(showBackground = true)
+@Composable
+internal fun ChipRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ChipRow(
+        row = TranscriptRow.Chip(
+            id = 1L,
+            text = "Timer set for 10 minutes",
+            ok = true,
+            detail = ActionDetail(
+                kind = "timer",
+                summary = "The phone owns this timer, so it runs while Jude is closed.",
+                fields = listOf(
+                    DetailFact(label = "Ends", value = "09:42"),
+                    DetailFact(label = "Length", value = "10 minutes"),
+                ),
+                note = "Cancel it from the card above the reply.",
+            ),
+        ),
+        expanded = true,
+        actions = PreviewConversationActions,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun SuggestionChipRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    SuggestionChipRow(
+        chip = SuggestionChip(id = 2L, key = "sister", value = "Anna"),
+        onAccept = { _, _ -> },
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ActionChipPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ActionChip(
+        text = "Reminder saved",
+        ok = true,
+        onClick = {},
+        status = "Saved",
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ChipDetailPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ChipDetail(
+        detail = ActionDetail(
+            kind = "calendar",
+            summary = "Created one event on the phone calendar.",
+            fields = listOf(DetailFact(label = "When", value = "Tomorrow 09:00")),
+            note = "You can delete it in the calendar app.",
+        ),
+    )
+}

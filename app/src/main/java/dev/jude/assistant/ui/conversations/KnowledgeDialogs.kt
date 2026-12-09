@@ -6,8 +6,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.backend.KnowledgeSnapshot
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.JudeDialog
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /** The editor or confirmation the knowledge pane currently has open. */
@@ -140,4 +144,60 @@ private fun ProblemText(problem: DialogProblem?) {
         style = LocalJudeTheme.current.type.bodySmall,
         color = LocalJudeTheme.current.colors.danger,
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun KnowledgeDialogsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    KnowledgeDialogs(
+        state = KnowledgeUiState.Ready(
+            snapshot = KnowledgeSnapshot(),
+            dialog = KnowledgeDialog.Note(
+                originalTitle = "Trip plan",
+                title = "Trip plan",
+                body = "Train to Vienna on Friday.",
+            ),
+            dialogProblem = DialogProblem.NoteNeedsBoth,
+        ),
+        actions = KnowledgeActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun EditTextDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    EditTextDialog(
+        title = "Edit memory",
+        message = "home",
+        value = "Lives in Budapest",
+        hint = "Value",
+        problem = DialogProblem.Required,
+        actions = KnowledgeActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun NoteDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    NoteDialog(
+        dialog = KnowledgeDialog.Note(
+            originalTitle = null,
+            title = "Trip plan",
+            body = "Train to Vienna on Friday.",
+        ),
+        problem = null,
+        actions = KnowledgeActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun KnowledgeDeleteDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DeleteDialog(title = "Delete memory?", message = "Delete \"home\"?", actions = KnowledgeActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ProblemTextPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ProblemText(problem = DialogProblem.NoteNeedsBoth)
 }

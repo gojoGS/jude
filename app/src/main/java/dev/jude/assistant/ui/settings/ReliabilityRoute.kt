@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -32,7 +33,9 @@ import dev.jude.assistant.diagnostics.currentReliabilityGrants
 import dev.jude.assistant.diagnostics.openReliabilityRegressions
 import dev.jude.assistant.diagnostics.reliabilityPrompt
 import dev.jude.assistant.platform.CapabilityState
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.JudeDialog
+import dev.jude.assistant.ui.theme.JudeTheme
 
 @Composable
 internal fun ReliabilityRoute(
@@ -237,4 +240,14 @@ internal class ReliabilityLauncher(
         runCatching { context.startActivity(intent) }
             .onFailure { error -> EventLog.add("$failure: ${error.javaClass.simpleName}") }
             .isSuccess
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AutostartStepsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AutostartStepsDialog(
+        guide = autostartGuide("Xiaomi"),
+        onOpenSettings = {},
+        onDismiss = {},
+    )
 }

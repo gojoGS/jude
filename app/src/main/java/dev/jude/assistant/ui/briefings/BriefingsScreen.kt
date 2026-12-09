@@ -27,9 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
 import dev.jude.assistant.briefing.BriefingPolicy
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
@@ -39,6 +41,7 @@ import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.SwitchRow
 import dev.jude.assistant.ui.components.TextFieldRow
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -409,3 +412,63 @@ private val dayLabels = listOf(
     R.string.briefing_day_saturday,
     R.string.briefing_day_sunday,
 )
+
+@Preview(showBackground = true)
+@Composable
+internal fun BriefingsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    BriefingsScreen(
+        state = BriefingsUiState(enabled = true, briefings = listOf(previewBriefingRow)),
+        onBack = {},
+        callbacks = previewBriefingCallbacks,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DeliverySectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DeliverySection(state = BriefingsUiState(), callbacks = previewBriefingCallbacks)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun BriefingEditorDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    BriefingEditorDialog(
+        editor = BriefingEditor(
+            id = 1L,
+            name = "Morning briefing",
+            prompt = "Summarize my calendar and the weather.",
+            speak = true,
+        ),
+        callbacks = previewBriefingCallbacks,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun PromptFieldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    PromptField("Summarize my calendar and the weather.", {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DaysDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DaysDialog(draft = setOf(1, 2, 3, 4, 5), callbacks = previewBriefingCallbacks)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DeleteBriefingDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DeleteBriefingDialog(row = previewBriefingRow, callbacks = previewBriefingCallbacks)
+}
+
+private val previewBriefingRow = BriefingRow(
+    id = 1L,
+    name = "Morning briefing",
+    timeLabel = "07:00",
+    daysLabel = "Mon–Fri",
+    enabled = true,
+    interrupt = false,
+    lastRun = BriefingRunView(BriefingRunOutcome.DELIVERED, 1_700_000_000_000L, ""),
+)
+
+private val previewBriefingCallbacks = object : BriefingsCallbacks {}

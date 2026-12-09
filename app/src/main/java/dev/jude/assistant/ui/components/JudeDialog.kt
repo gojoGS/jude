@@ -20,9 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /** The hard shadow offset the legacy skinned dialogs used; `JudeSurfaceDrawable` never blurs. */
@@ -119,3 +122,23 @@ private fun DialogButton(label: String, color: Color, onClick: () -> Unit) {
 }
 
 private const val SHADOW_ALPHA = 0.45f
+
+@Preview(showBackground = true)
+@Composable
+internal fun JudeDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    JudeDialog(
+        title = "Delete automation?",
+        text = "This cannot be undone.",
+        confirmLabel = "Delete",
+        onConfirm = {},
+        onDismiss = {},
+        dismissLabel = "Cancel",
+        destructive = true,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DialogButtonPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DialogButton(label = "Confirm", color = LocalJudeTheme.current.colors.link, onClick = {})
+}

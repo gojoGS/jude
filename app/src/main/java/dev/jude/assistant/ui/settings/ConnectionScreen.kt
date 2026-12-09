@@ -16,8 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.PairingLogic
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
@@ -27,6 +29,7 @@ import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.TextFieldRow
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 @Suppress("LongParameterList")
@@ -328,5 +331,86 @@ private fun ConfirmDialog(
                 Text(stringResource(R.string.connection_cancel))
             }
         },
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ConnectionScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ConnectionScreen(
+        state = ConnectionUiState(
+            pairing = PairingInfo(
+                serverName = "Jude server",
+                deviceName = "Pixel 8",
+                baseUrl = "https://jude.local:8443",
+                tlsFingerprint = "ab".repeat(32),
+                deviceId = "dev-01",
+            ),
+            busy = false,
+            notice = ConnectionNotice.TestOk,
+        ),
+        onBack = {},
+        onPair = { _, _, _ -> },
+        onTest = {},
+        onRotate = {},
+        onUnpair = {},
+        onTrustCertificate = {},
+        onDismissNotice = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun UnpairedContentPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    UnpairedContent(onPair = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun PairedContentPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    PairedContent(
+        state = ConnectionUiState(
+            pairing = PairingInfo(
+                serverName = "Jude server",
+                deviceName = "Pixel 8",
+                baseUrl = "https://jude.local:8443",
+                tlsFingerprint = "ab".repeat(32),
+                deviceId = "dev-01",
+            ),
+            busy = false,
+            notice = null,
+        ),
+        onTest = {},
+        onRotate = {},
+        onUnpair = {},
+        onPairAnother = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ConnectionNoticeLinePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    NoticeLine(notice = ConnectionNotice.TestFailed("Connection refused"))
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun PairServerDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    PairServerDialog(
+        initialHost = "jude.local:8443",
+        onDismiss = {},
+        onPair = { _, _, _ -> },
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ConfirmDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ConfirmDialog(
+        title = "Rotate the pairing key?",
+        message = "Every other device will have to pair again.",
+        confirmLabel = "Rotate key",
+        onConfirm = {},
+        onDismiss = {},
     )
 }

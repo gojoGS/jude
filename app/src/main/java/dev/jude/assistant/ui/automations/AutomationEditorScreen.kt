@@ -31,11 +31,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import dev.jude.assistant.R
+import dev.jude.assistant.automation.Automation
 import dev.jude.assistant.automation.AutomationRepeat
 import dev.jude.assistant.automation.AutomationText
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
@@ -46,6 +49,7 @@ import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.SwitchRow
 import dev.jude.assistant.ui.components.TextFieldRow
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import java.time.ZoneId
 
@@ -551,4 +555,37 @@ private fun ColumnField(label: String, content: @Composable () -> Unit) {
         Spacer(Modifier.height(dimensionResource(R.dimen.ui_field_gap)))
         content()
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AutomationEditorScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AutomationEditorScreen(
+        draft = AutomationDraft(title = "Morning coffee", notifyTitle = "Coffee", notifyBody = "Brewing now."),
+        capabilities = AutomationsCapabilities(),
+        notice = null,
+        actions = AutomationEditorActions({ it }, {}, {}, {}, {}, {}),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun EditorButtonsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    EditorButtons(
+        draft = AutomationDraft(existing = Automation(id = 1L, title = "Morning coffee")),
+        actions = AutomationEditorActions({ it }, {}, {}, {}, {}, {}),
+        onConfirmDelete = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun EditorTextFieldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    EditorTextField("Name", "Morning coffee", {}, "Required")
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ColumnFieldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ColumnField("Name") { Text("Content") }
 }

@@ -7,9 +7,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.BuildConfig
 import dev.jude.assistant.R
 import dev.jude.assistant.devices.DevicesView
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
@@ -19,6 +21,7 @@ import dev.jude.assistant.ui.components.JudeDialog
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.navigation.JudeRoute
+import dev.jude.assistant.ui.theme.JudeTheme
 
 @Composable
 fun SettingsHubScreen(
@@ -370,4 +373,124 @@ private fun notificationRulesSummary(count: Int): String {
 private fun historySummary(count: Int): String {
     if (count == 0) return stringResource(R.string.settings_history_empty)
     return pluralStringResource(R.plurals.settings_history_summary, count, count)
+}
+
+private fun hubPreviewState() = SettingsHubState(
+    theme = JudeThemeKind.SEVEN_INCH,
+    connection = HubConnectionState(
+        paired = true,
+        serverName = "Jude server",
+        baseUrl = "https://jude.local:8443",
+    ),
+    devices = HubDevices(
+        paired = true,
+        loaded = true,
+        count = 3,
+        lastSeenAt = System.currentTimeMillis() - 60_000L,
+    ),
+    voice = HubVoiceState(spokenReplies = true, autoSend = true),
+    proactive = HubProactiveState(
+        briefings = HubBriefings(total = 2, enabledCount = 1, masterEnabled = true),
+        automations = HubAutomations(total = 3, enabledCount = 2),
+    ),
+    integrations = HubSpotify(configured = true, connected = true),
+    actions = HubAccess(missing = 1, enabledTools = 6),
+    maintenance = HubMaintenance(
+        historyCount = 12,
+        notificationRulesCount = 2,
+        reliabilityReady = 3,
+        roleAvailable = true,
+        roleHeld = true,
+    ),
+)
+
+@Preview(showBackground = true)
+@Composable
+internal fun SettingsHubScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    SettingsHubScreen(
+        state = hubPreviewState(),
+        onBack = {},
+        onOpenRoute = {},
+        onRequestAssistantRole = {},
+        onOpenDeveloperTests = {},
+        obtainium = ObtainiumActions(openSource = { false }, openReleases = {}),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AssistantSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AssistantSection(state = hubPreviewState(), onOpenRoute = {}, onRequestAssistantRole = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AppearanceSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AppearanceSection(state = hubPreviewState(), onOpenRoute = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun VoiceSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    VoiceSection(state = hubPreviewState(), onOpenRoute = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ProactiveSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ProactiveSection(state = hubPreviewState(), onOpenRoute = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun IntegrationsSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    IntegrationsSection(state = hubPreviewState(), onOpenRoute = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ActionsSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ActionsSection(state = hubPreviewState(), onOpenRoute = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun NotificationsSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    NotificationsSection(state = hubPreviewState(), onOpenRoute = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun HistorySectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    HistorySection(state = hubPreviewState(), onOpenRoute = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ReliabilitySectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ReliabilitySection(state = hubPreviewState(), onOpenRoute = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DataSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DataSection(onOpenRoute = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DeveloperSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DeveloperSection(onOpenDeveloperTests = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AppSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AppSection(obtainium = ObtainiumActions(openSource = { false }, openReleases = {}))
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AboutSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AboutSection()
 }

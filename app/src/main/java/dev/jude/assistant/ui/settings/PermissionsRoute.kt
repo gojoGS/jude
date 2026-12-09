@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -49,6 +50,8 @@ import dev.jude.assistant.platform.AppVisibility
 import dev.jude.assistant.platform.CapabilityState
 import dev.jude.assistant.platform.JudeNotificationListener
 import dev.jude.assistant.platform.ShizukuAccess
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -465,5 +468,21 @@ private fun BlockedAppsDialog(
                 Text(stringResource(R.string.confirmation_cancel))
             }
         },
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun SmsHelpDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    SmsHelpDialog(reason = "Shizuku is not running.", onDismiss = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun BlockedAppsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    BlockedAppsDialog(
+        current = setOf("com.example.chat"),
+        onDismiss = {},
+        onSave = {},
     )
 }

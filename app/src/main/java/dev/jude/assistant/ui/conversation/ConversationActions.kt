@@ -136,3 +136,43 @@ interface ConversationActions :
     ConversationTranscriptActions,
     ConversationHostActions,
     ConversationDevActions
+
+/** A no-op action surface for `@Preview` composables. */
+internal object PreviewConversationActions : ConversationActions {
+    override fun send(text: String) = Unit
+    override fun setComposer(text: String) = Unit
+    override fun chooseAttachment() = Unit
+    override fun takePhoto() = Unit
+    override fun clearAttachment() = Unit
+    override fun openAttachment(attachment: AttachmentMeta) = Unit
+    override fun saveAttachment(attachment: AttachmentMeta) = Unit
+    override fun startDictation() = Unit
+    override fun stopDictation() = Unit
+    override fun stop() = Unit
+    override fun cancelTurn() = Unit
+    override fun pauseResume() = Unit
+    override fun toggleTextMode(): Boolean = true
+    override fun setMode(text: Boolean) = Unit
+    override fun startListening() = Unit
+    override fun stopListening() = Unit
+    override fun editAsText() = Unit
+    override fun orbTap() = Unit
+    override fun newConversation() = Unit
+    override fun regenerate(messageId: Long) = Unit
+    override fun openConversation(id: String) = Unit
+    override fun retryQueued(requestId: String) = Unit
+    override fun cancelQueued(requestId: String) = Unit
+    override fun cancelTimer(id: Long) = Unit
+    override fun toggleChip(messageId: Long) = Unit
+    override fun toggleAttachment(messageId: Long) = Unit
+    override fun acceptMemorySuggestion(id: Long, rememberedText: String) = Unit
+    override fun openList() = Unit
+    override fun openSettings() = Unit
+    override fun shareTranscript() = Unit
+    override fun confirm(allowed: Boolean) = Unit
+    override fun dismissConfirmation() = Unit
+    override fun readScreenScreenshot() = Unit
+    override fun dismissDevPanel() = Unit
+    override fun devSpeak(text: String, language: String) = Unit
+    override fun devLoopback(phrase: String, language: String) = Unit
+}

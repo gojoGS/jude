@@ -8,7 +8,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /** One themed field for the history screen's dialogs; [multiline] grows a note body. */
@@ -45,5 +48,15 @@ internal fun JudeTextField(
             focusedPlaceholderColor = theme.colors.textMuted,
             unfocusedPlaceholderColor = theme.colors.textMuted,
         ),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun JudeTextFieldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    JudeTextField(
+        value = "Milk",
+        onValueChange = {},
+        hint = "List item",
     )
 }

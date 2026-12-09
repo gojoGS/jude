@@ -34,8 +34,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.textSizeResource
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import dev.jude.assistant.ui.theme.judeBackdrop
 
@@ -224,3 +227,27 @@ private fun statusLabel(phase: CarPhase): String = stringResource(
         CarPhase.ERROR -> R.string.car_mode_status_error
     },
 )
+
+@Preview(showBackground = true)
+@Composable
+internal fun CarModeScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    CarModeScreen(
+        phase = CarPhase.LISTENING,
+        action = CarAction.STOP,
+        onPrimary = {},
+        onSilence = {},
+        onExit = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun CarTargetPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    CarTarget(label = "Talk", emphasized = true, onClick = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ExitTargetPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ExitTarget(onExit = {})
+}

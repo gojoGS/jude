@@ -28,14 +28,17 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.IconAction
 import dev.jude.assistant.ui.components.IconEmphasis
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.SectionLabel
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /**
@@ -206,4 +209,53 @@ private fun ChatsEmpty(query: String, onClear: () -> Unit) {
             )
         }
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ChatsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ChatsScreen(
+        state = ChatsUiState(
+            rows = listOf(
+                ChatsRow(
+                    id = "conv-1",
+                    title = "Dentist booking",
+                    subtitle = "6 messages",
+                    active = true,
+                    pinned = true,
+                ),
+                ChatsRow(
+                    id = "conv-2",
+                    title = "Weekly plan",
+                    subtitle = "4 messages",
+                    active = false,
+                    pinned = false,
+                ),
+            ),
+        ),
+        actions = ChatsActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ConversationSearchBarPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ConversationSearchBar(
+        query = "dentist",
+        onQueryChange = {},
+        onClear = {},
+        onBounds = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun NewConversationRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    NewConversationRow(onClick = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ChatsEmptyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ChatsEmpty(query = "dentist", onClear = {})
 }

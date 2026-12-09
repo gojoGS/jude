@@ -29,7 +29,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.ActionRowKind
@@ -38,6 +40,7 @@ import dev.jude.assistant.ui.components.JudeScaffold
 import dev.jude.assistant.ui.components.NavigationChevron
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /** The editor callbacks, grouped so the list screen stays inside the parameter budget. */
@@ -204,4 +207,61 @@ private fun AutomationListRow(
             colors = switchColors,
         )
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AutomationsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AutomationsScreen(
+        state = AutomationsUiState(
+            rows = listOf(
+                AutomationRow(
+                    id = 1L,
+                    title = "Morning coffee",
+                    summary = "Every day at 07:00",
+                    lastRun = "Ran today at 07:00",
+                    enabled = true,
+                ),
+                AutomationRow(
+                    id = 2L,
+                    title = "Arrive home",
+                    summary = "When Wi-Fi connects to Home",
+                    lastRun = "Never run",
+                    enabled = false,
+                ),
+            ),
+            warnings = listOf(AutomationWarning.NOTIFICATIONS_OFF),
+        ),
+        actions = AutomationsActions(
+            onBack = {},
+            onAdd = {},
+            onOpen = {},
+            onToggle = { _, _ -> },
+            onDismissNotice = {},
+            editor = AutomationEditorActions({ it }, {}, {}, {}, {}, {}),
+        ),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AutomationWarningRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AutomationWarningRow(AutomationWarning.EXACT_ALARMS_OFF)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AutomationListRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AutomationListRow(
+        row = AutomationRow(
+            id = 1L,
+            title = "Morning coffee",
+            summary = "Every day at 07:00",
+            lastRun = "Ran today at 07:00",
+            enabled = true,
+        ),
+        onOpen = {},
+        onToggle = {},
+        switchColors = SwitchDefaults.colors(),
+    )
 }

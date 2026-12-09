@@ -17,11 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
 import dev.jude.assistant.automation.NotificationRuleMatch
 import dev.jude.assistant.automation.NotificationRuleMode
 import dev.jude.assistant.briefing.BriefingPolicy
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.InfoRow
@@ -30,6 +32,7 @@ import dev.jude.assistant.ui.components.JudeScaffold
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.TextFieldRow
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /** Stateless notification-rule list, app picker, and editor. */
@@ -368,3 +371,75 @@ private fun clock(minutes: Int): String =
 
 private fun clip(value: String, limit: Int = 60): String =
     if (value.length <= limit) value else value.take(limit - 1).trimEnd() + "…"
+
+@Preview(showBackground = true)
+@Composable
+internal fun NotificationRulesScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    NotificationRulesScreen(
+        state = NotificationRulesUiState(
+            rules = listOf(previewRuleRow),
+            notificationAccess = true,
+        ),
+        onBack = {},
+        callbacks = previewRuleCallbacks,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun QuietHoursInfoPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    QuietHoursInfo(state = NotificationRulesUiState())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AppPickerDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AppPickerDialog(
+        picker = RuleAppPicker(
+            choices = listOf(
+                RuleAppChoice(label = "Messages", packageName = "com.android.mms"),
+                RuleAppChoice(label = "Gmail", packageName = "com.google.android.gm"),
+            ),
+        ),
+        callbacks = previewRuleCallbacks,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun RuleEditorDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    RuleEditorDialog(
+        editor = RuleEditor(
+            index = 0,
+            packageName = "com.android.mms",
+            label = "Messages",
+            mode = NotificationRuleMode.MUTE,
+            sender = "+36 30 123 4567",
+            note = "Mute group chats",
+        ),
+        callbacks = previewRuleCallbacks,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ModePickerDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ModePickerDialog(callbacks = previewRuleCallbacks)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DeleteRuleDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DeleteRuleDialog(row = previewRuleRow, callbacks = previewRuleCallbacks)
+}
+
+private val previewRuleRow = NotificationRuleRow(
+    index = 0,
+    label = "Messages",
+    packageName = "com.android.mms",
+    mode = NotificationRuleMode.MUTE,
+    senderFilter = "+36 30 123 4567",
+    note = "Mute group chats",
+)
+
+private val previewRuleCallbacks = object : NotificationRulesCallbacks {}

@@ -28,13 +28,16 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
 import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.IconAction
 import dev.jude.assistant.ui.components.IconEmphasis
 import dev.jude.assistant.ui.components.textSizeResource
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import kotlinx.coroutines.delay
 
@@ -180,4 +183,40 @@ private fun StatusPill(state: ConversationScreenState) {
             color = theme.colors.textSecondary,
         )
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ConversationHeaderPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ConversationHeader(actions = PreviewConversationActions)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun BottomBarPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    BottomBar(
+        state = ConversationScreenState(
+            partial = "Remind me to call Anna tomorrow",
+            composerText = "and book a table for two.",
+            textMode = true,
+        ),
+        actions = PreviewConversationActions,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun PartialBubblePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    PartialBubble(text = "Remind me to call Anna tomorrow at nine.")
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun StatusPillPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    StatusPill(
+        state = ConversationScreenState(
+            assistantState = AssistantState.THINKING,
+            busyLabel = "Checking your calendar",
+        ),
+    )
 }

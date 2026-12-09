@@ -23,9 +23,12 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
 import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import dev.jude.contracts.Card
 import dev.jude.contracts.CardItem
@@ -249,4 +252,31 @@ private fun remaining(ms: Long): String {
     } else {
         String.format(Locale.getDefault(), "%d:%02d", seconds / 60L, seconds % 60L)
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun CardViewPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    CardView(
+        card = Card(
+            kind = Card.TIMER,
+            items = listOf(
+                CardItem(title = "Tea", endsAt = System.currentTimeMillis() + 180_000L),
+            ),
+            note = "The timer runs even when Jude is closed.",
+            refId = 12L,
+        ),
+        onCancelTimer = {},
+        onSaveAttachment = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun CardRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    CardRow(
+        card = Card(kind = Card.LIST, title = "Groceries"),
+        item = CardItem(title = "Milk", detail = "Two litres", done = true),
+        onSaveAttachment = {},
+    )
 }

@@ -19,7 +19,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /**
@@ -176,4 +179,25 @@ private fun ReminderRowView(row: ReminderRow, actions: RemindersActions) {
             actions.delete(row)
         }
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ReminderSubheadingPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ReminderSubheading(text = "TODAY")
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ReminderRowViewPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ReminderRowView(
+        row = ReminderRow(
+            id = 1L,
+            title = "Call Anna",
+            subtitle = "Today, 09:00",
+            done = false,
+            bucket = ReminderBucket.Today,
+        ),
+        actions = RemindersActions(),
+    )
 }

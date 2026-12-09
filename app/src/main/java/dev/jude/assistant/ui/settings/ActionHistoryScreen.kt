@@ -24,13 +24,16 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.SectionLabel
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -152,4 +155,49 @@ private fun ClearRow(count: Int, onClick: () -> Unit) {
         onClick = onClick,
         emphasis = ActionEmphasis.Danger,
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ActionHistoryScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ActionHistoryScreen(
+        state = HistoryUiState(
+            entries = listOf(
+                HistoryItem(
+                    label = "Call Anna",
+                    at = System.currentTimeMillis() - 60_000L,
+                    ok = true,
+                    summary = "Called Anna on her mobile",
+                ),
+                HistoryItem(
+                    label = "Turn on the kitchen lights",
+                    at = System.currentTimeMillis() - 120_000L,
+                    ok = false,
+                    summary = "Device unreachable",
+                ),
+            ),
+        ),
+        onBack = {},
+        onClear = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun HistoryRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    HistoryRow(
+        entry = HistoryItem(
+            label = "Send the weekly summary",
+            at = System.currentTimeMillis(),
+            ok = false,
+            summary = "Backend timed out after 30 seconds",
+        ),
+        time = SimpleDateFormat("MMM d, HH:mm", Locale.US),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ClearRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ClearRow(count = 3, onClick = {})
 }

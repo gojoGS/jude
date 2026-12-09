@@ -29,8 +29,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.JudeScaffold
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import kotlin.math.abs
 
@@ -183,4 +186,37 @@ private fun isDismissSwipe(width: Int, dx: Float, dy: Float, elapsed: Long): Boo
     if (elapsed >= SWIPE_MAX_MS) return false
     if (dx > -width * SWIPE_FRACTION) return false
     return abs(dx) > 1.6f * abs(dy)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ConversationsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ConversationsScreen(
+        state = ConversationsScreenState(
+            chats = ChatsUiState(
+                rows = listOf(
+                    ChatsRow(
+                        id = "conv-1",
+                        title = "Dentist booking",
+                        subtitle = "6 messages",
+                        active = true,
+                        pinned = false,
+                    ),
+                ),
+            ),
+        ),
+        actions = ConversationsActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ConversationsTabRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ConversationsTabRow(selected = ConversationsTab.Chats, onSelect = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun TabLabelPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    TabLabel(text = "Chats", selected = true, onClick = {})
 }

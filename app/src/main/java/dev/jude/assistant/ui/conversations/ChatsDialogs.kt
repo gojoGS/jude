@@ -15,8 +15,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.JudeDialog
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /** The row menu, the rename editor, and the delete confirmation for the chats pane. */
@@ -106,5 +109,59 @@ private fun DeleteDialog(delete: ChatsDeleteTarget, actions: ChatsActions) {
         onDismiss = actions.cancelDelete,
         dismissLabel = stringResource(R.string.confirmation_cancel),
         destructive = true,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ChatsDialogsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ChatsDialogs(
+        state = ChatsUiState(
+            actionSheet = ChatsActionTarget(
+                id = "conv-1",
+                title = "Dentist booking",
+                pinned = true,
+                active = false,
+            ),
+        ),
+        actions = ChatsActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ActionsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ActionsDialog(
+        target = ChatsActionTarget(
+            id = "conv-1",
+            title = "Dentist booking",
+            pinned = false,
+            active = true,
+        ),
+        actions = ChatsActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun MenuActionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    MenuAction(label = "Rename", color = Color.White, onClick = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun RenameDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    RenameDialog(
+        rename = ChatsRename(id = "conv-1", input = "Dentist booking"),
+        actions = ChatsActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ChatsDeleteDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DeleteDialog(
+        delete = ChatsDeleteTarget(id = "conv-1", title = "Dentist booking"),
+        actions = ChatsActions(),
     )
 }

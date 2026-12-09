@@ -35,7 +35,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /** A compact action result chip: a status dot plus a short label, optionally tappable. */
@@ -160,4 +163,27 @@ fun ErrorState(
             Text(text = retryLabel, style = theme.type.ui)
         }
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun JudeChipPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    JudeChip(text = "Timer set", ok = true, onClick = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun LoadingStatePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    LoadingState(label = "Thinking")
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ErrorStatePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ErrorState(
+        title = "Backend unreachable",
+        subtitle = "Check the server address and try again.",
+        retryLabel = "Retry",
+        onRetry = {},
+    )
 }

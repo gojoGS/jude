@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionEmphasis
@@ -22,6 +23,8 @@ import dev.jude.assistant.ui.components.LoadingState
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.SwitchRow
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -243,5 +246,86 @@ private fun ProblemDialog(notice: BackupNotice, actions: BackupActions) {
         confirmLabel = stringResource(R.string.close),
         onConfirm = actions.dismissProblem,
         onDismiss = actions.dismissProblem,
+    )
+}
+
+private val PreviewPendingBackup = PendingBackup(
+    path = "/storage/emulated/0/Download/jude-backup.zip",
+    name = "jude-backup.zip",
+    counts = "42 chats, 12 reminders",
+    phoneOnly = false,
+)
+
+private val PreviewBackupReady = BackupUiState.Ready(
+    paired = true,
+    schedule = BackupSchedule(
+        enabled = true,
+        folderLabel = "Downloads/Jude",
+        lastRunAt = 1_762_000_000_000L,
+        lastResult = "42 chats, 12 reminders",
+    ),
+    status = BackupNotice.Saved(counts = "42 chats, 12 reminders", phoneOnly = false),
+)
+
+@Preview(showBackground = true)
+@Composable
+internal fun BackupScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    BackupScreen(state = PreviewBackupReady, onBack = {}, actions = BackupActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun BackupReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    BackupReady(state = PreviewBackupReady, actions = BackupActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun BackupDialogHostPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    BackupDialogHost(
+        ready = PreviewBackupReady,
+        dialog = BackupDialog.PhoneOnly("This build cannot write to shared storage."),
+        actions = BackupActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun PhoneOnlyDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    PhoneOnlyDialog(
+        dialog = BackupDialog.PhoneOnly("This build cannot write to shared storage."),
+        actions = BackupActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ChooseSaveDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ChooseSaveDialog(
+        dialog = BackupDialog.ChooseSave(counts = "42 chats, 12 reminders"),
+        pending = PreviewPendingBackup,
+        actions = BackupActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun PreviewDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    PreviewDialog(
+        dialog = BackupDialog.Preview(
+            exportedAt = 1_762_000_000_000L,
+            counts = "42 chats, 12 reminders",
+            backendIncluded = true,
+        ),
+        actions = BackupActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ProblemDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ProblemDialog(
+        notice = BackupNotice.ReadFailed("Unexpected end of archive"),
+        actions = BackupActions(),
     )
 }

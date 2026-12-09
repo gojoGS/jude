@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import dev.jude.assistant.R
@@ -21,7 +22,9 @@ import dev.jude.assistant.actions.PhoneAction
 import dev.jude.assistant.automation.AutomationRepeat
 import dev.jude.assistant.automation.AutomationText
 import dev.jude.assistant.automation.AutomationValidation
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.JudeDialog
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -284,4 +287,27 @@ internal fun editorErrorText(error: AutomationEditorError): String = when (error
     AutomationEditorError.Longitude -> stringResource(R.string.automations_geofence_invalid_longitude)
     AutomationEditorError.Radius -> stringResource(R.string.automations_geofence_invalid_radius)
     is AutomationEditorError.Validation -> error.message
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun PickerDialogsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    PickerDialogs(picker = "trigger", draft = AutomationDraft(), edit = {}, onDismiss = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ChoiceDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ChoiceDialog(
+        title = "Trigger",
+        options = listOf(TriggerKind.TIME to "Time of day", TriggerKind.WIFI to "Wi-Fi"),
+        onSelect = {},
+        onDismiss = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DaysDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DaysDialog(days = setOf(1, 3, 5), onToggle = {}, onDismiss = {})
 }

@@ -41,7 +41,10 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /** A letterspaced, muted caption that opens a group of rows. */
@@ -369,3 +372,87 @@ private const val NAVIGATION_HAIRLINE_ALPHA = 0.22f
 
 /** Test tag of the chevron on a navigation [ActionRow]. */
 internal const val ACTION_ROW_NAVIGATION_TAG = "action_row_navigation"
+
+@Preview(showBackground = true)
+@Composable
+internal fun SectionLabelPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    SectionLabel(text = "Permissions")
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ParagraphPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    Paragraph(text = "Jude only reads the screen when you ask it to.")
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun InfoRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    InfoRow(title = "Connected", subtitle = "Pixel 8, 12 minutes ago")
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ActionRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ActionRow(
+        title = "Appearance",
+        subtitle = "Pick one of five looks",
+        kind = ActionRowKind.Navigation,
+        onClick = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun RowIndicatorPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    RowIndicator(kind = ActionRowKind.Navigation)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun NavigationChevronPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) { NavigationChevron() }
+
+@Preview(showBackground = true)
+@Composable
+internal fun IconActionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    IconAction(
+        painter = painterResource(R.drawable.ic_settings),
+        contentDescription = "Settings",
+        onClick = {},
+        emphasis = IconEmphasis.Primary,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ActionButtonPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ActionButton(label = "Disconnect", onClick = {}, emphasis = ActionEmphasis.Danger)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun SwitchRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    SwitchRow(
+        title = "Auto-start",
+        subtitle = "Listen for the wake phrase at boot",
+        checked = true,
+        onCheckedChange = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun TextFieldRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    TextFieldRow(
+        label = "Server address",
+        value = "http://jude.local:8080",
+        onValueChange = {},
+        hint = "Hostname or IP",
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun RowTextsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    RowTexts(title = "Version", subtitle = "1.4.2 (build 88)")
+}

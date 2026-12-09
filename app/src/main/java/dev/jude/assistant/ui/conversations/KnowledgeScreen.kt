@@ -32,11 +32,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
+import dev.jude.assistant.backend.KnowledgeSnapshot
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ErrorState
 import dev.jude.assistant.ui.components.LoadingState
 import dev.jude.assistant.ui.components.NavigationChevron
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import dev.jude.contracts.ListDto
 import dev.jude.contracts.ListItemDto
@@ -520,4 +524,64 @@ internal fun LinkText(label: String, color: Color, onClick: () -> Unit) {
         color = color,
         maxLines = 1,
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun KnowledgeScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    KnowledgeScreen(state = KnowledgeUiState.Ready(KnowledgeSnapshot()), actions = KnowledgeActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun SuggestionRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    SuggestionRow(MemorySuggestionDto(1L, "home", "Lives in Budapest"), KnowledgeActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun KnowledgeRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    KnowledgeRow(title = "Home", subtitle = "Lives in Budapest", actionLabel = "Delete", destructive = true, onAction = {}, onClick = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ListHeaderRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ListHeaderRow(ListDto("Groceries", listOf(ListItemDto(1L, "Milk"))), KnowledgeActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ListItemRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ListItemRow(ListDto("Groceries"), ListItemDto(1L, "Milk", true), KnowledgeActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun KnowledgeSectionHeaderPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    KnowledgeSectionHeader(title = "Memories", summary = "3 saved", actionLabel = "Add note", onAction = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun KnowledgeEmptyRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    KnowledgeEmptyRow("No notes yet")
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun KnowledgeErrorBoxPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    KnowledgeErrorBox(text = "Backend unreachable.", onRetry = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun KnowledgeNoticeTextPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    KnowledgeNoticeText(KnowledgeNotice.SaveFailed("Timeout"))
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun LinkTextPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    LinkText(label = "Delete", color = Color.White, onClick = {})
 }

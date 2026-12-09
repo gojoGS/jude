@@ -6,10 +6,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
 import dev.jude.assistant.diagnostics.ReliabilityGrants
 import dev.jude.assistant.diagnostics.ReliabilityItem
 import dev.jude.assistant.diagnostics.autostartGuide
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.ActionRowKind
@@ -17,6 +19,7 @@ import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
+import dev.jude.assistant.ui.theme.JudeTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -178,5 +181,53 @@ private fun selfTestStatus(state: SelfTestInfo, time: SimpleDateFormat): String 
     ReliabilitySelfTest.MISSED -> stringResource(
         R.string.reliability_self_test_missed,
         time.format(Date(state.scheduledAt ?: 0L)),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ReliabilityScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ReliabilityScreen(
+        state = ReliabilityUiState(
+            snapshot = ReliabilitySnapshot(
+                batteryIgnored = true,
+                notificationsEnabled = true,
+                exactAlarmsAllowed = false,
+                manufacturer = "Xiaomi",
+                readyCount = 2,
+                selfTest = SelfTestInfo(
+                    status = ReliabilitySelfTest.DELIVERED,
+                    scheduledAt = System.currentTimeMillis() - 120_000L,
+                    deliveredAt = System.currentTimeMillis() - 60_000L,
+                ),
+            ),
+        ),
+        onBack = {},
+        onBattery = {},
+        onAutostart = {},
+        onNotifications = {},
+        onExactAlarms = {},
+        onStartSelfTest = {},
+        onConsumeScheduled = {},
+        onConsumeFailure = {},
+        regressions = listOf(ReliabilityItem.NOTIFICATIONS),
+        onDismissRegressions = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ReliabilityChecklistRowsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ReliabilityChecklistRows(
+        grants = ReliabilityGrants(
+            batteryOptimizationIgnored = true,
+            notificationsEnabled = false,
+            exactAlarmsAllowed = true,
+        ),
+        manufacturer = "Xiaomi",
+        onBattery = {},
+        onAutostart = {},
+        onNotifications = {},
+        onExactAlarms = {},
     )
 }

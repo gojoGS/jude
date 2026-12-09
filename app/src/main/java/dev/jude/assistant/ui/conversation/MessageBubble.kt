@@ -25,11 +25,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.capture.AttachmentCache
 import dev.jude.assistant.conversation.AttachmentMeta
 import dev.jude.assistant.conversation.MessageDelivery
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import java.util.Locale
 
@@ -279,4 +282,56 @@ private fun fileSize(bytes: Long): String = when {
 
     bytes >= 1024L -> stringResource(R.string.file_size_kb, bytes / 1024)
     else -> stringResource(R.string.file_size_b, bytes)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun UserBubblePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    UserBubble(
+        row = TranscriptRow.User(
+            id = 1L,
+            text = "Remind me to call Anna tomorrow at nine.",
+            attachment = AttachmentMeta(name = "note.txt", mime = "text/plain", size = 1536L),
+            delivery = MessageDelivery.WAITING,
+            requestId = "req-1",
+        ),
+        attachmentExpanded = true,
+        actions = PreviewConversationActions,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AssistantBubblePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AssistantBubble(
+        text = "Added it to your reminders for tomorrow morning.",
+        messageId = 2L,
+        actions = PreviewConversationActions,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AttachmentBadgePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AttachmentBadge(
+        messageId = 1L,
+        attachment = AttachmentMeta(name = "photo.jpg", mime = "image/jpeg", size = 204800L),
+        expanded = true,
+        actions = PreviewConversationActions,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DeliveryLinePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DeliveryLine(
+        row = TranscriptRow.User(
+            id = 1L,
+            text = "Draft",
+            delivery = MessageDelivery.FAILED,
+            deliveryError = "Connection refused",
+            requestId = "req-2",
+        ),
+        actions = PreviewConversationActions,
+    )
 }

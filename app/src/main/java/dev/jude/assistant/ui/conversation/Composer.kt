@@ -32,11 +32,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
+import dev.jude.assistant.conversation.AttachmentMeta
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.IconAction
 import dev.jude.assistant.ui.components.IconEmphasis
 import dev.jude.assistant.ui.components.textSizeResource
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /**
@@ -198,3 +202,39 @@ private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
 internal const val INPUT_TAG = "conversation_input"
 
 internal const val SEND_TAG = "conversation_send"
+
+@Preview(showBackground = true)
+@Composable
+internal fun ComposerPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    Composer(
+        state = ConversationScreenState(
+            composerText = "Remind me to call Anna at nine.",
+            attachment = AttachmentMeta(name = "note.txt", mime = "text/plain", size = 1536L),
+            textMode = true,
+        ),
+        actions = PreviewConversationActions,
+        modifier = Modifier,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AttachmentPreviewPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AttachmentPreview(name = "note.txt", onRemove = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun InputFramePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    InputFrame(
+        state = ConversationScreenState(composerText = "What is on my plate today?"),
+        actions = PreviewConversationActions,
+        modifier = Modifier,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun SendButtonPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    SendButton(enabled = true, onClick = {})
+}

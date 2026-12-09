@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
@@ -156,4 +157,22 @@ private fun ThemePreviewBody() {
             )
         }
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AppearanceScreenPreview() = JudeTheme(JudeThemeId.SEVEN_INCH) {
+    AppearanceScreen(selected = JudeThemeId.PAPER, onBack = {}, onSelect = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ThemeCardPreview() = JudeTheme(JudeThemeId.SEVEN_INCH) {
+    ThemeCard(theme = JudeThemeId.PENNY_LANE, selected = true, onSelect = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ThemePreviewBodyPreview() = JudeTheme(JudeThemeId.SEVEN_INCH) {
+    ThemePreviewBody()
 }

@@ -25,9 +25,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.NavigationChevron
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /**
@@ -105,4 +108,26 @@ private fun StatusMarker(label: String, color: Color) {
         style = theme.type.meta,
         color = color,
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ConversationRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ConversationRow(
+        row = ChatsRow(
+            id = "conv-1",
+            title = "Dentist booking",
+            subtitle = "6 messages",
+            active = true,
+            pinned = true,
+        ),
+        onClick = {},
+        onLongClick = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun StatusMarkerPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    StatusMarker(label = "Active", color = Color.White)
 }

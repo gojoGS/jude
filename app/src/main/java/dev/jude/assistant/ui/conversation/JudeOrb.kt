@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
 import dev.jude.assistant.conversation.AssistantState
@@ -57,6 +58,7 @@ import dev.jude.assistant.theme.PennySunOrb
 import dev.jude.assistant.theme.PortholeOrb
 import dev.jude.assistant.theme.RecordOrb
 import dev.jude.assistant.theme.SkinSpec
+import dev.jude.assistant.ui.theme.JudeTheme as JudeThemeWrapper
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import kotlin.math.min
 import kotlin.math.sin
@@ -292,4 +294,16 @@ private class OrbRenderer(context: Context, theme: JudeTheme) {
         Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
 
     private fun dp(value: Float): Float = value * density
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun JudeOrbPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+    JudeOrb(
+        state = AssistantState.IDLE,
+        level = 0f,
+        enabled = true,
+        onClick = {},
+        modifier = Modifier.sizeIn(minWidth = 160.dp, minHeight = 160.dp),
+    )
 }

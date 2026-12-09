@@ -24,9 +24,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
 import dev.jude.assistant.reminders.ReminderLogic
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.JudeDialog
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import java.time.LocalDate
 import java.time.LocalTime
@@ -220,5 +223,84 @@ private fun ReminderDeleteDialog(target: ReminderDeleteTarget, actions: Reminder
         onDismiss = actions.dismissDelete,
         dismissLabel = stringResource(R.string.confirmation_cancel),
         destructive = true,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun RemindersDialogsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    RemindersDialogs(
+        state = RemindersUiState(
+            editor = ReminderEditor(
+                kind = ReminderLogic.KIND_TASK,
+                title = "Call Anna",
+                year = 2026,
+                month = 12,
+                day = 7,
+                hour = 9,
+                minute = 0,
+            ),
+            delete = ReminderDeleteTarget(id = 2L, title = "Water the plants"),
+        ),
+        actions = RemindersActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ReminderEditorDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ReminderEditorDialog(
+        editor = ReminderEditor(
+            kind = ReminderLogic.KIND_TASK,
+            title = "Call Anna",
+            note = "Ask about the weekend",
+            year = 2026,
+            month = 12,
+            day = 7,
+            hour = 9,
+            minute = 30,
+            days = listOf(1, 3, 5),
+            problem = ReminderProblem.TitleMissing,
+        ),
+        actions = RemindersActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun RepeatDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    RepeatDialog(
+        editor = ReminderEditor(
+            kind = ReminderLogic.KIND_TASK,
+            year = 2026,
+            month = 12,
+            day = 7,
+            hour = 9,
+            minute = 0,
+            repeatDraft = setOf(1, 3, 5),
+            picker = ReminderPicker.Repeat,
+        ),
+        actions = RemindersActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ReminderPickerRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ReminderPickerRow(text = "Date \u00b7 Mon, Dec 7", onClick = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ReminderProblemTextPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ReminderProblemText(problem = ReminderProblem.TitleMissing)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ReminderDeleteDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ReminderDeleteDialog(
+        target = ReminderDeleteTarget(id = 2L, title = "Water the plants"),
+        actions = RemindersActions(),
     )
 }

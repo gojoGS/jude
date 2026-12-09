@@ -25,7 +25,10 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import dev.jude.assistant.ui.theme.judeBackdrop
 
@@ -118,4 +121,22 @@ private fun BackAffordance(onBack: () -> Unit) {
         onClick = onBack,
         emphasis = IconEmphasis.Navigation,
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun JudeScaffoldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    JudeScaffold(title = "Settings", onBack = {}) { Text("Content") }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun JudeScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    JudeScreen(title = "Settings", onBack = {}) { Text("Content") }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun BackAffordancePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    BackAffordance(onBack = {})
 }

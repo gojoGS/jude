@@ -9,8 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.BackendSource
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
@@ -19,6 +21,7 @@ import dev.jude.assistant.ui.components.InfoRow
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
+import dev.jude.assistant.ui.theme.JudeTheme
 
 @Composable
 fun IntegrationsScreen(
@@ -118,4 +121,22 @@ private fun backendSummary(state: IntegrationsUiState): String = when {
     state.backendSource == BackendSource.SAVED ->
         stringResource(R.string.backend_summary_blank)
     else -> stringResource(R.string.backend_summary_none)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun IntegrationsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    IntegrationsScreen(
+        state = IntegrationsUiState(
+            spotifyConfigured = true,
+            spotifyConnected = false,
+            backendUrl = "https://jude.local:8443",
+            backendSource = BackendSource.SAVED,
+            backendConfigured = true,
+        ),
+        onBack = {},
+        onOpenBackend = {},
+        onConnectSpotify = {},
+        onDisconnectSpotify = {},
+    )
 }

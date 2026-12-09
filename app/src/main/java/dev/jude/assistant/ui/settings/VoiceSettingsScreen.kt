@@ -25,14 +25,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionRow
 import dev.jude.assistant.ui.components.ActionRowKind
 import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.SwitchRow
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import dev.jude.assistant.voice.VoiceProfile
 
@@ -299,4 +302,52 @@ private fun SpeedDialog(
             }
         },
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun VoiceSettingsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    VoiceSettingsScreen(
+        state = VoiceSettingsUiState(
+            autoSend = true,
+            vadGate = true,
+            spokenReplies = true,
+            continuousMode = false,
+            defaultVoice = "Adrian",
+            englishVoice = "Maya",
+            hungarianVoice = null,
+            speed = 1.1f,
+            voices = VoiceProfile.VOICES,
+            previewError = null,
+        ),
+        onBack = {},
+        onAutoSend = {},
+        onVadGate = {},
+        onSpokenReplies = {},
+        onSelectDefaultVoice = {},
+        onSelectLanguageVoice = { _, _ -> },
+        onSpeedChange = {},
+        onPreview = {},
+        onClearPreviewError = {},
+        onContinuousMode = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun VoicePickerDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    VoicePickerDialog(
+        title = "Choose a voice",
+        voices = VoiceProfile.VOICES,
+        current = "Adrian",
+        allowDefault = true,
+        onPick = {},
+        onDismiss = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun SpeedDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    SpeedDialog(initial = 1.1f, onSave = {}, onPreview = {}, onDismiss = {})
 }

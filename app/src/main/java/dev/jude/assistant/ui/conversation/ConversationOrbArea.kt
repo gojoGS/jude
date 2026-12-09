@@ -15,11 +15,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
 import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.IconAction
 import dev.jude.assistant.ui.components.IconEmphasis
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /**
@@ -150,5 +153,28 @@ private fun RoundAction(
         modifier = modifier.padding(horizontal = dimensionResource(R.dimen.space_8)),
         emphasis = IconEmphasis.Secondary,
         compact = true,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun OrbAreaPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    OrbArea(
+        state = ConversationScreenState(
+            assistantState = AssistantState.LISTENING,
+            level = 0.42f,
+        ),
+        actions = PreviewConversationActions,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun RoundActionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    RoundAction(
+        painter = R.drawable.ic_plus,
+        description = "Add an attachment",
+        onClick = {},
+        modifier = Modifier,
     )
 }

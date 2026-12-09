@@ -5,9 +5,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.BackendSource
 import dev.jude.assistant.backend.BackendUrlProblem
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.InfoRow
@@ -15,6 +17,7 @@ import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.TextFieldRow
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 @Composable
@@ -107,4 +110,33 @@ private fun NoticeLine(notice: BackendNotice, onConsume: () -> Unit) {
     } else {
         Paragraph(message)
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun BackendScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    BackendScreen(
+        state = BackendUiState(
+            url = "https://jude.local:8443",
+            token = "jude_7f3c9a",
+            source = BackendSource.SAVED,
+            configured = true,
+            notice = BackendNotice.Saved,
+        ),
+        onBack = {},
+        onUrlChange = {},
+        onTokenChange = {},
+        onSave = {},
+        onTest = {},
+        onConsumeNotice = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun NoticeLinePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    NoticeLine(
+        notice = BackendNotice.InvalidUrl(BackendUrlProblem.INSECURE),
+        onConsume = {},
+    )
 }

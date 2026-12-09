@@ -45,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -54,6 +55,7 @@ import dev.jude.assistant.actions.ConfirmationRequest
 import dev.jude.assistant.conversation.DetailFact
 import dev.jude.assistant.theme.JudeTheme
 import dev.jude.assistant.ui.components.textSizeResource
+import dev.jude.assistant.ui.theme.JudeTheme as JudeThemeWrapper
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 import kotlinx.coroutines.launch
 
@@ -329,4 +331,74 @@ private fun SheetAction(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+private val previewRequest = ConfirmationRequest(
+    title = "Send this message for you?",
+    summary = "Jude wants to send a text message to Anna.",
+    kind = "message",
+    fields = listOf(
+        DetailFact(label = "To", value = "Anna"),
+        DetailFact(label = "Message", value = "Running ten minutes late."),
+    ),
+    note = "This sends from the phone's own messaging app.",
+    allowLabel = "Allow once",
+)
+
+@Preview(showBackground = true)
+@Composable
+internal fun ConfirmationSheetPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+    ConfirmationSheet(
+        request = previewRequest,
+        onResult = {},
+        onDismiss = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun SheetHandlePreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+    SheetHandle(color = Color(0xFF8A8A8A))
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun SheetBodyPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+    SheetBody(request = previewRequest)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun FieldBlockPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+    FieldBlock(
+        fields = listOf(
+            DetailFact(label = "To", value = "Anna"),
+            DetailFact(label = "When", value = "Tomorrow 09:00"),
+        ),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun FieldRowPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+    FieldRow(field = DetailFact(label = "To", value = "Anna"))
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun NoteRowPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+    NoteRow(note = "This sends from the phone's own messaging app.")
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun SheetActionPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+    SheetAction(
+        text = "Cancel",
+        onClick = {},
+        fill = SolidColor(Color(0xFF2A2A2A)),
+        contentColor = Color.White,
+        borderColor = Color(0xFF5A5A5A),
+        borderWidth = 1.dp,
+    )
 }

@@ -2,6 +2,7 @@ package dev.jude.assistant.ui.devices
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
 import dev.jude.assistant.devices.DeviceRowView
 import dev.jude.assistant.ui.components.ActionButton
@@ -15,6 +16,8 @@ import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.LoadingState
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 
 /** The devices screen without a ViewModel, so every state can be rendered in a JVM test. */
 @Composable
@@ -167,4 +170,60 @@ private fun RotateDialog(onConfirm: () -> Unit, onCancel: () -> Unit) {
         onDismiss = onCancel,
         dismissLabel = stringResource(android.R.string.cancel),
     )
+}
+
+private val PreviewDevice = DeviceRowView(
+    id = "device-1",
+    name = "Pixel 9",
+    created = "Mar 3, 2026",
+    lastSeen = "2 hours ago",
+    current = true,
+    revoked = false,
+)
+
+private val PreviewDevicesReady = DevicesUiState.Ready(
+    paired = true,
+    rows = listOf(
+        PreviewDevice,
+        PreviewDevice.copy(id = "device-2", name = "Pixel Tablet", current = false, revoked = true),
+    ),
+    legacy = false,
+    notice = DevicesNotice.Rotated,
+)
+
+@Preview(showBackground = true)
+@Composable
+internal fun DevicesScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DevicesScreen(
+        state = PreviewDevicesReady,
+        onBack = {},
+        onRetry = {},
+        onRequestRotate = {},
+        onConfirmRotate = {},
+        onCancelRotate = {},
+        onOpenConnection = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DevicesReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DevicesReady(
+        state = PreviewDevicesReady,
+        onRetry = {},
+        onRequestRotate = {},
+        onOpenConnection = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DeviceRowsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DeviceRows(row = PreviewDevice)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun RotateDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    RotateDialog(onConfirm = {}, onCancel = {})
 }

@@ -13,8 +13,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.backend.AssistantSettings
 import dev.jude.assistant.backend.ModelOption
+import dev.jude.assistant.backend.ModelSelection
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
@@ -25,6 +28,8 @@ import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.TextFieldRow
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 @Composable
@@ -324,4 +329,72 @@ private fun providerRank(providerID: String): Int = when (providerID) {
     "opencode" -> 1
     "openrouter" -> 2
     else -> 3
+}
+
+private val PreviewAssistantSettings = AssistantSettings(
+    model = ModelSelection(providerID = "opencode", id = "claude-sonnet-4"),
+    effectiveModel = ModelSelection(providerID = "opencode", id = "claude-sonnet-4"),
+    steps = 6,
+    instructions = "Answer in metric units and keep replies under three sentences.",
+    models = listOf(
+        ModelOption(providerID = "opencode-go", id = "deepseek-v4", name = "DeepSeek V4"),
+        ModelOption(providerID = "opencode", id = "claude-sonnet-4", name = "Claude Sonnet 4"),
+        ModelOption(providerID = "openrouter", id = "qwen3-72b", name = "Qwen 3 72B"),
+    ),
+)
+
+private val PreviewAssistantReady = AssistantUiState.Ready(
+    settings = PreviewAssistantSettings,
+    notice = AssistantNotice.ModelUpdated,
+)
+
+@Preview(showBackground = true)
+@Composable
+internal fun AssistantScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AssistantScreen(state = PreviewAssistantReady, onBack = {}, actions = AssistantActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun AssistantReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    AssistantReady(state = PreviewAssistantReady, actions = AssistantActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ModelListPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ModelList(state = PreviewAssistantReady.copy(query = "claude"), actions = AssistantActions())
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun InstructionsSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    InstructionsSection(
+        state = PreviewAssistantReady.copy(
+            instructionsDraft = "Answer in metric units.",
+            instructionsError = AssistantFormError.Message("Saving failed"),
+        ),
+        actions = AssistantActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun InstructionsFieldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    InstructionsField(value = "Answer in metric units.", onValueChange = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun StepsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    StepsDialog(
+        dialog = StepsDialog(input = "8", invalid = true, error = "Server rejected the value"),
+        actions = AssistantActions(),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun ErrorLinePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ErrorLine("The step limit must be between 1 and 60.")
 }

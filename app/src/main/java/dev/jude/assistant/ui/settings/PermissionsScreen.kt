@@ -3,8 +3,10 @@ package dev.jude.assistant.ui.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
 import dev.jude.assistant.devices.BridgeState
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
@@ -14,6 +16,7 @@ import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.components.SwitchRow
+import dev.jude.assistant.ui.theme.JudeTheme
 
 @Suppress("LongParameterList")
 @Composable
@@ -226,4 +229,58 @@ private fun locationSummary(state: AccessState): String = accessSummary(
 private fun blockedSummary(count: Int): String {
     if (count == 0) return stringResource(R.string.apps_blocked_none)
     return pluralStringResource(R.plurals.apps_blocked_count, count, count)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun PermissionsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    PermissionsScreen(
+        state = PermissionsUiState(
+            actionsEnabled = true,
+            backgroundEnabled = true,
+            bridgeStopped = false,
+            bridge = BridgeState(running = true, connected = true),
+            access = AccessState(
+                notifications = true,
+                dnd = false,
+                fullScreenAlarms = true,
+                contacts = true,
+                calls = true,
+                location = true,
+                preciseLocation = false,
+                calendarRead = true,
+                calendarWrite = false,
+                sms = false,
+            ),
+            tools = listOf(
+                ToolAccess(
+                    id = "call",
+                    label = "Call a contact",
+                    description = "Place a call after you confirm the name.",
+                    enabled = true,
+                ),
+                ToolAccess(
+                    id = "sms",
+                    label = "Read SMS",
+                    description = "Read the latest message from a contact.",
+                    enabled = false,
+                ),
+            ),
+            blockedCount = 2,
+        ),
+        onBack = {},
+        onToggleActions = {},
+        onToggleBackground = {},
+        onStartBridge = {},
+        onToggleTool = { _, _ -> },
+        onRequestNotifications = {},
+        onRequestDnd = {},
+        onRequestFullScreen = {},
+        onRequestContacts = {},
+        onRequestLocation = {},
+        onRequestCalendarRead = {},
+        onRequestCalendarWrite = {},
+        onRequestSms = {},
+        onBlockedApps = {},
+    )
 }

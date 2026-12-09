@@ -12,7 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /**
@@ -76,3 +79,15 @@ private fun DevOption(text: String, onClick: () -> Unit) {
 internal const val DEV_LANGUAGE_EN = "en"
 
 internal const val DEV_LANGUAGE_HU = "hu"
+
+@Preview(showBackground = true)
+@Composable
+internal fun DevTestsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DevTestsDialog(actions = PreviewConversationActions)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DevOptionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DevOption(text = "Speak a short phrase", onClick = {})
+}

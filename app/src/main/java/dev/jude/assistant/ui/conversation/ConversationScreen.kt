@@ -14,9 +14,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
+import dev.jude.assistant.conversation.ActionDetail
 import dev.jude.assistant.conversation.AssistantState
+import dev.jude.assistant.conversation.DetailFact
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.components.JudeDialog
+import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.judeBackdrop
 
 /**
@@ -96,3 +101,34 @@ internal const val ATTACH_PHOTO_TAG = "conversation_attach_photo"
 
 /** Test tag of the file picker item in the attach menu. */
 internal const val ATTACH_FILE_TAG = "conversation_attach_file"
+
+@Preview(showBackground = true, heightDp = 780)
+@Composable
+internal fun ConversationScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    ConversationScreen(
+        state = ConversationScreenState(
+            rows = listOf(
+                TranscriptRow.User(id = 0L, text = "Remind me to call Anna tomorrow at nine."),
+                TranscriptRow.Assistant(
+                    id = 1L,
+                    text = "Added it to your reminders for tomorrow morning.",
+                ),
+                TranscriptRow.Chip(
+                    id = 2L,
+                    text = "Reminder saved",
+                    ok = true,
+                    detail = ActionDetail(
+                        kind = "reminders",
+                        summary = "The reminder lives on the phone.",
+                        fields = listOf(DetailFact(label = "When", value = "Tomorrow 09:00")),
+                    ),
+                ),
+            ),
+            textMode = true,
+            composerText = "Thanks!",
+            greeting = Greeting.EVENING,
+        ),
+        actions = PreviewConversationActions,
+        modifier = Modifier,
+    )
+}

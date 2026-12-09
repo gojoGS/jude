@@ -4,9 +4,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import dev.jude.assistant.R
 import dev.jude.assistant.backend.McpCatalogEntryRow
+import dev.jude.assistant.backend.McpCatalogRow
+import dev.jude.assistant.diagnostics.DiagnosticEvent
+import dev.jude.assistant.diagnostics.DiagnosticLine
 import dev.jude.assistant.diagnostics.DiagnosticsReport
+import dev.jude.assistant.diagnostics.HealthProbe
+import dev.jude.assistant.diagnostics.HealthSnapshot
 import dev.jude.assistant.ui.components.ActionButton
 import dev.jude.assistant.ui.components.ActionEmphasis
 import dev.jude.assistant.ui.components.ActionRow
@@ -16,6 +22,8 @@ import dev.jude.assistant.ui.components.JudeScreen
 import dev.jude.assistant.ui.components.LoadingState
 import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.components.SectionLabel
+import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
+import dev.jude.assistant.ui.theme.JudeTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -262,4 +270,86 @@ private fun buildReport(state: DiagnosticsUiState.Ready): DiagnosticsReport {
         selfTest = snapshot.selfTest,
         events = snapshot.events,
     )
+}
+
+private val PreviewDiagnosticsSnapshot = DiagnosticsSnapshot(
+    serverName = "Jude home lab",
+    backendUrl = "https://jude.example.ts.net",
+    device = "Pixel 9",
+    capabilities = listOf(
+        DiagnosticLine("Voice input", "on-device"),
+        DiagnosticLine("Attachments", "shared storage"),
+    ),
+    reliability = listOf(DiagnosticLine("Outbox worker", "running")),
+    selfTest = "Passed 12 of 12 checks",
+    events = listOf(DiagnosticEvent(at = 1_762_000_000_000L, message = "Backend answered in 84 ms")),
+    toolsEnabled = 7,
+    toolsTotal = 9,
+)
+
+private val PreviewDiagnosticsCatalog = McpCatalogRow(
+    servers = listOf(
+        McpCatalogEntryRow(
+            name = "phone",
+            connected = true,
+            builtIn = true,
+            toolCount = 12,
+            toolNames = listOf("sms.send", "calendar.read"),
+            toolsKnown = true,
+        ),
+    ),
+    totalTools = 12,
+)
+
+private val PreviewDiagnosticsReady = DiagnosticsUiState.Ready(
+    snapshot = PreviewDiagnosticsSnapshot,
+    health = HealthProbe(
+        snapshot = HealthSnapshot(
+            ok = true,
+            version = "0.9.2",
+            opencode = true,
+            events = true,
+            tools = true,
+            phone = true,
+            workspace = true,
+        ),
+        latencyMs = 84L,
+    ),
+    model = "deepseek-v4",
+    provider = "opencode-go",
+    steps = 6,
+    catalog = PreviewDiagnosticsCatalog,
+)
+
+@Preview(showBackground = true)
+@Composable
+internal fun DiagnosticsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DiagnosticsScreen(
+        state = PreviewDiagnosticsReady,
+        onBack = {},
+        onRetry = {},
+        onCopyReport = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun DiagnosticsReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    DiagnosticsReady(
+        state = PreviewDiagnosticsReady,
+        onRetry = {},
+        onCopyReport = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun McpCatalogRowsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    McpCatalogRows(state = PreviewDiagnosticsReady)
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun McpCatalogServerRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+    McpCatalogServerRow(entry = PreviewDiagnosticsCatalog.servers.first())
 }
