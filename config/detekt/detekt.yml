@@ -3,29 +3,26 @@
 # Only rules that change are listed; everything else runs on detekt's default config.
 # Every finding fails the build: there is no baseline. The report lists all of them, so the
 # count is the debt and it can only go down.
-build:
-  maxIssues: 0
-
 complexity:
   # The codebase already has handler-shaped functions; keep the default 60 out of the way and
   # catch only functions that keep growing.
   LongMethod:
-    threshold: 120
+    allowedLines: 120
   CyclomaticComplexMethod:
-    threshold: 20
+    allowedComplexity: 20
   NestedBlockDepth:
-    threshold: 6
+    allowedDepth: 6
   LargeClass:
-    threshold: 800
+    allowedLines: 800
   LongParameterList:
-    functionThreshold: 8
-    constructorThreshold: 10
+    allowedFunctionParameters: 8
+    allowedConstructorParameters: 10
   TooManyFunctions:
-    thresholdInFiles: 45
-    thresholdInClasses: 45
-    thresholdInInterfaces: 25
-    thresholdInObjects: 45
-    thresholdInEnums: 25
+    allowedFunctionsPerFile: 45
+    allowedFunctionsPerClass: 45
+    allowedFunctionsPerInterface: 25
+    allowedFunctionsPerObject: 45
+    allowedFunctionsPerEnum: 25
 
 exceptions:
   # A broad catch or a swallowed exception must be an explicit @Suppress with a reason, so the
@@ -46,6 +43,10 @@ style:
   # Numeric literals carry meaning in the Android layout and timing code; the size and
   # duplication rules are the ones worth enforcing.
   MagicNumber:
+    active: false
+  # New in detekt 2 and enabled by default. The existing JSON, URL and contract builders escape
+  # quotes and backslashes on purpose; a raw string would change the bytes they produce.
+  StringShouldBeRawString:
     active: false
   MaxLineLength:
     maxLineLength: 140

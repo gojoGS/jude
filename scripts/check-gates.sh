@@ -108,10 +108,15 @@ check_max() {
 }
 
 check_gate_config() {
-  if ! grep -qE '^[[:space:]]*maxIssues:[[:space:]]*0[[:space:]]*$' config/detekt/detekt.yml; then
-    echo "FAIL: detekt maxIssues is not 0; findings must fail the build."
-    fail=1
-  fi
+  # Detekt 2 removed `maxIssues`; the equivalent is to fail on every severity. This must stay
+  # on in every module, otherwise a warning-level finding no longer fails the build.
+  for module in app backend contracts; do
+    if ! grep -q 'failOnSeverity = dev.detekt.gradle.extensions.FailOnSeverity.Info' \
+      "$module/build.gradle.kts"; then
+      echo "FAIL: $module detekt must fail on Info findings; the build gate is looser."
+      fail=1
+    fi
+  done
   # The naming hole: without this, `catch (expected: Exception)` passes without a suppression.
   local strict_names
   strict_names=$(grep -c "allowedExceptionNameRegex: '_'" config/detekt/detekt.yml || true)
@@ -119,11 +124,11 @@ check_gate_config() {
     echo "FAIL: TooGenericExceptionCaught and SwallowedException must both require a real name."
     fail=1
   fi
-  check_max LongMethod.threshold "$(yaml_number LongMethod)" 120
-  check_max CyclomaticComplexMethod.threshold "$(yaml_number CyclomaticComplexMethod)" 20
-  check_max LargeClass.threshold "$(yaml_number LargeClass)" 800
-  check_max LongParameterList.functionThreshold "$(yaml_number functionThreshold)" 8
-  check_max LongParameterList.constructorThreshold "$(yaml_number constructorThreshold)" 10
+  check_max LongMethod.allowedLines "$(yaml_number LongMethod)" 120
+  check_max CyclomaticComplexMethod.allowedComplexity "$(yaml_number CyclomaticComplexMethod)" 20
+  check_max LargeClass.allowedLines "$(yaml_number LargeClass)" 800
+  check_max LongParameterList.allowedFunctionParameters "$(yaml_number allowedFunctionParameters)" 8
+  check_max LongParameterList.allowedConstructorParameters "$(yaml_number allowedConstructorParameters)" 10
   check_max ReturnCount.max "$(yaml_number ReturnCount)" 8
 
   if grep -qE 'allowFindings = true' app/build.gradle.kts; then

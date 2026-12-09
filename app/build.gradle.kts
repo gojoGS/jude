@@ -10,7 +10,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     id("com.google.dagger.hilt.android")
-    id("io.gitlab.arturbosch.detekt")
+    id("dev.detekt")
 }
 
 // All secrets live in local.properties, which is git-ignored and never committed.
@@ -163,12 +163,14 @@ configure<com.google.devtools.ksp.gradle.KspExtension> {
 // Static analysis over the hand-written sources; generated BuildConfig output is excluded.
 detekt {
     buildUponDefaultConfig = true
+    // The old `maxIssues: 0` failed on any finding, regardless of its severity.
+    failOnSeverity = dev.detekt.gradle.extensions.FailOnSeverity.Info
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
     source.setFrom(files("src/main/java"))
     parallel = true
 }
 
-tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
     jvmTarget = "17"
     reports {
         html.required.set(true)

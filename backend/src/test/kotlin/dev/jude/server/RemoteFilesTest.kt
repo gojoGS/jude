@@ -105,7 +105,11 @@ class RemoteFilesTest {
     fun `a file above the attachment cap is rejected before it is stored`() {
         withServer(
             // The declared length alone is enough: the fetch must stop before reading the body.
-            { exchange -> exchange.sendResponseHeaders(200, AttachmentLimits.MAX_BYTES + 1) },
+            // Flush the headers; newer JDKs otherwise drop a response that never writes a body.
+            { exchange ->
+                exchange.sendResponseHeaders(200, AttachmentLimits.MAX_BYTES + 1)
+                exchange.responseBody.flush()
+            },
             { base ->
                 val failure = assertFailsWith<RemoteFileException> {
                     RemoteFiles.fetch("$base/attachments/big.bin")

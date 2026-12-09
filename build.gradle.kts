@@ -10,7 +10,7 @@ plugins {
     id("com.google.devtools.ksp") version "2.3.14" apply false
     id("com.google.dagger.hilt.android") version "2.60.1" apply false
     // Static analysis gate. Every finding fails the build; rules live in config/detekt/detekt.yml.
-    id("io.gitlab.arturbosch.detekt") version "1.23.8" apply false
+    id("dev.detekt") version "2.0.0-alpha.7" apply false
     // Mutation testing proves the tests fail when the code is wrong; configured in backend/.
     id("info.solidsoft.pitest") version "1.19.0" apply false
 }

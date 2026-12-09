@@ -22,6 +22,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.ResponseBody
 import org.json.JSONObject
 
 
@@ -300,27 +301,7 @@ class JudeBackend(
                         onResult(Result.failure(IOException("empty attachment response")))
                         return
                     }
-                    val written = runCatching {
-                        target.parentFile?.mkdirs()
-                        // Write beside the target, then rename: a half-written file never looks
-                        // like a finished cache hit.
-                        val temp = File(target.parentFile, target.name + ".part")
-                        try {
-                            body.byteStream().use { input ->
-                                temp.outputStream().use { output -> input.copyTo(output) }
-                            }
-                            if (temp.length() <= 0L) throw IOException("attachment is empty")
-                            if (!temp.renameTo(target)) {
-                                target.delete()
-                                if (!temp.renameTo(target)) {
-                                    throw IOException("could not store attachment")
-                                }
-                            }
-                        } catch (e: IOException) {
-                            temp.delete()
-                            throw e
-                        }
-                    }
+                    val written = runCatching { storeAttachment(body, target) }
                     written.fold(
                         onSuccess = { onResult(Result.success(Unit)) },
                         onFailure = { onResult(Result.failure(it)) },
@@ -672,5 +653,24 @@ class JudeBackend(
 
     companion object {
         private val JSON = "application/json".toMediaType()
+    }
+}
+/** Writes beside [target] and renames, so a half-written file never looks like a cache hit. */
+private fun storeAttachment(body: ResponseBody, target: File) {
+    target.parentFile?.mkdirs()
+    val temp = File(target.parentFile, target.name + ".part")
+    var stored = false
+    try {
+        body.byteStream().use { input ->
+            temp.outputStream().use { output -> input.copyTo(output) }
+        }
+        check(temp.length() > 0L) { "attachment is empty" }
+        if (!temp.renameTo(target)) {
+            target.delete()
+            check(temp.renameTo(target)) { "could not store attachment" }
+        }
+        stored = true
+    } finally {
+        if (!stored) temp.delete()
     }
 }

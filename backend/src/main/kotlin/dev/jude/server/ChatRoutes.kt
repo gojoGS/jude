@@ -22,6 +22,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import java.io.IOException
+import java.io.Writer
+import java.util.concurrent.atomic.AtomicBoolean
 
 private val log: Logger = LoggerFactory.getLogger("jude.chat")
 
@@ -66,6 +69,7 @@ internal fun Route.chatRoutes(app: AppContext) {
             return@post call.respond(HttpStatusCode.Conflict, ErrorBody("turn already running"))
         }
         try {
+            val deviceId = call.authenticatedDeviceId()
             val handle = runCatching { app.sessions.ensure(conversationId) }.getOrElse { err ->
                 if (err is CancellationException) throw err
                 log.error("session create failed for conversation={}", conversationId, err)
@@ -75,145 +79,8 @@ internal fun Route.chatRoutes(app: AppContext) {
                 )
             }
 
-            val deviceId = call.authenticatedDeviceId()
-            val memoryBlock = memoryPromptBlock(app.database.memories())
-            val instructionsBlock = instructionsPromptBlock(app.settings.instructions())
-            val contextBlock = turnContextBlock(body.context)
-
             call.respondTextWriter(ContentType.Text.EventStream) {
-                // Ktor surfaces a dropped phone as an IOException on the next write. Swallow
-                // it and keep the turn registered: the archive watcher below still owns it.
-                val detached = java.util.concurrent.atomic.AtomicBoolean(false)
-                val sink: suspend (TurnEvent) -> Unit = { event ->
-                    if (!detached.get()) {
-                        try {
-                            write("data: ${JudeJson.encodeToString(TurnEvent.serializer(), event)}\n\n")
-                            flush()
-                        } catch (
-                            // The phone is gone; the turn itself is still useful.
-                            disconnect: java.io.IOException,
-                        ) {
-                            detached.set(true)
-                            log.info(
-                                "client disconnected from conversation={}: {}",
-                                conversationId,
-                                disconnect.message,
-                            )
-                        }
-                    }
-                }
-                val turnStartedAt = System.currentTimeMillis()
-                val message = text.ifEmpty { "Please look at the attached file." }
-                val requestId = body.requestId?.trim()?.takeIf { it.isNotEmpty() }
-                fun turnFor(sessionID: String) = Turn(
-                    conversationId = conversationId,
-                    sessionID = sessionID,
-                    deviceId = deviceId,
-                    usageReader = { app.bridge.usage(sessionID, turnStartedAt) },
-                    usageSink = { usage -> app.database.addUsage(conversationId, usage) },
-                    sink = sink,
-                )
-                fun watch(turn: Turn): Job = app.scope.launch {
-                    try {
-                        val outcome = runCatching {
-                            if (!turn.awaitDoneOrIdle(app.config.turnIdleTimeoutMs)) {
-                                turn.finish(TurnEvent.Failed("turn timed out"))
-                                runCatching { app.bridge.interrupt(turn.sessionID) }
-                            }
-                            if (turn.status == TurnStatus.DONE && requestId != null) {
-                                archiveTurn(
-                                    database = app.database,
-                                    conversationId = conversationId,
-                                    requestId = requestId,
-                                    userText = message,
-                                    reply = turn.text(),
-                                    cards = turn.cards(),
-                                    usage = turn.usage(),
-                                )
-                            }
-                        }
-                        outcome.exceptionOrNull()?.let { err ->
-                            if (err is CancellationException) throw err
-                            log.warn("turn archive failed for conversation={}: {}", conversationId, err.message)
-                        }
-                    } finally {
-                        app.turns.remove(turn)
-                    }
-                }
-                var turn = turnFor(handle.id)
-                if (!app.turns.register(turn)) {
-                    runCatching { sink(TurnEvent.Failed("turn already running")) }
-                    return@respondTextWriter
-                }
-                var watcher = watch(turn)
-                val promptText = composePrompt(
-                    replyLanguageDirective(body.language),
-                    contextBlock,
-                    memoryBlock,
-                    instructionsBlock,
-                    message,
-                )
-                try {
-                    turn.send(TurnEvent.Start(turn.sessionID))
-                    if (handle.recreated) turn.send(TurnEvent.Notice(SESSION_RESET_NOTICE))
-                    val model = app.settings.model()
-                    if (model != null && !app.bridge.switchModel(turn.sessionID, model)) {
-                        turn.finish(
-                            TurnEvent.Failed(
-                                "model ${model.providerID}/${model.id} could not be applied",
-                            ),
-                        )
-                        return@respondTextWriter
-                    }
-                    var prompt = app.bridge.prompt(turn.sessionID, promptText, files)
-                    if (prompt.status == 404) {
-                        // The stored session vanished under us (workspace moved, OpenCode data
-                        // cleared). Start a fresh one and retry the prompt exactly once.
-                        watcher.cancel()
-                        app.turns.remove(turn)
-                        val recreated = runCatching { app.sessions.recreate(conversationId) }
-                            .getOrElse { err ->
-                                if (err is CancellationException) throw err
-                                log.error("session recreate failed for conversation={}", conversationId, err)
-                                runCatching {
-                                    sink(TurnEvent.Failed("assistant session could not be recreated"))
-                                }
-                                return@respondTextWriter
-                            }
-                        turn = turnFor(recreated)
-                        if (!app.turns.register(turn)) {
-                            runCatching { sink(TurnEvent.Failed("turn already running")) }
-                            return@respondTextWriter
-                        }
-                        watcher = watch(turn)
-                        turn.send(TurnEvent.Start(turn.sessionID))
-                        turn.send(TurnEvent.Notice(SESSION_RESET_NOTICE))
-                        if (model != null && !app.bridge.switchModel(turn.sessionID, model)) {
-                            turn.finish(
-                                TurnEvent.Failed(
-                                    "model ${model.providerID}/${model.id} could not be applied",
-                                ),
-                            )
-                            return@respondTextWriter
-                        }
-                        prompt = app.bridge.prompt(turn.sessionID, promptText, files)
-                    }
-                    if (!prompt.ok) {
-                        turn.finish(
-                            TurnEvent.Failed("prompt rejected: ${prompt.status} ${prompt.text.take(200)}"),
-                        )
-                        return@respondTextWriter
-                    }
-                    // The watcher owns the idle deadline and the archive; this just keeps the
-                    // response open while the phone is still connected.
-                    turn.done.await()
-                } catch (disconnect: java.io.IOException) {
-                    // The phone dropped mid-turn; the archive watcher keeps the turn alive.
-                    log.info("client disconnected from conversation={}: {}", conversationId, disconnect.message)
-                } finally {
-                    // A detached turn is removed by its watcher after it finishes.
-                    if (turn.done.isCompleted) app.turns.remove(turn)
-                }
+                streamTurn(app, body, conversationId, text, files, handle, deviceId)
             }
         } finally {
             app.turns.release()
@@ -228,4 +95,159 @@ internal fun Route.chatRoutes(app: AppContext) {
         app.bridge.interrupt(turn.sessionID)
         turn.finish(TurnEvent.Cancelled(turn.text()))
         call.respond(HttpStatusCode.OK, OkBody(ok = true))
-    }}
+    }
+}
+
+/**
+ * Streams one turn to the phone. Ktor surfaces a dropped phone as an [IOException] on the next
+ * write; the sink swallows it and the turn stays registered, because [watchTurn] still owns it.
+ */
+private suspend fun Writer.streamTurn(
+    app: AppContext,
+    body: ChatRequest,
+    conversationId: String,
+    text: String,
+    files: List<JsonObject>,
+    handle: Sessions.SessionHandle,
+    deviceId: String?,
+) {
+    val sink = detachedSink(conversationId)
+    val turnStartedAt = System.currentTimeMillis()
+    val message = text.ifEmpty { "Please look at the attached file." }
+    val requestId = body.requestId?.trim()?.takeIf { it.isNotEmpty() }
+    fun turnFor(sessionID: String) = Turn(
+        conversationId = conversationId,
+        sessionID = sessionID,
+        deviceId = deviceId,
+        usageReader = { app.bridge.usage(sessionID, turnStartedAt) },
+        usageSink = { usage -> app.database.addUsage(conversationId, usage) },
+        sink = sink,
+    )
+    var turn = turnFor(handle.id)
+    if (!app.turns.register(turn)) {
+        runCatching { sink(TurnEvent.Failed("turn already running")) }
+        return
+    }
+    var watcher: Job = watchTurn(app, conversationId, requestId, message, turn)
+    val promptText = composePrompt(
+        replyLanguageDirective(body.language),
+        turnContextBlock(body.context),
+        memoryPromptBlock(app.database.memories()),
+        instructionsPromptBlock(app.settings.instructions()),
+        message,
+    )
+    try {
+        var prompt = beginTurn(app, turn, handle.recreated, promptText, files)
+        if (prompt == null) return
+        if (prompt.status == 404) {
+            // The stored session vanished under us (workspace moved, OpenCode data cleared).
+            // Start a fresh one and retry the prompt exactly once.
+            watcher.cancel()
+            app.turns.remove(turn)
+            val recreated = recreateSession(app, conversationId, sink) ?: return
+            turn = turnFor(recreated)
+            if (!app.turns.register(turn)) {
+                runCatching { sink(TurnEvent.Failed("turn already running")) }
+                return
+            }
+            watchTurn(app, conversationId, requestId, message, turn)
+            prompt = beginTurn(app, turn, recreated = true, promptText, files) ?: return
+        }
+        if (!prompt.ok) {
+            turn.finish(TurnEvent.Failed("prompt rejected: ${prompt.status} ${prompt.text.take(200)}"))
+            return
+        }
+        // The watcher owns the idle deadline and the archive; this just keeps the response open
+        // while the phone is still connected.
+        turn.done.await()
+    } catch (disconnect: IOException) {
+        // The phone dropped mid-turn; the archive watcher keeps the turn alive.
+        log.info("client disconnected from conversation={}: {}", conversationId, disconnect.message)
+    } finally {
+        // A detached turn is removed by its watcher after it finishes.
+        if (turn.done.isCompleted) app.turns.remove(turn)
+    }
+}
+
+/** Sends the start frame and applies the configured model before the prompt is written. */
+private suspend fun beginTurn(
+    app: AppContext,
+    turn: Turn,
+    recreated: Boolean,
+    promptText: String,
+    files: List<JsonObject>,
+): OcResponse? {
+    turn.send(TurnEvent.Start(turn.sessionID))
+    if (recreated) turn.send(TurnEvent.Notice(SESSION_RESET_NOTICE))
+    val model = app.settings.model()
+    if (model != null && !app.bridge.switchModel(turn.sessionID, model)) {
+        turn.finish(TurnEvent.Failed("model ${model.providerID}/${model.id} could not be applied"))
+        return null
+    }
+    return app.bridge.prompt(turn.sessionID, promptText, files)
+}
+
+private suspend fun recreateSession(
+    app: AppContext,
+    conversationId: String,
+    sink: suspend (TurnEvent) -> Unit,
+): String? = runCatching { app.sessions.recreate(conversationId) }.getOrElse { err ->
+    if (err is CancellationException) throw err
+    log.error("session recreate failed for conversation={}", conversationId, err)
+    runCatching { sink(TurnEvent.Failed("assistant session could not be recreated")) }
+    null
+}
+
+/**
+ * Owns a turn after the route stops writing: waits for the terminal frame, enforces the idle
+ * deadline, archives a completed reply for the next pull, and unregisters the turn.
+ */
+private fun watchTurn(
+    app: AppContext,
+    conversationId: String,
+    requestId: String?,
+    message: String,
+    turn: Turn,
+): Job = app.scope.launch {
+    try {
+        val outcome = runCatching {
+            if (!turn.awaitDoneOrIdle(app.config.turnIdleTimeoutMs)) {
+                turn.finish(TurnEvent.Failed("turn timed out"))
+                runCatching { app.bridge.interrupt(turn.sessionID) }
+            }
+            if (turn.status == TurnStatus.DONE && requestId != null) {
+                archiveTurn(
+                    database = app.database,
+                    conversationId = conversationId,
+                    requestId = requestId,
+                    userText = message,
+                    reply = turn.text(),
+                    cards = turn.cards(),
+                    usage = turn.usage(),
+                )
+            }
+        }
+        outcome.exceptionOrNull()?.let { err ->
+            if (err is CancellationException) throw err
+            log.warn("turn archive failed for conversation={}: {}", conversationId, err.message)
+        }
+    } finally {
+        app.turns.remove(turn)
+    }
+}
+
+/** Wraps the SSE writer so a dropped phone stops writing without stopping the turn. */
+private fun Writer.detachedSink(conversationId: String): suspend (TurnEvent) -> Unit {
+    val detached = AtomicBoolean(false)
+    return { event ->
+        if (!detached.get()) {
+            try {
+                write("data: ${JudeJson.encodeToString(TurnEvent.serializer(), event)}\n\n")
+                flush()
+            } catch (disconnect: IOException) {
+                detached.set(true)
+                log.info("client disconnected from conversation={}: {}", conversationId, disconnect.message)
+            }
+        }
+    }
+}
