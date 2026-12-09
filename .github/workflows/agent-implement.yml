@@ -100,7 +100,7 @@ jobs:
         if: steps.claim.outputs.claimed == 'true'
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - name: Install SDK platform
         if: steps.claim.outputs.claimed == 'true'
