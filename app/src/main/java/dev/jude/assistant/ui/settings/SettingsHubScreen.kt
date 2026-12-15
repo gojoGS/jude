@@ -96,7 +96,7 @@ private fun AppearanceSection(state: SettingsHubState, onOpenRoute: (JudeRoute) 
     SectionLabel(stringResource(R.string.section_appearance))
     ActionRow(
         title = stringResource(R.string.settings_theme_row),
-        subtitle = state.theme.label,
+        subtitle = stringResource(state.theme.labelRes),
         onClick = { onOpenRoute(JudeRoute.Appearance) },
         kind = ActionRowKind.Navigation,
     )

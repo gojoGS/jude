@@ -43,7 +43,7 @@ class PhoneBackupTest {
                 "voice_hu" to "onyx",
                 "speed" to 1.0f,
             ),
-            "jude_appearance" to mapOf("theme" to "paper"),
+            "jude_appearance" to mapOf("theme" to "paper", "theme_mode" to "dark"),
             "jude_actions" to mapOf(
                 "actions_enabled" to true,
                 "blocked_packages" to setOf("com.bank.app"),
@@ -67,6 +67,10 @@ class PhoneBackupTest {
         assertTrue(prefs.has("jude_drafts"))
         assertTrue(prefs.has("jude_voice"))
         assertTrue(prefs.has("jude_appearance"))
+        assertEquals(
+            setOf("theme", "theme_mode"),
+            prefs.getJSONObject("jude_appearance").keys().asSequence().toSet(),
+        )
         assertTrue(prefs.has("jude_actions"))
         assertTrue(prefs.has("jude_notification_rules"))
         assertTrue(prefs.has("jude_screen"))
@@ -157,6 +161,7 @@ class PhoneBackupTest {
         assertEquals(1320, PhoneBackup.restoreValue("quiet_start", 1320) as Int)
         assertEquals(true, PhoneBackup.restoreValue("spoken_replies", true) as Boolean)
         assertEquals("paper", PhoneBackup.restoreValue("theme", "paper") as String)
+        assertEquals("dark", PhoneBackup.restoreValue("theme_mode", "dark") as String)
         assertEquals(
             setOf("com.bank.app"),
             PhoneBackup.restoreValue("blocked_packages", JSONArray(listOf("com.bank.app"))) as Set<*>,
@@ -174,7 +179,7 @@ class PhoneBackupTest {
         val encoded = PhoneBackup.encode(
             mapOf(
                 "jude_reminders" to mapOf("reminders" to reminders),
-                "jude_appearance" to mapOf("theme" to "penny_lane"),
+                "jude_appearance" to mapOf("theme" to "penny_lane", "theme_mode" to "dark"),
                 "jude_voice" to mapOf("speed" to 0.9f, "voice_hu" to "onyx"),
             ),
         )
@@ -191,6 +196,13 @@ class PhoneBackupTest {
             PhoneBackup.restoreValue(
                 "theme",
                 prefs.getJSONObject("jude_appearance").get("theme"),
+            ),
+        )
+        assertEquals(
+            "dark",
+            PhoneBackup.restoreValue(
+                "theme_mode",
+                prefs.getJSONObject("jude_appearance").get("theme_mode"),
             ),
         )
         val speed = PhoneBackup.restoreValue("speed", prefs.getJSONObject("jude_voice").get("speed"))

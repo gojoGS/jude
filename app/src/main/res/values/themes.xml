@@ -184,6 +184,171 @@
         <item name="judeUiFont">@font/nunito_700</item>
     </style>
 
+    <style name="Theme.Jude.Paper.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/paper_dark_bg</item>
+        <item name="android:colorBackground">@color/paper_dark_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:fontFamily">@font/karla</item>
+        <item name="fontFamily">@font/karla</item>
+        <item name="android:textColorPrimary">@color/paper_dark_text</item>
+        <item name="android:textColorSecondary">@color/paper_dark_text_secondary</item>
+        <item name="android:textColorHint">@color/paper_dark_text_muted</item>
+        <item name="colorPrimary">@color/paper_dark_accent</item>
+        <item name="colorOnPrimary">@color/paper_dark_user_text</item>
+        <item name="colorSecondary">@color/paper_dark_accent_alt</item>
+        <item name="colorOnSecondary">@color/paper_dark_user_text</item>
+        <item name="colorSurface">@color/paper_dark_surface</item>
+        <item name="colorOnSurface">@color/paper_dark_text</item>
+        <item name="colorSurfaceVariant">@color/paper_dark_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/paper_dark_text_secondary</item>
+        <item name="colorControlHighlight">@color/paper_dark_ripple</item>
+
+        <item name="judeBg">@color/paper_dark_bg</item>
+        <item name="judeSurface">@color/paper_dark_surface</item>
+        <item name="judeSurfaceHigh">@color/paper_dark_surface_high</item>
+        <item name="judeStroke">@color/paper_dark_stroke</item>
+        <item name="judeTextPrimary">@color/paper_dark_text</item>
+        <item name="judeTextSecondary">@color/paper_dark_text_secondary</item>
+        <item name="judeTextMuted">@color/paper_dark_text_muted</item>
+        <item name="judeAccent">@color/paper_dark_accent</item>
+        <item name="judeAccentAlt">@color/paper_dark_accent_alt</item>
+        <item name="judeAccentSoft">@color/paper_dark_accent_soft</item>
+        <item name="judeLink">@color/paper_dark_link</item>
+        <item name="judeDanger">@color/paper_dark_danger</item>
+        <item name="judeScrim">@color/paper_dark_scrim</item>
+        <item name="judeUserA">@color/paper_dark_user_a</item>
+        <item name="judeUserB">@color/paper_dark_user_b</item>
+        <item name="judeUserText">@color/paper_dark_user_text</item>
+        <item name="judeSendIcon">@color/paper_dark_send_icon</item>
+        <item name="judeTrackOff">@color/paper_dark_track_off</item>
+        <item name="judeRipple">@color/paper_dark_ripple</item>
+        <item name="judeOrbCoreA">@color/paper_dark_orb_a</item>
+        <item name="judeOrbCoreB">@color/paper_dark_orb_b</item>
+        <item name="judeOrbRim">@color/paper_dark_orb_rim</item>
+        <item name="judeOrbInk">@color/paper_dark_orb_ink</item>
+
+        <item name="judeDisplayFont">@font/fraunces_600</item>
+        <item name="judeTitleFont">@font/fraunces_600</item>
+        <item name="judeBodyFont">@font/karla</item>
+        <item name="judeBodyStrongFont">@font/karla_700</item>
+        <item name="judeUiFont">@font/karla_700</item>
+    </style>
+
+    <style name="Theme.Jude.Submarine.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/sub_dark_bg</item>
+        <item name="android:colorBackground">@color/sub_dark_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:fontFamily">@font/fredoka</item>
+        <item name="fontFamily">@font/fredoka</item>
+        <item name="android:textColorPrimary">@color/sub_dark_text</item>
+        <item name="android:textColorSecondary">@color/sub_dark_text_secondary</item>
+        <item name="android:textColorHint">@color/sub_dark_text_muted</item>
+        <item name="colorPrimary">@color/sub_dark_accent</item>
+        <item name="colorOnPrimary">@color/sub_dark_user_text</item>
+        <item name="colorSecondary">@color/sub_dark_accent_alt</item>
+        <item name="colorOnSecondary">@color/sub_dark_user_text</item>
+        <item name="colorSurface">@color/sub_dark_surface</item>
+        <item name="colorOnSurface">@color/sub_dark_text</item>
+        <item name="colorSurfaceVariant">@color/sub_dark_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/sub_dark_text_secondary</item>
+        <item name="colorControlHighlight">@color/sub_dark_ripple</item>
+
+        <item name="judeBg">@color/sub_dark_bg</item>
+        <item name="judeSurface">@color/sub_dark_surface</item>
+        <item name="judeSurfaceHigh">@color/sub_dark_surface_high</item>
+        <item name="judeStroke">@color/sub_dark_stroke</item>
+        <item name="judeTextPrimary">@color/sub_dark_text</item>
+        <item name="judeTextSecondary">@color/sub_dark_text_secondary</item>
+        <item name="judeTextMuted">@color/sub_dark_text_muted</item>
+        <item name="judeAccent">@color/sub_dark_accent</item>
+        <item name="judeAccentAlt">@color/sub_dark_accent_alt</item>
+        <item name="judeAccentSoft">@color/sub_dark_accent_soft</item>
+        <item name="judeLink">@color/sub_dark_link</item>
+        <item name="judeDanger">@color/sub_dark_danger</item>
+        <item name="judeScrim">@color/sub_dark_scrim</item>
+        <item name="judeUserA">@color/sub_dark_user_a</item>
+        <item name="judeUserB">@color/sub_dark_user_b</item>
+        <item name="judeUserText">@color/sub_dark_user_text</item>
+        <item name="judeSendIcon">@color/sub_dark_send_icon</item>
+        <item name="judeTrackOff">@color/sub_dark_track_off</item>
+        <item name="judeRipple">@color/sub_dark_ripple</item>
+        <item name="judeOrbCoreA">@color/sub_dark_orb_a</item>
+        <item name="judeOrbCoreB">@color/sub_dark_orb_b</item>
+        <item name="judeOrbRim">@color/sub_dark_orb_rim</item>
+        <item name="judeOrbInk">@color/sub_dark_orb_ink</item>
+
+        <item name="judeDisplayFont">@font/shrikhand</item>
+        <item name="judeTitleFont">@font/fredoka_600</item>
+        <item name="judeBodyFont">@font/fredoka</item>
+        <item name="judeBodyStrongFont">@font/fredoka_600</item>
+        <item name="judeUiFont">@font/fredoka_600</item>
+    </style>
+
+    <style name="Theme.Jude.PennyLane.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/penny_dark_bg</item>
+        <item name="android:colorBackground">@color/penny_dark_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:fontFamily">@font/nunito</item>
+        <item name="fontFamily">@font/nunito</item>
+        <item name="android:textColorPrimary">@color/penny_dark_text</item>
+        <item name="android:textColorSecondary">@color/penny_dark_text_secondary</item>
+        <item name="android:textColorHint">@color/penny_dark_text_muted</item>
+        <item name="colorPrimary">@color/penny_dark_accent</item>
+        <item name="colorOnPrimary">@color/penny_dark_send_icon</item>
+        <item name="colorSecondary">@color/penny_dark_accent_alt</item>
+        <item name="colorOnSecondary">@color/penny_dark_user_text</item>
+        <item name="colorSurface">@color/penny_dark_surface</item>
+        <item name="colorOnSurface">@color/penny_dark_text</item>
+        <item name="colorSurfaceVariant">@color/penny_dark_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/penny_dark_text_secondary</item>
+        <item name="colorControlHighlight">@color/penny_dark_ripple</item>
+
+        <item name="judeBg">@color/penny_dark_bg</item>
+        <item name="judeSurface">@color/penny_dark_surface</item>
+        <item name="judeSurfaceHigh">@color/penny_dark_surface_high</item>
+        <item name="judeStroke">@color/penny_dark_stroke</item>
+        <item name="judeTextPrimary">@color/penny_dark_text</item>
+        <item name="judeTextSecondary">@color/penny_dark_text_secondary</item>
+        <item name="judeTextMuted">@color/penny_dark_text_muted</item>
+        <item name="judeAccent">@color/penny_dark_accent</item>
+        <item name="judeAccentAlt">@color/penny_dark_accent_alt</item>
+        <item name="judeAccentSoft">@color/penny_dark_accent_soft</item>
+        <item name="judeLink">@color/penny_dark_link</item>
+        <item name="judeDanger">@color/penny_dark_danger</item>
+        <item name="judeScrim">@color/penny_dark_scrim</item>
+        <item name="judeUserA">@color/penny_dark_user_a</item>
+        <item name="judeUserB">@color/penny_dark_user_b</item>
+        <item name="judeUserText">@color/penny_dark_user_text</item>
+        <item name="judeSendIcon">@color/penny_dark_send_icon</item>
+        <item name="judeTrackOff">@color/penny_dark_track_off</item>
+        <item name="judeRipple">@color/penny_dark_ripple</item>
+        <item name="judeOrbCoreA">@color/penny_dark_orb_a</item>
+        <item name="judeOrbCoreB">@color/penny_dark_orb_b</item>
+        <item name="judeOrbRim">@color/penny_dark_orb_rim</item>
+        <item name="judeOrbInk">@color/penny_dark_orb_ink</item>
+
+        <item name="judeDisplayFont">@font/bricolage_grotesque_700</item>
+        <item name="judeTitleFont">@font/bricolage_grotesque_700</item>
+        <item name="judeBodyFont">@font/nunito</item>
+        <item name="judeBodyStrongFont">@font/nunito_700</item>
+        <item name="judeUiFont">@font/nunito_700</item>
+    </style>
+
     <style name="Jude.Headline" parent="">
         <item name="android:fontFamily">?attr/judeTitleFont</item>
         <item name="android:textColor">?attr/judeTextPrimary</item>

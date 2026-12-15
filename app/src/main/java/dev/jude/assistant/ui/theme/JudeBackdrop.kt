@@ -17,9 +17,9 @@ import dev.jude.assistant.theme.JudePalette
  */
 fun Modifier.judeBackdrop(): Modifier = composed {
     val context = LocalContext.current
-    val theme = LocalJudeTheme.current.theme
-    val drawable = remember(context, theme) {
-        val themed = ContextThemeWrapper(context, theme.styleRes)
+    val spec = LocalJudeTheme.current
+    val drawable = remember(context, spec.theme, spec.isDark) {
+        val themed = ContextThemeWrapper(context, spec.theme.styleRes(spec.isDark))
         JudeBackdropDrawable(JudePalette(themed))
     }
     drawBehind {

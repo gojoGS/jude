@@ -1,8 +1,10 @@
 package dev.jude.assistant.theme
 
 import android.content.Context
+import android.content.res.Configuration
 import android.content.res.TypedArray
 import android.graphics.Color
+import androidx.annotation.StringRes
 import androidx.annotation.StyleRes
 import androidx.core.content.edit
 import dev.jude.assistant.R
@@ -13,34 +15,69 @@ import dev.jude.assistant.R
  */
 enum class JudeTheme(
     val id: String,
-    @StyleRes val styleRes: Int,
-    val label: String,
-    val isDark: Boolean,
+    @StyleRes val lightStyleRes: Int,
+    @StyleRes val darkStyleRes: Int,
+    @StringRes val labelRes: Int,
 ) {
     PAPER(
         id = "paper",
-        styleRes = R.style.Theme_Jude_Paper,
-        label = "Paper & Piano",
-        isDark = false,
+        lightStyleRes = R.style.Theme_Jude_Paper,
+        darkStyleRes = R.style.Theme_Jude_Paper_Dark,
+        labelRes = R.string.settings_theme_paper,
     ),
     SUBMARINE(
         id = "submarine",
-        styleRes = R.style.Theme_Jude_Submarine,
-        label = "Yellow Submarine",
-        isDark = false,
+        lightStyleRes = R.style.Theme_Jude_Submarine,
+        darkStyleRes = R.style.Theme_Jude_Submarine_Dark,
+        labelRes = R.string.settings_theme_submarine,
     ),
     PENNY_LANE(
         id = "penny_lane",
-        styleRes = R.style.Theme_Jude_PennyLane,
-        label = "Penny Lane",
-        isDark = false,
+        lightStyleRes = R.style.Theme_Jude_PennyLane,
+        darkStyleRes = R.style.Theme_Jude_PennyLane_Dark,
+        labelRes = R.string.settings_theme_penny_lane,
     ),
     ;
+
+    fun styleRes(isDark: Boolean): Int = if (isDark) darkStyleRes else lightStyleRes
 
     companion object {
         val defaultValue: JudeTheme = PAPER
 
         fun fromId(id: String?): JudeTheme =
+            entries.firstOrNull { it.id == id } ?: defaultValue
+    }
+}
+
+/** Whether the active look follows the system, or forces light or dark. */
+enum class ThemeMode(
+    val id: String,
+    @StringRes val labelRes: Int,
+) {
+    SYSTEM(
+        id = "system",
+        labelRes = R.string.settings_appearance_mode_system,
+    ),
+    LIGHT(
+        id = "light",
+        labelRes = R.string.settings_appearance_mode_light,
+    ),
+    DARK(
+        id = "dark",
+        labelRes = R.string.settings_appearance_mode_dark,
+    ),
+    ;
+
+    fun isDark(systemDark: Boolean): Boolean = when (this) {
+        SYSTEM -> systemDark
+        LIGHT -> false
+        DARK -> true
+    }
+
+    companion object {
+        val defaultValue: ThemeMode = SYSTEM
+
+        fun fromId(id: String?): ThemeMode =
             entries.firstOrNull { it.id == id } ?: defaultValue
     }
 }
@@ -66,14 +103,20 @@ internal data class SkinSpec(
     }
 }
 
-/** Persisted theme choice. Read before the activity theme is installed. */
+/** Persisted theme and brightness-mode choices. Read before the activity theme is installed. */
 object ThemeStore {
     private const val PREFS = "jude_appearance"
     private const val KEY_THEME = "theme"
+    private const val KEY_THEME_MODE = "theme_mode"
 
     fun current(context: Context): JudeTheme {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return JudeTheme.fromId(prefs.getString(KEY_THEME, null))
+    }
+
+    fun mode(context: Context): ThemeMode {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return ThemeMode.fromId(prefs.getString(KEY_THEME_MODE, null))
     }
 
     fun set(context: Context, theme: JudeTheme) {
@@ -82,6 +125,21 @@ object ThemeStore {
                 putString(KEY_THEME, theme.id)
             }
     }
+
+    fun setMode(context: Context, mode: ThemeMode) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit {
+                putString(KEY_THEME_MODE, mode.id)
+            }
+    }
+
+    fun isDark(context: Context): Boolean {
+        val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        return mode(context).isDark(systemDark)
+    }
+
+    fun styleRes(context: Context): Int = current(context).styleRes(isDark(context))
 }
 
 /** Semantic colors resolved from the installed theme. */

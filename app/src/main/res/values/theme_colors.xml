@@ -74,4 +74,79 @@
     <color name="penny_orb_b">#D5745A</color>
     <color name="penny_orb_rim">#35322A</color>
     <color name="penny_orb_ink">#3A2A24</color>
+
+    <!-- Paper & Piano dark: warm charcoal, paper cream, denim and marigold. -->
+    <color name="paper_dark_bg">#1E1915</color>
+    <color name="paper_dark_surface">#29231C</color>
+    <color name="paper_dark_surface_high">#332C23</color>
+    <color name="paper_dark_stroke">#4F4437</color>
+    <color name="paper_dark_text">#F2E8D7</color>
+    <color name="paper_dark_text_secondary">#CDBDA6</color>
+    <color name="paper_dark_text_muted">#A8967F</color>
+    <color name="paper_dark_accent">#9CBAD4</color>
+    <color name="paper_dark_accent_alt">#7FA6C4</color>
+    <color name="paper_dark_accent_soft">#3B3328</color>
+    <color name="paper_dark_link">#E7A684</color>
+    <color name="paper_dark_danger">#F08A78</color>
+    <color name="paper_dark_scrim">#CC100D0A</color>
+    <color name="paper_dark_user_a">#8FB0CA</color>
+    <color name="paper_dark_user_b">#7B9EB9</color>
+    <color name="paper_dark_user_text">#17232E</color>
+    <color name="paper_dark_send_icon">#17232E</color>
+    <color name="paper_dark_track_off">#4A4034</color>
+    <color name="paper_dark_ripple">#4D9CBAD4</color>
+    <color name="paper_dark_orb_a">#E8BE5B</color>
+    <color name="paper_dark_orb_b">#D19A2E</color>
+    <color name="paper_dark_orb_rim">#F2D28B</color>
+    <color name="paper_dark_orb_ink">#352511</color>
+
+    <!-- Yellow Submarine dark: deep water, bright jelly beans. -->
+    <color name="sub_dark_bg">#0E2328</color>
+    <color name="sub_dark_surface">#153136</color>
+    <color name="sub_dark_surface_high">#1B3C42</color>
+    <color name="sub_dark_stroke">#5A858A</color>
+    <color name="sub_dark_text">#F2F7EC</color>
+    <color name="sub_dark_text_secondary">#C3D9D1</color>
+    <color name="sub_dark_text_muted">#9CB8AE</color>
+    <color name="sub_dark_accent">#F07A5D</color>
+    <color name="sub_dark_accent_alt">#4FC4B6</color>
+    <color name="sub_dark_accent_soft">#23474D</color>
+    <color name="sub_dark_link">#FF9C80</color>
+    <color name="sub_dark_danger">#FF8F7B</color>
+    <color name="sub_dark_scrim">#CC06171B</color>
+    <color name="sub_dark_user_a">#4FC4B6</color>
+    <color name="sub_dark_user_b">#40B1A4</color>
+    <color name="sub_dark_user_text">#0B2024</color>
+    <color name="sub_dark_send_icon">#0B2024</color>
+    <color name="sub_dark_track_off">#2C4E53</color>
+    <color name="sub_dark_ripple">#4DF07A5D</color>
+    <color name="sub_dark_orb_a">#4FC0B2</color>
+    <color name="sub_dark_orb_b">#1E7E76</color>
+    <color name="sub_dark_orb_rim">#F1BC3E</color>
+    <color name="sub_dark_orb_ink">#0E2328</color>
+
+    <!-- Penny Lane dark: dusk paper, sky, sage, coral. -->
+    <color name="penny_dark_bg">#201D19</color>
+    <color name="penny_dark_surface">#2A2620</color>
+    <color name="penny_dark_surface_high">#342F27</color>
+    <color name="penny_dark_stroke">#6B6252</color>
+    <color name="penny_dark_text">#F2E9DB</color>
+    <color name="penny_dark_text_secondary">#CDC2B1</color>
+    <color name="penny_dark_text_muted">#A99D8B</color>
+    <color name="penny_dark_accent">#E99B82</color>
+    <color name="penny_dark_accent_alt">#A8C98A</color>
+    <color name="penny_dark_accent_soft">#453824</color>
+    <color name="penny_dark_link">#F2AD8F</color>
+    <color name="penny_dark_danger">#F28D7C</color>
+    <color name="penny_dark_scrim">#CC1A1714</color>
+    <color name="penny_dark_user_a">#9EC4D6</color>
+    <color name="penny_dark_user_b">#8AAFC3</color>
+    <color name="penny_dark_user_text">#1C2B31</color>
+    <color name="penny_dark_send_icon">#231F19</color>
+    <color name="penny_dark_track_off">#4D4538</color>
+    <color name="penny_dark_ripple">#4DE99B82</color>
+    <color name="penny_dark_orb_a">#E8937B</color>
+    <color name="penny_dark_orb_b">#D5745A</color>
+    <color name="penny_dark_orb_rim">#EADFCB</color>
+    <color name="penny_dark_orb_ink">#2B1D19</color>
 </resources>

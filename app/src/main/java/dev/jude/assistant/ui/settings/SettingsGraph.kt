@@ -155,10 +155,13 @@ private fun AppearanceRoute(
     viewModel: AppearanceViewModel = hiltViewModel(),
 ) {
     val theme by viewModel.state.collectAsStateWithLifecycle()
+    val mode by viewModel.mode.collectAsStateWithLifecycle()
     AppearanceScreen(
         selected = theme,
+        mode = mode,
         onBack = onBack,
         onSelect = viewModel::select,
+        onSelectMode = viewModel::selectMode,
     )
 }
 

@@ -24,6 +24,7 @@ import dev.jude.assistant.ui.navigation.JudeNavHost
 import dev.jude.assistant.ui.navigation.JudeRoute
 import dev.jude.assistant.ui.navigation.JudeRouteNames
 import dev.jude.assistant.ui.theme.JudeThemeHost
+import dev.jude.assistant.ui.theme.LocalJudeTheme
 import dev.jude.assistant.voice.VoiceEntry
 import javax.inject.Inject
 
@@ -60,16 +61,17 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             JudeThemeHost(settings) { theme ->
-                LaunchedEffect(theme) {
+                val dark = LocalJudeTheme.current.isDark
+                LaunchedEffect(theme, dark) {
                     enableEdgeToEdge(
                         statusBarStyle = SystemBarStyle.auto(
                             Color.TRANSPARENT,
                             Color.TRANSPARENT,
-                        ) { theme.isDark },
+                        ) { dark },
                         navigationBarStyle = SystemBarStyle.auto(
                             Color.TRANSPARENT,
                             Color.TRANSPARENT,
-                        ) { theme.isDark },
+                        ) { dark },
                     )
                 }
                 val controller = rememberNavController()

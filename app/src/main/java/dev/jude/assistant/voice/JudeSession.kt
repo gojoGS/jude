@@ -38,7 +38,7 @@ class JudeSession(context: Context) : VoiceInteractionSession(context) {
         setUiEnabled(true)
         val themed = androidx.appcompat.view.ContextThemeWrapper(
             context,
-            ThemeStore.current(context).styleRes,
+            ThemeStore.styleRes(context),
         )
         val content = FrameLayout(context).apply {
             layoutParams = ViewGroup.LayoutParams(

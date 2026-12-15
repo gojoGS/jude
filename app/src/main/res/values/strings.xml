@@ -205,6 +205,13 @@
     <!-- Theme chooser -->
     <string name="settings_theme_title">Appearance</string>
     <string name="settings_theme_in_use">In use</string>
+    <string name="settings_theme_paper">Paper &amp; Piano</string>
+    <string name="settings_theme_submarine">Yellow Submarine</string>
+    <string name="settings_theme_penny_lane">Penny Lane</string>
+    <string name="settings_appearance_mode">Mode</string>
+    <string name="settings_appearance_mode_light">Light</string>
+    <string name="settings_appearance_mode_dark">Dark</string>
+    <string name="settings_appearance_mode_system">System</string>
 
     <!-- Backend settings -->
     <string name="settings_backend_source">Source</string>

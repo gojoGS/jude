@@ -1,10 +1,12 @@
 package dev.jude.assistant.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jude.assistant.data.SettingsRepository
 import dev.jude.assistant.theme.JudeTheme
+import dev.jude.assistant.theme.ThemeMode
 
 /**
  * Applies the persisted theme to [content] and repaints it when the user selects another one.
@@ -19,5 +21,8 @@ fun JudeThemeHost(
 ) {
     val theme by repository.observeTheme()
         .collectAsStateWithLifecycle(initialValue = repository.theme())
-    JudeTheme(theme = theme) { content(theme) }
+    val mode by repository.observeThemeMode()
+        .collectAsStateWithLifecycle(initialValue = repository.themeMode())
+    val dark = mode.isDark(isSystemInDarkTheme())
+    JudeTheme(theme = theme, dark = dark) { content(theme) }
 }

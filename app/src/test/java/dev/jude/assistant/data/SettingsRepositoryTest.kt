@@ -3,6 +3,7 @@ package dev.jude.assistant.data
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.jude.assistant.theme.JudeTheme
+import dev.jude.assistant.theme.ThemeMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -58,6 +59,25 @@ class SettingsRepositoryTest {
             .putString("theme", "let_it_be")
             .commit()
         assertEquals(JudeTheme.defaultValue, repository.theme())
+    }
+
+    @Test
+    fun `theme mode round-trips through observeThemeMode`() = runTest {
+        assertEquals(ThemeMode.SYSTEM, repository.themeMode())
+
+        repository.setThemeMode(ThemeMode.DARK)
+
+        assertEquals(ThemeMode.DARK, repository.themeMode())
+        assertEquals(ThemeMode.DARK, repository.observeThemeMode().first())
+    }
+
+    @Test
+    fun `unknown theme mode ids fall back to system`() = runTest {
+        context.getSharedPreferences("jude_appearance", Context.MODE_PRIVATE)
+            .edit()
+            .putString("theme_mode", "sepia")
+            .commit()
+        assertEquals(ThemeMode.SYSTEM, repository.themeMode())
     }
 
     @Test

@@ -33,7 +33,7 @@ object PhoneBackup {
                 it.startsWith("voice_")
         },
         PrefsSpec("jude_notification_rules") { it == "rules" },
-        PrefsSpec("jude_appearance") { it == "theme" },
+        PrefsSpec("jude_appearance") { it in setOf("theme", "theme_mode") },
         PrefsSpec("jude_actions") {
             it in setOf("actions_enabled", "background_enabled", "disabled_tools", "blocked_packages")
         },

@@ -7,18 +7,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
 import dev.jude.assistant.theme.JudeTheme as JudeThemeId
+import dev.jude.assistant.theme.ThemeMode
 import dev.jude.assistant.ui.components.JudeScreen
+import dev.jude.assistant.ui.components.SectionLabel
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
@@ -38,12 +40,19 @@ fun AppearanceScreen(
     selected: JudeThemeId,
     onBack: () -> Unit,
     onSelect: (JudeThemeId) -> Unit,
+    mode: ThemeMode = ThemeMode.defaultValue,
+    onSelectMode: (ThemeMode) -> Unit = {},
 ) {
     JudeScreen(title = stringResource(R.string.settings_theme_title), onBack = onBack) {
+        SectionLabel(stringResource(R.string.settings_appearance_mode))
+        ModeSwitch(mode = mode, onSelect = onSelectMode)
+        SectionLabel(stringResource(R.string.settings_theme_row))
+        val dark = LocalJudeTheme.current.isDark
         JudeThemeId.entries.forEach { theme ->
             ThemeRow(
                 theme = theme,
                 selected = theme == selected,
+                dark = dark,
                 onSelect = { onSelect(theme) },
             )
         }
@@ -51,8 +60,51 @@ fun AppearanceScreen(
 }
 
 @Composable
-private fun ThemeRow(theme: JudeThemeId, selected: Boolean, onSelect: () -> Unit) {
-    JudeTheme(theme) {
+private fun ModeSwitch(mode: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+    val theme = LocalJudeTheme.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(theme.shapes.input)
+            .background(theme.colors.surface)
+            .border(
+                width = 1.dp,
+                color = theme.colors.stroke,
+                shape = theme.shapes.input,
+            ),
+    ) {
+        ThemeMode.entries.forEach { option ->
+            val selected = option == mode
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(dimensionResource(R.dimen.ui_row_min_height))
+                    .background(if (selected) theme.colors.accent else Color.Transparent)
+                    .selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(option) },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(option.labelRes),
+                    style = theme.type.ui,
+                    color = if (selected) theme.colors.sendIcon else theme.colors.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeRow(
+    theme: JudeThemeId,
+    selected: Boolean,
+    dark: Boolean,
+    onSelect: () -> Unit,
+) {
+    JudeTheme(theme, dark) {
         val spec = LocalJudeTheme.current
         Row(
             modifier = Modifier
@@ -75,7 +127,7 @@ private fun ThemeRow(theme: JudeThemeId, selected: Boolean, onSelect: () -> Unit
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = theme.label,
+                    text = stringResource(theme.labelRes),
                     style = spec.type.title.copy(fontSize = 19.sp),
                 )
                 if (selected) {
@@ -116,6 +168,17 @@ internal fun AppearanceScreenPreview() = JudeTheme(JudeThemeId.PAPER) {
 
 @Preview(showBackground = true)
 @Composable
+internal fun AppearanceScreenDarkPreview() = JudeTheme(JudeThemeId.PAPER, dark = true) {
+    AppearanceScreen(
+        selected = JudeThemeId.PAPER,
+        onBack = {},
+        onSelect = {},
+        mode = ThemeMode.DARK,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
 internal fun ThemeRowPreview() = JudeTheme(JudeThemeId.PAPER) {
-    ThemeRow(theme = JudeThemeId.PENNY_LANE, selected = true, onSelect = {})
+    ThemeRow(theme = JudeThemeId.PENNY_LANE, selected = true, dark = false, onSelect = {})
 }

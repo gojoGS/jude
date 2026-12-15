@@ -12,6 +12,7 @@ import dev.jude.assistant.backend.JudeBackend
 import dev.jude.assistant.backend.ModelSelection
 import dev.jude.assistant.reminders.ReminderSync
 import dev.jude.assistant.theme.JudeTheme
+import dev.jude.assistant.theme.ThemeMode
 import dev.jude.assistant.theme.ThemeStore
 import dev.jude.assistant.voice.VoiceSettings
 import javax.inject.Inject
@@ -59,6 +60,15 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setTheme(theme: JudeTheme) {
         ThemeStore.set(context, theme)
+        invalidate()
+    }
+
+    fun themeMode(): ThemeMode = ThemeStore.mode(context)
+
+    fun observeThemeMode(): Flow<ThemeMode> = observeStore { themeMode() }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        ThemeStore.setMode(context, mode)
         invalidate()
     }
 

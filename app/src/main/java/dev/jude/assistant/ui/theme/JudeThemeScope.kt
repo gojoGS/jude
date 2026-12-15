@@ -213,6 +213,7 @@ data class JudeShapes(
 @Immutable
 data class JudeThemeSpec(
     val theme: JudeTheme,
+    val isDark: Boolean,
     val colors: JudeColors,
     val type: JudeTypeScale,
     val shapes: JudeShapes,
@@ -228,27 +229,28 @@ val LocalJudeTheme = staticCompositionLocalOf<JudeThemeSpec> {
  * Switch, TextField, and Dialog inherit the same colors and type.
  */
 @Composable
-fun JudeTheme(theme: JudeTheme, content: @Composable () -> Unit) {
+fun JudeTheme(theme: JudeTheme, dark: Boolean = false, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val spec = remember(theme) { resolve(context, theme) }
+    val spec = remember(theme, dark) { resolve(context, theme, dark) }
     val indication: Indication = remember(spec) { ripple(color = spec.colors.ripple) }
     CompositionLocalProvider(
         LocalJudeTheme provides spec,
         LocalIndication provides indication,
     ) {
         MaterialTheme(
-            colorScheme = spec.colorScheme(theme.isDark),
+            colorScheme = spec.colorScheme(dark),
             typography = spec.typography(),
             content = content,
         )
     }
 }
 
-private fun resolve(context: Context, theme: JudeTheme): JudeThemeSpec {
-    val themed = ContextThemeWrapper(context, theme.styleRes)
+private fun resolve(context: Context, theme: JudeTheme, isDark: Boolean): JudeThemeSpec {
+    val themed = ContextThemeWrapper(context, theme.styleRes(isDark))
     val colors = JudeColors.of(JudePalette(themed))
     return JudeThemeSpec(
         theme = theme,
+        isDark = isDark,
         colors = colors,
         type = JudeTypeScale.of(JudeType(themed), colors),
         shapes = JudeShapes.of(theme),

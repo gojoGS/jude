@@ -28,6 +28,7 @@ import androidx.core.view.WindowCompat
 class JudeSkin(val context: Context) {
 
     val theme: JudeTheme = ThemeStore.current(context)
+    private val darkMode: Boolean = ThemeStore.isDark(context)
     val palette = JudePalette(context)
 
     /** Loaded on first text use. */
@@ -71,8 +72,8 @@ class JudeSkin(val context: Context) {
         window.isStatusBarContrastEnforced = false
         window.isNavigationBarContrastEnforced = false
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !theme.isDark
-            isAppearanceLightNavigationBars = !theme.isDark
+            isAppearanceLightStatusBars = !darkMode
+            isAppearanceLightNavigationBars = !darkMode
         }
 
         applyIcons(root)

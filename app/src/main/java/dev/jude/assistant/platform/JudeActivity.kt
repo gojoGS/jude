@@ -25,14 +25,18 @@ open class JudeActivity : AppCompatActivity() {
     protected var appliedTheme: JudeTheme = JudeTheme.defaultValue
         private set
 
+    private var appliedDark: Boolean = false
+
     protected val judePalette: JudePalette by lazy { JudePalette(this) }
     protected val judeType: JudeType by lazy { JudeType(this) }
     protected val judeSkin: JudeSkin by lazy { JudeSkin(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val theme = ThemeStore.current(this)
+        val dark = ThemeStore.isDark(this)
         appliedTheme = theme
-        setTheme(theme.styleRes)
+        appliedDark = dark
+        setTheme(theme.styleRes(dark))
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.setBackgroundDrawable(judePalette.bg.toDrawable())
@@ -40,7 +44,11 @@ open class JudeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (ThemeStore.current(this).id != appliedTheme.id) recreate()
+        if (ThemeStore.current(this).id != appliedTheme.id ||
+            ThemeStore.isDark(this) != appliedDark
+        ) {
+            recreate()
+        }
         // A reboot, an app update, or an OEM cleaner can drop the charging/Wi-Fi watcher without the
         // user touching an automation. Any screen the user opens puts it back, so a paused or
         // force-stopped process does not leave event triggers silently dead until the next edit.

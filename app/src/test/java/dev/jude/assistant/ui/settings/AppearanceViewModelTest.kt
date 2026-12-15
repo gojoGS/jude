@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.jude.assistant.data.SettingsRepository
 import dev.jude.assistant.theme.JudeTheme
+import dev.jude.assistant.theme.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -34,5 +35,12 @@ class AppearanceViewModelTest {
         val viewModel = AppearanceViewModel(repository)
         viewModel.select(JudeTheme.PAPER)
         assertEquals(JudeTheme.PAPER, repository.theme())
+    }
+
+    @Test
+    fun `selecting a mode writes it immediately`() {
+        val viewModel = AppearanceViewModel(repository)
+        viewModel.selectMode(ThemeMode.DARK)
+        assertEquals(ThemeMode.DARK, repository.themeMode())
     }
 }

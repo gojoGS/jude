@@ -32,40 +32,43 @@ class OrbPainterTest {
             JudeTheme.PENNY_LANE to PennySunOrb,
             JudeTheme.SUBMARINE to PortholeOrb,
         ).forEach { (theme, body) ->
-            val palette = JudePalette(ContextThemeWrapper(context, theme.styleRes))
-            val painter = OrbPainter(palette, density = 1f)
-            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            canvas.drawColor(palette.bg)
-            body.draw(painter, canvas, cx, cy, radius, t = 0f)
+            for (isDark in listOf(false, true)) {
+                val palette = JudePalette(ContextThemeWrapper(context, theme.styleRes(isDark)))
+                val painter = OrbPainter(palette, density = 1f)
+                val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                canvas.drawColor(palette.bg)
+                body.draw(painter, canvas, cx, cy, radius, t = 0f)
 
-            val ink = palette.orbInk
-            var minX = size
-            var maxX = -1
-            var minY = size
-            var maxY = -1
-            for (y in 0 until size) {
-                for (x in 0 until size) {
-                    if (isGlyphInk(bitmap.getPixel(x, y), ink)) {
-                        if (x < minX) minX = x
-                        if (x > maxX) maxX = x
-                        if (y < minY) minY = y
-                        if (y > maxY) maxY = y
+                val ink = palette.orbInk
+                var minX = size
+                var maxX = -1
+                var minY = size
+                var maxY = -1
+                for (y in 0 until size) {
+                    for (x in 0 until size) {
+                        if (isGlyphInk(bitmap.getPixel(x, y), ink)) {
+                            if (x < minX) minX = x
+                            if (x > maxX) maxX = x
+                            if (y < minY) minY = y
+                            if (y > maxY) maxY = y
+                        }
                     }
                 }
-            }
 
-            assertTrue("${theme.id}: no microphone pixels drawn", maxX >= minX && maxY >= minY)
-            val centerX = (minX + maxX) / 2f
-            val centerY = (minY + maxY) / 2f
-            assertTrue(
-                "${theme.id}: microphone horizontal center $centerX should be $cx",
-                abs(centerX - cx) <= 1.5f,
-            )
-            assertTrue(
-                "${theme.id}: microphone vertical center $centerY should be $cy",
-                abs(centerY - cy) <= 1.5f,
-            )
+                val label = "${theme.id} ${if (isDark) "dark" else "light"}"
+                assertTrue("$label: no microphone pixels drawn", maxX >= minX && maxY >= minY)
+                val centerX = (minX + maxX) / 2f
+                val centerY = (minY + maxY) / 2f
+                assertTrue(
+                    "$label: microphone horizontal center $centerX should be $cx",
+                    abs(centerX - cx) <= 1.5f,
+                )
+                assertTrue(
+                    "$label: microphone vertical center $centerY should be $cy",
+                    abs(centerY - cy) <= 1.5f,
+                )
+            }
         }
     }
 

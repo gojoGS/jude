@@ -73,7 +73,9 @@ fun JudeOrb(
 ) {
     val theme = LocalJudeTheme.current
     val context = LocalContext.current
-    val renderer = remember(theme.theme) { OrbRenderer(context, theme.theme) }
+    val renderer = remember(theme.theme, theme.isDark) {
+        OrbRenderer(context, theme.theme, theme.isDark)
+    }
     val inspecting = LocalInspectionMode.current
     val windowSize = LocalWindowInfo.current.containerSize
 
@@ -166,11 +168,11 @@ private fun orbStateDescription(state: AssistantState): Int = when (state) {
  * Holds the paints for one theme. The bodies themselves are the [OrbBody] objects selected through
  * [SkinSpec] exactly as `JudeSkin` selects them.
  */
-private class OrbRenderer(context: Context, theme: JudeTheme) {
+private class OrbRenderer(context: Context, theme: JudeTheme, isDark: Boolean) {
 
     private val density = context.resources.displayMetrics.density
     private val spec = SkinSpec.of(theme)
-    private val palette = JudePalette(ContextThemeWrapper(context, theme.styleRes))
+    private val palette = JudePalette(ContextThemeWrapper(context, theme.styleRes(isDark)))
     private val painter = OrbPainter(palette, density)
     private val body: OrbBody = when (spec.orbBody) {
         SkinSpec.OrbBody.PAPER_SUN -> PaperSunOrb
