@@ -142,7 +142,7 @@ private fun ProblemText(problem: DialogProblem?) {
         ),
         modifier = Modifier.padding(top = dimensionResource(R.dimen.space_8)),
         style = LocalJudeTheme.current.type.bodySmall,
-        color = LocalJudeTheme.current.colors.danger,
+        color = LocalJudeTheme.current.colors.error,
     )
 }
 

@@ -101,7 +101,7 @@ private fun NoticeLine(notice: BackendNotice, onConsume: () -> Unit) {
     if (error) {
         Text(
             text = message,
-            color = theme.colors.danger,
+            color = theme.colors.error,
             style = theme.type.bodySmall,
         )
         TextButton(onClick = onConsume) {

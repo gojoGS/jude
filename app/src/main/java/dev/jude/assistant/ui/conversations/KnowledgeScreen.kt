@@ -264,13 +264,13 @@ private fun SuggestionRow(suggestion: MemorySuggestionDto, actions: KnowledgeAct
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            LinkText(stringResource(R.string.knowledge_accept), theme.colors.link) {
+            LinkText(stringResource(R.string.knowledge_accept), theme.colors.tertiary) {
                 actions.acceptSuggestion(suggestion)
             }
-            LinkText(stringResource(R.string.knowledge_edit), theme.colors.link) {
+            LinkText(stringResource(R.string.knowledge_edit), theme.colors.tertiary) {
                 actions.editSuggestion(suggestion)
             }
-            LinkText(stringResource(R.string.knowledge_dismiss), theme.colors.danger) {
+            LinkText(stringResource(R.string.knowledge_dismiss), theme.colors.error) {
                 actions.dismissSuggestion(suggestion)
             }
         }
@@ -323,7 +323,7 @@ internal fun KnowledgeRow(
             if (actionLabel != null && onAction != null) {
                 LinkText(
                     label = actionLabel,
-                    color = if (destructive) theme.colors.danger else theme.colors.link,
+                    color = if (destructive) theme.colors.error else theme.colors.tertiary,
                     onClick = onAction,
                 )
             }
@@ -369,10 +369,10 @@ private fun ListHeaderRow(list: ListDto, actions: KnowledgeActions) {
                 text = pluralStringResource(R.plurals.knowledge_lists_left, left, left),
                 modifier = Modifier.padding(start = dimensionResource(R.dimen.space_8)),
                 style = theme.type.meta,
-                color = theme.colors.textMuted,
+                color = theme.colors.onSurfaceMuted,
             )
         }
-        LinkText(stringResource(R.string.knowledge_add_item), theme.colors.link) {
+        LinkText(stringResource(R.string.knowledge_add_item), theme.colors.tertiary) {
             actions.addListItem(list)
         }
     }
@@ -396,20 +396,20 @@ private fun ListItemRow(list: ListDto, item: ListItemDto, actions: KnowledgeActi
             onCheckedChange = { checked -> actions.toggleItem(list, item, checked) },
             modifier = Modifier.semantics { contentDescription = markLabel },
             colors = CheckboxDefaults.colors(
-                checkedColor = theme.colors.accent,
-                uncheckedColor = theme.colors.textMuted,
-                checkmarkColor = theme.colors.sendIcon,
+                checkedColor = theme.colors.primary,
+                uncheckedColor = theme.colors.onSurfaceMuted,
+                checkmarkColor = theme.colors.onPrimary,
             ),
         )
         Text(
             text = item.text,
             modifier = Modifier.weight(1f),
             style = theme.type.body.copy(
-                color = if (item.done) theme.colors.textMuted else theme.colors.textPrimary,
+                color = if (item.done) theme.colors.onSurfaceMuted else theme.colors.onSurface,
                 textDecoration = if (item.done) TextDecoration.LineThrough else null,
             ),
         )
-        LinkText(stringResource(R.string.knowledge_remove), theme.colors.danger) {
+        LinkText(stringResource(R.string.knowledge_remove), theme.colors.error) {
             actions.deleteItem(list, item)
         }
     }
@@ -439,7 +439,7 @@ internal fun KnowledgeSectionHeader(
             textAlign = TextAlign.End,
         )
         if (actionLabel != null && onAction != null) {
-            LinkText(label = actionLabel, color = theme.colors.link, onClick = onAction)
+            LinkText(label = actionLabel, color = theme.colors.tertiary, onClick = onAction)
         }
     }
 }
@@ -460,10 +460,10 @@ private fun KnowledgeErrorBox(text: String, onRetry: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = dimensionResource(R.dimen.space_8))
-            .background(color = theme.colors.surfaceHigh, shape = theme.shapes.input)
+            .background(color = theme.colors.surfaceContainerHigh, shape = theme.shapes.input)
             .border(
                 width = dimensionResource(R.dimen.space_1),
-                color = theme.colors.stroke,
+                color = theme.colors.outline,
                 shape = theme.shapes.input,
             )
             .padding(
@@ -471,7 +471,7 @@ private fun KnowledgeErrorBox(text: String, onRetry: () -> Unit) {
                 vertical = dimensionResource(R.dimen.space_12),
             ),
     ) {
-        Text(text = text, style = theme.type.body, color = theme.colors.textPrimary)
+        Text(text = text, style = theme.type.body, color = theme.colors.onSurface)
         TextButton(
             onClick = onRetry,
             contentPadding = PaddingValues(horizontal = 0.dp),
@@ -479,7 +479,7 @@ private fun KnowledgeErrorBox(text: String, onRetry: () -> Unit) {
             Text(
                 text = stringResource(R.string.knowledge_retry),
                 style = theme.type.ui,
-                color = theme.colors.link,
+                color = theme.colors.tertiary,
             )
         }
     }
@@ -498,7 +498,7 @@ private fun KnowledgeNoticeText(notice: KnowledgeNotice) {
         text = text,
         modifier = Modifier.padding(top = dimensionResource(R.dimen.space_8)),
         style = theme.type.bodySmall,
-        color = theme.colors.danger,
+        color = theme.colors.error,
     )
 }
 

@@ -39,7 +39,7 @@ open class JudeActivity : AppCompatActivity() {
         setTheme(theme.styleRes(dark))
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.setBackgroundDrawable(judePalette.bg.toDrawable())
+        window.setBackgroundDrawable(judePalette.background.toDrawable())
     }
 
     override fun onResume() {

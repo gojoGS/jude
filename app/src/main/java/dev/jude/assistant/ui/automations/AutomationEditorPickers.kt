@@ -137,12 +137,12 @@ private fun DaysDialog(days: Set<Int>, onToggle: (Int) -> Unit, onDismiss: () ->
                     checked = day in days,
                     onCheckedChange = { onToggle(day) },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = theme.colors.accent,
-                        checkedTrackColor = theme.colors.accent,
-                        checkedBorderColor = theme.colors.stroke,
-                        uncheckedThumbColor = theme.colors.textMuted,
-                        uncheckedTrackColor = theme.colors.trackOff,
-                        uncheckedBorderColor = theme.colors.stroke,
+                        checkedThumbColor = theme.components.switch.checkedThumb,
+                        checkedTrackColor = theme.components.switch.checkedTrack,
+                        checkedBorderColor = theme.components.switch.checkedBorder,
+                        uncheckedThumbColor = theme.components.switch.uncheckedThumb,
+                        uncheckedTrackColor = theme.components.switch.uncheckedTrack,
+                        uncheckedBorderColor = theme.components.switch.checkedBorder,
                     ),
                 )
             }

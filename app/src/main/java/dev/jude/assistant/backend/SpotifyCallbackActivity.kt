@@ -65,7 +65,7 @@ class SpotifyCallbackActivity : JudeActivity() {
     private fun showProgress() {
         val view = TextView(this).apply {
             text = getString(R.string.spotify_connecting)
-            setTextColor(judePalette.textPrimary)
+            setTextColor(judePalette.onSurface)
             textSize = 15f
             gravity = Gravity.CENTER
             typeface = judeType.bodyStrong

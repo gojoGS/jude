@@ -69,7 +69,7 @@ private fun ModeSwitch(mode: ThemeMode, onSelect: (ThemeMode) -> Unit) {
             .background(theme.colors.surface)
             .border(
                 width = 1.dp,
-                color = theme.colors.stroke,
+                color = theme.colors.outline,
                 shape = theme.shapes.input,
             ),
     ) {
@@ -79,7 +79,7 @@ private fun ModeSwitch(mode: ThemeMode, onSelect: (ThemeMode) -> Unit) {
                 modifier = Modifier
                     .weight(1f)
                     .height(dimensionResource(R.dimen.ui_row_min_height))
-                    .background(if (selected) theme.colors.accent else Color.Transparent)
+                    .background(if (selected) theme.colors.primary else Color.Transparent)
                     .selectable(
                         selected = selected,
                         role = Role.RadioButton,
@@ -90,7 +90,7 @@ private fun ModeSwitch(mode: ThemeMode, onSelect: (ThemeMode) -> Unit) {
                 Text(
                     text = stringResource(option.labelRes),
                     style = theme.type.ui,
-                    color = if (selected) theme.colors.sendIcon else theme.colors.textSecondary,
+                    color = if (selected) theme.colors.onPrimary else theme.colors.onSurfaceVariant,
                 )
             }
         }
@@ -114,7 +114,7 @@ private fun ThemeRow(
                 .background(spec.colors.surface)
                 .border(
                     width = if (selected) 1.5.dp else 1.dp,
-                    color = if (selected) spec.colors.accent else spec.colors.stroke,
+                    color = if (selected) spec.colors.primary else spec.colors.outline,
                     shape = spec.shapes.input,
                 )
                 .clickable(onClick = onSelect)
@@ -134,7 +134,7 @@ private fun ThemeRow(
                     Text(
                         text = stringResource(R.string.settings_theme_in_use),
                         style = spec.type.bodySmall,
-                        color = spec.colors.link,
+                        color = spec.colors.tertiary,
                         modifier = Modifier.padding(top = dimensionResource(R.dimen.space_2)),
                     )
                 }
@@ -143,16 +143,16 @@ private fun ThemeRow(
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.space_5)),
             ) {
                 listOf(
-                    spec.colors.bg,
-                    spec.colors.accent,
-                    spec.colors.accentAlt,
+                    spec.colors.background,
+                    spec.colors.primary,
+                    spec.colors.secondary,
                     spec.colors.surface,
                 ).forEach { color ->
                     Box(
                         modifier = Modifier
                             .size(dimensionResource(R.dimen.space_13))
                             .background(color, CircleShape)
-                            .border(1.dp, spec.colors.stroke, CircleShape),
+                            .border(1.dp, spec.colors.outline, CircleShape),
                     )
                 }
             }

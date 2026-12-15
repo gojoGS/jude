@@ -47,6 +47,7 @@ fun JudeChip(
     onClick: (() -> Unit)? = null,
 ) {
     val theme = LocalJudeTheme.current
+    val tokens = theme.components.chip
     val shape = theme.shapes.chip
     val status = stringResource(if (ok) R.string.jude_ui_chip_ok else R.string.jude_ui_chip_failed)
     val tag = if (ok) "jude_chip_ok" else "jude_chip_fail"
@@ -54,11 +55,11 @@ fun JudeChip(
         modifier = modifier
             .testTag(tag)
             .clip(shape)
-            .background(theme.colors.surfaceHigh)
+            .background(tokens.container)
             .border(
                 border = BorderStroke(
                     dimensionResource(R.dimen.ui_chip_stroke),
-                    theme.colors.stroke,
+                    tokens.border,
                 ),
                 shape = shape,
             )
@@ -78,10 +79,10 @@ fun JudeChip(
                 if (onClick != null) role = Role.Button
             }
             .padding(
-                start = dimensionResource(R.dimen.space_11),
-                top = dimensionResource(R.dimen.space_6),
-                end = dimensionResource(R.dimen.space_10),
-                bottom = dimensionResource(R.dimen.space_6),
+                start = theme.componentSpacing.chipStart,
+                top = theme.componentSpacing.chipVertical,
+                end = theme.componentSpacing.chipEnd,
+                bottom = theme.componentSpacing.chipVertical,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -89,7 +90,7 @@ fun JudeChip(
             text = text,
             modifier = Modifier.widthIn(max = dimensionResource(R.dimen.chip_text_max_width)),
             style = theme.type.meta,
-            color = if (ok) theme.colors.textSecondary else theme.colors.danger,
+            color = if (ok) tokens.content else tokens.failedContent,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -107,7 +108,7 @@ fun LoadingState(label: String, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         CircularProgressIndicator(
-            color = theme.colors.accent,
+            color = theme.colors.primary,
             strokeWidth = dimensionResource(R.dimen.space_2),
             modifier = Modifier.size(dimensionResource(R.dimen.space_24)),
         )
@@ -135,7 +136,7 @@ fun ErrorState(
         Text(
             text = title,
             style = theme.type.title,
-            color = theme.colors.danger,
+            color = theme.colors.error,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(dimensionResource(R.dimen.space_8)))
@@ -147,7 +148,7 @@ fun ErrorState(
         Spacer(Modifier.height(dimensionResource(R.dimen.space_8)))
         TextButton(
             onClick = onRetry,
-            colors = ButtonDefaults.textButtonColors(contentColor = theme.colors.link),
+            colors = ButtonDefaults.textButtonColors(contentColor = theme.colors.tertiary),
         ) {
             Text(text = retryLabel, style = theme.type.ui)
         }

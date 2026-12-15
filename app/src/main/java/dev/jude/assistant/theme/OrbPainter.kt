@@ -74,7 +74,7 @@ internal class OrbPainter(
     }
 
     fun porthole(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        fillPaint.color = palette.accentSoft
+        fillPaint.color = palette.primaryContainer
         canvas.drawCircle(cx, cy, r, fillPaint)
 
         val glass = r * 0.70f

@@ -74,7 +74,7 @@ internal fun ChatsScreen(
                 NewConversationRow(onClick = actions.newConversation)
             }
             item(key = "new-divider") {
-                HorizontalDivider(color = theme.colors.stroke, thickness = dimensionResource(R.dimen.space_1))
+                HorizontalDivider(color = theme.colors.outlineVariant, thickness = dimensionResource(R.dimen.space_1))
             }
             item(key = "section") {
                 SectionLabel(
@@ -96,7 +96,7 @@ internal fun ChatsScreen(
                     )
                     if (index < state.rows.lastIndex) {
                         HorizontalDivider(
-                            color = theme.colors.stroke,
+                            color = theme.colors.outline,
                             thickness = dimensionResource(R.dimen.space_1),
                         )
                     }
@@ -128,8 +128,8 @@ private fun ConversationSearchBar(
             )
             .height(dimensionResource(R.dimen.touch_target))
             .clip(shape)
-            .background(color = theme.colors.surfaceHigh, shape = shape)
-            .border(width = dimensionResource(R.dimen.space_1), color = theme.colors.stroke, shape = shape)
+            .background(color = theme.colors.surfaceContainerHigh, shape = shape)
+            .border(width = dimensionResource(R.dimen.space_1), color = theme.colors.outline, shape = shape)
             .onGloballyPositioned { onBounds(it.boundsInRoot()) }
             .padding(start = dimensionResource(R.dimen.space_16), end = dimensionResource(R.dimen.space_4)),
         verticalAlignment = Alignment.CenterVertically,
@@ -139,12 +139,12 @@ private fun ConversationSearchBar(
             onValueChange = onQueryChange,
             modifier = Modifier.weight(1f),
             singleLine = true,
-            textStyle = theme.type.body.copy(color = theme.colors.textPrimary),
-            cursorBrush = SolidColor(theme.colors.accent),
+            textStyle = theme.type.body.copy(color = theme.colors.onSurface),
+            cursorBrush = SolidColor(theme.colors.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             decorationBox = { innerTextField ->
                 if (query.isEmpty()) {
-                    Text(text = hint, style = theme.type.body, color = theme.colors.textMuted)
+                    Text(text = hint, style = theme.type.body, color = theme.colors.onSurfaceMuted)
                 }
                 innerTextField()
             },
@@ -205,7 +205,7 @@ private fun ChatsEmpty(query: String, onClear: () -> Unit) {
             Text(
                 text = stringResource(R.string.conversations_clear_search),
                 style = theme.type.ui,
-                color = theme.colors.link,
+                color = theme.colors.tertiary,
             )
         }
     }

@@ -1,25 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Semantic colors resolved by each selectable Jude theme. -->
-    <attr name="judeBg" format="color" />
+    <!-- M3-style role color tokens resolved by each selectable Jude theme. -->
+    <attr name="judePrimary" format="color" />
+    <attr name="judeOnPrimary" format="color" />
+    <attr name="judePrimaryContainer" format="color" />
+    <attr name="judeOnPrimaryContainer" format="color" />
+    <attr name="judeSecondary" format="color" />
+    <attr name="judeOnSecondary" format="color" />
+    <attr name="judeSecondaryContainer" format="color" />
+    <attr name="judeOnSecondaryContainer" format="color" />
+    <attr name="judeTertiary" format="color" />
+    <attr name="judeOnTertiary" format="color" />
+    <attr name="judeTertiaryContainer" format="color" />
+    <attr name="judeOnTertiaryContainer" format="color" />
+    <attr name="judeError" format="color" />
+    <attr name="judeOnError" format="color" />
+    <attr name="judeErrorContainer" format="color" />
+    <attr name="judeOnErrorContainer" format="color" />
+    <attr name="judeSuccess" format="color" />
+    <attr name="judeOnSuccess" format="color" />
+    <attr name="judeSuccessContainer" format="color" />
+    <attr name="judeOnSuccessContainer" format="color" />
+    <attr name="judeWarning" format="color" />
+    <attr name="judeOnWarning" format="color" />
+    <attr name="judeWarningContainer" format="color" />
+    <attr name="judeOnWarningContainer" format="color" />
+    <attr name="judeInfo" format="color" />
+    <attr name="judeOnInfo" format="color" />
+    <attr name="judeInfoContainer" format="color" />
+    <attr name="judeOnInfoContainer" format="color" />
+    <attr name="judeBackground" format="color" />
+    <attr name="judeOnBackground" format="color" />
     <attr name="judeSurface" format="color" />
-    <attr name="judeSurfaceHigh" format="color" />
-    <attr name="judeStroke" format="color" />
-    <attr name="judeTextPrimary" format="color" />
-    <attr name="judeTextSecondary" format="color" />
-    <attr name="judeTextMuted" format="color" />
-    <attr name="judeAccent" format="color" />
-    <attr name="judeAccentAlt" format="color" />
-    <attr name="judeAccentSoft" format="color" />
-    <attr name="judeLink" format="color" />
-    <attr name="judeDanger" format="color" />
+    <attr name="judeSurfaceContainerHigh" format="color" />
+    <attr name="judeOnSurface" format="color" />
+    <attr name="judeOnSurfaceVariant" format="color" />
+    <attr name="judeOnSurfaceMuted" format="color" />
+    <attr name="judeOutline" format="color" />
+    <attr name="judeOutlineStrong" format="color" />
+    <attr name="judeOutlineVariant" format="color" />
     <attr name="judeScrim" format="color" />
-    <attr name="judeUserA" format="color" />
-    <attr name="judeUserB" format="color" />
-    <attr name="judeUserText" format="color" />
-    <attr name="judeSendIcon" format="color" />
-    <attr name="judeTrackOff" format="color" />
-    <attr name="judeRipple" format="color" />
+    <attr name="judeStateHover" format="color" />
+    <attr name="judeStatePressed" format="color" />
+    <attr name="judeFocusRing" format="color" />
+    <attr name="judeOnDisabled" format="color" />
+    <attr name="judeDisabledContainer" format="color" />
+    <attr name="judeBubbleUserA" format="color" />
+    <attr name="judeBubbleUserB" format="color" />
+    <attr name="judeOnBubbleUser" format="color" />
     <attr name="judeOrbCoreA" format="color" />
     <attr name="judeOrbCoreB" format="color" />
     <attr name="judeOrbRim" format="color" />
@@ -34,25 +62,53 @@
 
     <!-- One named styleable keeps JudePalette's indices from shifting silently. -->
     <declare-styleable name="JudePalette">
-        <attr name="judeBg" />
+        <attr name="judePrimary" />
+        <attr name="judeOnPrimary" />
+        <attr name="judePrimaryContainer" />
+        <attr name="judeOnPrimaryContainer" />
+        <attr name="judeSecondary" />
+        <attr name="judeOnSecondary" />
+        <attr name="judeSecondaryContainer" />
+        <attr name="judeOnSecondaryContainer" />
+        <attr name="judeTertiary" />
+        <attr name="judeOnTertiary" />
+        <attr name="judeTertiaryContainer" />
+        <attr name="judeOnTertiaryContainer" />
+        <attr name="judeError" />
+        <attr name="judeOnError" />
+        <attr name="judeErrorContainer" />
+        <attr name="judeOnErrorContainer" />
+        <attr name="judeSuccess" />
+        <attr name="judeOnSuccess" />
+        <attr name="judeSuccessContainer" />
+        <attr name="judeOnSuccessContainer" />
+        <attr name="judeWarning" />
+        <attr name="judeOnWarning" />
+        <attr name="judeWarningContainer" />
+        <attr name="judeOnWarningContainer" />
+        <attr name="judeInfo" />
+        <attr name="judeOnInfo" />
+        <attr name="judeInfoContainer" />
+        <attr name="judeOnInfoContainer" />
+        <attr name="judeBackground" />
+        <attr name="judeOnBackground" />
         <attr name="judeSurface" />
-        <attr name="judeSurfaceHigh" />
-        <attr name="judeStroke" />
-        <attr name="judeTextPrimary" />
-        <attr name="judeTextSecondary" />
-        <attr name="judeTextMuted" />
-        <attr name="judeAccent" />
-        <attr name="judeAccentAlt" />
-        <attr name="judeAccentSoft" />
-        <attr name="judeLink" />
-        <attr name="judeDanger" />
+        <attr name="judeSurfaceContainerHigh" />
+        <attr name="judeOnSurface" />
+        <attr name="judeOnSurfaceVariant" />
+        <attr name="judeOnSurfaceMuted" />
+        <attr name="judeOutline" />
+        <attr name="judeOutlineStrong" />
+        <attr name="judeOutlineVariant" />
         <attr name="judeScrim" />
-        <attr name="judeUserA" />
-        <attr name="judeUserB" />
-        <attr name="judeUserText" />
-        <attr name="judeSendIcon" />
-        <attr name="judeTrackOff" />
-        <attr name="judeRipple" />
+        <attr name="judeStateHover" />
+        <attr name="judeStatePressed" />
+        <attr name="judeFocusRing" />
+        <attr name="judeOnDisabled" />
+        <attr name="judeDisabledContainer" />
+        <attr name="judeBubbleUserA" />
+        <attr name="judeBubbleUserB" />
+        <attr name="judeOnBubbleUser" />
         <attr name="judeOrbCoreA" />
         <attr name="judeOrbCoreB" />
         <attr name="judeOrbRim" />

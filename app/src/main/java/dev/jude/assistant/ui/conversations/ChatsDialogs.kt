@@ -38,22 +38,22 @@ private fun ActionsDialog(target: ChatsActionTarget, actions: ChatsActions) {
         title = { Text(text = target.title, style = theme.type.title) },
         text = {
             Column {
-                MenuAction(stringResource(R.string.conversations_rename), theme.colors.link) {
+                MenuAction(stringResource(R.string.conversations_rename), theme.colors.tertiary) {
                     actions.requestRename(target)
                 }
                 MenuAction(
                     label = stringResource(
                         if (target.pinned) R.string.conversations_unpin else R.string.conversations_pin,
                     ),
-                    color = theme.colors.link,
+                    color = theme.colors.tertiary,
                 ) {
                     actions.togglePin(target)
                 }
-                MenuAction(stringResource(R.string.conversations_share), theme.colors.link) {
+                MenuAction(stringResource(R.string.conversations_share), theme.colors.tertiary) {
                     actions.share(target)
                 }
                 if (!target.active) {
-                    MenuAction(stringResource(R.string.conversations_delete), theme.colors.danger) {
+                    MenuAction(stringResource(R.string.conversations_delete), theme.colors.error) {
                         actions.requestDelete(target)
                     }
                 }

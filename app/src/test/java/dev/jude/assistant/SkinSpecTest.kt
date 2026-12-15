@@ -2,6 +2,7 @@ package dev.jude.assistant
 
 import dev.jude.assistant.theme.JudeTheme
 import dev.jude.assistant.theme.SkinSpec
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,6 +30,48 @@ class SkinSpecTest {
                 "${theme.id}: orb body",
                 spec.orbBody in SkinSpec.OrbBody.entries,
             )
+            assertTrue("${theme.id}: shapes positive", spec.shapes.inputDp > 0f)
+            assertTrue("${theme.id}: type scale positive", spec.typeScale.body.sizeSp > 0f)
+            assertTrue(
+                "${theme.id}: screen spacing positive",
+                spec.screenSpacing.screenHorizontalDp > 0f,
+            )
+            assertTrue(
+                "${theme.id}: component spacing positive",
+                spec.componentSpacing.buttonHorizontalDp > 0f,
+            )
         }
+    }
+
+    @Test
+    fun `themes differ in shape, type and spacing tokens`() {
+        val specs = JudeTheme.entries.map(SkinSpec::of)
+        assertEquals("shape tokens should be theme-specific", specs.size, specs.map { it.shapes }.toSet().size)
+        assertEquals(
+            "type scales should be theme-specific",
+            specs.size,
+            specs.map { spec ->
+                listOf(
+                    spec.typeScale.title,
+                    spec.typeScale.display,
+                    spec.typeScale.body,
+                    spec.typeScale.bodyStrong,
+                    spec.typeScale.bodySmall,
+                    spec.typeScale.meta,
+                    spec.typeScale.section,
+                    spec.typeScale.ui,
+                )
+            }.toSet().size,
+        )
+        assertEquals(
+            "screen spacing should be theme-specific",
+            specs.size,
+            specs.map { it.screenSpacing }.toSet().size,
+        )
+        assertEquals(
+            "component spacing should be theme-specific",
+            specs.size,
+            specs.map { it.componentSpacing }.toSet().size,
+        )
     }
 }

@@ -136,7 +136,7 @@ private fun TabLabel(text: String, selected: Boolean, onClick: () -> Unit) {
         Text(
             text = text,
             style = if (selected) theme.type.bodyStrong else theme.type.body,
-            color = if (selected) theme.colors.textPrimary else theme.colors.textMuted,
+            color = if (selected) theme.colors.onSurface else theme.colors.onSurfaceMuted,
         )
     }
 }

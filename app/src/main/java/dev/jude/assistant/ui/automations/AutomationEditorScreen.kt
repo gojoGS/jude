@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +50,7 @@ import dev.jude.assistant.ui.components.SwitchRow
 import dev.jude.assistant.ui.components.TextFieldRow
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
+import dev.jude.assistant.ui.theme.textFieldColors
 import java.time.ZoneId
 
 /** The editor's whole surface; the draft it draws lives in the ViewModel. */
@@ -102,7 +102,7 @@ internal fun AutomationEditorScreen(
                         text = editorErrorText(error),
                         modifier = Modifier.padding(top = 8.dp),
                         style = theme.type.bodySmall,
-                        color = theme.colors.danger,
+                        color = theme.colors.error,
                     )
                 }
                 notice?.let { Paragraph(automationsNoticeText(it)) }
@@ -482,7 +482,7 @@ private fun EditorButtons(
         if (draft.existing != null) {
             TextButton(
                 onClick = onConfirmDelete,
-                colors = ButtonDefaults.textButtonColors(contentColor = theme.colors.danger),
+                colors = ButtonDefaults.textButtonColors(contentColor = theme.colors.error),
             ) {
                 Text(stringResource(R.string.automations_delete), style = theme.type.ui)
             }
@@ -492,14 +492,14 @@ private fun EditorButtons(
             Text(
                 text = stringResource(R.string.automations_cancel),
                 style = theme.type.ui,
-                color = theme.colors.textSecondary,
+                color = theme.colors.onSurfaceVariant,
             )
         }
         TextButton(onClick = actions.onSave) {
             Text(
                 text = stringResource(R.string.automations_save),
                 style = theme.type.ui,
-                color = theme.colors.link,
+                color = theme.colors.tertiary,
             )
         }
     }
@@ -520,25 +520,15 @@ private fun EditorTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
-            textStyle = theme.type.body.copy(color = theme.colors.textPrimary),
+            textStyle = theme.type.body.copy(color = theme.colors.onSurface),
             placeholder = {
-                Text(text = hint, style = theme.type.body, color = theme.colors.textMuted)
+                Text(text = hint, style = theme.type.body, color = theme.colors.onSurfaceMuted)
             },
             singleLine = !multiline,
             minLines = if (multiline) 3 else 1,
             shape = theme.shapes.input,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = theme.colors.textPrimary,
-                unfocusedTextColor = theme.colors.textPrimary,
-                focusedContainerColor = theme.colors.surfaceHigh,
-                unfocusedContainerColor = theme.colors.surfaceHigh,
-                focusedBorderColor = theme.colors.accent,
-                unfocusedBorderColor = theme.colors.stroke,
-                cursorColor = theme.colors.accent,
-                focusedPlaceholderColor = theme.colors.textMuted,
-                unfocusedPlaceholderColor = theme.colors.textMuted,
-            ),
+            colors = theme.components.field.textFieldColors(),
         )
     }
 }

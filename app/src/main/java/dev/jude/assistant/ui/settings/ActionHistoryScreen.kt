@@ -108,7 +108,7 @@ private fun HistoryRow(entry: HistoryItem, time: SimpleDateFormat) {
             Text(
                 text = time.format(Date(entry.at)),
                 style = theme.type.bodySmall,
-                color = theme.colors.textMuted,
+                color = theme.colors.onSurfaceMuted,
             )
         }
         Row(
@@ -119,7 +119,7 @@ private fun HistoryRow(entry: HistoryItem, time: SimpleDateFormat) {
                 modifier = Modifier
                     .size(dimensionResource(R.dimen.space_5))
                     .background(
-                        color = if (entry.ok) theme.colors.accentAlt else theme.colors.danger,
+                        color = if (entry.ok) theme.colors.secondary else theme.colors.error,
                         shape = CircleShape,
                     ),
             )
@@ -129,13 +129,13 @@ private fun HistoryRow(entry: HistoryItem, time: SimpleDateFormat) {
                     fallbackSummary
                 },
                 style = theme.type.bodySmall,
-                color = if (entry.ok) theme.colors.textSecondary else theme.colors.danger,
+                color = if (entry.ok) theme.colors.onSurfaceVariant else theme.colors.error,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
     }
-    HorizontalDivider(color = theme.colors.stroke, thickness = 1.dp)
+    HorizontalDivider(color = theme.colors.outlineVariant, thickness = 1.dp)
 }
 
 @Composable

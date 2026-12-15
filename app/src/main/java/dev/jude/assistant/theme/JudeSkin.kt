@@ -41,7 +41,7 @@ class JudeSkin(val context: Context) {
 
     /** Status line color. */
     val statusTextColor: Int =
-        if (spec.statusTextUsesUserColor) palette.userText else palette.textSecondary
+        if (spec.statusTextUsesUserColor) palette.onBubbleUser else palette.onSurfaceVariant
 
     private val density = context.resources.displayMetrics.density
     private fun px(value: Float): Float = value * density
@@ -81,18 +81,18 @@ class JudeSkin(val context: Context) {
     }
 
     private fun ripple(content: Drawable): Drawable =
-        RippleDrawable(ColorStateList.valueOf(palette.ripple), content, null)
+        RippleDrawable(ColorStateList.valueOf(palette.statePressed), content, null)
 
     private fun iconButton(): Drawable =
-        JudeShapeDrawable(palette.surfaceHigh, px(50f), palette.stroke, px(1f))
+        JudeShapeDrawable(palette.surfaceContainerHigh, px(spec.shapes.iconButtonDp), palette.outline, px(1f))
 
     private fun applyIcons(view: View) {
         if (view is ImageButton) {
             view.background = ripple(iconButton())
-            view.imageTintList = ColorStateList.valueOf(palette.textSecondary)
+            view.imageTintList = ColorStateList.valueOf(palette.onSurfaceVariant)
         }
         if (view is ImageView && view !is ImageButton) {
-            view.imageTintList = ColorStateList.valueOf(palette.textMuted)
+            view.imageTintList = ColorStateList.valueOf(palette.onSurfaceMuted)
         }
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) applyIcons(view.getChildAt(index))
@@ -103,8 +103,8 @@ class JudeSkin(val context: Context) {
     private fun applyTextColors(view: View) {
         when (view) {
             is EditText -> {
-                view.setTextColor(palette.textPrimary)
-                view.setHintTextColor(palette.textMuted)
+                view.setTextColor(palette.onSurface)
+                view.setHintTextColor(palette.onSurfaceMuted)
                 view.typeface = type.body
             }
             is TextView -> {
@@ -126,8 +126,13 @@ class JudeSkin(val context: Context) {
      */
     fun applyDialog(dialog: Dialog) {
         val window = dialog.window ?: return
-        val inset = px(16f).toInt()
-        val shape = JudeShapeDrawable(palette.surface, px(16f), palette.stroke, px(1f))
+        val inset = px(spec.componentSpacing.dialogPaddingDp).toInt()
+        val shape = JudeShapeDrawable(
+            palette.surface,
+            px(spec.shapes.inputDp),
+            palette.outline,
+            px(1f),
+        )
         window.setBackgroundDrawable(InsetDrawable(shape, inset, inset, inset, inset))
         window.isStatusBarContrastEnforced = false
         window.isNavigationBarContrastEnforced = false
@@ -139,7 +144,7 @@ class JudeSkin(val context: Context) {
             when (view.id) {
                 androidx.appcompat.R.id.alertTitle -> {
                     view.typeface = type.title
-                    view.setTextColor(palette.textPrimary)
+                    view.setTextColor(palette.onSurface)
                 }
                 android.R.id.button1, android.R.id.button2, android.R.id.button3 ->
                     view.typeface = type.ui
@@ -209,7 +214,7 @@ class JudeBackdropDrawable(
 ) : Drawable() {
 
     override fun draw(canvas: Canvas) {
-        canvas.drawColor(palette.bg)
+        canvas.drawColor(palette.background)
     }
 
     override fun setAlpha(alpha: Int) = Unit

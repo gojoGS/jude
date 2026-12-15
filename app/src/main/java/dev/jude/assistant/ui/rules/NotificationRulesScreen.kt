@@ -271,7 +271,7 @@ private fun RuleEditorDialog(editor: RuleEditor, callbacks: NotificationRulesCal
                             .fillMaxWidth()
                             .padding(top = dimensionResource(R.dimen.space_8)),
                         style = theme.type.bodySmall,
-                        color = theme.colors.danger,
+                        color = theme.colors.error,
                     )
                 }
                 editor.index?.let { index ->
@@ -279,7 +279,7 @@ private fun RuleEditorDialog(editor: RuleEditor, callbacks: NotificationRulesCal
                         Text(
                             text = stringResource(R.string.notif_rules_delete),
                             style = theme.type.ui,
-                            color = theme.colors.danger,
+                            color = theme.colors.error,
                         )
                     }
                 }

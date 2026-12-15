@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,14 +55,14 @@ internal fun CardView(
 ) {
     if (card.items.isEmpty()) return
     val theme = LocalJudeTheme.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = theme.shapes.input
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = dimensionResource(R.dimen.space_6))
             .clip(shape)
             .background(theme.colors.surface)
-            .border(BorderStroke(1.dp, theme.colors.stroke), shape)
+            .border(BorderStroke(1.dp, theme.colors.outline), shape)
             .padding(
                 horizontal = dimensionResource(R.dimen.space_14),
                 vertical = dimensionResource(R.dimen.space_10),
@@ -75,7 +74,7 @@ internal fun CardView(
             Text(
                 text = cardHeading(card),
                 style = theme.type.bodySmall,
-                color = theme.colors.textSecondary,
+                color = theme.colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -84,7 +83,7 @@ internal fun CardView(
                 Text(
                     text = stringResource(R.string.card_cancel),
                     style = theme.type.bodySmall,
-                    color = theme.colors.accentAlt,
+                    color = theme.colors.secondary,
                     modifier = Modifier
                         .clickable { onCancelTimer(card.refId) }
                         .padding(start = dimensionResource(R.dimen.space_10)),
@@ -98,7 +97,7 @@ internal fun CardView(
             Text(
                 text = card.note,
                 style = theme.type.bodySmall,
-                color = theme.colors.textMuted,
+                color = theme.colors.onSurfaceMuted,
                 modifier = Modifier.padding(top = dimensionResource(R.dimen.space_4)),
             )
         }
@@ -129,7 +128,7 @@ private fun CardRow(card: Card, item: CardItem, onSaveAttachment: (AttachmentMet
                 style = theme.type.body.copy(
                     textDecoration = if (item.done) TextDecoration.LineThrough else null,
                 ),
-                color = if (item.done) theme.colors.textMuted else theme.colors.textPrimary,
+                color = if (item.done) theme.colors.onSurfaceMuted else theme.colors.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -137,7 +136,7 @@ private fun CardRow(card: Card, item: CardItem, onSaveAttachment: (AttachmentMet
             Text(
                 text = cardItemMeta(card, item),
                 style = theme.type.bodySmall,
-                color = theme.colors.textSecondary,
+                color = theme.colors.onSurfaceVariant,
                 maxLines = 1,
                 modifier = Modifier.padding(start = dimensionResource(R.dimen.space_10)),
             )
@@ -146,7 +145,7 @@ private fun CardRow(card: Card, item: CardItem, onSaveAttachment: (AttachmentMet
             Text(
                 text = item.detail,
                 style = theme.type.bodySmall,
-                color = theme.colors.textSecondary,
+                color = theme.colors.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

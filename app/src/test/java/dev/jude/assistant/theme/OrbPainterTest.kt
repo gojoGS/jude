@@ -37,7 +37,7 @@ class OrbPainterTest {
                 val painter = OrbPainter(palette, density = 1f)
                 val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(bitmap)
-                canvas.drawColor(palette.bg)
+                canvas.drawColor(palette.background)
                 body.draw(painter, canvas, cx, cy, radius, t = 0f)
 
                 val ink = palette.orbInk

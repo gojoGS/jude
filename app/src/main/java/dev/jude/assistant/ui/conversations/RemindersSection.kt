@@ -122,7 +122,7 @@ private fun ReminderSubheading(text: String) {
             bottom = dimensionResource(R.dimen.space_1),
         ),
         style = theme.type.meta,
-        color = theme.colors.textMuted,
+        color = theme.colors.onSurfaceMuted,
     )
 }
 
@@ -142,9 +142,9 @@ private fun ReminderRowView(row: ReminderRow, actions: RemindersActions) {
             onCheckedChange = { checked -> actions.toggle(row, checked) },
             modifier = Modifier.semantics { contentDescription = markLabel },
             colors = CheckboxDefaults.colors(
-                checkedColor = theme.colors.accent,
-                uncheckedColor = theme.colors.textMuted,
-                checkmarkColor = theme.colors.sendIcon,
+                checkedColor = theme.colors.primary,
+                uncheckedColor = theme.colors.onSurfaceMuted,
+                checkmarkColor = theme.colors.onPrimary,
             ),
         )
         Column(
@@ -160,7 +160,7 @@ private fun ReminderRowView(row: ReminderRow, actions: RemindersActions) {
             Text(
                 text = row.title,
                 style = theme.type.bodyStrong.copy(
-                    color = if (row.done) theme.colors.textMuted else theme.colors.textPrimary,
+                    color = if (row.done) theme.colors.onSurfaceMuted else theme.colors.onSurface,
                     textDecoration = if (row.done) TextDecoration.LineThrough else null,
                 ),
                 maxLines = 2,
@@ -170,12 +170,12 @@ private fun ReminderRowView(row: ReminderRow, actions: RemindersActions) {
                 text = row.subtitle,
                 modifier = Modifier.padding(top = dimensionResource(R.dimen.space_2)),
                 style = theme.type.bodySmall,
-                color = theme.colors.textSecondary,
+                color = theme.colors.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        LinkText(stringResource(R.string.knowledge_delete), theme.colors.danger) {
+        LinkText(stringResource(R.string.knowledge_delete), theme.colors.error) {
             actions.delete(row)
         }
     }

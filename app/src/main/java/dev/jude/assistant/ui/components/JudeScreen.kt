@@ -54,12 +54,11 @@ fun JudeScaffold(
         ) {
             if (title != null || onBack != null) {
                 val headerHeight = dimensionResource(R.dimen.ui_header_height)
-                val headerPadding = dimensionResource(R.dimen.ui_screen_header_horizontal)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(headerHeight)
-                        .padding(horizontal = headerPadding),
+                        .padding(horizontal = theme.screenSpacing.headerHorizontal),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     onBack?.let { back ->
@@ -97,6 +96,7 @@ fun JudeScreen(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val theme = LocalJudeTheme.current
     JudeScaffold(title = title, onBack = onBack, modifier = modifier) {
         Column(
             modifier = Modifier
@@ -104,9 +104,9 @@ fun JudeScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    start = dimensionResource(R.dimen.ui_screen_horizontal),
-                    end = dimensionResource(R.dimen.ui_screen_horizontal),
-                    bottom = dimensionResource(R.dimen.ui_screen_bottom),
+                    start = theme.screenSpacing.screenHorizontal,
+                    end = theme.screenSpacing.screenHorizontal,
+                    bottom = theme.screenSpacing.screenBottom,
                 ),
             content = content,
         )

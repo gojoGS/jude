@@ -20,64 +20,112 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.jude.assistant.theme.ComponentSpacingSpec
 import dev.jude.assistant.theme.JudePalette
 import dev.jude.assistant.theme.JudeTheme
 import dev.jude.assistant.theme.JudeType
+import dev.jude.assistant.theme.ScreenSpacingSpec
+import dev.jude.assistant.theme.ShapeSpec
+import dev.jude.assistant.theme.SkinSpec
+import dev.jude.assistant.theme.TypeScaleSpec
 
-/** Semantic colors of the installed Jude theme, as Compose colors. */
+/** Semantic color roles of the installed Jude theme, as Compose colors. */
 @Immutable
 data class JudeColors(
-    val bg: Color,
+    val primary: Color,
+    val onPrimary: Color,
+    val primaryContainer: Color,
+    val onPrimaryContainer: Color,
+    val secondary: Color,
+    val onSecondary: Color,
+    val secondaryContainer: Color,
+    val onSecondaryContainer: Color,
+    val tertiary: Color,
+    val onTertiary: Color,
+    val tertiaryContainer: Color,
+    val onTertiaryContainer: Color,
+    val error: Color,
+    val onError: Color,
+    val errorContainer: Color,
+    val onErrorContainer: Color,
+    val success: Color,
+    val onSuccess: Color,
+    val successContainer: Color,
+    val onSuccessContainer: Color,
+    val warning: Color,
+    val onWarning: Color,
+    val warningContainer: Color,
+    val onWarningContainer: Color,
+    val info: Color,
+    val onInfo: Color,
+    val infoContainer: Color,
+    val onInfoContainer: Color,
+    val background: Color,
+    val onBackground: Color,
     val surface: Color,
-    val surfaceHigh: Color,
-    val stroke: Color,
-    val textPrimary: Color,
-    val textSecondary: Color,
-    val textMuted: Color,
-    val accent: Color,
-    val accentAlt: Color,
-    val accentSoft: Color,
-    val link: Color,
-    val danger: Color,
+    val surfaceContainerHigh: Color,
+    val onSurface: Color,
+    val onSurfaceVariant: Color,
+    val onSurfaceMuted: Color,
+    val outline: Color,
+    val outlineStrong: Color,
+    val outlineVariant: Color,
     val scrim: Color,
-    val userA: Color,
-    val userB: Color,
-    val userText: Color,
-    val sendIcon: Color,
-    val trackOff: Color,
-    val ripple: Color,
-    val orbCoreA: Color,
-    val orbCoreB: Color,
-    val orbRim: Color,
-    val orbInk: Color,
+    val stateHover: Color,
+    val statePressed: Color,
+    val focusRing: Color,
+    val onDisabled: Color,
+    val disabledContainer: Color,
 ) {
     companion object {
         internal fun of(palette: JudePalette): JudeColors = JudeColors(
-            bg = Color(palette.bg),
+            primary = Color(palette.primary),
+            onPrimary = Color(palette.onPrimary),
+            primaryContainer = Color(palette.primaryContainer),
+            onPrimaryContainer = Color(palette.onPrimaryContainer),
+            secondary = Color(palette.secondary),
+            onSecondary = Color(palette.onSecondary),
+            secondaryContainer = Color(palette.secondaryContainer),
+            onSecondaryContainer = Color(palette.onSecondaryContainer),
+            tertiary = Color(palette.tertiary),
+            onTertiary = Color(palette.onTertiary),
+            tertiaryContainer = Color(palette.tertiaryContainer),
+            onTertiaryContainer = Color(palette.onTertiaryContainer),
+            error = Color(palette.error),
+            onError = Color(palette.onError),
+            errorContainer = Color(palette.errorContainer),
+            onErrorContainer = Color(palette.onErrorContainer),
+            success = Color(palette.success),
+            onSuccess = Color(palette.onSuccess),
+            successContainer = Color(palette.successContainer),
+            onSuccessContainer = Color(palette.onSuccessContainer),
+            warning = Color(palette.warning),
+            onWarning = Color(palette.onWarning),
+            warningContainer = Color(palette.warningContainer),
+            onWarningContainer = Color(palette.onWarningContainer),
+            info = Color(palette.info),
+            onInfo = Color(palette.onInfo),
+            infoContainer = Color(palette.infoContainer),
+            onInfoContainer = Color(palette.onInfoContainer),
+            background = Color(palette.background),
+            onBackground = Color(palette.onBackground),
             surface = Color(palette.surface),
-            surfaceHigh = Color(palette.surfaceHigh),
-            stroke = Color(palette.stroke),
-            textPrimary = Color(palette.textPrimary),
-            textSecondary = Color(palette.textSecondary),
-            textMuted = Color(palette.textMuted),
-            accent = Color(palette.accent),
-            accentAlt = Color(palette.accentAlt),
-            accentSoft = Color(palette.accentSoft),
-            link = Color(palette.link),
-            danger = Color(palette.danger),
+            surfaceContainerHigh = Color(palette.surfaceContainerHigh),
+            onSurface = Color(palette.onSurface),
+            onSurfaceVariant = Color(palette.onSurfaceVariant),
+            onSurfaceMuted = Color(palette.onSurfaceMuted),
+            outline = Color(palette.outline),
+            outlineStrong = Color(palette.outlineStrong),
+            outlineVariant = Color(palette.outlineVariant),
             scrim = Color(palette.scrim),
-            userA = Color(palette.userA),
-            userB = Color(palette.userB),
-            userText = Color(palette.userText),
-            sendIcon = Color(palette.sendIcon),
-            trackOff = Color(palette.trackOff),
-            ripple = Color(palette.ripple),
-            orbCoreA = Color(palette.orbCoreA),
-            orbCoreB = Color(palette.orbCoreB),
-            orbRim = Color(palette.orbRim),
-            orbInk = Color(palette.orbInk),
+            stateHover = Color(palette.stateHover),
+            statePressed = Color(palette.statePressed),
+            focusRing = Color(palette.focusRing),
+            onDisabled = Color(palette.onDisabled),
+            disabledContainer = Color(palette.disabledContainer),
         )
     }
 }
@@ -95,69 +143,67 @@ data class JudeTypeScale(
     val ui: TextStyle,
 ) {
     companion object {
-        internal fun of(type: JudeType, colors: JudeColors): JudeTypeScale {
+        internal fun of(type: JudeType, colors: JudeColors, sizes: TypeScaleSpec): JudeTypeScale {
             val titleFamily = FontFamily(type.title)
             val displayFamily = FontFamily(type.display)
             val bodyFamily = FontFamily(type.body)
             val bodyStrongFamily = FontFamily(type.bodyStrong)
             val uiFamily = FontFamily(type.ui)
-            // Sizes mirror dimens.xml: title/text_screen_title, display/(none), body/text_body,
-            // bodyStrong/text_body_large, bodySmall/text_body_small, meta, section, ui.
             return JudeTypeScale(
                 title = TextStyle(
                     fontFamily = titleFamily,
-                    fontSize = 22.sp,
-                    lineHeight = 27.sp,
-                    color = colors.textPrimary,
+                    fontSize = sizes.title.sizeSp.sp,
+                    lineHeight = sizes.title.lineSp.sp,
+                    color = colors.onSurface,
                 ),
                 display = TextStyle(
                     fontFamily = displayFamily,
-                    fontSize = 30.sp,
-                    lineHeight = 36.sp,
-                    color = colors.textPrimary,
+                    fontSize = sizes.display.sizeSp.sp,
+                    lineHeight = sizes.display.lineSp.sp,
+                    color = colors.onSurface,
                 ),
                 body = TextStyle(
                     fontFamily = bodyFamily,
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
-                    color = colors.textSecondary,
+                    fontSize = sizes.body.sizeSp.sp,
+                    lineHeight = sizes.body.lineSp.sp,
+                    color = colors.onSurfaceVariant,
                 ),
                 bodyStrong = TextStyle(
                     fontFamily = bodyStrongFamily,
-                    fontSize = 15.sp,
-                    lineHeight = 19.sp,
-                    color = colors.textPrimary,
+                    fontSize = sizes.bodyStrong.sizeSp.sp,
+                    lineHeight = sizes.bodyStrong.lineSp.sp,
+                    color = colors.onSurface,
                 ),
                 bodySmall = TextStyle(
                     fontFamily = bodyFamily,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = colors.textSecondary,
+                    fontSize = sizes.bodySmall.sizeSp.sp,
+                    lineHeight = sizes.bodySmall.lineSp.sp,
+                    color = colors.onSurfaceVariant,
                 ),
                 meta = TextStyle(
                     fontFamily = uiFamily,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = colors.textMuted,
+                    fontSize = sizes.meta.sizeSp.sp,
+                    lineHeight = sizes.meta.lineSp.sp,
+                    color = colors.onSurfaceMuted,
                 ),
                 section = TextStyle(
                     fontFamily = bodyStrongFamily,
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    color = colors.textSecondary,
+                    fontSize = sizes.section.sizeSp.sp,
+                    lineHeight = sizes.section.lineSp.sp,
+                    color = colors.onSurfaceVariant,
                 ),
                 ui = TextStyle(
                     fontFamily = uiFamily,
-                    fontSize = 13.sp,
-                    lineHeight = 16.sp,
-                    color = colors.textPrimary,
+                    fontSize = sizes.ui.sizeSp.sp,
+                    lineHeight = sizes.ui.lineSp.sp,
+                    color = colors.onSurface,
                 ),
             )
         }
     }
 }
 
-/** Bubble, field, and sheet corners, matching the drawables each theme installs. */
+/** Bubble, field, chip, and sheet corners, resolved from the theme's shape tokens. */
 @Immutable
 data class JudeShapes(
     val bubbleAssistant: RoundedCornerShape,
@@ -168,32 +214,24 @@ data class JudeShapes(
     val iconButton: RoundedCornerShape,
 ) {
     companion object {
-        internal fun of(theme: JudeTheme): JudeShapes = when (theme) {
-            JudeTheme.PAPER -> JudeShapes(
-                bubbleAssistant = shape(16f, 16f, 16f, 4f),
-                bubbleUser = shape(16f, 16f, 4f, 16f),
-                chip = shape(100f, 100f, 100f, 100f),
-                input = shape(16f, 16f, 16f, 16f),
-                sheet = shape(20f, 20f, 0f, 0f),
-                iconButton = shape(50f, 50f, 50f, 50f),
-            )
-            JudeTheme.SUBMARINE -> JudeShapes(
-                bubbleAssistant = shape(16f, 16f, 16f, 4f),
-                bubbleUser = shape(16f, 16f, 4f, 16f),
-                chip = shape(100f, 100f, 100f, 100f),
-                input = shape(16f, 16f, 16f, 16f),
-                sheet = shape(20f, 20f, 0f, 0f),
-                iconButton = shape(50f, 50f, 50f, 50f),
-            )
-            JudeTheme.PENNY_LANE -> JudeShapes(
-                bubbleAssistant = shape(16f, 16f, 16f, 4f),
-                bubbleUser = shape(16f, 16f, 4f, 16f),
-                chip = shape(100f, 100f, 100f, 100f),
-                input = shape(16f, 16f, 16f, 16f),
-                sheet = shape(20f, 20f, 0f, 0f),
-                iconButton = shape(50f, 50f, 50f, 50f),
-            )
-        }
+        internal fun of(spec: ShapeSpec): JudeShapes = JudeShapes(
+            bubbleAssistant = shape(
+                spec.bubbleRoundDp,
+                spec.bubbleRoundDp,
+                spec.bubbleRoundDp,
+                spec.bubbleTailDp,
+            ),
+            bubbleUser = shape(
+                spec.bubbleRoundDp,
+                spec.bubbleRoundDp,
+                spec.bubbleTailDp,
+                spec.bubbleRoundDp,
+            ),
+            chip = shape(spec.chipDp, spec.chipDp, spec.chipDp, spec.chipDp),
+            input = shape(spec.inputDp, spec.inputDp, spec.inputDp, spec.inputDp),
+            sheet = shape(spec.sheetDp, spec.sheetDp, 0f, 0f),
+            iconButton = shape(spec.iconButtonDp, spec.iconButtonDp, spec.iconButtonDp, spec.iconButtonDp),
+        )
 
         private fun shape(
             topStart: Float,
@@ -209,6 +247,50 @@ data class JudeShapes(
     }
 }
 
+/** Per-theme screen and row spacing tokens. */
+@Immutable
+data class JudeScreenSpacing(
+    val screenHorizontal: Dp,
+    val screenBottom: Dp,
+    val headerHorizontal: Dp,
+    val rowVertical: Dp,
+) {
+    companion object {
+        internal fun of(spec: ScreenSpacingSpec): JudeScreenSpacing = JudeScreenSpacing(
+            screenHorizontal = spec.screenHorizontalDp.dp,
+            screenBottom = spec.screenBottomDp.dp,
+            headerHorizontal = spec.headerHorizontalDp.dp,
+            rowVertical = spec.rowVerticalDp.dp,
+        )
+    }
+}
+
+/** Per-theme component spacing tokens. */
+@Immutable
+data class JudeComponentSpacing(
+    val buttonHorizontal: Dp,
+    val buttonVertical: Dp,
+    val chipStart: Dp,
+    val chipEnd: Dp,
+    val chipVertical: Dp,
+    val bubbleHorizontal: Dp,
+    val bubbleVertical: Dp,
+    val dialogPadding: Dp,
+) {
+    companion object {
+        internal fun of(spec: ComponentSpacingSpec): JudeComponentSpacing = JudeComponentSpacing(
+            buttonHorizontal = spec.buttonHorizontalDp.dp,
+            buttonVertical = spec.buttonVerticalDp.dp,
+            chipStart = spec.chipStartDp.dp,
+            chipEnd = spec.chipEndDp.dp,
+            chipVertical = spec.chipVerticalDp.dp,
+            bubbleHorizontal = spec.bubbleHorizontalDp.dp,
+            bubbleVertical = spec.bubbleVerticalDp.dp,
+            dialogPadding = spec.dialogPaddingDp.dp,
+        )
+    }
+}
+
 /** Everything a Compose screen needs from the selected theme. */
 @Immutable
 data class JudeThemeSpec(
@@ -217,6 +299,9 @@ data class JudeThemeSpec(
     val colors: JudeColors,
     val type: JudeTypeScale,
     val shapes: JudeShapes,
+    val screenSpacing: JudeScreenSpacing,
+    val componentSpacing: JudeComponentSpacing,
+    val components: JudeComponents,
 )
 
 /** The active spec. Screens read colors, type, and shapes from here, never from literals. */
@@ -232,7 +317,7 @@ val LocalJudeTheme = staticCompositionLocalOf<JudeThemeSpec> {
 fun JudeTheme(theme: JudeTheme, dark: Boolean = false, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val spec = remember(theme, dark) { resolve(context, theme, dark) }
-    val indication: Indication = remember(spec) { ripple(color = spec.colors.ripple) }
+    val indication: Indication = remember(spec) { ripple(color = spec.colors.statePressed) }
     CompositionLocalProvider(
         LocalJudeTheme provides spec,
         LocalIndication provides indication,
@@ -247,54 +332,59 @@ fun JudeTheme(theme: JudeTheme, dark: Boolean = false, content: @Composable () -
 
 private fun resolve(context: Context, theme: JudeTheme, isDark: Boolean): JudeThemeSpec {
     val themed = ContextThemeWrapper(context, theme.styleRes(isDark))
-    val colors = JudeColors.of(JudePalette(themed))
+    val skin = SkinSpec.of(theme)
+    val palette = JudePalette(themed)
+    val colors = JudeColors.of(palette)
     return JudeThemeSpec(
         theme = theme,
         isDark = isDark,
         colors = colors,
-        type = JudeTypeScale.of(JudeType(themed), colors),
-        shapes = JudeShapes.of(theme),
+        type = JudeTypeScale.of(JudeType(themed), colors, skin.typeScale),
+        shapes = JudeShapes.of(skin.shapes),
+        screenSpacing = JudeScreenSpacing.of(skin.screenSpacing),
+        componentSpacing = JudeComponentSpacing.of(skin.componentSpacing),
+        components = JudeComponents.of(colors, JudeComponentColors.of(palette)),
     )
 }
 
 private fun JudeThemeSpec.colorScheme(isDark: Boolean): ColorScheme {
     val base = if (isDark) darkColorScheme() else lightColorScheme()
     return base.copy(
-        primary = colors.accent,
-        onPrimary = colors.sendIcon,
-        primaryContainer = colors.accentSoft,
-        onPrimaryContainer = colors.textPrimary,
-        secondary = colors.accentAlt,
-        onSecondary = colors.userText,
-        secondaryContainer = colors.accentSoft,
-        onSecondaryContainer = colors.textPrimary,
-        tertiary = colors.link,
-        onTertiary = colors.sendIcon,
-        tertiaryContainer = colors.accentSoft,
-        onTertiaryContainer = colors.textPrimary,
-        background = colors.bg,
-        onBackground = colors.textPrimary,
+        primary = colors.primary,
+        onPrimary = colors.onPrimary,
+        primaryContainer = colors.primaryContainer,
+        onPrimaryContainer = colors.onPrimaryContainer,
+        secondary = colors.secondary,
+        onSecondary = colors.onSecondary,
+        secondaryContainer = colors.secondaryContainer,
+        onSecondaryContainer = colors.onSecondaryContainer,
+        tertiary = colors.tertiary,
+        onTertiary = colors.onTertiary,
+        tertiaryContainer = colors.tertiaryContainer,
+        onTertiaryContainer = colors.onTertiaryContainer,
+        background = colors.background,
+        onBackground = colors.onBackground,
         surface = colors.surface,
-        onSurface = colors.textPrimary,
-        onSurfaceVariant = colors.textSecondary,
-        surfaceTint = colors.accent,
-        inverseSurface = colors.textPrimary,
-        inverseOnSurface = colors.bg,
-        inversePrimary = colors.accentAlt,
-        error = colors.danger,
-        onError = colors.sendIcon,
-        errorContainer = colors.surfaceHigh,
-        onErrorContainer = colors.danger,
-        outline = colors.stroke,
-        outlineVariant = colors.stroke,
+        onSurface = colors.onSurface,
+        onSurfaceVariant = colors.onSurfaceVariant,
+        surfaceTint = colors.primary,
+        inverseSurface = colors.onSurface,
+        inverseOnSurface = colors.background,
+        inversePrimary = colors.secondary,
+        error = colors.error,
+        onError = colors.onError,
+        errorContainer = colors.errorContainer,
+        onErrorContainer = colors.onErrorContainer,
+        outline = colors.outline,
+        outlineVariant = colors.outlineVariant,
         scrim = colors.scrim,
-        surfaceBright = colors.surfaceHigh,
+        surfaceBright = colors.surfaceContainerHigh,
         surfaceDim = colors.surface,
         surfaceContainer = colors.surface,
-        surfaceContainerHigh = colors.surfaceHigh,
-        surfaceContainerHighest = colors.surfaceHigh,
+        surfaceContainerHigh = colors.surfaceContainerHigh,
+        surfaceContainerHighest = colors.surfaceContainerHigh,
         surfaceContainerLow = colors.surface,
-        surfaceContainerLowest = colors.bg,
+        surfaceContainerLowest = colors.background,
     )
 }
 

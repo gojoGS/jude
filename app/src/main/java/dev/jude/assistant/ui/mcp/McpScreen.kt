@@ -220,7 +220,7 @@ private fun McpFormDialog(form: McpForm, actions: McpActions) {
                 Text(
                     text = formErrorText(error),
                     style = theme.type.bodySmall,
-                    color = theme.colors.danger,
+                    color = theme.colors.error,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

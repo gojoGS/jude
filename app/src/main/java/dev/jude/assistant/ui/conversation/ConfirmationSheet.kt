@@ -93,9 +93,9 @@ fun ConfirmationSheet(
         sheetState = sheetState,
         shape = theme.shapes.sheet,
         containerColor = theme.colors.surface,
-        contentColor = theme.colors.textPrimary,
+        contentColor = theme.colors.onSurface,
         scrimColor = theme.colors.scrim,
-        dragHandle = { SheetHandle(theme.colors.stroke) },
+        dragHandle = { SheetHandle(theme.colors.outline) },
     ) {
         Column(
             modifier = Modifier
@@ -117,18 +117,18 @@ fun ConfirmationSheet(
                     text = stringResource(R.string.confirmation_cancel),
                     onClick = { answer(false) },
                     modifier = Modifier.weight(1f),
-                    fill = SolidColor(theme.colors.surfaceHigh),
-                    contentColor = theme.colors.textPrimary,
-                    borderColor = theme.colors.stroke,
+                    fill = SolidColor(theme.colors.surfaceContainerHigh),
+                    contentColor = theme.colors.onSurface,
+                    borderColor = theme.colors.outline,
                     borderWidth = 1.dp,
                 )
                 SheetAction(
                     text = request.allowLabel,
                     onClick = { answer(true) },
                     modifier = Modifier.weight(1f),
-                    fill = SolidColor(theme.colors.accent),
-                    contentColor = theme.colors.sendIcon,
-                    borderColor = theme.colors.stroke,
+                    fill = SolidColor(theme.colors.primary),
+                    contentColor = theme.colors.onPrimary,
+                    borderColor = theme.colors.outline,
                     borderWidth = 0.dp,
                 )
             }
@@ -167,7 +167,7 @@ private fun SheetBody(request: ConfirmationRequest) {
         Text(
             text = request.title,
             style = theme.type.title.copy(fontSize = textSizeResource(R.dimen.text_sheet_title)),
-            color = theme.colors.textPrimary,
+            color = theme.colors.onSurface,
         )
         if (request.summary.isNotBlank()) {
             Text(
@@ -176,7 +176,7 @@ private fun SheetBody(request: ConfirmationRequest) {
                     fontSize = textSizeResource(R.dimen.text_secondary),
                     lineHeight = 16.sp,
                 ),
-                color = theme.colors.textSecondary,
+                color = theme.colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = dimensionResource(R.dimen.space_8)),
             )
         }
@@ -198,10 +198,10 @@ private fun FieldBlock(fields: List<DetailFact>) {
             .fillMaxWidth()
             .padding(top = dimensionResource(R.dimen.space_18))
             .clip(shape)
-            .background(theme.colors.surfaceHigh, shape)
+            .background(theme.colors.surfaceContainerHigh, shape)
             .border(
                 width = 1.dp,
-                color = theme.colors.stroke,
+                color = theme.colors.outline,
                 shape = shape,
             ),
     ) {
@@ -211,7 +211,7 @@ private fun FieldBlock(fields: List<DetailFact>) {
                     if (index > 0) {
                         HorizontalDivider(
                             thickness = 1.dp,
-                            color = theme.colors.stroke,
+                            color = theme.colors.outline,
                         )
                     }
                     FieldRow(field)
@@ -235,7 +235,7 @@ private fun FieldRow(field: DetailFact) {
         Text(
             text = field.label,
             style = theme.type.meta,
-            color = theme.colors.textSecondary,
+            color = theme.colors.onSurfaceVariant,
         )
         Text(
             text = field.value,
@@ -243,7 +243,7 @@ private fun FieldRow(field: DetailFact) {
                 fontSize = textSizeResource(R.dimen.text_secondary),
                 lineHeight = 15.sp,
             ),
-            color = theme.colors.textPrimary,
+            color = theme.colors.onSurface,
             modifier = Modifier.padding(top = dimensionResource(R.dimen.space_2)),
         )
     }
@@ -260,7 +260,7 @@ private fun NoteRow(note: String) {
         Icon(
             painter = painterResource(R.drawable.ic_info),
             contentDescription = null,
-            tint = theme.colors.textMuted,
+            tint = theme.colors.onSurfaceMuted,
             modifier = Modifier
                 .padding(top = dimensionResource(R.dimen.space_2))
                 .size(dimensionResource(R.dimen.space_16)),
@@ -272,7 +272,7 @@ private fun NoteRow(note: String) {
                 fontSize = textSizeResource(R.dimen.text_meta),
                 lineHeight = 14.sp,
             ),
-            color = theme.colors.textMuted,
+            color = theme.colors.onSurfaceMuted,
             modifier = Modifier.weight(1f),
         )
     }

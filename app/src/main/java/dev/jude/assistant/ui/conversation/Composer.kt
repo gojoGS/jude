@@ -10,11 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +40,7 @@ import dev.jude.assistant.ui.components.IconEmphasis
 import dev.jude.assistant.ui.components.textSizeResource
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
+import dev.jude.assistant.ui.theme.textFieldColors
 
 /**
  * The text composer: the pending attachment pill, the input frame with dictation, and Send.
@@ -79,23 +78,23 @@ private fun AttachmentPreview(name: String, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
             .padding(bottom = dimensionResource(R.dimen.space_10))
-            .clip(RoundedCornerShape(18.dp))
-            .background(theme.colors.surfaceHigh)
-            .border(1.dp, theme.colors.stroke, RoundedCornerShape(18.dp))
+            .clip(theme.shapes.input)
+            .background(theme.colors.surfaceContainerHigh)
+            .border(1.dp, theme.colors.outline, theme.shapes.input)
             .padding(start = dimensionResource(R.dimen.space_14)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_attachment),
             contentDescription = null,
-            tint = theme.colors.textSecondary,
+            tint = theme.colors.onSurfaceVariant,
             modifier = Modifier.size(dimensionResource(R.dimen.space_18)),
         )
         Spacer(Modifier.width(dimensionResource(R.dimen.space_8)))
         Text(
             text = name,
             style = theme.type.meta,
-            color = theme.colors.textSecondary,
+            color = theme.colors.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = dimensionResource(R.dimen.pending_attachment_name_max_width)),
@@ -136,14 +135,14 @@ private fun InputFrame(
             .semantics { contentDescription = description },
         textStyle = theme.type.body.copy(
             fontSize = textSizeResource(R.dimen.text_body_large),
-            color = theme.colors.textPrimary,
+            color = theme.colors.onSurface,
         ),
         placeholder = {
             Text(
                 text = hint,
                 style = theme.type.body.copy(
                     fontSize = textSizeResource(R.dimen.text_body_large),
-                    color = theme.colors.textMuted,
+                    color = theme.colors.onSurfaceMuted,
                 ),
             )
         },
@@ -170,17 +169,7 @@ private fun InputFrame(
                 compact = true,
             )
         },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = theme.colors.textPrimary,
-            unfocusedTextColor = theme.colors.textPrimary,
-            focusedContainerColor = theme.colors.surfaceHigh,
-            unfocusedContainerColor = theme.colors.surfaceHigh,
-            focusedBorderColor = theme.colors.stroke,
-            unfocusedBorderColor = theme.colors.stroke,
-            cursorColor = theme.colors.accent,
-            focusedPlaceholderColor = theme.colors.textMuted,
-            unfocusedPlaceholderColor = theme.colors.textMuted,
-        ),
+        colors = theme.components.field.textFieldColors(),
     )
 }
 

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -55,10 +54,10 @@ internal fun AttachmentMenu(
                 .widthIn(min = dimensionResource(R.dimen.attach_menu_min_width))
                 .semantics { contentDescription = menuDescription },
             containerColor = theme.colors.surface,
-            shape = RoundedCornerShape(20.dp),
+            shape = theme.shapes.input,
             tonalElevation = 0.dp,
             shadowElevation = 12.dp,
-            border = BorderStroke(1.dp, theme.colors.stroke),
+            border = BorderStroke(1.dp, theme.colors.outline),
         ) {
             AttachMenuItem(
                 icon = R.drawable.ic_screen_read,
@@ -125,7 +124,7 @@ private fun AttachMenuItem(
             Icon(
                 painter = painterResource(icon),
                 contentDescription = null,
-                tint = theme.colors.accentAlt,
+                tint = theme.colors.secondary,
                 modifier = Modifier.size(dimensionResource(R.dimen.space_20)),
             )
         },
@@ -134,12 +133,12 @@ private fun AttachMenuItem(
                 Text(
                     text = title,
                     style = theme.type.ui,
-                    color = theme.colors.textPrimary,
+                    color = theme.colors.onSurface,
                 )
                 Text(
                     text = subtitle,
                     style = theme.type.meta,
-                    color = theme.colors.textMuted,
+                    color = theme.colors.onSurfaceMuted,
                 )
             }
         },

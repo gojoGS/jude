@@ -47,6 +47,7 @@ fun JudeDialog(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val theme = LocalJudeTheme.current
+    val tokens = theme.components.dialog
     val shape = theme.shapes.input
     Dialog(
         onDismissRequest = onDismiss,
@@ -55,7 +56,7 @@ fun JudeDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = theme.screenSpacing.screenHorizontal),
             contentAlignment = Alignment.Center,
         ) {
             Box(modifier = Modifier.fillMaxWidth().widthIn(max = 320.dp)) {
@@ -63,16 +64,17 @@ fun JudeDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(shape)
-                        .background(theme.colors.surface)
-                        .border(width = 1.dp, color = theme.colors.stroke, shape = shape)
-                        .padding(20.dp),
+                        .background(tokens.container)
+                        .border(width = 1.dp, color = tokens.border, shape = shape)
+                        .padding(theme.componentSpacing.dialogPadding),
                 ) {
-                    Text(text = title, style = theme.type.title)
+                    Text(text = title, style = theme.type.title, color = tokens.title)
                     text?.let { body ->
                         Text(
                             text = body,
                             modifier = Modifier.padding(top = 10.dp),
                             style = theme.type.body,
+                            color = tokens.body,
                         )
                     }
                     content?.invoke(this)
@@ -83,14 +85,14 @@ fun JudeDialog(
                         if (dismissLabel != null) {
                             DialogButton(
                                 label = dismissLabel,
-                                color = theme.colors.textSecondary,
+                                color = tokens.dismiss,
                                 onClick = onDismiss,
                             )
                         }
                         Spacer(Modifier.weight(1f))
                         DialogButton(
                             label = confirmLabel,
-                            color = if (destructive) theme.colors.danger else theme.colors.link,
+                            color = if (destructive) tokens.destructive else tokens.confirm,
                             onClick = onConfirm,
                         )
                     }
@@ -128,5 +130,5 @@ internal fun JudeDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
 @Preview(showBackground = true)
 @Composable
 internal fun DialogButtonPreview() = JudeTheme(JudeThemeKind.PAPER) {
-    DialogButton(label = "Confirm", color = LocalJudeTheme.current.colors.link, onClick = {})
+    DialogButton(label = "Confirm", color = LocalJudeTheme.current.colors.tertiary, onClick = {})
 }

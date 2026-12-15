@@ -3,7 +3,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24"
-    android:tint="?attr/judeTextSecondary">
+    android:tint="?attr/judeOnSurfaceVariant">
     <path
         android:fillColor="#FFFFFFFF"
         android:pathData="M8,5.5l10,6.5l-10,6.5z" />

@@ -60,20 +60,20 @@ internal fun ConversationRow(
             Text(
                 text = row.title,
                 modifier = Modifier.weight(1f),
-                style = theme.type.bodyStrong.copy(fontSize = 16.sp, color = theme.colors.textPrimary),
+                style = theme.type.bodyStrong.copy(fontSize = 16.sp, color = theme.colors.onSurface),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (row.active) {
                 StatusMarker(
                     label = stringResource(R.string.conversations_active),
-                    color = theme.colors.accentAlt,
+                    color = theme.colors.secondary,
                 )
             }
             if (row.pinned) {
                 StatusMarker(
                     label = stringResource(R.string.conversations_pinned),
-                    color = theme.colors.textMuted,
+                    color = theme.colors.onSurfaceMuted,
                 )
             }
             Spacer(Modifier.width(dimensionResource(R.dimen.space_8)))
@@ -120,5 +120,5 @@ internal fun ConversationRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
 @Preview(showBackground = true)
 @Composable
 internal fun StatusMarkerPreview() = JudeTheme(JudeThemeKind.PAPER) {
-    StatusMarker(label = "Active", color = LocalJudeTheme.current.colors.accent)
+    StatusMarker(label = "Active", color = LocalJudeTheme.current.colors.primary)
 }

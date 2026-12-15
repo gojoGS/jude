@@ -51,6 +51,7 @@ internal fun UserBubble(
     actions: ConversationActions,
 ) {
     val theme = LocalJudeTheme.current
+    val bubble = theme.components.bubble
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -61,14 +62,14 @@ internal fun UserBubble(
             SelectionContainer {
                 Text(
                     text = row.text,
-                    style = theme.type.bodyStrong.copy(color = theme.colors.userText),
+                    style = theme.type.bodyStrong.copy(color = bubble.userContent),
                     modifier = Modifier
                         .widthIn(max = dimensionResource(R.dimen.bubble_max_width))
                         .clip(theme.shapes.bubbleUser)
-                        .background(theme.colors.userA)
+                        .background(bubble.userA)
                         .padding(
-                            horizontal = dimensionResource(R.dimen.space_17),
-                            vertical = dimensionResource(R.dimen.space_12),
+                            horizontal = theme.componentSpacing.bubbleHorizontal,
+                            vertical = theme.componentSpacing.bubbleVertical,
                         ),
                 )
             }
@@ -93,6 +94,7 @@ internal fun AssistantBubble(
     actions: ConversationActions,
 ) {
     val theme = LocalJudeTheme.current
+    val bubble = theme.components.bubble
     val regenerateLabel = stringResource(R.string.conversation_regenerate)
     Column(
         modifier = Modifier
@@ -105,18 +107,18 @@ internal fun AssistantBubble(
             SelectionContainer {
                 Text(
                     text = text,
-                    style = theme.type.bodyStrong.copy(color = theme.colors.textPrimary),
+                    style = theme.type.bodyStrong.copy(color = bubble.assistantContent),
                     modifier = Modifier
                         .widthIn(max = dimensionResource(R.dimen.bubble_max_width))
                         .clip(theme.shapes.bubbleAssistant)
-                        .background(theme.colors.surface)
+                        .background(bubble.assistantContainer)
                         .border(
-                            border = BorderStroke(1.dp, theme.colors.stroke),
+                            border = BorderStroke(1.dp, bubble.assistantBorder),
                             shape = theme.shapes.bubbleAssistant,
                         )
                         .padding(
-                            horizontal = dimensionResource(R.dimen.space_17),
-                            vertical = dimensionResource(R.dimen.space_12),
+                            horizontal = theme.componentSpacing.bubbleHorizontal,
+                            vertical = theme.componentSpacing.bubbleVertical,
                         ),
                 )
             }
@@ -154,19 +156,19 @@ private fun AttachmentBadge(
             modifier = Modifier
                 .padding(top = dimensionResource(R.dimen.space_4))
                 .clip(theme.shapes.chip)
-                .background(theme.colors.surfaceHigh)
-                .border(BorderStroke(1.dp, theme.colors.stroke), theme.shapes.chip)
+                .background(theme.components.chip.container)
+                .border(BorderStroke(1.dp, theme.components.chip.border), theme.shapes.chip)
                 .clickable { actions.toggleAttachment(messageId) }
                 .padding(
-                    horizontal = dimensionResource(R.dimen.space_11),
-                    vertical = dimensionResource(R.dimen.space_6),
+                    horizontal = theme.componentSpacing.chipStart,
+                    vertical = theme.componentSpacing.chipVertical,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(R.string.attachment_badge, attachment.name),
                 style = theme.type.meta,
-                color = theme.colors.textSecondary,
+                color = theme.colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = dimensionResource(R.dimen.attachment_text_max_width)),
@@ -174,7 +176,7 @@ private fun AttachmentBadge(
             Icon(
                 painter = painterResource(R.drawable.ic_chevron_down),
                 contentDescription = stringResource(R.string.attachment_show_details),
-                tint = theme.colors.textMuted,
+                tint = theme.colors.onSurfaceMuted,
                 modifier = Modifier
                     .padding(start = dimensionResource(R.dimen.space_6))
                     .size(12.dp),
@@ -184,14 +186,14 @@ private fun AttachmentBadge(
             Text(
                 text = attachmentFacts(attachment, hasStoredCopy),
                 style = theme.type.meta,
-                color = theme.colors.textSecondary,
+                color = theme.colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = dimensionResource(R.dimen.space_4)),
             )
             if (hasStoredCopy) {
                 Text(
                     text = stringResource(R.string.attachment_open_file),
                     style = theme.type.meta.copy(fontWeight = FontWeight.Bold),
-                    color = theme.colors.link,
+                    color = theme.colors.tertiary,
                     modifier = Modifier
                         .clickable { actions.openAttachment(attachment) }
                         .padding(top = dimensionResource(R.dimen.space_4)),
@@ -223,9 +225,9 @@ private fun DeliveryLine(row: TranscriptRow.User, actions: ConversationActions) 
             },
             style = theme.type.meta,
             color = if (delivery == MessageDelivery.FAILED) {
-                theme.colors.danger
+                theme.colors.error
             } else {
-                theme.colors.textMuted
+                theme.colors.onSurfaceMuted
             },
         )
         if (!requestId.isNullOrBlank()) {
@@ -233,7 +235,7 @@ private fun DeliveryLine(row: TranscriptRow.User, actions: ConversationActions) 
                 Text(
                     text = stringResource(R.string.outbox_retry),
                     style = theme.type.meta.copy(fontWeight = FontWeight.Bold),
-                    color = theme.colors.link,
+                    color = theme.colors.tertiary,
                     modifier = Modifier
                         .clickable { actions.retryQueued(requestId) }
                         .padding(start = dimensionResource(R.dimen.space_11)),
@@ -243,7 +245,7 @@ private fun DeliveryLine(row: TranscriptRow.User, actions: ConversationActions) 
                 Text(
                     text = stringResource(R.string.outbox_cancel),
                     style = theme.type.meta.copy(fontWeight = FontWeight.Bold),
-                    color = theme.colors.link,
+                    color = theme.colors.tertiary,
                     modifier = Modifier
                         .clickable { actions.cancelQueued(requestId) }
                         .padding(start = dimensionResource(R.dimen.space_11)),

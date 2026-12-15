@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -31,6 +30,7 @@ import dev.jude.assistant.ui.components.TextFieldRow
 import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
+import dev.jude.assistant.ui.theme.textFieldColors
 
 @Composable
 internal fun AssistantScreen(
@@ -189,7 +189,7 @@ private fun InstructionsSection(state: AssistantUiState.Ready, actions: Assistan
         Text(
             text = instructionsErrorText(error),
             style = theme.type.bodySmall,
-            color = theme.colors.danger,
+            color = theme.colors.error,
             modifier = Modifier.padding(top = dimensionResource(R.dimen.space_6)),
         )
     }
@@ -227,28 +227,18 @@ private fun InstructionsField(value: String, onValueChange: (String) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = dimensionResource(R.dimen.space_6)),
-        textStyle = theme.type.body.copy(color = theme.colors.textPrimary),
+        textStyle = theme.type.body.copy(color = theme.colors.onSurface),
         placeholder = {
             Text(
                 text = stringResource(R.string.assistant_instructions_hint),
                 style = theme.type.body,
-                color = theme.colors.textMuted,
+                color = theme.colors.onSurfaceMuted,
             )
         },
         minLines = 4,
         shape = theme.shapes.input,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = theme.colors.textPrimary,
-            unfocusedTextColor = theme.colors.textPrimary,
-            focusedContainerColor = theme.colors.surfaceHigh,
-            unfocusedContainerColor = theme.colors.surfaceHigh,
-            focusedBorderColor = theme.colors.accent,
-            unfocusedBorderColor = theme.colors.stroke,
-            cursorColor = theme.colors.accent,
-            focusedPlaceholderColor = theme.colors.textMuted,
-            unfocusedPlaceholderColor = theme.colors.textMuted,
-        ),
+        colors = theme.components.field.textFieldColors(),
     )
 }
 
@@ -288,7 +278,7 @@ private fun ErrorLine(text: String) {
     Text(
         text = text,
         style = theme.type.bodySmall,
-        color = theme.colors.danger,
+        color = theme.colors.error,
         modifier = Modifier.padding(top = dimensionResource(R.dimen.space_4)),
     )
 }

@@ -139,7 +139,7 @@ private fun EmptyGreeting(greeting: Greeting, modifier: Modifier = Modifier) {
                 text = stringResource(R.string.conversation_empty_subtitle),
                 style = theme.type.body.copy(
                     fontSize = textSizeResource(R.dimen.text_body_large),
-                    color = theme.colors.textSecondary,
+                    color = theme.colors.onSurfaceVariant,
                 ),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = dimensionResource(R.dimen.space_8)),

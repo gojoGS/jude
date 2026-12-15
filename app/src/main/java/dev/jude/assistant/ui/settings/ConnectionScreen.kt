@@ -281,7 +281,7 @@ private fun PairServerDialog(
                     Spacer(Modifier.height(dimensionResource(R.dimen.space_6)))
                     Text(
                         text = stringResource(message),
-                        color = theme.colors.danger,
+                        color = theme.colors.error,
                         style = theme.type.bodySmall,
                     )
                 }

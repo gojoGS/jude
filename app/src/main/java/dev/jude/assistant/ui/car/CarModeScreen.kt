@@ -85,9 +85,9 @@ internal fun CarModeScreen(
                         fontSize = textSizeResource(R.dimen.car_status_text),
                     ),
                     color = if (phase == CarPhase.ERROR) {
-                        theme.colors.danger
+                        theme.colors.error
                     } else {
-                        theme.colors.textPrimary
+                        theme.colors.onSurface
                     },
                     maxLines = 1,
                 )
@@ -156,14 +156,14 @@ private fun CarTarget(
 ) {
     val theme = LocalJudeTheme.current
     val shape = RoundedCornerShape(dimensionResource(R.dimen.car_button_corner))
-    val background = if (emphasized) theme.colors.accent else theme.colors.surfaceHigh
-    val labelColor = if (emphasized) theme.colors.userText else theme.colors.textPrimary
+    val background = if (emphasized) theme.colors.primary else theme.colors.surfaceContainerHigh
+    val labelColor = if (emphasized) theme.colors.onPrimary else theme.colors.onSurface
     Box(
         modifier = modifier
             .heightIn(min = dimensionResource(R.dimen.car_target_min_height))
             .clip(shape)
             .background(background, shape)
-            .border(dimensionResource(R.dimen.car_button_stroke), theme.colors.stroke, shape)
+            .border(dimensionResource(R.dimen.car_button_stroke), theme.colors.outline, shape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = LocalIndication.current,
@@ -195,8 +195,8 @@ private fun ExitTarget(onExit: () -> Unit) {
                 minHeight = dimensionResource(R.dimen.car_exit_min_height),
             )
             .clip(shape)
-            .background(theme.colors.surfaceHigh, shape)
-            .border(dimensionResource(R.dimen.car_button_stroke), theme.colors.stroke, shape)
+            .background(theme.colors.surfaceContainerHigh, shape)
+            .border(dimensionResource(R.dimen.car_button_stroke), theme.colors.outline, shape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = LocalIndication.current,
@@ -210,7 +210,7 @@ private fun ExitTarget(onExit: () -> Unit) {
             text = stringResource(R.string.car_mode_exit),
             style = theme.type.ui.copy(
                 fontSize = textSizeResource(R.dimen.car_exit_text),
-                color = theme.colors.textPrimary,
+                color = theme.colors.onSurface,
             ),
             maxLines = 1,
         )

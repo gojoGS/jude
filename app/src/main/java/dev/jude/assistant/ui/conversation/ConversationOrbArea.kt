@@ -106,7 +106,7 @@ internal fun OrbArea(state: ConversationScreenState, actions: ConversationAction
     Text(
         text = hintText(state),
         style = theme.type.meta,
-        color = if (state.error != null) theme.colors.danger else theme.colors.textMuted,
+        color = if (state.error != null) theme.colors.error else theme.colors.onSurfaceMuted,
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(top = dimensionResource(R.dimen.space_4)),
     )

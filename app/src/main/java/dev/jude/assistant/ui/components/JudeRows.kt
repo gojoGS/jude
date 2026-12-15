@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -28,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
@@ -46,6 +44,7 @@ import dev.jude.assistant.R
 import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
+import dev.jude.assistant.ui.theme.textFieldColors
 
 /** A quiet group heading above related rows. */
 @Composable
@@ -146,7 +145,7 @@ fun NavigationChevron(modifier: Modifier = Modifier) {
     Icon(
         painter = painterResource(R.drawable.ic_chevron_right),
         contentDescription = null,
-        tint = theme.colors.textMuted,
+        tint = theme.colors.onSurfaceMuted,
         modifier = modifier
             .testTag(ACTION_ROW_NAVIGATION_TAG)
             .size(dimensionResource(R.dimen.ui_row_trailing_icon)),
@@ -177,19 +176,24 @@ fun IconAction(
     compact: Boolean = false,
 ) {
     val theme = LocalJudeTheme.current
-    val container = when (emphasis) {
-        IconEmphasis.Primary -> theme.colors.accent
-        IconEmphasis.Secondary, IconEmphasis.Navigation -> theme.colors.surfaceHigh
+    val tokens = theme.components.icon
+    val container = when {
+        !enabled -> theme.colors.disabledContainer
+        emphasis == IconEmphasis.Primary -> tokens.primaryContainer
+        emphasis == IconEmphasis.Secondary -> tokens.secondaryContainer
+        else -> tokens.navigationContainer
     }
-    val tint = when (emphasis) {
-        IconEmphasis.Primary -> theme.colors.sendIcon
-        IconEmphasis.Secondary -> theme.colors.accent
-        IconEmphasis.Navigation -> theme.colors.textPrimary
+    val tint = when {
+        !enabled -> theme.colors.onDisabled
+        emphasis == IconEmphasis.Primary -> tokens.primaryContent
+        emphasis == IconEmphasis.Secondary -> tokens.secondaryContent
+        else -> tokens.navigationContent
     }
-    val border = when (emphasis) {
-        IconEmphasis.Primary -> Color.Transparent
-        IconEmphasis.Secondary -> theme.colors.stroke
-        IconEmphasis.Navigation -> theme.colors.textMuted.copy(alpha = NAVIGATION_HAIRLINE_ALPHA)
+    val border = when {
+        !enabled -> theme.colors.outlineVariant
+        emphasis == IconEmphasis.Primary -> Color.Transparent
+        emphasis == IconEmphasis.Secondary -> tokens.secondaryBorder
+        else -> tokens.navigationBorder
     }
     val targetSize = if (compact) {
         dimensionResource(R.dimen.icon_button_small)
@@ -204,7 +208,6 @@ fun IconAction(
     Box(
         modifier = modifier
             .size(targetSize)
-            .alpha(if (enabled) 1f else 0.4f)
             .clip(CircleShape)
             .background(container, CircleShape)
             .border(BorderStroke(dimensionResource(R.dimen.ui_chip_stroke), border), CircleShape)
@@ -240,15 +243,26 @@ fun ActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     emphasis: ActionEmphasis = ActionEmphasis.Secondary,
+    enabled: Boolean = true,
 ) {
     val theme = LocalJudeTheme.current
-    val container = if (emphasis == ActionEmphasis.Primary) theme.colors.accent else Color.Transparent
-    val content = when (emphasis) {
-        ActionEmphasis.Primary -> theme.colors.sendIcon
-        ActionEmphasis.Secondary -> theme.colors.accent
-        ActionEmphasis.Danger -> theme.colors.danger
+    val tokens = theme.components.button
+    val container = when {
+        !enabled -> tokens.disabledContainer
+        emphasis == ActionEmphasis.Primary -> tokens.primaryContainer
+        else -> Color.Transparent
     }
-    val border = if (emphasis == ActionEmphasis.Danger) theme.colors.danger else theme.colors.accent
+    val content = when {
+        !enabled -> tokens.disabledContent
+        emphasis == ActionEmphasis.Primary -> tokens.primaryContent
+        emphasis == ActionEmphasis.Secondary -> tokens.secondaryContent
+        else -> tokens.dangerContent
+    }
+    val border = when {
+        !enabled -> theme.colors.outlineVariant
+        emphasis == ActionEmphasis.Danger -> tokens.dangerBorder
+        else -> tokens.secondaryBorder
+    }
     Row(
         modifier = modifier
             .padding(vertical = dimensionResource(R.dimen.space_4))
@@ -262,12 +276,16 @@ fun ActionButton(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = LocalIndication.current,
+                enabled = enabled,
                 onClick = onClick,
             )
-            .semantics(mergeDescendants = true) { role = Role.Button }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (!enabled) disabled()
+            }
             .padding(
-                horizontal = dimensionResource(R.dimen.space_24),
-                vertical = dimensionResource(R.dimen.space_12),
+                horizontal = theme.componentSpacing.buttonHorizontal,
+                vertical = theme.componentSpacing.buttonVertical,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -298,12 +316,12 @@ fun SwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = theme.colors.accentAlt,
-                checkedTrackColor = theme.colors.accent,
-                checkedBorderColor = theme.colors.stroke,
-                uncheckedThumbColor = theme.colors.textMuted,
-                uncheckedTrackColor = theme.colors.trackOff,
-                uncheckedBorderColor = theme.colors.stroke,
+                checkedThumbColor = theme.components.switch.checkedThumb,
+                checkedTrackColor = theme.components.switch.checkedTrack,
+                checkedBorderColor = theme.components.switch.checkedBorder,
+                uncheckedThumbColor = theme.components.switch.uncheckedThumb,
+                uncheckedTrackColor = theme.components.switch.uncheckedTrack,
+                uncheckedBorderColor = theme.components.switch.uncheckedBorder,
             ),
         )
     }
@@ -331,28 +349,18 @@ fun TextFieldRow(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
-            textStyle = theme.type.body.copy(color = theme.colors.textPrimary),
+            textStyle = theme.type.body.copy(color = theme.components.field.text),
             placeholder = {
                 Text(
                     text = hint,
                     style = theme.type.body,
-                    color = theme.colors.textMuted,
+                    color = theme.components.field.placeholder,
                 )
             },
             singleLine = true,
             shape = theme.shapes.input,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = theme.colors.textPrimary,
-                unfocusedTextColor = theme.colors.textPrimary,
-                focusedContainerColor = theme.colors.surfaceHigh,
-                unfocusedContainerColor = theme.colors.surfaceHigh,
-                focusedBorderColor = theme.colors.accent,
-                unfocusedBorderColor = theme.colors.stroke,
-                cursorColor = theme.colors.accent,
-                focusedPlaceholderColor = theme.colors.textMuted,
-                unfocusedPlaceholderColor = theme.colors.textMuted,
-            ),
+            colors = theme.components.field.textFieldColors(),
         )
     }
 }
@@ -366,9 +374,6 @@ private fun RowTexts(title: String, subtitle: String, modifier: Modifier = Modif
         Text(text = subtitle, style = theme.type.bodySmall)
     }
 }
-
-/** The quiet border of a navigation [IconAction]. */
-private const val NAVIGATION_HAIRLINE_ALPHA = 0.22f
 
 /** Test tag of the chevron on a navigation [ActionRow]. */
 internal const val ACTION_ROW_NAVIGATION_TAG = "action_row_navigation"

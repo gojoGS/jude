@@ -177,10 +177,10 @@ private fun ReminderPickerRow(text: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .padding(top = dimensionResource(R.dimen.space_8))
             .clip(theme.shapes.input)
-            .background(theme.colors.surfaceHigh)
+            .background(theme.colors.surfaceContainerHigh)
             .border(
                 width = dimensionResource(R.dimen.space_1),
-                color = theme.colors.stroke,
+                color = theme.colors.outline,
                 shape = theme.shapes.input,
             )
             .clickable(onClick = onClick)
@@ -190,7 +190,7 @@ private fun ReminderPickerRow(text: String, onClick: () -> Unit) {
                 vertical = dimensionResource(R.dimen.space_12),
             ),
         style = theme.type.body,
-        color = theme.colors.textPrimary,
+        color = theme.colors.onSurface,
     )
 }
 
@@ -208,7 +208,7 @@ private fun ReminderProblemText(problem: ReminderProblem?) {
         text = text,
         modifier = Modifier.padding(top = dimensionResource(R.dimen.space_8)),
         style = LocalJudeTheme.current.type.bodySmall,
-        color = LocalJudeTheme.current.colors.danger,
+        color = LocalJudeTheme.current.colors.error,
     )
 }
 

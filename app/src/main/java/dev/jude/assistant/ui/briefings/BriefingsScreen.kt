@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +42,7 @@ import dev.jude.assistant.ui.components.SwitchRow
 import dev.jude.assistant.ui.components.TextFieldRow
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
+import dev.jude.assistant.ui.theme.textFieldColors
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -271,7 +271,7 @@ private fun BriefingEditorDialog(editor: BriefingEditor, callbacks: BriefingsCal
                             .fillMaxWidth()
                             .padding(top = dimensionResource(R.dimen.space_8)),
                         style = theme.type.bodySmall,
-                        color = theme.colors.danger,
+                        color = theme.colors.error,
                     )
                 }
                 editor.id?.let { id ->
@@ -279,7 +279,7 @@ private fun BriefingEditorDialog(editor: BriefingEditor, callbacks: BriefingsCal
                         Text(
                             text = stringResource(R.string.briefing_editor_delete),
                             style = theme.type.ui,
-                            color = theme.colors.danger,
+                            color = theme.colors.error,
                         )
                     }
                 }
@@ -315,12 +315,12 @@ private fun PromptField(value: String, onValueChange: (String) -> Unit) {
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
-            textStyle = theme.type.body.copy(color = theme.colors.textPrimary),
+            textStyle = theme.type.body.copy(color = theme.colors.onSurface),
             placeholder = {
                 Text(
                     text = stringResource(R.string.briefing_editor_prompt_hint),
                     style = theme.type.body,
-                    color = theme.colors.textMuted,
+                    color = theme.colors.onSurfaceMuted,
                 )
             },
             minLines = 3,
@@ -329,17 +329,7 @@ private fun PromptField(value: String, onValueChange: (String) -> Unit) {
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
             ),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = theme.colors.textPrimary,
-                unfocusedTextColor = theme.colors.textPrimary,
-                focusedContainerColor = theme.colors.surfaceHigh,
-                unfocusedContainerColor = theme.colors.surfaceHigh,
-                focusedBorderColor = theme.colors.accent,
-                unfocusedBorderColor = theme.colors.stroke,
-                cursorColor = theme.colors.accent,
-                focusedPlaceholderColor = theme.colors.textMuted,
-                unfocusedPlaceholderColor = theme.colors.textMuted,
-            ),
+            colors = theme.components.field.textFieldColors(),
         )
     }
 }

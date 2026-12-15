@@ -16,7 +16,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/alarm_kind"
-        android:textColor="?attr/judeTextMuted"
+        android:textColor="?attr/judeOnSurfaceMuted"
         android:textSize="11sp" />
 
     <TextView
@@ -39,7 +39,7 @@
         android:gravity="center"
         android:lineSpacingMultiplier="1.2"
         android:text="@string/alarm_body"
-        android:textColor="?attr/judeTextSecondary"
+        android:textColor="?attr/judeOnSurfaceVariant"
         android:textSize="16sp" />
 
     <LinearLayout
@@ -60,7 +60,7 @@
             android:focusable="true"
             android:gravity="center"
             android:text="@string/alarm_done"
-            android:textColor="?attr/judeSendIcon"
+            android:textColor="?attr/judeOnPrimary"
             android:textSize="15sp" />
 
         <TextView
@@ -76,7 +76,7 @@
             android:focusable="true"
             android:gravity="center"
             android:text="@string/alarm_snooze"
-            android:textColor="?attr/judeTextPrimary"
+            android:textColor="?attr/judeOnSurface"
             android:textSize="15sp" />
     </LinearLayout>
 </LinearLayout>

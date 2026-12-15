@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -134,6 +133,7 @@ private fun ActionChip(
     status: String? = null,
 ) {
     val theme = LocalJudeTheme.current
+    val tokens = theme.components.chip
     val shape = theme.shapes.chip
     val stateText = status ?: stringResource(
         if (ok) R.string.jude_ui_chip_ok else R.string.jude_ui_chip_failed,
@@ -142,11 +142,11 @@ private fun ActionChip(
         modifier = Modifier
             .testTag(if (ok) CHIP_OK_TAG else CHIP_FAIL_TAG)
             .clip(shape)
-            .background(theme.colors.surfaceHigh)
+            .background(tokens.container)
             .border(
                 border = BorderStroke(
                     dimensionResource(R.dimen.ui_chip_stroke),
-                    theme.colors.stroke,
+                    tokens.border,
                 ),
                 shape = shape,
             )
@@ -166,10 +166,10 @@ private fun ActionChip(
                 if (onClick != null) role = Role.Button
             }
             .padding(
-                start = dimensionResource(R.dimen.space_11),
-                top = dimensionResource(R.dimen.space_6),
-                end = dimensionResource(R.dimen.space_10),
-                bottom = dimensionResource(R.dimen.space_6),
+                start = theme.componentSpacing.chipStart,
+                top = theme.componentSpacing.chipVertical,
+                end = theme.componentSpacing.chipEnd,
+                bottom = theme.componentSpacing.chipVertical,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -177,7 +177,7 @@ private fun ActionChip(
             text = text,
             modifier = Modifier.widthIn(max = dimensionResource(R.dimen.chip_text_max_width)),
             style = theme.type.meta,
-            color = if (ok) theme.colors.textSecondary else theme.colors.danger,
+            color = if (ok) tokens.content else tokens.failedContent,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -191,27 +191,27 @@ private fun ChipDetail(detail: ActionDetail) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = dimensionResource(R.dimen.space_6))
-            .clip(RoundedCornerShape(12.dp))
+            .clip(theme.shapes.input)
             .background(theme.colors.surface)
-            .border(BorderStroke(1.dp, theme.colors.stroke), RoundedCornerShape(12.dp))
+            .border(BorderStroke(1.dp, theme.colors.outline), theme.shapes.input)
             .padding(dimensionResource(R.dimen.space_12)),
         verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.space_4)),
     ) {
         if (detail.summary.isNotBlank()) {
-            Text(text = detail.summary, style = theme.type.bodySmall, color = theme.colors.textSecondary)
+            Text(text = detail.summary, style = theme.type.bodySmall, color = theme.colors.onSurfaceVariant)
         }
         detail.fields.forEach { field ->
             Row(Modifier.fillMaxWidth()) {
                 Text(
                     text = field.label,
                     style = theme.type.meta,
-                    color = theme.colors.link,
+                    color = theme.colors.tertiary,
                     modifier = Modifier.widthIn(min = 96.dp),
                 )
                 Text(
                     text = field.value,
                     style = theme.type.bodySmall,
-                    color = theme.colors.textPrimary,
+                    color = theme.colors.onSurface,
                 )
             }
         }
@@ -220,14 +220,14 @@ private fun ChipDetail(detail: ActionDetail) {
                 Icon(
                     painter = painterResource(R.drawable.ic_info),
                     contentDescription = null,
-                    tint = theme.colors.textMuted,
+                    tint = theme.colors.onSurfaceMuted,
                     modifier = Modifier.size(14.dp),
                 )
                 Spacer(Modifier.size(dimensionResource(R.dimen.space_8)))
                 Text(
                     text = detail.note,
                     style = theme.type.bodySmall,
-                    color = theme.colors.textMuted,
+                    color = theme.colors.onSurfaceMuted,
                 )
             }
         }

@@ -119,12 +119,12 @@ internal fun AutomationsScreen(state: AutomationsUiState, actions: AutomationsAc
                         onOpen = { actions.onOpen(row.id) },
                         onToggle = { enabled -> actions.onToggle(row.id, enabled) },
                         switchColors = SwitchDefaults.colors(
-                            checkedThumbColor = theme.colors.accent,
-                            checkedTrackColor = theme.colors.accent,
-                            checkedBorderColor = theme.colors.stroke,
-                            uncheckedThumbColor = theme.colors.textMuted,
-                            uncheckedTrackColor = theme.colors.trackOff,
-                            uncheckedBorderColor = theme.colors.stroke,
+                            checkedThumbColor = theme.components.switch.checkedThumb,
+                            checkedTrackColor = theme.components.switch.checkedTrack,
+                            checkedBorderColor = theme.components.switch.checkedBorder,
+                            uncheckedThumbColor = theme.components.switch.uncheckedThumb,
+                            uncheckedTrackColor = theme.components.switch.uncheckedTrack,
+                            uncheckedBorderColor = theme.components.switch.checkedBorder,
                         ),
                     )
                 }
@@ -195,7 +195,7 @@ private fun AutomationListRow(
                 Spacer(Modifier.height(dimensionResource(R.dimen.space_2)))
                 Text(text = row.summary, style = theme.type.bodySmall)
                 Spacer(Modifier.height(dimensionResource(R.dimen.space_2)))
-                Text(text = row.lastRun, style = theme.type.bodySmall, color = theme.colors.textMuted)
+                Text(text = row.lastRun, style = theme.type.bodySmall, color = theme.colors.onSurfaceMuted)
             }
             NavigationChevron()
         }

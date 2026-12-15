@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -115,15 +114,15 @@ private fun PartialBubble(text: String) {
     val theme = LocalJudeTheme.current
     Text(
         text = text,
-        style = theme.type.body.copy(color = theme.colors.textSecondary),
+        style = theme.type.body.copy(color = theme.colors.onSurfaceVariant),
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .widthIn(max = dimensionResource(R.dimen.partial_max_width))
             .padding(bottom = dimensionResource(R.dimen.space_12))
-            .clip(RoundedCornerShape(18.dp))
-            .background(theme.colors.surfaceHigh)
-            .border(1.dp, theme.colors.stroke, RoundedCornerShape(18.dp))
+            .clip(theme.shapes.input)
+            .background(theme.colors.surfaceContainerHigh)
+            .border(1.dp, theme.colors.outline, theme.shapes.input)
             .padding(
                 horizontal = dimensionResource(R.dimen.space_16),
                 vertical = dimensionResource(R.dimen.space_11),
@@ -158,8 +157,8 @@ private fun StatusPill(state: ConversationScreenState) {
         modifier = Modifier
             .padding(bottom = dimensionResource(R.dimen.space_14))
             .clip(theme.shapes.chip)
-            .background(theme.colors.surfaceHigh)
-            .border(BorderStroke(1.dp, theme.colors.stroke), theme.shapes.chip)
+            .background(theme.colors.surfaceContainerHigh)
+            .border(BorderStroke(1.dp, theme.colors.outline), theme.shapes.chip)
             .padding(
                 horizontal = dimensionResource(R.dimen.space_14),
                 vertical = dimensionResource(R.dimen.space_8),
@@ -169,7 +168,7 @@ private fun StatusPill(state: ConversationScreenState) {
         Text(
             text = if (animated) label + ".".repeat(dots) else label,
             style = theme.type.meta,
-            color = theme.colors.textSecondary,
+            color = theme.colors.onSurfaceVariant,
         )
     }
 }

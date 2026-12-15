@@ -37,11 +37,11 @@ class ThemeTest {
         assertEquals(JudeThemeId.entries.size, specs.size)
         specs.forEach { (theme, spec) ->
             assertEquals(theme, spec.theme)
-            assertTrue("${theme.id} background must be opaque", spec.colors.bg.alpha > 0f)
+            assertTrue("${theme.id} background must be opaque", spec.colors.background.alpha > 0f)
             assertNotEquals(
                 "${theme.id} primary text must differ from the background",
-                spec.colors.bg,
-                spec.colors.textPrimary,
+                spec.colors.background,
+                spec.colors.onSurface,
             )
         }
     }
@@ -63,26 +63,26 @@ class ThemeTest {
             val (theme, dark) = key
             val label = "${theme.id} ${if (dark) "dark" else "light"}"
             assertEquals(label, dark, spec.isDark)
-            assertTrue("$label bg must be opaque", spec.colors.bg.alpha == 1f)
+            assertTrue("$label bg must be opaque", spec.colors.background.alpha == 1f)
             assertTrue(
                 "$label text contrast",
-                contrast(spec.colors.textPrimary, spec.colors.bg) >= 4.5f,
+                contrast(spec.colors.onSurface, spec.colors.background) >= 4.5f,
             )
             assertTrue(
                 "$label secondary text contrast",
-                contrast(spec.colors.textSecondary, spec.colors.bg) >= 4.5f,
+                contrast(spec.colors.onSurfaceVariant, spec.colors.background) >= 4.5f,
             )
             assertTrue(
                 "$label muted text contrast",
-                contrast(spec.colors.textMuted, spec.colors.bg) >= 3.0f,
+                contrast(spec.colors.onSurfaceMuted, spec.colors.background) >= 3.0f,
             )
             assertTrue(
                 "$label primary button contrast",
-                contrast(spec.colors.sendIcon, spec.colors.accent) >= 3.0f,
+                contrast(spec.colors.onPrimary, spec.colors.primary) >= 3.0f,
             )
             assertTrue(
                 "$label user bubble contrast",
-                contrast(spec.colors.userText, spec.colors.userA) >= 3.0f,
+                contrast(spec.components.bubble.userContent, spec.components.bubble.userA) >= 3.0f,
             )
         }
         JudeThemeId.entries.forEach { theme ->
@@ -90,9 +90,9 @@ class ThemeTest {
             val dark = specs.getValue(theme to true)
             assertTrue(
                 "${theme.id} dark background must be darker than light",
-                luminance(dark.colors.bg) < luminance(light.colors.bg),
+                luminance(dark.colors.background) < luminance(light.colors.background),
             )
-            assertNotEquals("${theme.id} variants must differ", light.colors.bg, dark.colors.bg)
+            assertNotEquals("${theme.id} variants must differ", light.colors.background, dark.colors.background)
         }
     }
 
@@ -107,8 +107,8 @@ class ThemeTest {
         compose.waitForIdle()
 
         assertNotEquals(
-            specs.getValue(JudeThemeId.PAPER).colors.bg,
-            specs.getValue(JudeThemeId.PENNY_LANE).colors.bg,
+            specs.getValue(JudeThemeId.PAPER).colors.background,
+            specs.getValue(JudeThemeId.PENNY_LANE).colors.background,
         )
     }
 
