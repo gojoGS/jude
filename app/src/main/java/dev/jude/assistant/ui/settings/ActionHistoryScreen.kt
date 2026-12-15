@@ -159,7 +159,7 @@ private fun ClearRow(count: Int, onClick: () -> Unit) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ActionHistoryScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ActionHistoryScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ActionHistoryScreen(
         state = HistoryUiState(
             entries = listOf(
@@ -184,7 +184,7 @@ internal fun ActionHistoryScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) 
 
 @Preview(showBackground = true)
 @Composable
-internal fun HistoryRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun HistoryRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     HistoryRow(
         entry = HistoryItem(
             label = "Send the weekly summary",
@@ -198,6 +198,6 @@ internal fun HistoryRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ClearRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ClearRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ClearRow(count = 3, onClick = {})
 }

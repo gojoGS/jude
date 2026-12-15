@@ -323,7 +323,7 @@ private val PreviewDiagnosticsReady = DiagnosticsUiState.Ready(
 
 @Preview(showBackground = true)
 @Composable
-internal fun DiagnosticsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DiagnosticsScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DiagnosticsScreen(
         state = PreviewDiagnosticsReady,
         onBack = {},
@@ -334,7 +334,7 @@ internal fun DiagnosticsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun DiagnosticsReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DiagnosticsReadyPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DiagnosticsReady(
         state = PreviewDiagnosticsReady,
         onRetry = {},
@@ -344,12 +344,12 @@ internal fun DiagnosticsReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun McpCatalogRowsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun McpCatalogRowsPreview() = JudeTheme(JudeThemeKind.PAPER) {
     McpCatalogRows(state = PreviewDiagnosticsReady)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun McpCatalogServerRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun McpCatalogServerRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     McpCatalogServerRow(entry = PreviewDiagnosticsCatalog.servers.first())
 }

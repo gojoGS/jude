@@ -374,7 +374,7 @@ private fun clip(value: String, limit: Int = 60): String =
 
 @Preview(showBackground = true)
 @Composable
-internal fun NotificationRulesScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun NotificationRulesScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     NotificationRulesScreen(
         state = NotificationRulesUiState(
             rules = listOf(previewRuleRow),
@@ -387,13 +387,13 @@ internal fun NotificationRulesScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_IN
 
 @Preview(showBackground = true)
 @Composable
-internal fun QuietHoursInfoPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun QuietHoursInfoPreview() = JudeTheme(JudeThemeKind.PAPER) {
     QuietHoursInfo(state = NotificationRulesUiState())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun AppPickerDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AppPickerDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AppPickerDialog(
         picker = RuleAppPicker(
             choices = listOf(
@@ -407,7 +407,7 @@ internal fun AppPickerDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun RuleEditorDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun RuleEditorDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     RuleEditorDialog(
         editor = RuleEditor(
             index = 0,
@@ -423,13 +423,13 @@ internal fun RuleEditorDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ModePickerDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ModePickerDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ModePickerDialog(callbacks = previewRuleCallbacks)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun DeleteRuleDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DeleteRuleDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DeleteRuleDialog(row = previewRuleRow, callbacks = previewRuleCallbacks)
 }
 

@@ -47,7 +47,7 @@ import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
-/** A letterspaced, muted caption that opens a group of rows. */
+/** A quiet group heading above related rows. */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     val theme = LocalJudeTheme.current
@@ -375,25 +375,25 @@ internal const val ACTION_ROW_NAVIGATION_TAG = "action_row_navigation"
 
 @Preview(showBackground = true)
 @Composable
-internal fun SectionLabelPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun SectionLabelPreview() = JudeTheme(JudeThemeKind.PAPER) {
     SectionLabel(text = "Permissions")
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ParagraphPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ParagraphPreview() = JudeTheme(JudeThemeKind.PAPER) {
     Paragraph(text = "Jude only reads the screen when you ask it to.")
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun InfoRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun InfoRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     InfoRow(title = "Connected", subtitle = "Pixel 8, 12 minutes ago")
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ActionRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ActionRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ActionRow(
         title = "Appearance",
         subtitle = "Pick one of five looks",
@@ -404,17 +404,17 @@ internal fun ActionRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun RowIndicatorPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun RowIndicatorPreview() = JudeTheme(JudeThemeKind.PAPER) {
     RowIndicator(kind = ActionRowKind.Navigation)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun NavigationChevronPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) { NavigationChevron() }
+internal fun NavigationChevronPreview() = JudeTheme(JudeThemeKind.PAPER) { NavigationChevron() }
 
 @Preview(showBackground = true)
 @Composable
-internal fun IconActionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun IconActionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     IconAction(
         painter = painterResource(R.drawable.ic_settings),
         contentDescription = "Settings",
@@ -425,13 +425,13 @@ internal fun IconActionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ActionButtonPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ActionButtonPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ActionButton(label = "Disconnect", onClick = {}, emphasis = ActionEmphasis.Danger)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun SwitchRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun SwitchRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     SwitchRow(
         title = "Auto-start",
         subtitle = "Listen for the wake phrase at boot",
@@ -442,7 +442,7 @@ internal fun SwitchRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun TextFieldRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun TextFieldRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     TextFieldRow(
         label = "Server address",
         value = "http://jude.local:8080",
@@ -453,6 +453,6 @@ internal fun TextFieldRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun RowTextsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun RowTextsPreview() = JudeTheme(JudeThemeKind.PAPER) {
     RowTexts(title = "Version", subtitle = "1.4.2 (build 88)")
 }

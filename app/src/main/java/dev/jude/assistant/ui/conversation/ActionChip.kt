@@ -7,15 +7,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -24,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
@@ -36,12 +33,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
 import dev.jude.assistant.conversation.ActionDetail
 import dev.jude.assistant.conversation.DetailFact
 import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
-import dev.jude.assistant.ui.components.textSizeResource
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
@@ -178,23 +173,11 @@ private fun ActionChip(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(dimensionResource(R.dimen.ui_chip_dot))
-                .background(
-                    color = if (ok) theme.colors.accentAlt else theme.colors.danger,
-                    shape = CircleShape,
-                ),
-        )
-        Spacer(Modifier.size(dimensionResource(R.dimen.space_8)))
         Text(
             text = text,
             modifier = Modifier.widthIn(max = dimensionResource(R.dimen.chip_text_max_width)),
-            style = theme.type.meta.copy(
-                fontSize = textSizeResource(R.dimen.text_small),
-                letterSpacing = 0.sp,
-            ),
-            color = theme.colors.textSecondary,
+            style = theme.type.meta,
+            color = if (ok) theme.colors.textSecondary else theme.colors.danger,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -214,13 +197,6 @@ private fun ChipDetail(detail: ActionDetail) {
             .padding(dimensionResource(R.dimen.space_12)),
         verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.space_4)),
     ) {
-        if (detail.kind.isNotBlank()) {
-            Text(
-                text = detail.kind.uppercase(LocalConfiguration.current.locales[0]),
-                style = theme.type.meta,
-                color = theme.colors.textMuted,
-            )
-        }
         if (detail.summary.isNotBlank()) {
             Text(text = detail.summary, style = theme.type.bodySmall, color = theme.colors.textSecondary)
         }
@@ -264,7 +240,7 @@ private const val CHIP_FAIL_TAG = "jude_chip_fail"
 
 @Preview(showBackground = true)
 @Composable
-internal fun ChipRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ChipRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ChipRow(
         row = TranscriptRow.Chip(
             id = 1L,
@@ -287,7 +263,7 @@ internal fun ChipRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun SuggestionChipRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun SuggestionChipRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     SuggestionChipRow(
         chip = SuggestionChip(id = 2L, key = "sister", value = "Anna"),
         onAccept = { _, _ -> },
@@ -296,7 +272,7 @@ internal fun SuggestionChipRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ActionChipPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ActionChipPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ActionChip(
         text = "Reminder saved",
         ok = true,
@@ -307,7 +283,7 @@ internal fun ActionChipPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ChipDetailPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ChipDetailPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ChipDetail(
         detail = ActionDetail(
             kind = "calendar",

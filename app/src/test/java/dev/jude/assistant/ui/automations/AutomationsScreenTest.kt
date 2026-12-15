@@ -33,7 +33,7 @@ class AutomationsScreenTest {
             enabled = true,
         )
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AutomationsScreen(
                     state = AutomationsUiState(rows = listOf(row)),
                     actions = actions(onToggle = { id, enabled -> toggled = id to enabled }),
@@ -54,7 +54,7 @@ class AutomationsScreenTest {
     @Test
     fun `a closed capability shows no warning row`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AutomationsScreen(
                     state = AutomationsUiState(),
                     actions = actions(),
@@ -68,7 +68,7 @@ class AutomationsScreenTest {
     @Test
     fun `a closed capability warning appears only when its condition is true`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AutomationsScreen(
                     state = AutomationsUiState(
                         warnings = listOf(AutomationWarning.NOTIFICATIONS_OFF),
@@ -84,7 +84,7 @@ class AutomationsScreenTest {
     @Test
     fun `the geofence editor shows its coordinate fields`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AutomationsScreen(
                     state = AutomationsUiState(
                         editor = AutomationDraft(
@@ -115,7 +115,7 @@ class AutomationsScreenTest {
     @Test
     fun `a time editor shows the repeat and clock fields`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AutomationsScreen(
                     state = AutomationsUiState(
                         editor = AutomationDraft(title = "Morning"),
@@ -133,7 +133,7 @@ class AutomationsScreenTest {
     fun `the editor surfaces a validation error`() {
         val message = "A notification trigger needs the app's package name, e.g. com.bank.app."
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AutomationsScreen(
                     state = AutomationsUiState(
                         editor = AutomationDraft(

@@ -211,7 +211,7 @@ private fun AutomationListRow(
 
 @Preview(showBackground = true)
 @Composable
-internal fun AutomationsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AutomationsScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AutomationsScreen(
         state = AutomationsUiState(
             rows = listOf(
@@ -245,13 +245,13 @@ internal fun AutomationsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun AutomationWarningRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AutomationWarningRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AutomationWarningRow(AutomationWarning.EXACT_ALARMS_OFF)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun AutomationListRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AutomationListRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AutomationListRow(
         row = AutomationRow(
             id = 1L,

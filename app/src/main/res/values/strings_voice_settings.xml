@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="voice_section_voice">VOICE</string>
+    <string name="voice_section_voice">Voice</string>
     <string name="voice_default_title">Voice</string>
     <string name="voice_default_subtitle">%1$s · %2$s</string>
     <string name="voice_english_title">English voice</string>

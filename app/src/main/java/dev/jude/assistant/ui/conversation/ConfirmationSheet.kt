@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,10 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.dimensionResource
@@ -48,7 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
 import dev.jude.assistant.actions.ConfirmationRequest
@@ -123,16 +120,16 @@ fun ConfirmationSheet(
                     fill = SolidColor(theme.colors.surfaceHigh),
                     contentColor = theme.colors.textPrimary,
                     borderColor = theme.colors.stroke,
-                    borderWidth = if (theme.theme == JudeTheme.SUBMARINE) 2.dp else 1.dp,
+                    borderWidth = 1.dp,
                 )
                 SheetAction(
                     text = request.allowLabel,
                     onClick = { answer(true) },
                     modifier = Modifier.weight(1f),
-                    fill = Brush.horizontalGradient(listOf(theme.colors.accent, theme.colors.accentAlt)),
+                    fill = SolidColor(theme.colors.accent),
                     contentColor = theme.colors.sendIcon,
                     borderColor = theme.colors.stroke,
-                    borderWidth = if (theme.theme == JudeTheme.SUBMARINE) 2.dp else 0.dp,
+                    borderWidth = 0.dp,
                 )
             }
         }
@@ -161,28 +158,16 @@ private fun SheetBody(request: ConfirmationRequest) {
     val maxHeightInset = dimensionResource(R.dimen.confirmation_sheet_max_height_inset)
     val minHeight = dimensionResource(R.dimen.confirmation_sheet_min_height)
     val maxBodyHeight = (screenHeight - maxHeightInset).coerceAtLeast(minHeight)
-    val locale = LocalConfiguration.current.locales[0]
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = maxBodyHeight)
             .verticalScroll(rememberScrollState()),
     ) {
-        if (request.kind.isNotBlank()) {
-            Text(
-                text = request.kind.uppercase(locale),
-                style = theme.type.meta.copy(
-                    fontSize = textSizeResource(R.dimen.text_tiny),
-                    letterSpacing = 0.16.em,
-                ),
-                color = theme.colors.textMuted,
-            )
-        }
         Text(
             text = request.title,
             style = theme.type.title.copy(fontSize = textSizeResource(R.dimen.text_sheet_title)),
             color = theme.colors.textPrimary,
-            modifier = Modifier.padding(top = dimensionResource(R.dimen.space_6)),
         )
         if (request.summary.isNotBlank()) {
             Text(
@@ -207,13 +192,7 @@ private fun SheetBody(request: ConfirmationRequest) {
 @Composable
 private fun FieldBlock(fields: List<DetailFact>) {
     val theme = LocalJudeTheme.current
-    val shape = RoundedCornerShape(
-        when (theme.theme) {
-            JudeTheme.SUBMARINE -> 12.dp
-            JudeTheme.SEVEN_INCH -> 3.dp
-            else -> 10.dp
-        },
-    )
+    val shape = theme.shapes.input
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -221,7 +200,7 @@ private fun FieldBlock(fields: List<DetailFact>) {
             .clip(shape)
             .background(theme.colors.surfaceHigh, shape)
             .border(
-                width = if (theme.theme == JudeTheme.SUBMARINE) 1.5.dp else 1.dp,
+                width = 1.dp,
                 color = theme.colors.stroke,
                 shape = shape,
             ),
@@ -254,12 +233,9 @@ private fun FieldRow(field: DetailFact) {
             ),
     ) {
         Text(
-            text = field.label.uppercase(LocalConfiguration.current.locales[0]),
-            style = theme.type.meta.copy(
-                fontSize = textSizeResource(R.dimen.text_micro),
-                letterSpacing = 0.14.em,
-            ),
-            color = theme.colors.link,
+            text = field.label,
+            style = theme.type.meta,
+            color = theme.colors.textSecondary,
         )
         Text(
             text = field.value,
@@ -347,7 +323,7 @@ private val previewRequest = ConfirmationRequest(
 
 @Preview(showBackground = true)
 @Composable
-internal fun ConfirmationSheetPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+internal fun ConfirmationSheetPreview() = JudeThemeWrapper(JudeTheme.PAPER) {
     ConfirmationSheet(
         request = previewRequest,
         onResult = {},
@@ -357,19 +333,19 @@ internal fun ConfirmationSheetPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH)
 
 @Preview(showBackground = true)
 @Composable
-internal fun SheetHandlePreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+internal fun SheetHandlePreview() = JudeThemeWrapper(JudeTheme.PAPER) {
     SheetHandle(color = Color(0xFF8A8A8A))
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun SheetBodyPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+internal fun SheetBodyPreview() = JudeThemeWrapper(JudeTheme.PAPER) {
     SheetBody(request = previewRequest)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun FieldBlockPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+internal fun FieldBlockPreview() = JudeThemeWrapper(JudeTheme.PAPER) {
     FieldBlock(
         fields = listOf(
             DetailFact(label = "To", value = "Anna"),
@@ -380,19 +356,19 @@ internal fun FieldBlockPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun FieldRowPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+internal fun FieldRowPreview() = JudeThemeWrapper(JudeTheme.PAPER) {
     FieldRow(field = DetailFact(label = "To", value = "Anna"))
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun NoteRowPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+internal fun NoteRowPreview() = JudeThemeWrapper(JudeTheme.PAPER) {
     NoteRow(note = "This sends from the phone's own messaging app.")
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun SheetActionPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+internal fun SheetActionPreview() = JudeThemeWrapper(JudeTheme.PAPER) {
     SheetAction(
         text = "Cancel",
         onClick = {},

@@ -31,7 +31,7 @@ class ConnectionScreenTest {
     @Test
     fun `unpaired state explains pairing and opens the form`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConnectionScreen(
                     state = ConnectionUiState(pairing = null, busy = false, notice = null),
                     onBack = {},
@@ -45,7 +45,7 @@ class ConnectionScreenTest {
             }
         }
         compose.onNodeWithText("Not paired").assertExists()
-        compose.onNodeWithText("This phone has no backend token, so voice and conversation sync are off.")
+        compose.onNodeWithText("Not paired, so voice and conversation sync are off.")
             .assertExists()
         compose.onNodeWithText("Pair with server").performScrollTo().performClick()
         compose.onNodeWithText("Server host").assertExists()
@@ -57,7 +57,7 @@ class ConnectionScreenTest {
     fun `paired state shows the device and the test action`() {
         var tests = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConnectionScreen(
                     state = ConnectionUiState(pairing = pairing, busy = false, notice = null),
                     onBack = {},
@@ -80,7 +80,7 @@ class ConnectionScreenTest {
     @Test
     fun `transport errors are shown inline`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConnectionScreen(
                     state = ConnectionUiState(
                         pairing = pairing,

@@ -47,7 +47,7 @@ class ThemeTest {
     fun `two themes resolve different backgrounds`() {
         val specs = mutableMapOf<JudeThemeId, JudeThemeSpec>()
         compose.setContent {
-            listOf(JudeThemeId.PAPER, JudeThemeId.SEVEN_INCH).forEach { theme ->
+            listOf(JudeThemeId.PAPER, JudeThemeId.PENNY_LANE).forEach { theme ->
                 JudeTheme(theme) { specs[theme] = LocalJudeTheme.current }
             }
         }
@@ -55,7 +55,7 @@ class ThemeTest {
 
         assertNotEquals(
             specs.getValue(JudeThemeId.PAPER).colors.bg,
-            specs.getValue(JudeThemeId.SEVEN_INCH).colors.bg,
+            specs.getValue(JudeThemeId.PENNY_LANE).colors.bg,
         )
     }
 }

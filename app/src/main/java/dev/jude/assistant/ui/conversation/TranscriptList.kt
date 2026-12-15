@@ -150,7 +150,7 @@ private fun EmptyGreeting(greeting: Greeting, modifier: Modifier = Modifier) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun TranscriptListPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun TranscriptListPreview() = JudeTheme(JudeThemeKind.PAPER) {
     TranscriptList(
         state = ConversationScreenState(
             rows = listOf(
@@ -168,7 +168,7 @@ internal fun TranscriptListPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun StoredRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun StoredRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     StoredRow(
         row = TranscriptRow.Assistant(id = 1L, text = "Added it to your reminders."),
         state = ConversationScreenState(),
@@ -178,7 +178,7 @@ internal fun StoredRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun StreamingBubblePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun StreamingBubblePreview() = JudeTheme(JudeThemeKind.PAPER) {
     StreamingBubble(
         reply = StreamingReply(text = "Checking your calendar", cards = emptyList()),
         actions = PreviewConversationActions,
@@ -187,6 +187,6 @@ internal fun StreamingBubblePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun EmptyGreetingPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun EmptyGreetingPreview() = JudeTheme(JudeThemeKind.PAPER) {
     EmptyGreeting(greeting = Greeting.MORNING, modifier = Modifier)
 }

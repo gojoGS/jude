@@ -473,13 +473,13 @@ private fun BlockedAppsDialog(
 
 @Preview(showBackground = true)
 @Composable
-internal fun SmsHelpDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun SmsHelpDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     SmsHelpDialog(reason = "Shizuku is not running.", onDismiss = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun BlockedAppsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun BlockedAppsDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     BlockedAppsDialog(
         current = setOf("com.example.chat"),
         onDismiss = {},

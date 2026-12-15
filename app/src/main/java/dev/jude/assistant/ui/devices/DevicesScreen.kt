@@ -193,7 +193,7 @@ private val PreviewDevicesReady = DevicesUiState.Ready(
 
 @Preview(showBackground = true)
 @Composable
-internal fun DevicesScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DevicesScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DevicesScreen(
         state = PreviewDevicesReady,
         onBack = {},
@@ -207,7 +207,7 @@ internal fun DevicesScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun DevicesReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DevicesReadyPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DevicesReady(
         state = PreviewDevicesReady,
         onRetry = {},
@@ -218,12 +218,12 @@ internal fun DevicesReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun DeviceRowsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DeviceRowsPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DeviceRows(row = PreviewDevice)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun RotateDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun RotateDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     RotateDialog(onConfirm = {}, onCancel = {})
 }

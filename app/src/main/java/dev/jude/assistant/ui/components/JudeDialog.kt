@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
@@ -28,12 +27,9 @@ import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
-/** The hard shadow offset the legacy skinned dialogs used; `JudeSurfaceDrawable` never blurs. */
-private val shadowOffset = 3.dp
-
 /**
- * The shared confirmation surface: a skinned dialog with a serif title, optional body and custom
- * content, and a dismiss/confirm pair that matches the theme's hard-shadow card language.
+ * The shared confirmation surface: a dialog with a title, optional body and custom content, and a
+ * dismiss/confirm pair.
  *
  * [content] is drawn between the text and the buttons; [dismissLabel] null makes it single-action.
  * Back and an outside tap call [onDismiss].
@@ -63,12 +59,6 @@ fun JudeDialog(
             contentAlignment = Alignment.Center,
         ) {
             Box(modifier = Modifier.fillMaxWidth().widthIn(max = 320.dp)) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .offset(x = shadowOffset, y = shadowOffset)
-                        .background(theme.colors.stroke.copy(alpha = SHADOW_ALPHA), shape),
-                )
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -121,11 +111,9 @@ private fun DialogButton(label: String, color: Color, onClick: () -> Unit) {
     }
 }
 
-private const val SHADOW_ALPHA = 0.45f
-
 @Preview(showBackground = true)
 @Composable
-internal fun JudeDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun JudeDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     JudeDialog(
         title = "Delete automation?",
         text = "This cannot be undone.",
@@ -139,6 +127,6 @@ internal fun JudeDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun DialogButtonPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DialogButtonPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DialogButton(label = "Confirm", color = LocalJudeTheme.current.colors.link, onClick = {})
 }

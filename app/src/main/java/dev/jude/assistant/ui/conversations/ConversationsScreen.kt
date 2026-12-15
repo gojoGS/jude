@@ -1,7 +1,6 @@
 package dev.jude.assistant.ui.conversations
 
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,10 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -141,14 +138,6 @@ private fun TabLabel(text: String, selected: Boolean, onClick: () -> Unit) {
             style = if (selected) theme.type.bodyStrong else theme.type.body,
             color = if (selected) theme.colors.textPrimary else theme.colors.textMuted,
         )
-        if (selected) {
-            Spacer(Modifier.width(dimensionResource(R.dimen.space_8)))
-            Box(
-                modifier = Modifier
-                    .size(dimensionResource(R.dimen.space_6))
-                    .background(color = theme.colors.accentAlt, shape = CircleShape),
-            )
-        }
     }
 }
 
@@ -190,7 +179,7 @@ private fun isDismissSwipe(width: Int, dx: Float, dy: Float, elapsed: Long): Boo
 
 @Preview(showBackground = true)
 @Composable
-internal fun ConversationsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ConversationsScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ConversationsScreen(
         state = ConversationsScreenState(
             chats = ChatsUiState(
@@ -211,12 +200,12 @@ internal fun ConversationsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) 
 
 @Preview(showBackground = true)
 @Composable
-internal fun ConversationsTabRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ConversationsTabRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ConversationsTabRow(selected = ConversationsTab.Chats, onSelect = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun TabLabelPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun TabLabelPreview() = JudeTheme(JudeThemeKind.PAPER) {
     TabLabel(text = "Chats", selected = true, onClick = {})
 }

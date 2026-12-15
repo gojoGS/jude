@@ -61,18 +61,20 @@ class AlarmActivity : JudeActivity() {
         val note = intent.getStringExtra(ReminderReceiver.EXTRA_NOTE).orEmpty()
         val triggerAt = intent.getLongExtra(ReminderReceiver.EXTRA_TRIGGER_AT, System.currentTimeMillis())
 
-        findViewById<TextView>(R.id.kind).text = when (kind) {
-            ReminderLogic.KIND_TIMER -> "TIMER FINISHED"
-            ReminderLogic.KIND_TASK -> "REMINDER"
-            else -> "ALARM"
-        }
+        findViewById<TextView>(R.id.kind).text = getString(
+            when (kind) {
+                ReminderLogic.KIND_TIMER -> R.string.alarm_kind_timer
+                ReminderLogic.KIND_TASK -> R.string.alarm_kind_task
+                else -> R.string.alarm_kind
+            },
+        )
         findViewById<TextView>(R.id.time).text =
             SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(triggerAt))
         findViewById<TextView>(R.id.label).text = when {
             label.isNotBlank() && note.isNotBlank() -> "$label\n$note"
             label.isNotBlank() -> label
-            kind == ReminderLogic.KIND_TIMER -> "Your timer is done."
-            else -> "It is time."
+            kind == ReminderLogic.KIND_TIMER -> getString(R.string.alarm_body_timer)
+            else -> getString(R.string.alarm_body)
         }
     }
 

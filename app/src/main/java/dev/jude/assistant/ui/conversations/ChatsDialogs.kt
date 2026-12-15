@@ -114,7 +114,7 @@ private fun DeleteDialog(delete: ChatsDeleteTarget, actions: ChatsActions) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ChatsDialogsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ChatsDialogsPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ChatsDialogs(
         state = ChatsUiState(
             actionSheet = ChatsActionTarget(
@@ -130,7 +130,7 @@ internal fun ChatsDialogsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ActionsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ActionsDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ActionsDialog(
         target = ChatsActionTarget(
             id = "conv-1",
@@ -144,13 +144,13 @@ internal fun ActionsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun MenuActionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun MenuActionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     MenuAction(label = "Rename", color = Color.White, onClick = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun RenameDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun RenameDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     RenameDialog(
         rename = ChatsRename(id = "conv-1", input = "Dentist booking"),
         actions = ChatsActions(),
@@ -159,7 +159,7 @@ internal fun RenameDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ChatsDeleteDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ChatsDeleteDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DeleteDialog(
         delete = ChatsDeleteTarget(id = "conv-1", title = "Dentist booking"),
         actions = ChatsActions(),

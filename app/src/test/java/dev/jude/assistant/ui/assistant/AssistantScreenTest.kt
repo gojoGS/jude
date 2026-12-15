@@ -34,7 +34,7 @@ class AssistantScreenTest {
     @Test
     fun `loading state shows the backend loading line`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AssistantScreen(
                     state = AssistantUiState.Loading,
                     onBack = {},
@@ -42,14 +42,14 @@ class AssistantScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("Loading the model list from OpenCode…", useUnmergedTree = true)
+        compose.onNodeWithText("Loading models…", useUnmergedTree = true)
             .assertExists()
     }
 
     @Test
     fun `ready state shows the model, instruction, and step sections`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AssistantScreen(
                     state = AssistantUiState.Ready(settings = settings),
                     onBack = {},
@@ -60,14 +60,14 @@ class AssistantScreenTest {
         compose.onNodeWithText("gpt-5 · opencode-go · from the agent config").assertExists()
         compose.onNodeWithText("GPT Five").assertExists()
         compose.onNodeWithText("12 steps").performScrollTo().assertExists()
-        compose.onNodeWithText("STANDING INSTRUCTIONS").performScrollTo().assertExists()
+        compose.onNodeWithText("Standing instructions").performScrollTo().assertExists()
     }
 
     @Test
     fun `failed state shows its message and retries`() {
         var retries = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AssistantScreen(
                     state = AssistantUiState.Failed("backend offline"),
                     onBack = {},
@@ -85,7 +85,7 @@ class AssistantScreenTest {
         var chosen: ModelOption? = null
         val actions = AssistantActions(selectModel = { chosen = it })
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AssistantScreen(
                     state = AssistantUiState.Ready(settings = settings),
                     onBack = {},

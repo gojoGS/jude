@@ -244,7 +244,7 @@ internal class ReliabilityLauncher(
 
 @Preview(showBackground = true)
 @Composable
-internal fun AutostartStepsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AutostartStepsDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AutostartStepsDialog(
         guide = autostartGuide("Xiaomi"),
         onOpenSettings = {},

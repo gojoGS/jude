@@ -42,7 +42,7 @@ class ReliabilityPromptHostTest {
     @Test
     fun `first run shows the checklist and dismissing acknowledges it`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ReliabilityAttentionHost()
             }
         }

@@ -269,19 +269,19 @@ private val PreviewBackupReady = BackupUiState.Ready(
 
 @Preview(showBackground = true)
 @Composable
-internal fun BackupScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun BackupScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     BackupScreen(state = PreviewBackupReady, onBack = {}, actions = BackupActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun BackupReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun BackupReadyPreview() = JudeTheme(JudeThemeKind.PAPER) {
     BackupReady(state = PreviewBackupReady, actions = BackupActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun BackupDialogHostPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun BackupDialogHostPreview() = JudeTheme(JudeThemeKind.PAPER) {
     BackupDialogHost(
         ready = PreviewBackupReady,
         dialog = BackupDialog.PhoneOnly("This build cannot write to shared storage."),
@@ -291,7 +291,7 @@ internal fun BackupDialogHostPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun PhoneOnlyDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun PhoneOnlyDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     PhoneOnlyDialog(
         dialog = BackupDialog.PhoneOnly("This build cannot write to shared storage."),
         actions = BackupActions(),
@@ -300,7 +300,7 @@ internal fun PhoneOnlyDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ChooseSaveDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ChooseSaveDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ChooseSaveDialog(
         dialog = BackupDialog.ChooseSave(counts = "42 chats, 12 reminders"),
         pending = PreviewPendingBackup,
@@ -310,7 +310,7 @@ internal fun ChooseSaveDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun PreviewDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun PreviewDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     PreviewDialog(
         dialog = BackupDialog.Preview(
             exportedAt = 1_762_000_000_000L,
@@ -323,7 +323,7 @@ internal fun PreviewDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ProblemDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ProblemDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ProblemDialog(
         notice = BackupNotice.ReadFailed("Unexpected end of archive"),
         actions = BackupActions(),

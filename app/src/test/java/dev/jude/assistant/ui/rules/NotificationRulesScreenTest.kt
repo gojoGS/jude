@@ -33,7 +33,7 @@ class NotificationRulesScreenTest {
     @Test
     fun `loaded rules show the app, mode, sender, and note`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 NotificationRulesScreen(
                     state = NotificationRulesUiState(rules = listOf(row)),
                     onBack = {},
@@ -41,7 +41,7 @@ class NotificationRulesScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("NOTIFICATIONS").assertExists()
+        compose.onNodeWithText("Notifications").assertExists()
         compose.onNodeWithText("Alpha").assertExists()
         compose.onNodeWithText(
             "Mute · Sender contains \"Ana\" · why",
@@ -53,7 +53,7 @@ class NotificationRulesScreenTest {
     @Test
     fun `an empty list shows the empty state`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 NotificationRulesScreen(
                     state = NotificationRulesUiState(),
                     onBack = {},
@@ -68,7 +68,7 @@ class NotificationRulesScreenTest {
     @Test
     fun `the editor shows its validation message`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 NotificationRulesScreen(
                     state = NotificationRulesUiState(
                         editor = RuleEditor(
@@ -89,7 +89,7 @@ class NotificationRulesScreenTest {
     @Test
     fun `the app picker lists loaded choices and the package path`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 NotificationRulesScreen(
                     state = NotificationRulesUiState(
                         picker = RuleAppPicker(
@@ -112,7 +112,7 @@ class NotificationRulesScreenTest {
     @Test
     fun `delete confirmation names the app`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 NotificationRulesScreen(
                     state = NotificationRulesUiState(pendingDelete = row),
                     onBack = {},

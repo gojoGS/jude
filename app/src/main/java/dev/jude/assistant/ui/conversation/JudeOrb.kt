@@ -3,11 +3,7 @@ package dev.jude.assistant.ui.conversation
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.Shader
-import android.graphics.SweepGradient
 import android.view.ContextThemeWrapper
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -48,7 +44,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jude.assistant.R
 import dev.jude.assistant.conversation.AssistantState
-import dev.jude.assistant.theme.CandleOrb
 import dev.jude.assistant.theme.JudePalette
 import dev.jude.assistant.theme.JudeTheme
 import dev.jude.assistant.theme.OrbBody
@@ -56,7 +51,6 @@ import dev.jude.assistant.theme.OrbPainter
 import dev.jude.assistant.theme.PaperSunOrb
 import dev.jude.assistant.theme.PennySunOrb
 import dev.jude.assistant.theme.PortholeOrb
-import dev.jude.assistant.theme.RecordOrb
 import dev.jude.assistant.theme.SkinSpec
 import dev.jude.assistant.ui.theme.JudeTheme as JudeThemeWrapper
 import dev.jude.assistant.ui.theme.LocalJudeTheme
@@ -66,9 +60,8 @@ import kotlin.math.sin
 /**
  * The assistant orb as Compose content.
  *
- * The five silhouettes are still painted by [OrbPainter]'s bodies; this composable owns only the
- * motion that used to live in `MicOrbView`: the state-dependent glow, the listening rings, the
- * thinking arc, breathing, the level response, and the press scale.
+ * The silhouettes are painted by [OrbPainter]'s bodies; this composable owns only the motion that
+ * communicates state: level response while listening, an arc while working, and the press scale.
  */
 @Composable
 fun JudeOrb(
@@ -101,8 +94,7 @@ fun JudeOrb(
     )
 
     // Infinite animations are disabled by the inspection/test policy, which also keeps previews
-    // and Robolectric tests from spinning the frame clock. The loop is keyed on visibility so a
-    // composed-but-hidden orb does not breathe in the background.
+    // and Robolectric tests from spinning the frame clock.
     LaunchedEffect(visible, inspecting) {
         if (inspecting || !visible) return@LaunchedEffect
         val resumedAt = time.floatValue
@@ -152,7 +144,6 @@ fun JudeOrb(
                         state = state,
                         level = amplitude,
                         time = time.floatValue,
-                        pressed = pressed,
                     )
                 }
             },
@@ -172,10 +163,8 @@ private fun orbStateDescription(state: AssistantState): Int = when (state) {
 }
 
 /**
- * Holds the paints and gradient shaders for one theme. The bodies themselves are the existing
- * [OrbBody] objects, selected through [SkinSpec] exactly as `JudeSkin` selects them; [JudeSkin]
- * cannot be used directly because it takes its body and radius from the persisted `ThemeStore`,
- * which would disagree with the Compose theme in a preview or a theme-switching test.
+ * Holds the paints for one theme. The bodies themselves are the [OrbBody] objects selected through
+ * [SkinSpec] exactly as `JudeSkin` selects them.
  */
 private class OrbRenderer(context: Context, theme: JudeTheme) {
 
@@ -187,14 +176,9 @@ private class OrbRenderer(context: Context, theme: JudeTheme) {
         SkinSpec.OrbBody.PAPER_SUN -> PaperSunOrb
         SkinSpec.OrbBody.PENNY_SUN -> PennySunOrb
         SkinSpec.OrbBody.PORTHOLE -> PortholeOrb
-        SkinSpec.OrbBody.CANDLE -> CandleOrb
-        SkinSpec.OrbBody.RECORD -> RecordOrb
     }
 
-    private val accentA = palette.orbCoreA
     private val rim = palette.orbRim
-
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -202,33 +186,7 @@ private class OrbRenderer(context: Context, theme: JudeTheme) {
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-    }
-
-    // Both shaders live in unit-radius coordinates; only the local matrix changes per frame.
-    private val glowShader = RadialGradient(
-        0f,
-        0f,
-        1f,
-        intArrayOf(withAlpha(accentA, 255), withAlpha(accentA, 0)),
-        floatArrayOf(0.15f, 1f),
-        Shader.TileMode.CLAMP,
-    )
-    private val arcShader = SweepGradient(
-        0f,
-        0f,
-        intArrayOf(
-            withAlpha(rim, 0),
-            withAlpha(rim, 220),
-            withAlpha(accentA, 220),
-            withAlpha(rim, 0),
-        ),
-        floatArrayOf(0f, 0.55f, 0.8f, 1f),
-    )
-    private val shaderMatrix = Matrix()
-
-    init {
-        glowPaint.shader = glowShader
-        arcPaint.shader = arcShader
+        color = rim
     }
 
     fun draw(
@@ -238,27 +196,11 @@ private class OrbRenderer(context: Context, theme: JudeTheme) {
         state: AssistantState,
         level: Float,
         time: Float,
-        pressed: Boolean,
     ) {
         val cx = width / 2f
         val cy = height / 2f
         val base = min(width, height) * 0.5f
         val coreR = base * spec.orbCoreScale
-
-        val glow = when (state) {
-            AssistantState.IDLE, AssistantState.ERROR -> 0.10f + 0.03f * sin(time * 0.8f)
-            AssistantState.CONNECTING -> 0.16f + 0.07f * sin(time * 2.4f)
-            AssistantState.ARMED, AssistantState.LISTENING -> 0.16f + 0.30f * level
-            AssistantState.PAUSED -> 0.09f
-            AssistantState.SENDING, AssistantState.THINKING -> 0.19f + 0.04f * sin(time * 1.2f)
-            AssistantState.SPEAKING -> 0.16f + 0.09f * sin(time * 3.2f)
-        }
-        val glowRadius = min(width, height) * 0.5f
-        shaderMatrix.setScale(glowRadius, glowRadius)
-        shaderMatrix.postTranslate(cx, cy)
-        glowShader.setLocalMatrix(shaderMatrix)
-        glowPaint.alpha = (glow * 255f).toInt().coerceIn(0, 255)
-        canvas.drawCircle(cx, cy, glowRadius, glowPaint)
 
         if (state == AssistantState.ARMED || state == AssistantState.LISTENING) {
             ringPaint.strokeWidth = dp(1.2f)
@@ -271,21 +213,18 @@ private class OrbRenderer(context: Context, theme: JudeTheme) {
 
         if (state == AssistantState.SENDING || state == AssistantState.THINKING) {
             arcPaint.strokeWidth = dp(2.2f)
-            shaderMatrix.setTranslate(cx, cy)
-            arcShader.setLocalMatrix(shaderMatrix)
             val start = (time * 220f) % 360f
             val inset = coreR + dp(8f)
             canvas.drawArc(cx - inset, cy - inset, cx + inset, cy + inset, start, 120f, false, arcPaint)
         }
 
         val scale = 1f + when (state) {
-            AssistantState.IDLE, AssistantState.ERROR -> 0.015f * sin(time * 0.9f)
+            AssistantState.IDLE, AssistantState.ERROR, AssistantState.PAUSED -> 0f
             AssistantState.CONNECTING -> 0.03f * sin(time * 2.4f)
             AssistantState.ARMED, AssistantState.LISTENING -> 0.06f * level
-            AssistantState.PAUSED -> 0f
             AssistantState.SENDING, AssistantState.THINKING -> 0f
             AssistantState.SPEAKING -> 0.02f * sin(time * 3.2f)
-        } - if (pressed) 0.02f else 0f
+        }
 
         body.draw(painter, canvas, cx, cy, coreR * scale, time)
     }
@@ -298,7 +237,7 @@ private class OrbRenderer(context: Context, theme: JudeTheme) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun JudeOrbPreview() = JudeThemeWrapper(JudeTheme.SEVEN_INCH) {
+internal fun JudeOrbPreview() = JudeThemeWrapper(JudeTheme.PAPER) {
     JudeOrb(
         state = AssistantState.IDLE,
         level = 0f,

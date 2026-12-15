@@ -25,7 +25,7 @@ class DevicesScreenTest {
     @Test
     fun `loading state shows the loading label`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 DevicesScreen(
                     state = DevicesUiState.Loading,
                     onBack = noop,
@@ -52,7 +52,7 @@ class DevicesScreenTest {
             revoked = false,
         )
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 DevicesScreen(
                     state = DevicesUiState.Ready(paired = true, rows = listOf(row)),
                     onBack = noop,
@@ -72,7 +72,7 @@ class DevicesScreenTest {
     fun `failed state shows its message and retries`() {
         var retries = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 DevicesScreen(
                     state = DevicesUiState.Failed("laptop offline"),
                     onBack = noop,

@@ -49,7 +49,7 @@ class RowsTest {
     fun `action row invokes its click`() {
         var clicks = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ActionRow(title = "Connection", subtitle = "Paired", onClick = { clicks++ })
             }
         }
@@ -60,7 +60,7 @@ class RowsTest {
     @Test
     fun `navigation action row shows a chevron`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ActionRow(
                     title = "Connection",
                     subtitle = "Paired",
@@ -76,7 +76,7 @@ class RowsTest {
     fun `action button carries the label and click without a chevron`() {
         var clicks = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 Column {
                     ActionButton(label = "Test connection", onClick = { clicks++ })
                     ActionButton(
@@ -104,7 +104,7 @@ class RowsTest {
     fun `icon action carries a description and reports its click`() {
         var clicks = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 IconAction(
                     painter = painterResource(R.drawable.ic_settings),
                     contentDescription = "Settings",
@@ -121,7 +121,7 @@ class RowsTest {
     @Test
     fun `a disabled icon action is marked unavailable`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 IconAction(
                     painter = painterResource(R.drawable.ic_send),
                     contentDescription = "Send",
@@ -136,7 +136,7 @@ class RowsTest {
     @Test
     fun `info and switch rows show no chevron`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 Column {
                     InfoRow(title = "Version", subtitle = "0.1.0")
                     SwitchRow(
@@ -154,7 +154,7 @@ class RowsTest {
     @Test
     fun `switch row toggles and reads back on`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 var checked by remember { mutableStateOf(false) }
                 SwitchRow(
                     title = "Spoken replies",
@@ -171,7 +171,7 @@ class RowsTest {
     @Test
     fun `text field row accepts input`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 var host by remember { mutableStateOf("") }
                 TextFieldRow(
                     label = "Host",
@@ -188,7 +188,7 @@ class RowsTest {
     @Test
     fun `info row shows title and subtitle`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 InfoRow(title = "Version", subtitle = "0.1.0")
             }
         }

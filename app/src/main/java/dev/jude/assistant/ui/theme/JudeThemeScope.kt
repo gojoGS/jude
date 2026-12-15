@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.jude.assistant.theme.JudePalette
 import dev.jude.assistant.theme.JudeTheme
@@ -31,7 +30,6 @@ import dev.jude.assistant.theme.JudeType
 @Immutable
 data class JudeColors(
     val bg: Color,
-    val bgGlow: Color,
     val surface: Color,
     val surfaceHigh: Color,
     val stroke: Color,
@@ -58,7 +56,6 @@ data class JudeColors(
     companion object {
         internal fun of(palette: JudePalette): JudeColors = JudeColors(
             bg = Color(palette.bg),
-            bgGlow = Color(palette.bgGlow),
             surface = Color(palette.surface),
             surfaceHigh = Color(palette.surfaceHigh),
             stroke = Color(palette.stroke),
@@ -105,21 +102,18 @@ data class JudeTypeScale(
             val bodyStrongFamily = FontFamily(type.bodyStrong)
             val uiFamily = FontFamily(type.ui)
             // Sizes mirror dimens.xml: title/text_screen_title, display/(none), body/text_body,
-            // bodyStrong/text_body_large, bodySmall/text_body_small, meta/text_small,
-            // section/text_tiny, ui/text_secondary.
+            // bodyStrong/text_body_large, bodySmall/text_body_small, meta, section, ui.
             return JudeTypeScale(
                 title = TextStyle(
                     fontFamily = titleFamily,
                     fontSize = 22.sp,
                     lineHeight = 27.sp,
-                    letterSpacing = (-0.01).em,
                     color = colors.textPrimary,
                 ),
                 display = TextStyle(
                     fontFamily = displayFamily,
                     fontSize = 30.sp,
                     lineHeight = 36.sp,
-                    letterSpacing = (-0.01).em,
                     color = colors.textPrimary,
                 ),
                 body = TextStyle(
@@ -142,23 +136,20 @@ data class JudeTypeScale(
                 ),
                 meta = TextStyle(
                     fontFamily = uiFamily,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    letterSpacing = 0.08.em,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     color = colors.textMuted,
                 ),
                 section = TextStyle(
-                    fontFamily = uiFamily,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    letterSpacing = 0.16.em,
-                    color = colors.textMuted,
+                    fontFamily = bodyStrongFamily,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    color = colors.textSecondary,
                 ),
                 ui = TextStyle(
                     fontFamily = uiFamily,
                     fontSize = 13.sp,
                     lineHeight = 16.sp,
-                    letterSpacing = 0.08.em,
                     color = colors.textPrimary,
                 ),
             )
@@ -179,43 +170,27 @@ data class JudeShapes(
     companion object {
         internal fun of(theme: JudeTheme): JudeShapes = when (theme) {
             JudeTheme.PAPER -> JudeShapes(
-                bubbleAssistant = shape(20f, 20f, 20f, 6f),
-                bubbleUser = shape(20f, 20f, 6f, 20f),
+                bubbleAssistant = shape(16f, 16f, 16f, 4f),
+                bubbleUser = shape(16f, 16f, 4f, 16f),
                 chip = shape(100f, 100f, 100f, 100f),
-                input = shape(22f, 22f, 22f, 22f),
-                sheet = shape(28f, 28f, 0f, 0f),
+                input = shape(16f, 16f, 16f, 16f),
+                sheet = shape(20f, 20f, 0f, 0f),
                 iconButton = shape(50f, 50f, 50f, 50f),
             )
             JudeTheme.SUBMARINE -> JudeShapes(
-                bubbleAssistant = shape(16f, 16f, 16f, 5f),
-                bubbleUser = shape(16f, 16f, 5f, 16f),
+                bubbleAssistant = shape(16f, 16f, 16f, 4f),
+                bubbleUser = shape(16f, 16f, 4f, 16f),
                 chip = shape(100f, 100f, 100f, 100f),
-                input = shape(20f, 20f, 20f, 20f),
-                sheet = shape(22f, 22f, 0f, 0f),
-                iconButton = shape(50f, 50f, 50f, 50f),
-            )
-            JudeTheme.LET_IT_BE -> JudeShapes(
-                bubbleAssistant = shape(0f, 0f, 0f, 0f),
-                bubbleUser = shape(17f, 17f, 5f, 17f),
-                chip = shape(100f, 100f, 100f, 100f),
-                input = shape(3f, 3f, 3f, 3f),
-                sheet = shape(6f, 6f, 0f, 0f),
+                input = shape(16f, 16f, 16f, 16f),
+                sheet = shape(20f, 20f, 0f, 0f),
                 iconButton = shape(50f, 50f, 50f, 50f),
             )
             JudeTheme.PENNY_LANE -> JudeShapes(
-                bubbleAssistant = shape(16f, 10f, 15f, 8f),
-                bubbleUser = shape(14f, 16f, 8f, 15f),
+                bubbleAssistant = shape(16f, 16f, 16f, 4f),
+                bubbleUser = shape(16f, 16f, 4f, 16f),
                 chip = shape(100f, 100f, 100f, 100f),
-                input = shape(13f, 10f, 14f, 11f),
-                sheet = shape(20f, 16f, 0f, 0f),
-                iconButton = shape(13f, 9f, 14f, 10f),
-            )
-            JudeTheme.SEVEN_INCH -> JudeShapes(
-                bubbleAssistant = shape(4f, 14f, 14f, 14f),
-                bubbleUser = shape(14f, 14f, 4f, 14f),
-                chip = shape(100f, 100f, 100f, 100f),
-                input = shape(3f, 3f, 3f, 3f),
-                sheet = shape(6f, 6f, 0f, 0f),
+                input = shape(16f, 16f, 16f, 16f),
+                sheet = shape(20f, 20f, 0f, 0f),
                 iconButton = shape(50f, 50f, 50f, 50f),
             )
         }
@@ -249,7 +224,7 @@ val LocalJudeTheme = staticCompositionLocalOf<JudeThemeSpec> {
 }
 
 /**
- * Installs one of the five Jude looks for a Compose subtree, including a Material theme so
+ * Installs one of the Jude looks for a Compose subtree, including a Material theme so
  * Switch, TextField, and Dialog inherit the same colors and type.
  */
 @Composable

@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="connection_section_pairing">PAIRING</string>
+    <string name="connection_section_pairing">Pairing</string>
     <string name="connection_not_paired_title">Not paired</string>
-    <string name="connection_not_paired_body">This phone has no backend token, so voice and conversation sync are off.</string>
+    <string name="connection_not_paired_body">Not paired, so voice and conversation sync are off.</string>
     <string name="connection_pair_title">Pair with server</string>
     <string name="connection_pair_subtitle">Enter the server\'s host and the code from its log or config/pairing.txt.</string>
     <string name="connection_pair_setup">Start the backend on the server. If no device is paired yet it prints an 8-character code at startup. You can also run POST /pair/code with the bootstrap token to print a fresh code.</string>
-    <string name="connection_section_paired">PAIRED DEVICE</string>
+    <string name="connection_section_paired">Paired device</string>
     <string name="connection_device_subtitle">%1$s · %2$s</string>
     <string name="connection_default_device_name">This phone</string>
     <string name="connection_default_phone_name">Android phone</string>
     <string name="connection_working">Working…</string>
     <string name="connection_tls_pin_title">TLS certificate pin</string>
     <string name="connection_plain_http">Plain HTTP. Pair again with an https:// host if the server enables TLS.</string>
-    <string name="connection_section_actions">ACTIONS</string>
+    <string name="connection_section_actions">Actions</string>
     <string name="connection_test_title">Test connection</string>
     <string name="connection_rotate_title">Rotate token</string>
     <string name="connection_unpair_title">Unpair</string>

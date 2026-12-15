@@ -26,7 +26,7 @@ class CarModeScreenTest {
     @Test
     fun `a listening turn shows one status word and both targets`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 CarModeScreen(
                     phase = CarPhase.LISTENING,
                     action = CarAction.STOP,
@@ -45,7 +45,7 @@ class CarModeScreenTest {
     @Test
     fun `an idle turn offers talk`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 CarModeScreen(
                     phase = CarPhase.IDLE,
                     action = CarAction.TALK,
@@ -62,7 +62,7 @@ class CarModeScreenTest {
     @Test
     fun `an error is a single word`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 CarModeScreen(
                     phase = CarPhase.ERROR,
                     action = CarAction.TALK,
@@ -79,7 +79,7 @@ class CarModeScreenTest {
     fun `each target invokes only its own callback`() {
         val calls = mutableListOf<String>()
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 CarModeScreen(
                     phase = CarPhase.IDLE,
                     action = CarAction.TALK,
@@ -100,7 +100,7 @@ class CarModeScreenTest {
         var density = 0f
         compose.setContent {
             density = LocalDensity.current.density
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 CarModeScreen(
                     phase = CarPhase.IDLE,
                     action = CarAction.TALK,

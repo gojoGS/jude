@@ -25,7 +25,7 @@ class JudeDialogTest {
     @Test
     fun `confirm and dismiss each fire once`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 JudeDialog(
                     title = "Delete automation?",
                     text = "It will stop running.",
@@ -48,7 +48,7 @@ class JudeDialogTest {
     @Test
     fun `title and text render`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 JudeDialog(
                     title = "Allow location?",
                     text = "Background location is needed for this trigger.",

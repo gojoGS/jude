@@ -256,7 +256,7 @@ private fun remaining(ms: Long): String {
 
 @Preview(showBackground = true)
 @Composable
-internal fun CardViewPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun CardViewPreview() = JudeTheme(JudeThemeKind.PAPER) {
     CardView(
         card = Card(
             kind = Card.TIMER,
@@ -273,7 +273,7 @@ internal fun CardViewPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun CardRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun CardRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     CardRow(
         card = Card(kind = Card.LIST, title = "Groceries"),
         item = CardItem(title = "Milk", detail = "Two litres", done = true),

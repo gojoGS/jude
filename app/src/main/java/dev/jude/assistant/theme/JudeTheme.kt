@@ -8,55 +8,37 @@ import androidx.core.content.edit
 import dev.jude.assistant.R
 
 /**
- * The five selectable looks from the visual explorations. A theme owns a Material theme style,
- * which in turn supplies the semantic attributes read by [JudePalette] and [JudeType].
+ * The selectable looks. A theme owns a Material theme style, which in turn supplies the semantic
+ * attributes read by [JudePalette] and [JudeType].
  */
 enum class JudeTheme(
     val id: String,
     @StyleRes val styleRes: Int,
     val label: String,
-    val tagline: String,
     val isDark: Boolean,
 ) {
     PAPER(
         id = "paper",
         styleRes = R.style.Theme_Jude_Paper,
         label = "Paper & Piano",
-        tagline = "Cream paper, denim ink, a little gold.",
         isDark = false,
     ),
     SUBMARINE(
         id = "submarine",
         styleRes = R.style.Theme_Jude_Submarine,
         label = "Yellow Submarine",
-        tagline = "Ink outlines, jelly beans, porthole glass.",
-        isDark = false,
-    ),
-    LET_IT_BE(
-        id = "let_it_be",
-        styleRes = R.style.Theme_Jude_LetItBe,
-        label = "Let It Be",
-        tagline = "Bare paper, candlelight, long pauses.",
         isDark = false,
     ),
     PENNY_LANE(
         id = "penny_lane",
         styleRes = R.style.Theme_Jude_PennyLane,
         label = "Penny Lane",
-        tagline = "Cut paper, tape, sky-blue scraps.",
         isDark = false,
-    ),
-    SEVEN_INCH(
-        id = "seven_inch",
-        styleRes = R.style.Theme_Jude_SevenInch,
-        label = "Seven-Inch",
-        tagline = "Shellac, cream print, brass foil.",
-        isDark = true,
     ),
     ;
 
     companion object {
-        val defaultValue: JudeTheme = SEVEN_INCH
+        val defaultValue: JudeTheme = PAPER
 
         fun fromId(id: String?): JudeTheme =
             entries.firstOrNull { it.id == id } ?: defaultValue
@@ -73,15 +55,13 @@ internal data class SkinSpec(
     val orbBody: OrbBody,
     val statusTextUsesUserColor: Boolean,
 ) {
-    enum class OrbBody { PAPER_SUN, PENNY_SUN, PORTHOLE, CANDLE, RECORD }
+    enum class OrbBody { PAPER_SUN, PENNY_SUN, PORTHOLE }
 
     companion object {
         fun of(theme: JudeTheme): SkinSpec = when (theme) {
             JudeTheme.PAPER -> SkinSpec(23f, 0.66f, OrbBody.PAPER_SUN, false)
             JudeTheme.SUBMARINE -> SkinSpec(27f, 0.85f, OrbBody.PORTHOLE, true)
-            JudeTheme.LET_IT_BE -> SkinSpec(23f, 0.62f, OrbBody.CANDLE, false)
             JudeTheme.PENNY_LANE -> SkinSpec(23f, 0.70f, OrbBody.PENNY_SUN, false)
-            JudeTheme.SEVEN_INCH -> SkinSpec(25f, 0.90f, OrbBody.RECORD, false)
         }
     }
 }
@@ -110,7 +90,6 @@ class JudePalette(context: Context) {
     private val attrs: TypedArray = context.obtainStyledAttributes(R.styleable.JudePalette)
 
     val bg: Int = attrs.getColor(R.styleable.JudePalette_judeBg, Color.BLACK)
-    val bgGlow: Int = attrs.getColor(R.styleable.JudePalette_judeBgGlow, bg)
     val surface: Int = attrs.getColor(R.styleable.JudePalette_judeSurface, bg)
     val surfaceHigh: Int = attrs.getColor(R.styleable.JudePalette_judeSurfaceHigh, surface)
     val stroke: Int = attrs.getColor(R.styleable.JudePalette_judeStroke, Color.GRAY)

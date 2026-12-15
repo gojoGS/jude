@@ -22,7 +22,7 @@ class BackupScreenTest {
     @Test
     fun `loading state shows the loading label`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BackupScreen(state = BackupUiState.Loading, onBack = {}, actions = BackupActions())
             }
         }
@@ -32,7 +32,7 @@ class BackupScreenTest {
     @Test
     fun `ready state renders the backup and schedule rows`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BackupScreen(
                     state = BackupUiState.Ready(
                         paired = true,
@@ -58,7 +58,7 @@ class BackupScreenTest {
     fun `failed state shows its message and retries`() {
         var retries = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BackupScreen(
                     state = BackupUiState.Failed("no preferences"),
                     onBack = {},

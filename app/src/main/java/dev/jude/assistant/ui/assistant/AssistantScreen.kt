@@ -350,25 +350,25 @@ private val PreviewAssistantReady = AssistantUiState.Ready(
 
 @Preview(showBackground = true)
 @Composable
-internal fun AssistantScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AssistantScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AssistantScreen(state = PreviewAssistantReady, onBack = {}, actions = AssistantActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun AssistantReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AssistantReadyPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AssistantReady(state = PreviewAssistantReady, actions = AssistantActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ModelListPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ModelListPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ModelList(state = PreviewAssistantReady.copy(query = "claude"), actions = AssistantActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun InstructionsSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun InstructionsSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     InstructionsSection(
         state = PreviewAssistantReady.copy(
             instructionsDraft = "Answer in metric units.",
@@ -380,13 +380,13 @@ internal fun InstructionsSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) 
 
 @Preview(showBackground = true)
 @Composable
-internal fun InstructionsFieldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun InstructionsFieldPreview() = JudeTheme(JudeThemeKind.PAPER) {
     InstructionsField(value = "Answer in metric units.", onValueChange = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun StepsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun StepsDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     StepsDialog(
         dialog = StepsDialog(input = "8", invalid = true, error = "Server rejected the value"),
         actions = AssistantActions(),
@@ -395,6 +395,6 @@ internal fun StepsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ErrorLinePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ErrorLinePreview() = JudeTheme(JudeThemeKind.PAPER) {
     ErrorLine("The step limit must be between 1 and 60.")
 }

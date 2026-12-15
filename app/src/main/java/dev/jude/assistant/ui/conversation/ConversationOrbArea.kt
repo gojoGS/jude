@@ -158,7 +158,7 @@ private fun RoundAction(
 
 @Preview(showBackground = true)
 @Composable
-internal fun OrbAreaPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun OrbAreaPreview() = JudeTheme(JudeThemeKind.PAPER) {
     OrbArea(
         state = ConversationScreenState(
             assistantState = AssistantState.LISTENING,
@@ -170,7 +170,7 @@ internal fun OrbAreaPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun RoundActionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun RoundActionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     RoundAction(
         painter = R.drawable.ic_plus,
         description = "Add an attachment",

@@ -12,15 +12,15 @@ import dev.jude.assistant.theme.JudeBackdropDrawable
 import dev.jude.assistant.theme.JudePalette
 
 /**
- * Paints the selected theme's [JudeBackdropDrawable] behind a Compose subtree. The drawable is
- * shared with every activity, so the Compose shell and the legacy screens keep one backdrop.
+ * Paints the selected theme's flat background behind a Compose subtree. The drawable is shared with
+ * every activity, so the Compose shell and the legacy screens keep one backdrop.
  */
 fun Modifier.judeBackdrop(): Modifier = composed {
     val context = LocalContext.current
     val theme = LocalJudeTheme.current.theme
     val drawable = remember(context, theme) {
         val themed = ContextThemeWrapper(context, theme.styleRes)
-        JudeBackdropDrawable(themed, theme, JudePalette(themed))
+        JudeBackdropDrawable(JudePalette(themed))
     }
     drawBehind {
         val width = size.width.toInt()

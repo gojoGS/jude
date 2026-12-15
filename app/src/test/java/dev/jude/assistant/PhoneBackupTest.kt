@@ -126,7 +126,7 @@ class PhoneBackupTest {
 
     @Test
     fun `merge keeps existing scalars and unions the app lists`() {
-        assertNull(PhoneBackup.mergedValue("theme", "paper", "seven_inch"))
+        assertNull(PhoneBackup.mergedValue("theme", "paper", "submarine"))
         assertNull(PhoneBackup.mergedValue("quiet_start", 1320, 60))
         assertNull(PhoneBackup.mergedValue("voice", "alloy", "onyx"))
 

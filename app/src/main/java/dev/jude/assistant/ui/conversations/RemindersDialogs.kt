@@ -228,7 +228,7 @@ private fun ReminderDeleteDialog(target: ReminderDeleteTarget, actions: Reminder
 
 @Preview(showBackground = true)
 @Composable
-internal fun RemindersDialogsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun RemindersDialogsPreview() = JudeTheme(JudeThemeKind.PAPER) {
     RemindersDialogs(
         state = RemindersUiState(
             editor = ReminderEditor(
@@ -248,7 +248,7 @@ internal fun RemindersDialogsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ReminderEditorDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ReminderEditorDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ReminderEditorDialog(
         editor = ReminderEditor(
             kind = ReminderLogic.KIND_TASK,
@@ -268,7 +268,7 @@ internal fun ReminderEditorDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH)
 
 @Preview(showBackground = true)
 @Composable
-internal fun RepeatDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun RepeatDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     RepeatDialog(
         editor = ReminderEditor(
             kind = ReminderLogic.KIND_TASK,
@@ -286,19 +286,19 @@ internal fun RepeatDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ReminderPickerRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ReminderPickerRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ReminderPickerRow(text = "Date \u00b7 Mon, Dec 7", onClick = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ReminderProblemTextPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ReminderProblemTextPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ReminderProblemText(problem = ReminderProblem.TitleMissing)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ReminderDeleteDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ReminderDeleteDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ReminderDeleteDialog(
         target = ReminderDeleteTarget(id = 2L, title = "Water the plants"),
         actions = RemindersActions(),

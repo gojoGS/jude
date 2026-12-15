@@ -82,12 +82,12 @@ internal const val DEV_LANGUAGE_HU = "hu"
 
 @Preview(showBackground = true)
 @Composable
-internal fun DevTestsDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DevTestsDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DevTestsDialog(actions = PreviewConversationActions)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun DevOptionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DevOptionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DevOption(text = "Speak a short phrase", onClick = {})
 }

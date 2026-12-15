@@ -3,16 +3,13 @@ package dev.jude.assistant.ui.conversation
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -164,19 +161,11 @@ private fun StatusPill(state: ConversationScreenState) {
             .background(theme.colors.surfaceHigh)
             .border(BorderStroke(1.dp, theme.colors.stroke), theme.shapes.chip)
             .padding(
-                start = dimensionResource(R.dimen.space_13),
-                end = dimensionResource(R.dimen.space_15),
-                top = dimensionResource(R.dimen.space_8),
-                bottom = dimensionResource(R.dimen.space_8),
+                horizontal = dimensionResource(R.dimen.space_14),
+                vertical = dimensionResource(R.dimen.space_8),
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .background(theme.colors.accentAlt, CircleShape),
-        )
-        Spacer(Modifier.size(dimensionResource(R.dimen.space_9)))
         Text(
             text = if (animated) label + ".".repeat(dots) else label,
             style = theme.type.meta,
@@ -187,13 +176,13 @@ private fun StatusPill(state: ConversationScreenState) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ConversationHeaderPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ConversationHeaderPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ConversationHeader(actions = PreviewConversationActions)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun BottomBarPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun BottomBarPreview() = JudeTheme(JudeThemeKind.PAPER) {
     BottomBar(
         state = ConversationScreenState(
             partial = "Remind me to call Anna tomorrow",
@@ -206,13 +195,13 @@ internal fun BottomBarPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun PartialBubblePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun PartialBubblePreview() = JudeTheme(JudeThemeKind.PAPER) {
     PartialBubble(text = "Remind me to call Anna tomorrow at nine.")
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun StatusPillPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun StatusPillPreview() = JudeTheme(JudeThemeKind.PAPER) {
     StatusPill(
         state = ConversationScreenState(
             assistantState = AssistantState.THINKING,

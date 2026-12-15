@@ -186,7 +186,7 @@ private fun selfTestStatus(state: SelfTestInfo, time: SimpleDateFormat): String 
 
 @Preview(showBackground = true)
 @Composable
-internal fun ReliabilityScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ReliabilityScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ReliabilityScreen(
         state = ReliabilityUiState(
             snapshot = ReliabilitySnapshot(
@@ -217,7 +217,7 @@ internal fun ReliabilityScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ReliabilityChecklistRowsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ReliabilityChecklistRowsPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ReliabilityChecklistRows(
         grants = ReliabilityGrants(
             batteryOptimizationIgnored = true,

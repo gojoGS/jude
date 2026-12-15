@@ -46,6 +46,21 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `removed theme ids fall back to the default theme`() = runTest {
+        context.getSharedPreferences("jude_appearance", Context.MODE_PRIVATE)
+            .edit()
+            .putString("theme", "seven_inch")
+            .commit()
+        assertEquals(JudeTheme.defaultValue, repository.theme())
+
+        context.getSharedPreferences("jude_appearance", Context.MODE_PRIVATE)
+            .edit()
+            .putString("theme", "let_it_be")
+            .commit()
+        assertEquals(JudeTheme.defaultValue, repository.theme())
+    }
+
+    @Test
     fun `spoken replies round-trip and emit`() = runTest {
         assertFlowReflectsWrite(
             initial = true,

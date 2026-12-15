@@ -15,7 +15,6 @@
         android:tag="jude_ui"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:letterSpacing="0.16"
         android:text="@string/alarm_kind"
         android:textColor="?attr/judeTextMuted"
         android:textSize="11sp" />
@@ -61,7 +60,7 @@
             android:focusable="true"
             android:gravity="center"
             android:text="@string/alarm_done"
-            android:textColor="?attr/judeTextPrimary"
+            android:textColor="?attr/judeSendIcon"
             android:textSize="15sp" />
 
         <TextView

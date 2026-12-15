@@ -56,7 +56,7 @@ class SettingsHubScreenTest {
     @Test
     fun `every section label is rendered`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 SettingsHubScreen(
                     state = state(),
                     onBack = {},
@@ -68,32 +68,31 @@ class SettingsHubScreenTest {
             }
         }
         listOf(
-            "ASSISTANT",
-            "APPEARANCE",
-            "VOICE & INPUT",
-            "PROACTIVE",
-            "INTEGRATIONS",
-            "ACTIONS",
-            "NOTIFICATIONS",
-            "HISTORY",
-            "RELIABILITY",
-            "DATA",
-            "DEVELOPER",
-            "APP",
-            "ABOUT",
+            "Assistant",
+            "Appearance",
+            "Voice",
+            "Proactive",
+            "Services",
+            "Actions",
+            "Notifications",
+            "History",
+            "Reliability",
+            "Data",
+            "Developer",
+            "App",
+            "About",
         ).forEach { label ->
             compose.onNodeWithText(label).assertExists()
         }
         compose.onNodeWithText("Jude · https://laptop:8443").assertExists()
-        compose.onNodeWithText("Paper & Piano · Cream paper, denim ink, a little gold.")
-            .assertExists()
+        compose.onNodeWithText("Paper & Piano").assertExists()
     }
 
     @Test
     fun `rows route to their destinations`() {
         val opened = mutableListOf<JudeRoute>()
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 SettingsHubScreen(
                     state = state(),
                     onBack = {},
@@ -131,7 +130,7 @@ class SettingsHubScreenTest {
     fun `available assistant role requests the role`() {
         var requests = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 SettingsHubScreen(
                     state = state(roleAvailable = true),
                     onBack = {},
@@ -150,7 +149,7 @@ class SettingsHubScreenTest {
     fun `obtainium row hands the repository to Obtainium`() {
         var opens = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 SettingsHubScreen(
                     state = state(),
                     onBack = {},
@@ -176,7 +175,7 @@ class SettingsHubScreenTest {
     fun `missing Obtainium offers the GitHub releases page`() {
         var releases = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 SettingsHubScreen(
                     state = state(),
                     onBack = {},

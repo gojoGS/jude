@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -31,7 +30,6 @@ import androidx.compose.ui.unit.sp
 import dev.jude.assistant.R
 import dev.jude.assistant.theme.JudeTheme as JudeThemeId
 import dev.jude.assistant.ui.components.JudeScreen
-import dev.jude.assistant.ui.components.Paragraph
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
@@ -42,9 +40,8 @@ fun AppearanceScreen(
     onSelect: (JudeThemeId) -> Unit,
 ) {
     JudeScreen(title = stringResource(R.string.settings_theme_title), onBack = onBack) {
-        Paragraph(stringResource(R.string.settings_theme_intro))
         JudeThemeId.entries.forEach { theme ->
-            ThemeCard(
+            ThemeRow(
                 theme = theme,
                 selected = theme == selected,
                 onSelect = { onSelect(theme) },
@@ -54,51 +51,50 @@ fun AppearanceScreen(
 }
 
 @Composable
-private fun ThemeCard(theme: JudeThemeId, selected: Boolean, onSelect: () -> Unit) {
+private fun ThemeRow(theme: JudeThemeId, selected: Boolean, onSelect: () -> Unit) {
     JudeTheme(theme) {
         val spec = LocalJudeTheme.current
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = dimensionResource(R.dimen.space_12))
-                .clip(spec.shapes.sheet)
-                .background(spec.colors.bg)
-                .border(1.dp, spec.colors.stroke, spec.shapes.sheet)
+                .clip(spec.shapes.input)
+                .background(spec.colors.surface)
+                .border(
+                    width = if (selected) 1.5.dp else 1.dp,
+                    color = if (selected) spec.colors.accent else spec.colors.stroke,
+                    shape = spec.shapes.input,
+                )
                 .clickable(onClick = onSelect)
                 .semantics(mergeDescendants = true) { role = Role.Button }
-                .padding(dimensionResource(R.dimen.space_12)),
+                .padding(
+                    horizontal = dimensionResource(R.dimen.space_16),
+                    vertical = dimensionResource(R.dimen.space_14),
+                ),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            ThemePreviewBody()
-            Spacer(Modifier.height(dimensionResource(R.dimen.space_12)))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = theme.label,
                     style = spec.type.title.copy(fontSize = 19.sp),
-                    modifier = Modifier.weight(1f),
                 )
                 if (selected) {
                     Text(
                         text = stringResource(R.string.settings_theme_in_use),
-                        style = spec.type.meta,
+                        style = spec.type.bodySmall,
                         color = spec.colors.link,
+                        modifier = Modifier.padding(top = dimensionResource(R.dimen.space_2)),
                     )
                 }
             }
-            Text(
-                text = theme.tagline,
-                style = spec.type.bodySmall,
-                modifier = Modifier.padding(top = dimensionResource(R.dimen.space_3)),
-            )
             Row(
-                modifier = Modifier.padding(top = dimensionResource(R.dimen.space_10)),
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.space_5)),
             ) {
                 listOf(
                     spec.colors.bg,
                     spec.colors.accent,
                     spec.colors.accentAlt,
-                    spec.colors.accentSoft,
-                    spec.colors.textPrimary,
+                    spec.colors.surface,
                 ).forEach { color ->
                     Box(
                         modifier = Modifier
@@ -112,67 +108,14 @@ private fun ThemeCard(theme: JudeThemeId, selected: Boolean, onSelect: () -> Uni
     }
 }
 
-@Composable
-private fun ThemePreviewBody() {
-    val spec = LocalJudeTheme.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(dimensionResource(R.dimen.theme_preview_height))
-            .background(spec.colors.bg)
-            .padding(dimensionResource(R.dimen.space_12)),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = spec.type.title.copy(fontSize = 15.sp),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .width(120.dp)
-                    .height(24.dp)
-                    .background(spec.colors.accentSoft, spec.shapes.bubbleAssistant),
-            )
-            Spacer(Modifier.weight(1f))
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .background(
-                        brush = Brush.radialGradient(
-                            listOf(spec.colors.orbCoreA, spec.colors.orbCoreB),
-                        ),
-                        shape = CircleShape,
-                    )
-                    .border(1.dp, spec.colors.orbRim, CircleShape),
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.weight(1f))
-            Box(
-                modifier = Modifier
-                    .width(90.dp)
-                    .height(22.dp)
-                    .background(spec.colors.userA, spec.shapes.bubbleUser),
-            )
-        }
-    }
-}
-
 @Preview(showBackground = true)
 @Composable
-internal fun AppearanceScreenPreview() = JudeTheme(JudeThemeId.SEVEN_INCH) {
+internal fun AppearanceScreenPreview() = JudeTheme(JudeThemeId.PAPER) {
     AppearanceScreen(selected = JudeThemeId.PAPER, onBack = {}, onSelect = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ThemeCardPreview() = JudeTheme(JudeThemeId.SEVEN_INCH) {
-    ThemeCard(theme = JudeThemeId.PENNY_LANE, selected = true, onSelect = {})
-}
-
-@Preview(showBackground = true)
-@Composable
-internal fun ThemePreviewBodyPreview() = JudeTheme(JudeThemeId.SEVEN_INCH) {
-    ThemePreviewBody()
+internal fun ThemeRowPreview() = JudeTheme(JudeThemeId.PAPER) {
+    ThemeRow(theme = JudeThemeId.PENNY_LANE, selected = true, onSelect = {})
 }

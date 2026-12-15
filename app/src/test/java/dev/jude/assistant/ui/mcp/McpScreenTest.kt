@@ -36,7 +36,7 @@ class McpScreenTest {
     @Test
     fun `loading state shows the loading label`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 McpScreen(state = McpUiState.Loading, onBack = {}, actions = McpActions())
             }
         }
@@ -47,7 +47,7 @@ class McpScreenTest {
     @Test
     fun `ready state renders each server and its state`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 McpScreen(
                     state = McpUiState.Ready(paired = true, servers = listOf(server)),
                     onBack = {},
@@ -64,7 +64,7 @@ class McpScreenTest {
     @Test
     fun `a connected server without a catalog does not claim zero tools`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 McpScreen(
                     state = McpUiState.Ready(
                         paired = true,
@@ -85,7 +85,7 @@ class McpScreenTest {
             setEnabled = { _, enabled -> toggled = enabled },
         )
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 McpScreen(
                     state = McpUiState.Ready(paired = true, servers = listOf(server)),
                     onBack = {},
@@ -101,7 +101,7 @@ class McpScreenTest {
     fun `failed state shows its message and retries`() {
         var retries = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 McpScreen(
                     state = McpUiState.Failed("laptop offline"),
                     onBack = {},

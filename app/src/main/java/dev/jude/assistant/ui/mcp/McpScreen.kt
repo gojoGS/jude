@@ -269,25 +269,25 @@ private val PreviewMcpReady = McpUiState.Ready(
 
 @Preview(showBackground = true)
 @Composable
-internal fun McpScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun McpScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     McpScreen(state = PreviewMcpReady, onBack = {}, actions = McpActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun McpReadyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun McpReadyPreview() = JudeTheme(JudeThemeKind.PAPER) {
     McpReady(state = PreviewMcpReady, actions = McpActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ServerRowsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ServerRowsPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ServerRows(server = PreviewMcpServer, actions = McpActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun McpFormDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun McpFormDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     McpFormDialog(
         form = McpForm(
             serverId = "server-1",
@@ -303,6 +303,6 @@ internal fun McpFormDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun DeleteDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DeleteDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DeleteDialog(server = PreviewMcpServer, actions = McpActions())
 }

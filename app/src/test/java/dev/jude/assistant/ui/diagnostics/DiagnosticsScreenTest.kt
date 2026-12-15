@@ -37,7 +37,7 @@ class DiagnosticsScreenTest {
     @Test
     fun `loading state shows the reading label`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 DiagnosticsScreen(
                     state = DiagnosticsUiState.Loading,
                     onBack = {},
@@ -53,7 +53,7 @@ class DiagnosticsScreenTest {
     @Test
     fun `ready state renders the snapshot rows`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 DiagnosticsScreen(
                     state = DiagnosticsUiState.Ready(
                         snapshot = snapshot,
@@ -81,7 +81,7 @@ class DiagnosticsScreenTest {
         compose.onNodeWithText("Location").assertExists()
         compose.onNodeWithText("Granted").assertExists()
         compose.onNodeWithText("24 of 31").assertExists()
-        compose.onNodeWithText("MCP TOOLS").assertExists()
+        compose.onNodeWithText("MCP tools").assertExists()
         compose.onNodeWithText("2 tools across 1 servers").assertExists()
         compose.onNodeWithText("set_alarm", substring = true).assertExists()
     }
@@ -90,7 +90,7 @@ class DiagnosticsScreenTest {
     fun `failed state shows its message and retries`() {
         var retries = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 DiagnosticsScreen(
                     state = DiagnosticsUiState.Failed("no preferences"),
                     onBack = {},

@@ -559,7 +559,7 @@ private fun ColumnField(label: String, content: @Composable () -> Unit) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun AutomationEditorScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AutomationEditorScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AutomationEditorScreen(
         draft = AutomationDraft(title = "Morning coffee", notifyTitle = "Coffee", notifyBody = "Brewing now."),
         capabilities = AutomationsCapabilities(),
@@ -570,7 +570,7 @@ internal fun AutomationEditorScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INC
 
 @Preview(showBackground = true)
 @Composable
-internal fun EditorButtonsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun EditorButtonsPreview() = JudeTheme(JudeThemeKind.PAPER) {
     EditorButtons(
         draft = AutomationDraft(existing = Automation(id = 1L, title = "Morning coffee")),
         actions = AutomationEditorActions({ it }, {}, {}, {}, {}, {}),
@@ -580,12 +580,12 @@ internal fun EditorButtonsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun EditorTextFieldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun EditorTextFieldPreview() = JudeTheme(JudeThemeKind.PAPER) {
     EditorTextField("Name", "Morning coffee", {}, "Required")
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ColumnFieldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ColumnFieldPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ColumnField("Name") { Text("Content") }
 }

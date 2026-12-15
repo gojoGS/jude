@@ -45,7 +45,7 @@ class VoiceSettingsScreenTest {
     @Test
     fun `loaded voice settings are shown`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 VoiceSettingsScreen(
                     state = state(),
                     onBack = {},
@@ -74,7 +74,7 @@ class VoiceSettingsScreenTest {
     fun `auto send switch reports its new value`() {
         var autoSend: Boolean? = null
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 var current by remember { mutableStateOf(state()) }
                 VoiceSettingsScreen(
                     state = current,
@@ -103,7 +103,7 @@ class VoiceSettingsScreenTest {
     fun `hands-free switch explains itself and reports its new value`() {
         var handsFree: Boolean? = null
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 var current by remember { mutableStateOf(state()) }
                 VoiceSettingsScreen(
                     state = current,
@@ -135,7 +135,7 @@ class VoiceSettingsScreenTest {
     @Test
     fun `voice picker offers the configured voices`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 VoiceSettingsScreen(
                     state = state(),
                     onBack = {},
@@ -159,7 +159,7 @@ class VoiceSettingsScreenTest {
     @Test
     fun `preview failures are shown`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 VoiceSettingsScreen(
                     state = state(previewError = "no key"),
                     onBack = {},

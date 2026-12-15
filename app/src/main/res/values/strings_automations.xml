@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Editor-only copy. Everything the old screen already had stays in strings.xml. -->
-    <string name="automations_editor_trigger">TRIGGER</string>
-    <string name="automations_editor_action">ACTION</string>
+    <string name="automations_editor_trigger">Trigger</string>
+    <string name="automations_editor_action">Action</string>
     <string name="automations_editor_repeat">Repeat</string>
     <string name="automations_editor_date">Date</string>
     <string name="automations_editor_time">Time</string>

@@ -25,7 +25,7 @@ class JudeScreenTest {
     @Test
     fun `title and content are displayed`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 JudeScreen(title = "Settings", onBack = null) {
                     Text("Body copy")
                 }
@@ -39,7 +39,7 @@ class JudeScreenTest {
     fun `back affordance invokes the callback`() {
         var backs = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 JudeScreen(title = "Settings", onBack = { backs++ }) {
                     Text("Body copy")
                 }

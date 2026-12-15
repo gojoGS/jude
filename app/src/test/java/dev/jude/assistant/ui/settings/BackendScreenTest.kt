@@ -33,7 +33,7 @@ class BackendScreenTest {
     @Test
     fun `loaded values and source are shown`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BackendScreen(
                     state = state(),
                     onBack = {},
@@ -56,7 +56,7 @@ class BackendScreenTest {
         var saves = 0
         var tests = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BackendScreen(
                     state = state(),
                     onBack = {},
@@ -77,7 +77,7 @@ class BackendScreenTest {
     @Test
     fun `invalid url is reported`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BackendScreen(
                     state = state(notice = BackendNotice.InvalidUrl(BackendUrlProblem.BLANK)),
                     onBack = {},
@@ -95,7 +95,7 @@ class BackendScreenTest {
     @Test
     fun `incomplete saved values are called out`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BackendScreen(
                     state = BackendUiState(
                         url = "",

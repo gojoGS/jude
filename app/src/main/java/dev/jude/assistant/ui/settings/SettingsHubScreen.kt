@@ -96,11 +96,7 @@ private fun AppearanceSection(state: SettingsHubState, onOpenRoute: (JudeRoute) 
     SectionLabel(stringResource(R.string.section_appearance))
     ActionRow(
         title = stringResource(R.string.settings_theme_row),
-        subtitle = stringResource(
-            R.string.settings_theme_summary,
-            state.theme.label,
-            state.theme.tagline,
-        ),
+        subtitle = state.theme.label,
         onClick = { onOpenRoute(JudeRoute.Appearance) },
         kind = ActionRowKind.Navigation,
     )
@@ -376,7 +372,7 @@ private fun historySummary(count: Int): String {
 }
 
 private fun hubPreviewState() = SettingsHubState(
-    theme = JudeThemeKind.SEVEN_INCH,
+    theme = JudeThemeKind.PAPER,
     connection = HubConnectionState(
         paired = true,
         serverName = "Jude server",
@@ -406,7 +402,7 @@ private fun hubPreviewState() = SettingsHubState(
 
 @Preview(showBackground = true)
 @Composable
-internal fun SettingsHubScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun SettingsHubScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     SettingsHubScreen(
         state = hubPreviewState(),
         onBack = {},
@@ -419,78 +415,78 @@ internal fun SettingsHubScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun AssistantSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AssistantSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AssistantSection(state = hubPreviewState(), onOpenRoute = {}, onRequestAssistantRole = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun AppearanceSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AppearanceSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AppearanceSection(state = hubPreviewState(), onOpenRoute = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun VoiceSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun VoiceSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     VoiceSection(state = hubPreviewState(), onOpenRoute = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ProactiveSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ProactiveSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ProactiveSection(state = hubPreviewState(), onOpenRoute = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun IntegrationsSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun IntegrationsSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     IntegrationsSection(state = hubPreviewState(), onOpenRoute = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ActionsSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ActionsSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ActionsSection(state = hubPreviewState(), onOpenRoute = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun NotificationsSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun NotificationsSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     NotificationsSection(state = hubPreviewState(), onOpenRoute = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun HistorySectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun HistorySectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     HistorySection(state = hubPreviewState(), onOpenRoute = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ReliabilitySectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ReliabilitySectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ReliabilitySection(state = hubPreviewState(), onOpenRoute = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun DataSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DataSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DataSection(onOpenRoute = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun DeveloperSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DeveloperSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DeveloperSection(onOpenDeveloperTests = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun AppSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AppSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AppSection(obtainium = ObtainiumActions(openSource = { false }, openReleases = {}))
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun AboutSectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AboutSectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AboutSection()
 }

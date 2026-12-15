@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Briefings settings: delivery, list, and editor. -->
-    <string name="briefing_section_delivery">DELIVERY</string>
-    <string name="briefing_section_scheduled">SCHEDULED</string>
+    <string name="briefing_section_delivery">Delivery</string>
+    <string name="briefing_section_scheduled">Scheduled</string>
     <string name="briefing_master_title">Briefings</string>
     <string name="briefing_master_subtitle">Master switch. Jude only starts a turn on its own after you add a briefing.</string>
     <string name="briefing_quiet_start_title">Quiet hours start</string>
@@ -28,8 +28,8 @@
     <string name="briefing_last_run_detail">%1$s · %2$s</string>
     <string name="briefing_editor_add">Add briefing</string>
     <string name="briefing_editor_edit">Edit briefing</string>
-    <string name="briefing_editor_name">NAME</string>
-    <string name="briefing_editor_prompt">PROMPT</string>
+    <string name="briefing_editor_name">Name</string>
+    <string name="briefing_editor_prompt">Prompt</string>
     <string name="briefing_editor_name_hint">Morning brief</string>
     <string name="briefing_editor_prompt_hint">Give me my morning brief: weather, today\'s calendar, and anything important in my inbox</string>
     <string name="briefing_editor_time">Time · %1$s</string>

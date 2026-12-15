@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="assistant_section_model">MODEL</string>
-    <string name="assistant_section_models">AVAILABLE MODELS</string>
-    <string name="assistant_section_instructions">STANDING INSTRUCTIONS</string>
-    <string name="assistant_section_steps">STEP LIMIT</string>
+    <string name="assistant_section_model">Model</string>
+    <string name="assistant_section_models">Available models</string>
+    <string name="assistant_section_instructions">Standing instructions</string>
+    <string name="assistant_section_steps">Step limit</string>
 
-    <string name="assistant_loading">Loading the model list from OpenCode…</string>
+    <string name="assistant_loading">Loading models…</string>
     <string name="assistant_unavailable_title">Settings unavailable</string>
     <string name="assistant_retry">Retry</string>
-    <string name="assistant_load_failed">could not reach the backend</string>
+    <string name="assistant_load_failed">could not reach the server</string>
 
     <string name="assistant_current_model">Current model</string>
     <string name="assistant_default_model">OpenCode\'s default</string>
     <string name="assistant_model_override">" · saved override"</string>
     <string name="assistant_model_agent">" · from the agent config"</string>
     <string name="assistant_use_agent_model">Use the agent\'s model</string>
-    <string name="assistant_applies_note">Applies from the next reply. Choosing a model here does not restart the backend.</string>
+    <string name="assistant_applies_note">Applies from your next reply.</string>
 
     <string name="assistant_search_label">Search models</string>
     <string name="assistant_search_hint">Search by name, provider, or id</string>
-    <string name="assistant_no_models">OpenCode reported no chat models. Check the provider configuration on the host.</string>
+    <string name="assistant_no_models">No chat models are available. Check the server configuration.</string>
     <string name="assistant_no_match">No models match &quot;%1$s&quot;.</string>
     <string name="assistant_showing">Showing %1$d of %2$d. Type above to narrow the list.</string>
     <string name="assistant_current_suffix">" · Current"</string>
 
-    <string name="assistant_instructions_note">Preferences for every conversation, applied from your next reply. This is not a place for rules that override safety.</string>
+    <string name="assistant_instructions_note">Preferences for every conversation, applied from your next reply.</string>
     <string name="assistant_instructions_hint">For example: call me Barth, keep replies under two sentences</string>
     <string name="assistant_instructions_count">%1$d / %2$d</string>
     <string name="assistant_save_instructions">Save instructions</string>
@@ -41,11 +41,11 @@
     </plurals>
     <string name="assistant_steps_default">OpenCode\'s default (not set in the agent config)</string>
     <string name="assistant_steps_change">Change step limit</string>
-    <string name="assistant_steps_change_subtitle">1–60. Applies to new sessions; OpenCode reloads the workspace config.</string>
-    <string name="assistant_steps_note">A step is one agentic model iteration before OpenCode forces a text-only answer.</string>
+    <string name="assistant_steps_change_subtitle">1–60. Applies to new sessions.</string>
+    <string name="assistant_steps_note">Each step is one model pass before Jude must answer in text.</string>
     <string name="assistant_saving">Saving…</string>
     <string name="assistant_steps_dialog_title">Tool step limit</string>
-    <string name="assistant_steps_dialog_message">How many agent iterations may one turn use? Enter 1 to 60.</string>
+    <string name="assistant_steps_dialog_message">How many steps may one turn use? Enter 1 to 60.</string>
     <string name="assistant_steps_dialog_hint">1 to 60</string>
     <string name="assistant_steps_dialog_error">Enter a number from 1 to 60</string>
     <string name="assistant_save">Save</string>

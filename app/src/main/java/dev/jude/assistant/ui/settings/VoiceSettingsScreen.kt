@@ -306,7 +306,7 @@ private fun SpeedDialog(
 
 @Preview(showBackground = true)
 @Composable
-internal fun VoiceSettingsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun VoiceSettingsScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     VoiceSettingsScreen(
         state = VoiceSettingsUiState(
             autoSend = true,
@@ -335,7 +335,7 @@ internal fun VoiceSettingsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) 
 
 @Preview(showBackground = true)
 @Composable
-internal fun VoicePickerDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun VoicePickerDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     VoicePickerDialog(
         title = "Choose a voice",
         voices = VoiceProfile.VOICES,
@@ -348,6 +348,6 @@ internal fun VoicePickerDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun SpeedDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun SpeedDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     SpeedDialog(initial = 1.1f, onSave = {}, onPreview = {}, onDismiss = {})
 }

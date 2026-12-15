@@ -291,13 +291,13 @@ internal fun editorErrorText(error: AutomationEditorError): String = when (error
 
 @Preview(showBackground = true)
 @Composable
-internal fun PickerDialogsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun PickerDialogsPreview() = JudeTheme(JudeThemeKind.PAPER) {
     PickerDialogs(picker = "trigger", draft = AutomationDraft(), edit = {}, onDismiss = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ChoiceDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ChoiceDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ChoiceDialog(
         title = "Trigger",
         options = listOf(TriggerKind.TIME to "Time of day", TriggerKind.WIFI to "Wi-Fi"),
@@ -308,6 +308,6 @@ internal fun ChoiceDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun DaysDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DaysDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DaysDialog(days = setOf(1, 3, 5), onToggle = {}, onDismiss = {})
 }

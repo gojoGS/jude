@@ -183,13 +183,13 @@ private fun ReminderRowView(row: ReminderRow, actions: RemindersActions) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ReminderSubheadingPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ReminderSubheadingPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ReminderSubheading(text = "TODAY")
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ReminderRowViewPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ReminderRowViewPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ReminderRowView(
         row = ReminderRow(
             id = 1L,

@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,9 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -41,7 +38,7 @@ import dev.jude.assistant.theme.JudeTheme as JudeThemeKind
 import dev.jude.assistant.ui.theme.JudeTheme
 import dev.jude.assistant.ui.theme.LocalJudeTheme
 
-/** A compact action result chip: a status dot plus a short label, optionally tappable. */
+/** A compact action result chip: a short label, optionally tappable. */
 @Composable
 fun JudeChip(
     text: String,
@@ -88,19 +85,11 @@ fun JudeChip(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(dimensionResource(R.dimen.ui_chip_dot))
-                .background(
-                    color = if (ok) theme.colors.accentAlt else theme.colors.danger,
-                    shape = CircleShape,
-                ),
-        )
-        Spacer(Modifier.width(dimensionResource(R.dimen.space_8)))
         Text(
             text = text,
             modifier = Modifier.widthIn(max = dimensionResource(R.dimen.chip_text_max_width)),
-            style = theme.type.meta.copy(fontSize = textSizeResource(R.dimen.text_small)),
+            style = theme.type.meta,
+            color = if (ok) theme.colors.textSecondary else theme.colors.danger,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -167,19 +156,19 @@ fun ErrorState(
 
 @Preview(showBackground = true)
 @Composable
-internal fun JudeChipPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun JudeChipPreview() = JudeTheme(JudeThemeKind.PAPER) {
     JudeChip(text = "Timer set", ok = true, onClick = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun LoadingStatePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun LoadingStatePreview() = JudeTheme(JudeThemeKind.PAPER) {
     LoadingState(label = "Thinking")
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ErrorStatePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ErrorStatePreview() = JudeTheme(JudeThemeKind.PAPER) {
     ErrorState(
         title = "Backend unreachable",
         subtitle = "Check the server address and try again.",

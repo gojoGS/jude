@@ -148,7 +148,7 @@ private fun AttachMenuItem(
 
 @Preview(showBackground = true)
 @Composable
-internal fun AttachmentMenuPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AttachmentMenuPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AttachmentMenu(
         actions = PreviewConversationActions,
         trigger = { Text("Attach") },
@@ -157,13 +157,13 @@ internal fun AttachmentMenuPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun AttachmentMenuButtonPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AttachmentMenuButtonPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AttachmentMenuButton(actions = PreviewConversationActions)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun AttachMenuItemPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AttachMenuItemPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AttachMenuItem(
         icon = R.drawable.ic_camera,
         title = "Take a photo",

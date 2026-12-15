@@ -34,7 +34,6 @@ fun IntegrationsScreen(
     var showSpotifySetup by remember { mutableStateOf(false) }
 
     JudeScreen(title = stringResource(R.string.integrations_title), onBack = onBack) {
-        SectionLabel(stringResource(R.string.section_spotify))
         ActionRow(
             title = stringResource(R.string.spotify),
             subtitle = spotifySummary(state),
@@ -125,7 +124,7 @@ private fun backendSummary(state: IntegrationsUiState): String = when {
 
 @Preview(showBackground = true)
 @Composable
-internal fun IntegrationsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun IntegrationsScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     IntegrationsScreen(
         state = IntegrationsUiState(
             spotifyConfigured = true,

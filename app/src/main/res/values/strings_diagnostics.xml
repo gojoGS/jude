@@ -6,7 +6,7 @@
     <string name="diagnostics_failed_title">Could not read the diagnostics</string>
     <string name="diagnostics_retry">Retry</string>
     <string name="diagnostics_dot_separator">" · "</string>
-    <string name="diagnostics_mcp_section">MCP TOOLS</string>
+    <string name="diagnostics_mcp_section">MCP tools</string>
     <string name="diagnostics_mcp_total_title">Total MCP tools</string>
     <string name="diagnostics_mcp_names">Tool names</string>
     <string name="diagnostics_mcp_not_connected">Not connected</string>

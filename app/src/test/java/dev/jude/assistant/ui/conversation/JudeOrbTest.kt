@@ -40,7 +40,7 @@ class JudeOrbTest {
         enabled: Boolean = true,
         onClick: () -> Unit = {},
     ) {
-        JudeTheme(JudeThemeId.SEVEN_INCH) {
+        JudeTheme(JudeThemeId.PAPER) {
             JudeOrb(
                 state = state,
                 level = 0f,
@@ -84,7 +84,7 @@ class JudeOrbTest {
     fun `idle and listening describe different states`() {
         var state by mutableStateOf(AssistantState.IDLE)
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 JudeOrb(
                     state = state,
                     level = 0f,

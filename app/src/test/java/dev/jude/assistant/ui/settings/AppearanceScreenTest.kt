@@ -21,30 +21,29 @@ class AppearanceScreenTest {
     val compose = createComposeRule()
 
     @Test
-    fun `all five themes are offered and one is in use`() {
+    fun `all three themes are offered and one is in use`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AppearanceScreen(selected = JudeThemeId.PAPER, onBack = {}, onSelect = {})
             }
         }
         listOf(
             "Paper & Piano",
             "Yellow Submarine",
-            "Let It Be",
             "Penny Lane",
-            "Seven-Inch",
         ).forEach { label ->
             compose.onNodeWithText(label).assertExists()
         }
-        compose.onNodeWithText("IN USE").assertExists()
-        compose.onNodeWithText("Bare paper, candlelight, long pauses.").assertExists()
+        compose.onNodeWithText("In use").assertExists()
+        compose.onNodeWithText("Let It Be").assertDoesNotExist()
+        compose.onNodeWithText("Seven-Inch").assertDoesNotExist()
     }
 
     @Test
     fun `tapping a theme selects it immediately`() {
         var selected: JudeThemeId? = null
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 AppearanceScreen(
                     selected = JudeThemeId.PAPER,
                     onBack = {},

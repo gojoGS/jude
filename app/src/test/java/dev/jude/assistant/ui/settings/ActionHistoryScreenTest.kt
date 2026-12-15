@@ -23,7 +23,7 @@ class ActionHistoryScreenTest {
     @Test
     fun `empty history explains what will appear`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ActionHistoryScreen(
                     state = HistoryUiState(emptyList()),
                     onBack = {},
@@ -41,7 +41,7 @@ class ActionHistoryScreenTest {
     fun `entries show their outcome and clear asks first`() {
         var clears = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ActionHistoryScreen(
                     state = HistoryUiState(
                         listOf(

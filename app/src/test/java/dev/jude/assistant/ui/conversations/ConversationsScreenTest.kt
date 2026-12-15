@@ -41,7 +41,7 @@ class ConversationsScreenTest {
         compose.onNodeWithText("Budget review").assertExists()
         compose.onNodeWithText("3 messages · 14:05").assertExists()
         compose.onNodeWithText("Trip planning").assertExists()
-        compose.onNodeWithText("RECENT").assertExists()
+        compose.onNodeWithText("Recent").assertExists()
         compose.onNodeWithText("Active").assertExists()
         compose.onNodeWithText("Pinned").assertExists()
     }
@@ -59,7 +59,7 @@ class ConversationsScreenTest {
 
         compose.onNodeWithText("Trip planning").assertExists()
         compose.onNodeWithText("Budget review").assertDoesNotExist()
-        compose.onNodeWithText("RESULTS").assertExists()
+        compose.onNodeWithText("Results").assertExists()
     }
 
     @Test
@@ -114,11 +114,11 @@ class ConversationsScreenTest {
             ),
         )
 
-        compose.onNodeWithText("MEMORIES").assertExists()
+        compose.onNodeWithText("Memories").assertExists()
         compose.onNodeWithText("home").assertExists()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("NOTES"))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Notes"))
         compose.onNodeWithText("Trip plan").assertExists()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("LISTS"))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Lists"))
         compose.onNodeWithText("Groceries").assertExists()
     }
 
@@ -145,10 +145,10 @@ class ConversationsScreenTest {
             ),
         )
 
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("REMINDERS & TASKS"))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Reminders & tasks"))
         compose.onNodeWithText("Call landlord").assertExists()
         compose.onNodeWithText("Task · today 17:00").assertExists()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("TIMERS"))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Timers"))
         compose.onNodeWithText("Focus").assertExists()
     }
 
@@ -178,7 +178,7 @@ class ConversationsScreenTest {
             ),
         )
 
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("REMINDERS & TASKS"))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Reminders & tasks"))
         compose.onNodeWithText("Delete").performClick()
 
         assertEquals(7L, deleted?.id)
@@ -193,9 +193,9 @@ class ConversationsScreenTest {
             ),
         )
 
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("REMINDERS & TASKS"))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Reminders & tasks"))
         compose.onNodeWithText("No reminders or tasks.").assertExists()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("TIMERS"))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Timers"))
         compose.onNodeWithText("No running timers.").assertExists()
     }
 
@@ -204,7 +204,7 @@ class ConversationsScreenTest {
         actions: ConversationsActions = ConversationsActions(),
     ) {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationsScreen(state = state, actions = actions)
             }
         }

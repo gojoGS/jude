@@ -125,18 +125,18 @@ private fun BackAffordance(onBack: () -> Unit) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun JudeScaffoldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun JudeScaffoldPreview() = JudeTheme(JudeThemeKind.PAPER) {
     JudeScaffold(title = "Settings", onBack = {}) { Text("Content") }
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun JudeScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun JudeScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     JudeScreen(title = "Settings", onBack = {}) { Text("Content") }
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun BackAffordancePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun BackAffordancePreview() = JudeTheme(JudeThemeKind.PAPER) {
     BackAffordance(onBack = {})
 }

@@ -435,7 +435,7 @@ internal fun KnowledgeSectionHeader(
         Text(
             text = summary,
             modifier = Modifier.weight(1f),
-            style = theme.type.section,
+            style = theme.type.meta,
             textAlign = TextAlign.End,
         )
         if (actionLabel != null && onAction != null) {
@@ -528,60 +528,60 @@ internal fun LinkText(label: String, color: Color, onClick: () -> Unit) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun KnowledgeScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun KnowledgeScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     KnowledgeScreen(state = KnowledgeUiState.Ready(KnowledgeSnapshot()), actions = KnowledgeActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun SuggestionRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun SuggestionRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     SuggestionRow(MemorySuggestionDto(1L, "home", "Lives in Budapest"), KnowledgeActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun KnowledgeRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun KnowledgeRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     KnowledgeRow(title = "Home", subtitle = "Lives in Budapest", actionLabel = "Delete", destructive = true, onAction = {}, onClick = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ListHeaderRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ListHeaderRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ListHeaderRow(ListDto("Groceries", listOf(ListItemDto(1L, "Milk"))), KnowledgeActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ListItemRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ListItemRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ListItemRow(ListDto("Groceries"), ListItemDto(1L, "Milk", true), KnowledgeActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun KnowledgeSectionHeaderPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun KnowledgeSectionHeaderPreview() = JudeTheme(JudeThemeKind.PAPER) {
     KnowledgeSectionHeader(title = "Memories", summary = "3 saved", actionLabel = "Add note", onAction = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun KnowledgeEmptyRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun KnowledgeEmptyRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     KnowledgeEmptyRow("No notes yet")
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun KnowledgeErrorBoxPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun KnowledgeErrorBoxPreview() = JudeTheme(JudeThemeKind.PAPER) {
     KnowledgeErrorBox(text = "Backend unreachable.", onRetry = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun KnowledgeNoticeTextPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun KnowledgeNoticeTextPreview() = JudeTheme(JudeThemeKind.PAPER) {
     KnowledgeNoticeText(KnowledgeNotice.SaveFailed("Timeout"))
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun LinkTextPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun LinkTextPreview() = JudeTheme(JudeThemeKind.PAPER) {
     LinkText(label = "Delete", color = Color.White, onClick = {})
 }

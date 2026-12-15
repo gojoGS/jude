@@ -87,7 +87,7 @@
     <string name="attachment_fact_file">File · %1$s</string>
     <string name="attachment_fact_type">Type · %1$s</string>
     <string name="attachment_fact_size">Size · %1$s</string>
-    <string name="attachment_stored_note">Stored on the Jude backend; not kept on this phone.</string>
+    <string name="attachment_stored_note">Stored on the server; not kept on this phone.</string>
     <string name="attachment_missing_note">No stored copy of this file is available.</string>
     <string name="attachment_no_stored_copy">No stored copy of this file is available</string>
     <string name="attachment_downloading">Downloading…</string>
@@ -114,8 +114,8 @@
     <string name="conversation_delete_confirm">Delete</string>
 
     <!-- Shared section labels -->
-    <string name="section_recent">RECENT</string>
-    <string name="section_history">HISTORY</string>
+    <string name="section_recent">Recent</string>
+    <string name="section_history">History</string>
 
     <!-- Action history -->
     <string name="action_history_title">Action history</string>
@@ -150,20 +150,19 @@
     <string name="voice_settings_title">Voice &amp; input</string>
 
     <!-- Settings sections -->
-    <string name="section_assistant">ASSISTANT</string>
-    <string name="section_appearance">APPEARANCE</string>
-    <string name="section_voice_input">VOICE &amp; INPUT</string>
-    <string name="section_integrations">INTEGRATIONS</string>
-    <string name="section_actions">ACTIONS</string>
-    <string name="section_developer">DEVELOPER</string>
-    <string name="section_about">ABOUT</string>
-    <string name="section_connection">CONNECTION</string>
-    <string name="section_input">INPUT</string>
-    <string name="section_replies">REPLIES</string>
+    <string name="section_assistant">Assistant</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="section_voice_input">Voice</string>
+    <string name="section_integrations">Services</string>
+    <string name="section_actions">Actions</string>
+    <string name="section_developer">Developer</string>
+    <string name="section_about">About</string>
+    <string name="section_connection">Connection</string>
+    <string name="section_input">Input</string>
+    <string name="section_replies">Replies</string>
 
     <!-- Settings hub -->
     <string name="settings_theme_row">Theme</string>
-    <string name="settings_theme_summary">%1$s · %2$s</string>
     <string name="settings_voice_spoken_auto">Spoken replies on · auto-send</string>
     <string name="settings_voice_spoken_tap">Spoken replies on · tap to send</string>
     <string name="settings_voice_text_auto">Text only · auto-send</string>
@@ -205,8 +204,7 @@
 
     <!-- Theme chooser -->
     <string name="settings_theme_title">Appearance</string>
-    <string name="settings_theme_intro">Five rooms for Jude. Colors, type, bubbles, and the orb change; the flows stay the same.</string>
-    <string name="settings_theme_in_use">IN USE</string>
+    <string name="settings_theme_in_use">In use</string>
 
     <!-- Backend settings -->
     <string name="settings_backend_source">Source</string>
@@ -217,17 +215,17 @@
     <string name="settings_backend_save">Save</string>
     <string name="settings_backend_test">Test connection</string>
     <string name="settings_backend_release_note">A release build ships without an endpoint. Enter the URL and token your server prints; they are stored on this phone only.</string>
-    <string name="settings_backend_token_note">The token is never logged, shown in a toast, or copied.</string>
+    <string name="settings_backend_token_note">The token is stored on this phone only.</string>
     <string name="settings_backend_source_saved">Saved on this phone</string>
     <string name="settings_backend_source_saved_incomplete">Saved on this phone, but incomplete</string>
     <string name="settings_backend_source_default">Build default (local.properties)</string>
     <string name="settings_backend_source_none">Not configured</string>
 
     <!-- Action permissions -->
-    <string name="section_control">CONTROL</string>
-    <string name="section_access">ACCESS</string>
-    <string name="section_tools">TOOLS</string>
-    <string name="section_apps">APPS</string>
+    <string name="section_control">Control</string>
+    <string name="section_access">Access</string>
+    <string name="section_tools">Tools</string>
+    <string name="section_apps">Apps</string>
     <string name="actions_allow_title">Allow actions</string>
     <string name="actions_allow_subtitle">When off, Jude can still talk but cannot change anything.</string>
     <string name="actions_background_title">Keep actions in background</string>
@@ -249,11 +247,11 @@
     <string name="access_sms_title">SMS access</string>
     <string name="access_sms_granted">Jude can read SMS inbox history. It never sends texts.</string>
     <string name="access_sms_missing">Tap to grant with Shizuku, or copy the adb command.</string>
-    <string name="access_granted">GRANTED · %1$s</string>
-    <string name="access_missing">MISSING · %1$s</string>
-    <string name="access_state_granted">GRANTED</string>
-    <string name="access_state_missing">MISSING</string>
-    <string name="access_state_partial">PARTIAL</string>
+    <string name="access_granted">%1$s</string>
+    <string name="access_missing">Needs access · %1$s</string>
+    <string name="access_state_granted">Allowed</string>
+    <string name="access_state_missing">Needs access</string>
+    <string name="access_state_partial">Partly allowed</string>
     <string name="access_contacts_allowed">contacts allowed</string>
     <string name="access_contacts_missing">contacts missing</string>
     <string name="access_calls_allowed">phone calls allowed</string>
@@ -296,15 +294,14 @@
     <string name="close">Close</string>
 
     <!-- Integrations -->
-    <string name="section_spotify">SPOTIFY</string>
-    <string name="section_backend">BACKEND</string>
-    <string name="section_workspace">GOOGLE WORKSPACE</string>
+    <string name="section_backend">Backend</string>
+    <string name="section_workspace">Google Workspace</string>
     <string name="spotify">Spotify</string>
     <string name="spotify_disconnect_title">Disconnect Spotify</string>
     <string name="spotify_connect_title">Connect Spotify</string>
-    <string name="spotify_summary_unconfigured">NOT CONFIGURED · No spotify.clientId in local.properties. Tap for setup steps.</string>
-    <string name="spotify_summary_connected">CONNECTED · Search, playback, and the current track.</string>
-    <string name="spotify_summary_disconnected">NOT CONNECTED · Tap Connect Spotify to sign in.</string>
+    <string name="spotify_summary_unconfigured">Not configured · Tap for setup steps.</string>
+    <string name="spotify_summary_connected">Connected · Search, playback, and the current track.</string>
+    <string name="spotify_summary_disconnected">Not connected · Tap Connect Spotify to sign in.</string>
     <string name="spotify_setup_text">To connect Spotify:\n1. Open developer.spotify.com/dashboard and log in.\n2. Create an app; the name and description can be anything.\n3. Add this exact redirect URI: jude://spotify-callback\n4. Copy the app\'s Client ID.\n5. Add spotify.clientId=&lt;client id&gt; to local.properties and rebuild Jude.\n\nPlayback control needs Spotify Premium. Without a client ID, Spotify search still opens the installed Spotify app.</string>
     <string name="spotify_setup_connected">Spotify is connected. Jude can search, start, pause, and skip playback, and read the current track. Tap Disconnect to forget the stored tokens.</string>
     <string name="spotify_setup_not_connected">The client ID is configured. Tap Connect Spotify and approve access in the browser. The redirect returns to Jude automatically.</string>
@@ -317,14 +314,14 @@
     <string name="spotify_signin_failed_with">Spotify sign-in failed: %1$s.</string>
     <string name="integrations_backend_note">Chat, voice keys, transcript sync, and Workspace reads use this endpoint.</string>
     <string name="integrations_workspace_title">Workspace reads</string>
-    <string name="integrations_workspace_subtitle">Handled by the Jude backend on your server through your workspace MCP.</string>
+    <string name="integrations_workspace_subtitle">Runs on your server through Google Workspace.</string>
     <string name="integrations_workspace_covers">Calendar, Gmail, Contacts, Drive, and Docs are covered.</string>
     <string name="integrations_workspace_needs_backend">Set the backend connection above to use these tools.</string>
     <string name="integrations_workspace_writes">Writes (send mail, manage events, create docs) always ask first.</string>
-    <string name="backend_summary_saved">SAVED · %1$s · Token on this phone</string>
-    <string name="backend_summary_default">DEFAULT · %1$s</string>
-    <string name="backend_summary_blank">NOT CONFIGURED · Saved URL or token is blank. Tap to fix.</string>
-    <string name="backend_summary_none">NOT CONFIGURED · Tap to add the URL and token.</string>
+    <string name="backend_summary_saved">Saved · %1$s · Token on this phone</string>
+    <string name="backend_summary_default">Default · %1$s</string>
+    <string name="backend_summary_blank">Not configured · Saved URL or token is blank. Tap to fix.</string>
+    <string name="backend_summary_none">Not configured · Tap to add the URL and token.</string>
 
     <!-- Developer tests -->
     <string name="dev_tests_speak">Speak test phrase</string>
@@ -346,12 +343,12 @@
     <!-- Settings: model and briefings -->
     <string name="settings_model_title">Model &amp; limits</string>
     <string name="settings_model_summary">Choose the model and how many tool steps a turn may use</string>
-    <string name="section_proactive">PROACTIVE</string>
-    <string name="section_results">RESULTS</string>
+    <string name="section_proactive">Proactive</string>
+    <string name="section_results">Results</string>
     <string name="briefings_title">Briefings</string>
 
     <!-- Settings: reliability and diagnostics -->
-    <string name="section_reliability">RELIABILITY</string>
+    <string name="section_reliability">Reliability</string>
     <string name="settings_diagnostics_title">Diagnostics</string>
     <string name="settings_diagnostics_summary">Backend health, model, tool access, and the last events</string>
     <string name="settings_background_reliability_title">Background reliability</string>
@@ -363,12 +360,12 @@
     <string name="diagnostics_copy">Copy report</string>
     <string name="diagnostics_copied">Diagnostics report copied.</string>
     <string name="diagnostics_refresh">Refresh</string>
-    <string name="section_report">REPORT</string>
-    <string name="section_backend_status">BACKEND</string>
-    <string name="section_assistant_status">ASSISTANT</string>
-    <string name="section_capabilities">CAPABILITIES</string>
-    <string name="section_reliability_status">BACKGROUND RELIABILITY</string>
-    <string name="section_events">RECENT EVENTS · LAST 20</string>
+    <string name="section_report">Report</string>
+    <string name="section_backend_status">Backend</string>
+    <string name="section_assistant_status">Assistant</string>
+    <string name="section_capabilities">Capabilities</string>
+    <string name="section_reliability_status">Background reliability</string>
+    <string name="section_events">Recent events · last 20</string>
     <string name="diagnostics_server">Server</string>
     <string name="diagnostics_backend_url">Backend URL</string>
     <string name="diagnostics_device">Paired device</string>
@@ -408,8 +405,8 @@
 
     <!-- Devices screen and its Settings row -->
     <string name="devices_title">Devices</string>
-    <string name="devices_section_list">PAIRED DEVICES</string>
-    <string name="devices_section_admin">ADMIN</string>
+    <string name="devices_section_list">Paired devices</string>
+    <string name="devices_section_admin">Admin</string>
     <string name="devices_loading">Loading devices…</string>
     <string name="devices_empty">No devices are paired with this server.</string>
     <string name="devices_failed_title">Could not list devices</string>
@@ -448,8 +445,8 @@
     <string name="settings_mcp_title">Tools</string>
     <string name="settings_mcp_summary">MCP servers · add, switch off, restart</string>
     <string name="mcp_title">MCP servers</string>
-    <string name="mcp_section_servers">SERVERS</string>
-    <string name="mcp_section_restart">RESTART</string>
+    <string name="mcp_section_servers">Servers</string>
+    <string name="mcp_section_restart">Restart</string>
     <string name="mcp_loading">Loading servers…</string>
     <string name="mcp_empty">No remote MCP servers yet. Add one to give Jude its tools.</string>
     <string name="mcp_failed_title">Could not list servers</string>
@@ -496,8 +493,8 @@
 
     <!-- Background reliability screen -->
     <string name="background_reliability_title">Background reliability</string>
-    <string name="reliability_checklist">CHECKLIST</string>
-    <string name="reliability_self_test_section">SELF-TEST</string>
+    <string name="reliability_checklist">Checklist</string>
+    <string name="reliability_self_test_section">Self-test</string>
     <string name="reliability_battery_title">Battery optimization</string>
     <string name="reliability_battery_ready">Exempt. Android will not freeze Jude in the background.</string>
     <string name="reliability_battery_missing">Optimized. Tap to request an exemption, or allow unrestricted battery use in app settings.</string>
@@ -521,11 +518,11 @@
     <string name="reliability_self_test_delivered">Delivered at %1$s. Background reminders work on this phone.</string>
     <string name="reliability_self_test_missed">Not delivered. It was due at %1$s. Check battery, autostart, and notifications above.</string>
     <string name="reliability_self_test_schedule_failed">Android refused to schedule the test reminder. Check exact alarm access.</string>
-    <string name="reliability_first_run_note">Re-checked every time this screen opens. Nothing here is sent to the backend.</string>
+    <string name="reliability_first_run_note">Re-checked every time this screen opens.</string>
 
     <!-- Automations -->
     <string name="automations_title">Automations</string>
-    <string name="automations_section_list">YOUR AUTOMATIONS</string>
+    <string name="automations_section_list">Your automations</string>
     <string name="automations_intro">One trigger on this phone, one action. Automations live here, not on the server, so they keep working while it is off. A prompt action is the only kind that needs the server.</string>
     <string name="automations_empty_title">Nothing runs on its own yet.</string>
     <string name="automations_empty_subtitle">Watch a time, a notification, charging, a Wi-Fi network, a calendar event, or a place, then notify yourself, ask Jude a question, or run one phone action.</string>
@@ -536,7 +533,7 @@
     <string name="automations_notification_access_off">Notification access for Jude is off, so notification triggers cannot see anything. Turn it on under Settings, Actions, Access.</string>
     <string name="automations_editor_new">Add automation</string>
     <string name="automations_editor_edit">Edit automation</string>
-    <string name="automations_field_name">NAME</string>
+    <string name="automations_field_name">Name</string>
     <string name="automations_field_name_hint">Morning brief</string>
     <string name="automations_row_enabled">Enabled</string>
     <string name="automations_run_now">Run now</string>
@@ -632,11 +629,11 @@
     </plurals>
 
     <!-- Backup and restore -->
-    <string name="backup_section_data">DATA</string>
+    <string name="backup_section_data">Data</string>
     <string name="backup_title">Back up &amp; restore</string>
     <string name="backup_settings_title">Back up &amp; restore</string>
     <string name="backup_settings_summary">One zip for history and phone data, plus a weekly automatic copy</string>
-    <string name="backup_section_backup">BACKUP</string>
+    <string name="backup_section_backup">Backup</string>
     <string name="backup_now_title">Back up now</string>
     <string name="backup_restore_title">Restore from a file</string>
     <string name="backup_status_title">Status</string>
@@ -645,7 +642,7 @@
     <string name="backup_status_saving">Saving the backup…</string>
     <string name="backup_status_reading">Reading the backup…</string>
     <string name="backup_status_restoring">Restoring…</string>
-    <string name="backup_section_scheduled">SCHEDULED</string>
+    <string name="backup_section_scheduled">Scheduled</string>
     <string name="backup_schedule_switch">Weekly backup</string>
     <string name="backup_schedule_switch_subtitle">Every week, when the server is reachable, one snapshot is written to the folder below</string>
     <string name="backup_folder_title">Backup folder</string>
@@ -726,7 +723,7 @@
     <string name="outbox_notification_title">Jude answered</string>
 
     <!-- Notification rules -->
-    <string name="notif_rules_section">NOTIFICATIONS</string>
+    <string name="notif_rules_section">Notifications</string>
     <string name="notif_rules_title">Notification rules</string>
     <string name="notif_rules_settings_summary_none">Mute an app, or let one interrupt quiet hours</string>
     <string name="notif_rules_empty">No rules yet. Mute an app so Jude never lists it, or let one app interrupt quiet hours.</string>
@@ -772,7 +769,7 @@
     <string name="notif_rules_edited">Rule saved</string>
     <string name="notif_rules_deleted">Rule deleted</string>
     <string name="notif_rules_quiet_hours">Quiet hours</string>
-    <string name="notif_rules_quiet_hours_section">QUIET HOURS</string>
+    <string name="notif_rules_quiet_hours_section">Quiet hours</string>
     <string name="notif_rules_quiet_hours_summary">%1$s–%2$s · briefings and notification-led automations wait unless a rule interrupts</string>
     <string name="notif_rules_quiet_hours_off">Off · the start and end times are the same</string>
     <string name="notif_rules_edit_quiet_hours">Edit quiet hours</string>
@@ -783,7 +780,10 @@
         <item quantity="other">%1$d rules · mute, interrupt, or allow by app</item>
     </plurals>
     <!-- Defaults drawn by the alarm activity layout; the activity rewrites kind, time, and body. -->
-    <string name="alarm_kind">ALARM</string>
+    <string name="alarm_kind">Alarm</string>
+    <string name="alarm_kind_timer">Timer finished</string>
+    <string name="alarm_kind_task">Reminder</string>
+    <string name="alarm_body_timer">Your timer is done.</string>
     <string name="alarm_time_placeholder">07:00</string>
     <string name="alarm_body">It is time.</string>
     <string name="alarm_done">Done</string>

@@ -415,7 +415,7 @@ private val dayLabels = listOf(
 
 @Preview(showBackground = true)
 @Composable
-internal fun BriefingsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun BriefingsScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     BriefingsScreen(
         state = BriefingsUiState(enabled = true, briefings = listOf(previewBriefingRow)),
         onBack = {},
@@ -425,13 +425,13 @@ internal fun BriefingsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun DeliverySectionPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DeliverySectionPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DeliverySection(state = BriefingsUiState(), callbacks = previewBriefingCallbacks)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun BriefingEditorDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun BriefingEditorDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     BriefingEditorDialog(
         editor = BriefingEditor(
             id = 1L,
@@ -445,19 +445,19 @@ internal fun BriefingEditorDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH)
 
 @Preview(showBackground = true)
 @Composable
-internal fun PromptFieldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun PromptFieldPreview() = JudeTheme(JudeThemeKind.PAPER) {
     PromptField("Summarize my calendar and the weather.", {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun DaysDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DaysDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DaysDialog(draft = setOf(1, 2, 3, 4, 5), callbacks = previewBriefingCallbacks)
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun DeleteBriefingDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DeleteBriefingDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DeleteBriefingDialog(row = previewBriefingRow, callbacks = previewBriefingCallbacks)
 }
 

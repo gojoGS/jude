@@ -233,7 +233,7 @@ private fun blockedSummary(count: Int): String {
 
 @Preview(showBackground = true)
 @Composable
-internal fun PermissionsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun PermissionsScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     PermissionsScreen(
         state = PermissionsUiState(
             actionsEnabled = true,

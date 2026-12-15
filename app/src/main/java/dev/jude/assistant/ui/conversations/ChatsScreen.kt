@@ -213,7 +213,7 @@ private fun ChatsEmpty(query: String, onClear: () -> Unit) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ChatsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ChatsScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ChatsScreen(
         state = ChatsUiState(
             rows = listOf(
@@ -239,7 +239,7 @@ internal fun ChatsScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ConversationSearchBarPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ConversationSearchBarPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ConversationSearchBar(
         query = "dentist",
         onQueryChange = {},
@@ -250,12 +250,12 @@ internal fun ConversationSearchBarPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH
 
 @Preview(showBackground = true)
 @Composable
-internal fun NewConversationRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun NewConversationRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     NewConversationRow(onClick = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ChatsEmptyPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ChatsEmptyPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ChatsEmpty(query = "dentist", onClear = {})
 }

@@ -39,7 +39,7 @@ class ConfirmationSheetTest {
         onDismiss: () -> Unit = {},
     ) {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConfirmationSheet(request = request, onResult = onResult, onDismiss = onDismiss)
             }
         }
@@ -50,10 +50,9 @@ class ConfirmationSheetTest {
         show()
 
         listOf(
-            "PHONE",
             "Call Mom",
             "The phone will dial this number.",
-            "NUMBER",
+            "Number",
             "+1 555 0100",
             "This uses carrier minutes.",
             "Call",

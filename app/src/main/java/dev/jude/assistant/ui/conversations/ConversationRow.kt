@@ -1,7 +1,6 @@
 package dev.jude.assistant.ui.conversations
 
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
@@ -10,9 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -96,15 +93,9 @@ internal fun ConversationRow(
 @Composable
 private fun StatusMarker(label: String, color: Color) {
     val theme = LocalJudeTheme.current
-    Spacer(Modifier.width(dimensionResource(R.dimen.space_10)))
-    Spacer(
-        Modifier
-            .size(dimensionResource(R.dimen.space_6))
-            .background(color = color, shape = CircleShape),
-    )
     Text(
         text = label,
-        modifier = Modifier.padding(start = dimensionResource(R.dimen.space_6)),
+        modifier = Modifier.padding(start = dimensionResource(R.dimen.space_10)),
         style = theme.type.meta,
         color = color,
     )
@@ -112,7 +103,7 @@ private fun StatusMarker(label: String, color: Color) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ConversationRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ConversationRowPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ConversationRow(
         row = ChatsRow(
             id = "conv-1",
@@ -128,6 +119,6 @@ internal fun ConversationRowPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun StatusMarkerPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
-    StatusMarker(label = "Active", color = Color.White)
+internal fun StatusMarkerPreview() = JudeTheme(JudeThemeKind.PAPER) {
+    StatusMarker(label = "Active", color = LocalJudeTheme.current.colors.accent)
 }

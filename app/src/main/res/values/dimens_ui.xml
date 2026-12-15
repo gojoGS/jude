@@ -10,7 +10,6 @@
     <dimen name="ui_row_trailing_icon">18dp</dimen>
     <dimen name="ui_switch_row_vertical">10dp</dimen>
     <dimen name="ui_field_gap">6dp</dimen>
-    <dimen name="ui_chip_dot">5dp</dimen>
     <dimen name="ui_chip_stroke">1dp</dimen>
     <dimen name="ui_state_top">48dp</dimen>
 </resources>

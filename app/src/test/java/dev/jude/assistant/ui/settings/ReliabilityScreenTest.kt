@@ -41,7 +41,7 @@ class ReliabilityScreenTest {
     @Test
     fun `checklist reflects each platform grant`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ReliabilityScreen(
                     state = state(),
                     onBack = {},
@@ -69,7 +69,7 @@ class ReliabilityScreenTest {
     fun `self-test action is wired and the scheduled dialog appears`() {
         var starts = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ReliabilityScreen(
                     state = state(selfTestScheduled = true),
                     onBack = {},

@@ -104,7 +104,7 @@ internal const val ATTACH_FILE_TAG = "conversation_attach_file"
 
 @Preview(showBackground = true, heightDp = 780)
 @Composable
-internal fun ConversationScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ConversationScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ConversationScreen(
         state = ConversationScreenState(
             rows = listOf(

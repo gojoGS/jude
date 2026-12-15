@@ -22,7 +22,7 @@ class ChipTest {
     @Test
     fun `ok and failed chips render their text and stay distinguishable`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 JudeChip(text = "Opened the camera", ok = true)
                 JudeChip(text = "Could not open the camera", ok = false)
             }

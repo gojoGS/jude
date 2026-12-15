@@ -230,7 +230,7 @@ private fun statusLabel(phase: CarPhase): String = stringResource(
 
 @Preview(showBackground = true)
 @Composable
-internal fun CarModeScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun CarModeScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     CarModeScreen(
         phase = CarPhase.LISTENING,
         action = CarAction.STOP,
@@ -242,12 +242,12 @@ internal fun CarModeScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun CarTargetPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun CarTargetPreview() = JudeTheme(JudeThemeKind.PAPER) {
     CarTarget(label = "Talk", emphasized = true, onClick = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ExitTargetPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ExitTargetPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ExitTarget(onExit = {})
 }

@@ -36,7 +36,7 @@ class IntegrationsScreenTest {
     fun `configured spotify offers connect and the dialog explains it`() {
         var connects = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 IntegrationsScreen(
                     state = state(),
                     onBack = {},
@@ -55,7 +55,7 @@ class IntegrationsScreenTest {
     @Test
     fun `unconfigured spotify shows setup steps`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 IntegrationsScreen(
                     state = state(configured = false),
                     onBack = {},
@@ -66,7 +66,7 @@ class IntegrationsScreenTest {
             }
         }
         compose.onNodeWithText(
-            "NOT CONFIGURED · No spotify.clientId in local.properties. Tap for setup steps.",
+            "Not configured · Tap for setup steps.",
         ).assertExists()
         compose.onNodeWithText("To connect Spotify:", substring = true).assertExists()
     }
@@ -75,7 +75,7 @@ class IntegrationsScreenTest {
     fun `connected spotify offers disconnect`() {
         var disconnects = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 IntegrationsScreen(
                     state = state(connected = true),
                     onBack = {},
@@ -87,14 +87,14 @@ class IntegrationsScreenTest {
         }
         compose.onNodeWithText("Disconnect Spotify").performScrollTo().performClick()
         assertEquals(1, disconnects)
-        compose.onNodeWithText("DEFAULT · https://laptop:8443").assertExists()
+        compose.onNodeWithText("Default · https://laptop:8443").assertExists()
     }
 
     @Test
     fun `backend row opens the endpoint screen`() {
         var opened = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 IntegrationsScreen(
                     state = state(),
                     onBack = {},

@@ -205,7 +205,7 @@ internal const val SEND_TAG = "conversation_send"
 
 @Preview(showBackground = true)
 @Composable
-internal fun ComposerPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ComposerPreview() = JudeTheme(JudeThemeKind.PAPER) {
     Composer(
         state = ConversationScreenState(
             composerText = "Remind me to call Anna at nine.",
@@ -219,13 +219,13 @@ internal fun ComposerPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun AttachmentPreviewPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AttachmentPreviewPreview() = JudeTheme(JudeThemeKind.PAPER) {
     AttachmentPreview(name = "note.txt", onRemove = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun InputFramePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun InputFramePreview() = JudeTheme(JudeThemeKind.PAPER) {
     InputFrame(
         state = ConversationScreenState(composerText = "What is on my plate today?"),
         actions = PreviewConversationActions,
@@ -235,6 +235,6 @@ internal fun InputFramePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun SendButtonPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun SendButtonPreview() = JudeTheme(JudeThemeKind.PAPER) {
     SendButton(enabled = true, onClick = {})
 }

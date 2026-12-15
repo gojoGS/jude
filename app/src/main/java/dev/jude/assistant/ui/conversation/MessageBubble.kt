@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,7 +43,7 @@ import java.util.Locale
  * chips have their own expand/collapse state. This file is only the message chrome.
  */
 
-/** One user turn: the gradient bubble, its attachment badge, and its delivery line. */
+/** One user turn: the solid bubble, its attachment badge, and its delivery line. */
 @Composable
 internal fun UserBubble(
     row: TranscriptRow.User,
@@ -66,11 +65,7 @@ internal fun UserBubble(
                     modifier = Modifier
                         .widthIn(max = dimensionResource(R.dimen.bubble_max_width))
                         .clip(theme.shapes.bubbleUser)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(theme.colors.userA, theme.colors.userB),
-                            ),
-                        )
+                        .background(theme.colors.userA)
                         .padding(
                             horizontal = dimensionResource(R.dimen.space_17),
                             vertical = dimensionResource(R.dimen.space_12),
@@ -286,7 +281,7 @@ private fun fileSize(bytes: Long): String = when {
 
 @Preview(showBackground = true)
 @Composable
-internal fun UserBubblePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun UserBubblePreview() = JudeTheme(JudeThemeKind.PAPER) {
     UserBubble(
         row = TranscriptRow.User(
             id = 1L,
@@ -302,7 +297,7 @@ internal fun UserBubblePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun AssistantBubblePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AssistantBubblePreview() = JudeTheme(JudeThemeKind.PAPER) {
     AssistantBubble(
         text = "Added it to your reminders for tomorrow morning.",
         messageId = 2L,
@@ -312,7 +307,7 @@ internal fun AssistantBubblePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun AttachmentBadgePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun AttachmentBadgePreview() = JudeTheme(JudeThemeKind.PAPER) {
     AttachmentBadge(
         messageId = 1L,
         attachment = AttachmentMeta(name = "photo.jpg", mime = "image/jpeg", size = 204800L),
@@ -323,7 +318,7 @@ internal fun AttachmentBadgePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun DeliveryLinePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun DeliveryLinePreview() = JudeTheme(JudeThemeKind.PAPER) {
     DeliveryLine(
         row = TranscriptRow.User(
             id = 1L,

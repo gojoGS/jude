@@ -148,7 +148,7 @@ private fun ProblemText(problem: DialogProblem?) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun KnowledgeDialogsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun KnowledgeDialogsPreview() = JudeTheme(JudeThemeKind.PAPER) {
     KnowledgeDialogs(
         state = KnowledgeUiState.Ready(
             snapshot = KnowledgeSnapshot(),
@@ -165,7 +165,7 @@ internal fun KnowledgeDialogsPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun EditTextDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun EditTextDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     EditTextDialog(
         title = "Edit memory",
         message = "home",
@@ -178,7 +178,7 @@ internal fun EditTextDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun NoteDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun NoteDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     NoteDialog(
         dialog = KnowledgeDialog.Note(
             originalTitle = null,
@@ -192,12 +192,12 @@ internal fun NoteDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun KnowledgeDeleteDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun KnowledgeDeleteDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     DeleteDialog(title = "Delete memory?", message = "Delete \"home\"?", actions = KnowledgeActions())
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun ProblemTextPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ProblemTextPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ProblemText(problem = DialogProblem.NoteNeedsBoth)
 }

@@ -114,7 +114,7 @@ private fun NoticeLine(notice: BackendNotice, onConsume: () -> Unit) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun BackendScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun BackendScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     BackendScreen(
         state = BackendUiState(
             url = "https://jude.local:8443",
@@ -134,7 +134,7 @@ internal fun BackendScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun NoticeLinePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun NoticeLinePreview() = JudeTheme(JudeThemeKind.PAPER) {
     NoticeLine(
         notice = BackendNotice.InvalidUrl(BackendUrlProblem.INSECURE),
         onConsume = {},

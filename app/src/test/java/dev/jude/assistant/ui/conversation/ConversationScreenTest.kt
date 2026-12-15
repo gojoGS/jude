@@ -36,7 +36,7 @@ class ConversationScreenTest {
     @Test
     fun `empty state shows the greeting and the hint`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(greeting = Greeting.EVENING),
                     actions = RecordingActions(),
@@ -50,7 +50,7 @@ class ConversationScreenTest {
     @Test
     fun `transcript renders user, assistant, and chip rows`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(
                         rows = listOf(
@@ -71,7 +71,7 @@ class ConversationScreenTest {
     @Test
     fun `streaming bubble shows the accumulated text`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(
                         rows = listOf(TranscriptRow.User(id = 0, text = "Tell me a story")),
@@ -88,7 +88,7 @@ class ConversationScreenTest {
     fun `composer shows the draft and sends it through the actions`() {
         val actions = RecordingActions()
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(textMode = true, composerText = "Hello Jude"),
                     actions = actions,
@@ -104,7 +104,7 @@ class ConversationScreenTest {
     fun `send is disabled while a turn is running`() {
         val actions = RecordingActions()
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(
                         textMode = true,
@@ -124,7 +124,7 @@ class ConversationScreenTest {
     fun `confirmation sheet reports allow`() {
         val actions = RecordingActions()
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(confirmation = confirmation()),
                     actions = actions,
@@ -140,7 +140,7 @@ class ConversationScreenTest {
     fun `confirmation sheet reports cancel`() {
         val actions = RecordingActions()
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(confirmation = confirmation()),
                     actions = actions,
@@ -154,7 +154,7 @@ class ConversationScreenTest {
     @Test
     fun `offline probe swaps the idle hint`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(backendReachable = false),
                     actions = RecordingActions(),
@@ -167,7 +167,7 @@ class ConversationScreenTest {
     @Test
     fun `the attach menu offers screen, camera, and file`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(textMode = true),
                     actions = RecordingActions(),
@@ -189,7 +189,7 @@ class ConversationScreenTest {
     fun `the attach menu items report their taps`() {
         val actions = RecordingActions()
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(textMode = true),
                     actions = actions,
@@ -213,7 +213,7 @@ class ConversationScreenTest {
     @Test
     fun `the old read screen buttons are gone`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(textMode = true),
                     actions = RecordingActions(),
@@ -232,7 +232,7 @@ class ConversationScreenTest {
             dispatcher = checkNotNull(
                 androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current,
             ).onBackPressedDispatcher
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(assistantState = AssistantState.LISTENING),
                     actions = actions,
@@ -248,7 +248,7 @@ class ConversationScreenTest {
     fun `a memory suggestion chip accepts with one tap`() {
         val actions = RecordingActions()
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(
                         suggestion = SuggestionChip(
@@ -270,7 +270,7 @@ class ConversationScreenTest {
     @Test
     fun `a stored remembered chip is inert`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 ConversationScreen(
                     state = ConversationScreenState(
                         rows = listOf(

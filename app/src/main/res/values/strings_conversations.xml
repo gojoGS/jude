@@ -30,26 +30,26 @@
     <string name="knowledge_save_failed_unknown">the server did not answer</string>
 
     <!-- Knowledge sections -->
-    <string name="knowledge_section_suggested">SUGGESTED</string>
+    <string name="knowledge_section_suggested">Suggested</string>
     <plurals name="knowledge_summary_pending">
         <item quantity="one">%1$d pending</item>
         <item quantity="other">%1$d pending</item>
     </plurals>
     <string name="knowledge_empty_suggestions">No suggestions waiting. Jude adds one when it hears a fact worth keeping.</string>
-    <string name="knowledge_section_memories">MEMORIES</string>
+    <string name="knowledge_section_memories">Memories</string>
     <plurals name="knowledge_summary_saved">
         <item quantity="one">%1$d saved</item>
         <item quantity="other">%1$d saved</item>
     </plurals>
     <string name="knowledge_empty_memories">Nothing remembered yet.</string>
-    <string name="knowledge_section_notes">NOTES</string>
+    <string name="knowledge_section_notes">Notes</string>
     <plurals name="knowledge_note_count">
         <item quantity="one">%1$d note</item>
         <item quantity="other">%1$d notes</item>
     </plurals>
     <string name="knowledge_add_note">Add note</string>
     <string name="knowledge_empty_notes">No notes yet.</string>
-    <string name="knowledge_section_lists">LISTS</string>
+    <string name="knowledge_section_lists">Lists</string>
     <plurals name="knowledge_list_count">
         <item quantity="one">%1$d list</item>
         <item quantity="other">%1$d lists</item>
@@ -89,8 +89,8 @@
     <string name="knowledge_delete_note_message">\"%1$s\" will be removed. This cannot be undone.</string>
 
     <!-- Reminders and timers -->
-    <string name="reminder_section">REMINDERS &amp; TASKS</string>
-    <string name="reminder_section_timers">TIMERS</string>
+    <string name="reminder_section">Reminders &amp; tasks</string>
+    <string name="reminder_section_timers">Timers</string>
     <string name="reminder_summary_zero">0</string>
     <plurals name="reminder_summary_open">
         <item quantity="one">%1$d open</item>
@@ -108,10 +108,10 @@
     <string name="reminder_add">Add</string>
     <string name="reminder_empty">No reminders or tasks.</string>
     <string name="reminder_empty_timers">No running timers.</string>
-    <string name="reminder_bucket_today">TODAY</string>
-    <string name="reminder_bucket_upcoming">UPCOMING</string>
-    <string name="reminder_bucket_overdue">OVERDUE</string>
-    <string name="reminder_bucket_done">DONE</string>
+    <string name="reminder_bucket_today">Today</string>
+    <string name="reminder_bucket_upcoming">Upcoming</string>
+    <string name="reminder_bucket_overdue">Overdue</string>
+    <string name="reminder_bucket_done">Done</string>
     <string name="reminder_kind_task">Task</string>
     <string name="reminder_kind_reminder">Reminder</string>
     <string name="reminder_timer_subtitle">Timer · %1$s</string>

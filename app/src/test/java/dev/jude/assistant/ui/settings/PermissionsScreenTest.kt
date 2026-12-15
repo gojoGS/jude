@@ -46,7 +46,7 @@ class PermissionsScreenTest {
     @Test
     fun `missing access and empty blocked list are shown`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 PermissionsScreen(
                     state = state(),
                     onBack = {},
@@ -68,7 +68,7 @@ class PermissionsScreenTest {
         }
         compose.onNodeWithText("Allow actions").assertExists()
         compose.onNodeWithText("Timers").assertExists()
-        compose.onNodeWithText("MISSING · Tap to enable Jude in system notification access.")
+        compose.onNodeWithText("Needs access · Tap to enable Jude in system notification access.")
             .assertExists()
         compose.onNodeWithText("No apps blocked. Blocked apps cannot be opened by Jude.")
             .performScrollTo()
@@ -78,7 +78,7 @@ class PermissionsScreenTest {
     @Test
     fun `a refused bridge start is shown under the bridge row`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 PermissionsScreen(
                     state = state().copy(
                         bridge = BridgeState(lastStartFailure = "Android blocked the background start"),
@@ -108,7 +108,7 @@ class PermissionsScreenTest {
     fun `a bridge stopped from the notification offers a start`() {
         var started = 0
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 PermissionsScreen(
                     state = state().copy(bridgeStopped = true),
                     onBack = {},
@@ -140,7 +140,7 @@ class PermissionsScreenTest {
         var toggledId: String? = null
         var toggledValue: Boolean? = null
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 var current by remember { mutableStateOf(state()) }
                 PermissionsScreen(
                     state = current,

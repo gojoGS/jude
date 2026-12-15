@@ -53,7 +53,7 @@ internal fun JudeTextField(
 
 @Preview(showBackground = true)
 @Composable
-internal fun JudeTextFieldPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun JudeTextFieldPreview() = JudeTheme(JudeThemeKind.PAPER) {
     JudeTextField(
         value = "Milk",
         onValueChange = {},

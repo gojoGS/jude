@@ -336,7 +336,7 @@ private fun ConfirmDialog(
 
 @Preview(showBackground = true)
 @Composable
-internal fun ConnectionScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ConnectionScreenPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ConnectionScreen(
         state = ConnectionUiState(
             pairing = PairingInfo(
@@ -361,13 +361,13 @@ internal fun ConnectionScreenPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun UnpairedContentPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun UnpairedContentPreview() = JudeTheme(JudeThemeKind.PAPER) {
     UnpairedContent(onPair = {})
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun PairedContentPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun PairedContentPreview() = JudeTheme(JudeThemeKind.PAPER) {
     PairedContent(
         state = ConnectionUiState(
             pairing = PairingInfo(
@@ -389,13 +389,13 @@ internal fun PairedContentPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ConnectionNoticeLinePreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ConnectionNoticeLinePreview() = JudeTheme(JudeThemeKind.PAPER) {
     NoticeLine(notice = ConnectionNotice.TestFailed("Connection refused"))
 }
 
 @Preview(showBackground = true)
 @Composable
-internal fun PairServerDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun PairServerDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     PairServerDialog(
         initialHost = "jude.local:8443",
         onDismiss = {},
@@ -405,7 +405,7 @@ internal fun PairServerDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
 
 @Preview(showBackground = true)
 @Composable
-internal fun ConfirmDialogPreview() = JudeTheme(JudeThemeKind.SEVEN_INCH) {
+internal fun ConfirmDialogPreview() = JudeTheme(JudeThemeKind.PAPER) {
     ConfirmDialog(
         title = "Rotate the pairing key?",
         message = "Every other device will have to pair again.",

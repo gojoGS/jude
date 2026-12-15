@@ -39,7 +39,7 @@ class BriefingsScreenTest {
     @Test
     fun `loaded briefings show delivery, the row summary, and the add action`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BriefingsScreen(
                     state = BriefingsUiState(enabled = true, briefings = listOf(row)),
                     onBack = {},
@@ -47,8 +47,8 @@ class BriefingsScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("DELIVERY").assertExists()
-        compose.onNodeWithText("SCHEDULED").assertExists()
+        compose.onNodeWithText("Delivery").assertExists()
+        compose.onNodeWithText("Scheduled").assertExists()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Morning brief"))
         compose.onNodeWithText("Morning brief").assertExists()
         compose.onNodeWithText("On · interrupts quiet hours", substring = true).assertExists()
@@ -60,7 +60,7 @@ class BriefingsScreenTest {
     fun `master switch reports its new value`() {
         var reported: Boolean? = null
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BriefingsScreen(
                     state = BriefingsUiState(enabled = false),
                     onBack = {},
@@ -79,7 +79,7 @@ class BriefingsScreenTest {
     @Test
     fun `an empty list shows the empty state`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BriefingsScreen(
                     state = BriefingsUiState(),
                     onBack = {},
@@ -96,7 +96,7 @@ class BriefingsScreenTest {
     @Test
     fun `the editor shows its validation message`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BriefingsScreen(
                     state = BriefingsUiState(
                         editor = BriefingEditor(
@@ -110,13 +110,13 @@ class BriefingsScreenTest {
             }
         }
         compose.onNodeWithText("Pick a valid time").assertExists()
-        compose.onNodeWithText("NAME").assertExists()
+        compose.onNodeWithText("Name").assertExists()
     }
 
     @Test
     fun `delete confirmation names the briefing`() {
         compose.setContent {
-            JudeTheme(JudeThemeId.SEVEN_INCH) {
+            JudeTheme(JudeThemeId.PAPER) {
                 BriefingsScreen(
                     state = BriefingsUiState(pendingDelete = row),
                     onBack = {},
