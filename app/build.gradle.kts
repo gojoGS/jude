@@ -107,6 +107,12 @@ android {
             buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
         }
         release {
+            // Ship only the phone ABI; the other bundled ABIs are emulator/legacy 32-bit targets
+            // and account for most of the APK size. Debug keeps every ABI for emulator testing.
+            ndk {
+                abiFilters.clear()
+                abiFilters.add("arm64-v8a")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.findByName("release")
