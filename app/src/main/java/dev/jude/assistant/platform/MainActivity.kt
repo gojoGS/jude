@@ -12,6 +12,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.drawable.toDrawable
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
@@ -19,6 +21,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.jude.assistant.capture.CaptureStaging
 import dev.jude.assistant.conversation.ConversationLaunch
 import dev.jude.assistant.data.SettingsRepository
+import dev.jude.assistant.theme.ThemeStore
 import dev.jude.assistant.ui.conversation.ConversationEntry
 import dev.jude.assistant.ui.navigation.JudeNavHost
 import dev.jude.assistant.ui.navigation.JudeRoute
@@ -54,6 +57,8 @@ class MainActivity : ComponentActivity() {
     private var voiceEntryPending = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val initialTheme = ThemeStore.current(this)
+        setTheme(initialTheme.styleRes(ThemeStore.isDark(this)))
         super.onCreate(savedInstanceState)
         val incoming = readEntry(intent)
         entry = incoming.copy(voiceEntry = false)
@@ -61,8 +66,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             JudeThemeHost(settings) { theme ->
-                val dark = LocalJudeTheme.current.isDark
-                LaunchedEffect(theme, dark) {
+                val spec = LocalJudeTheme.current
+                val dark = spec.isDark
+                LaunchedEffect(theme, dark, spec.colors.background) {
+                    window.setBackgroundDrawable(spec.colors.background.toArgb().toDrawable())
                     enableEdgeToEdge(
                         statusBarStyle = SystemBarStyle.auto(
                             Color.TRANSPARENT,
