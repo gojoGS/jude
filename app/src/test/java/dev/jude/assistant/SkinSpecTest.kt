@@ -1,6 +1,8 @@
 package dev.jude.assistant
 
 import dev.jude.assistant.theme.JudeTheme
+import dev.jude.assistant.theme.MotionEasing
+import dev.jude.assistant.theme.SharedMotionSpec
 import dev.jude.assistant.theme.SkinSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,6 +43,16 @@ class SkinSpecTest {
                 spec.componentSpacing.buttonHorizontalDp > 0f,
             )
         }
+    }
+
+    @Test
+    fun `shared motion tokens are complete`() {
+        val motion = SharedMotionSpec
+        assertTrue("push duration", motion.pushDurationMs > 0)
+        assertTrue("pop duration", motion.popDurationMs > 0)
+        assertTrue("fade duration", motion.fadeDurationMs > 0)
+        assertTrue("theme fade duration", motion.themeFadeDurationMs > 0)
+        assertTrue("easing ${motion.easing}", motion.easing in MotionEasing.entries)
     }
 
     @Test

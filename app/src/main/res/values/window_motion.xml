@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Separate-activity windows use the same horizontal shared-axis push/pop and short fades. -->
+    <style name="WindowAnimation.Jude" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/jude_activity_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/jude_activity_open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/jude_activity_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/jude_activity_close_exit</item>
+        <item name="android:taskOpenEnterAnimation">@anim/jude_activity_open_enter</item>
+        <item name="android:taskOpenExitAnimation">@anim/jude_activity_open_exit</item>
+        <item name="android:taskCloseEnterAnimation">@anim/jude_activity_close_enter</item>
+        <item name="android:taskCloseExitAnimation">@anim/jude_activity_close_exit</item>
+        <item name="android:windowEnterAnimation">@anim/jude_window_enter</item>
+        <item name="android:windowExitAnimation">@anim/jude_window_exit</item>
+    </style>
+</resources>

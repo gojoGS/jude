@@ -35,6 +35,11 @@ class ThemeTest {
         compose.waitForIdle()
 
         assertEquals(JudeThemeId.entries.size, specs.size)
+        assertEquals(
+            "every theme should share the same motion tokens",
+            1,
+            specs.values.map { it.motion }.toSet().size,
+        )
         specs.forEach { (theme, spec) ->
             assertEquals(theme, spec.theme)
             assertTrue("${theme.id} background must be opaque", spec.colors.background.alpha > 0f)

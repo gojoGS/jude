@@ -1,5 +1,9 @@
 package dev.jude.assistant.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -15,10 +19,17 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -49,6 +60,18 @@ fun JudeDialog(
     val theme = LocalJudeTheme.current
     val tokens = theme.components.dialog
     val shape = theme.shapes.input
+    val inspection = LocalInspectionMode.current
+    var shown by remember { mutableStateOf(inspection) }
+    LaunchedEffect(Unit) { shown = true }
+    val transition = updateTransition(targetState = shown, label = "judeDialog")
+    val alpha by transition.animateFloat(
+        transitionSpec = { tween(180, easing = FastOutSlowInEasing) },
+        label = "dialogAlpha",
+    ) { visible -> if (visible) 1f else 0f }
+    val scale by transition.animateFloat(
+        transitionSpec = { tween(180, easing = FastOutSlowInEasing) },
+        label = "dialogScale",
+    ) { visible -> if (visible) 1f else 0.94f }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -59,7 +82,16 @@ fun JudeDialog(
                 .padding(horizontal = theme.screenSpacing.screenHorizontal),
             contentAlignment = Alignment.Center,
         ) {
-            Box(modifier = Modifier.fillMaxWidth().widthIn(max = 320.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 320.dp)
+                    .graphicsLayer {
+                        this.alpha = alpha
+                        scaleX = scale
+                        scaleY = scale
+                    },
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

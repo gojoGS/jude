@@ -27,8 +27,11 @@ import dev.jude.assistant.theme.ComponentSpacingSpec
 import dev.jude.assistant.theme.JudePalette
 import dev.jude.assistant.theme.JudeTheme
 import dev.jude.assistant.theme.JudeType
+import dev.jude.assistant.theme.MotionEasing
+import dev.jude.assistant.theme.MotionSpec
 import dev.jude.assistant.theme.ScreenSpacingSpec
 import dev.jude.assistant.theme.ShapeSpec
+import dev.jude.assistant.theme.SharedMotionSpec
 import dev.jude.assistant.theme.SkinSpec
 import dev.jude.assistant.theme.TypeScaleSpec
 
@@ -291,6 +294,26 @@ data class JudeComponentSpacing(
     }
 }
 
+/** Navigation and theme-change motion, exposed as Compose theme tokens. */
+@Immutable
+data class JudeMotion(
+    val pushDurationMs: Int,
+    val popDurationMs: Int,
+    val fadeDurationMs: Int,
+    val themeFadeDurationMs: Int,
+    val easing: MotionEasing,
+) {
+    companion object {
+        internal fun of(spec: MotionSpec): JudeMotion = JudeMotion(
+            pushDurationMs = spec.pushDurationMs,
+            popDurationMs = spec.popDurationMs,
+            fadeDurationMs = spec.fadeDurationMs,
+            themeFadeDurationMs = spec.themeFadeDurationMs,
+            easing = spec.easing,
+        )
+    }
+}
+
 /** Everything a Compose screen needs from the selected theme. */
 @Immutable
 data class JudeThemeSpec(
@@ -302,6 +325,7 @@ data class JudeThemeSpec(
     val screenSpacing: JudeScreenSpacing,
     val componentSpacing: JudeComponentSpacing,
     val components: JudeComponents,
+    val motion: JudeMotion,
 )
 
 /** The active spec. Screens read colors, type, and shapes from here, never from literals. */
@@ -344,6 +368,7 @@ private fun resolve(context: Context, theme: JudeTheme, isDark: Boolean): JudeTh
         screenSpacing = JudeScreenSpacing.of(skin.screenSpacing),
         componentSpacing = JudeComponentSpacing.of(skin.componentSpacing),
         components = JudeComponents.of(colors, JudeComponentColors.of(palette)),
+        motion = JudeMotion.of(SharedMotionSpec),
     )
 }
 

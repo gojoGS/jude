@@ -26,6 +26,7 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowAnimationStyle">@style/WindowAnimation.Jude</item>
         <item name="android:fontFamily">@font/karla</item>
         <item name="fontFamily">@font/karla</item>
         <item name="android:textColorPrimary">@color/paper_on_surface</item>
@@ -109,6 +110,7 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowAnimationStyle">@style/WindowAnimation.Jude</item>
         <item name="android:fontFamily">@font/fredoka</item>
         <item name="fontFamily">@font/fredoka</item>
         <item name="android:textColorPrimary">@color/sub_on_surface</item>
@@ -192,6 +194,7 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowAnimationStyle">@style/WindowAnimation.Jude</item>
         <item name="android:fontFamily">@font/nunito</item>
         <item name="fontFamily">@font/nunito</item>
         <item name="android:textColorPrimary">@color/penny_on_surface</item>
@@ -275,6 +278,7 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowAnimationStyle">@style/WindowAnimation.Jude</item>
         <item name="android:fontFamily">@font/karla</item>
         <item name="fontFamily">@font/karla</item>
         <item name="android:textColorPrimary">@color/paper_dark_on_surface</item>
@@ -358,6 +362,7 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowAnimationStyle">@style/WindowAnimation.Jude</item>
         <item name="android:fontFamily">@font/fredoka</item>
         <item name="fontFamily">@font/fredoka</item>
         <item name="android:textColorPrimary">@color/sub_dark_on_surface</item>
@@ -441,6 +446,7 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowAnimationStyle">@style/WindowAnimation.Jude</item>
         <item name="android:fontFamily">@font/nunito</item>
         <item name="fontFamily">@font/nunito</item>
         <item name="android:textColorPrimary">@color/penny_dark_on_surface</item>

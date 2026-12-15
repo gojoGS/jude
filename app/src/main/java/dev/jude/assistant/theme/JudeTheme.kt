@@ -130,6 +130,27 @@ internal data class ComponentSpacingSpec(
     val dialogPaddingDp: Float,
 )
 
+/** Motion character, mapped to Compose easing in the UI theme layer. */
+enum class MotionEasing { EMPHASIZED, SPRING, SNAPPY }
+
+/** Navigation and theme-change motion, in milliseconds. */
+internal data class MotionSpec(
+    val pushDurationMs: Int,
+    val popDurationMs: Int,
+    val fadeDurationMs: Int,
+    val themeFadeDurationMs: Int,
+    val easing: MotionEasing,
+)
+
+/** One shared motion token set for every theme. */
+internal val SharedMotionSpec = MotionSpec(
+    pushDurationMs = 260,
+    popDurationMs = 240,
+    fadeDurationMs = 200,
+    themeFadeDurationMs = 120,
+    easing = MotionEasing.EMPHASIZED,
+)
+
 /**
  * Android-free per-theme intent: the values components ask a [JudeSkin] or the Compose theme for.
  * It lives next to the enum so a new theme is one exhaustive `when` here, never an edit in a screen

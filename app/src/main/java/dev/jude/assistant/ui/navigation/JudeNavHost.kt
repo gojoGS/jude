@@ -21,6 +21,7 @@ import dev.jude.assistant.ui.mcp.mcpGraph
 import dev.jude.assistant.ui.rules.notificationRulesGraph
 import dev.jude.assistant.ui.settings.ReliabilityAttentionHost
 import dev.jude.assistant.ui.settings.settingsGraph
+import dev.jude.assistant.ui.theme.LocalJudeTheme
 
 /**
  * The Compose host. Each feature registers its own graph; the conversation is the start
@@ -48,10 +49,15 @@ fun JudeNavHost(
     if (startRoute != null && startRoute !is JudeRoute.Conversation) {
         LaunchedEffect(startRoute) { navController.navigate(startRoute) }
     }
+    val motion = LocalJudeTheme.current.motion
     NavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = modifier,
+        enterTransition = { judeEnterTransition(motion) },
+        exitTransition = { judeExitTransition(motion) },
+        popEnterTransition = { judePopEnterTransition(motion) },
+        popExitTransition = { judePopExitTransition(motion) },
     ) {
         settingsGraph(navController)
         automationsGraph(navController)
