@@ -24,16 +24,23 @@ import java.util.Base64
 class OpencodeApi(
     private val base: String,
     private val password: () -> String?,
+    private val requestTimeout: Duration = Duration.ofSeconds(REQUEST_TIMEOUT_SECONDS),
+    private val promptTimeout: Duration = Duration.ofSeconds(PROMPT_TIMEOUT_SECONDS),
     private val http: HttpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(5))
         .build(),
 ) {
-    suspend fun request(method: String, path: String, body: JsonElement? = null): OcResponse =
+    suspend fun request(
+        method: String,
+        path: String,
+        body: JsonElement? = null,
+        timeout: Duration = requestTimeout,
+    ): OcResponse =
         withContext(Dispatchers.IO) {
             val pass = password()
                 ?: return@withContext OcResponse(false, 503, null, "OpenCode server not ready")
             val builder = HttpRequest.newBuilder(URI.create(base + path))
-                .timeout(Duration.ofSeconds(REQUEST_TIMEOUT_SECONDS))
+                .timeout(timeout)
                 .header("authorization", basic(pass))
             if (body != null) {
                 builder.header("content-type", "application/json")
@@ -89,7 +96,9 @@ class OpencodeApi(
             put("text", text)
             if (files.isNotEmpty()) put("files", JsonArray(files))
         }
-        return request("POST", "/api/session/$sessionId/prompt", body)
+        // The prompt call stays open for the whole agent execution, so it uses the long timeout
+        // instead of the short control-request limit. The turn watcher owns the idle deadline.
+        return request("POST", "/api/session/$sessionId/prompt", body, promptTimeout)
     }
 
     suspend fun interrupt(sessionId: String): OcResponse =
@@ -189,5 +198,6 @@ class OpencodeApi(
 
     companion object {
         const val REQUEST_TIMEOUT_SECONDS = 30L
+        const val PROMPT_TIMEOUT_SECONDS = 600L
     }
 }

@@ -9,6 +9,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
+import java.time.Duration
 import java.util.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -28,7 +29,7 @@ class OpencodeApiTest {
         servers.clear()
     }
 
-    private fun serve(handler: (HttpExchange) -> Unit): OpencodeApi {
+    private fun serveUrl(handler: (HttpExchange) -> Unit): String {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             try {
@@ -39,8 +40,11 @@ class OpencodeApiTest {
         }
         server.start()
         servers += server
-        return OpencodeApi("http://127.0.0.1:${server.address.port}", { "pw" })
+        return "http://127.0.0.1:${server.address.port}"
     }
+
+    private fun serve(handler: (HttpExchange) -> Unit): OpencodeApi =
+        OpencodeApi(serveUrl(handler), { "pw" })
 
     private fun HttpExchange.respond(status: Int, body: String) {
         val bytes = body.toByteArray(StandardCharsets.UTF_8)
@@ -128,6 +132,24 @@ class OpencodeApiTest {
 
         assertTrue(received.contains("\"text\":\"hi\""), received)
         assertTrue(received.contains("data:text/plain;base64,aGk="), received)
+    }
+
+    @Test
+    fun `prompt is not cut off by the short control timeout`() = runTest {
+        val url = serveUrl { exchange ->
+            Thread.sleep(400)
+            exchange.respond(200, "{}")
+        }
+        val api = OpencodeApi(
+            base = url,
+            password = { "pw" },
+            requestTimeout = Duration.ofMillis(100),
+            promptTimeout = Duration.ofSeconds(5),
+        )
+
+        val response = api.prompt("sess-1", "hi", emptyList())
+
+        assertTrue(response.ok, response.text)
     }
 
     @Test

@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonObject
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.io.IOException
+import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -78,6 +79,8 @@ class OpencodeBridge(
     private val api = OpencodeApi(
         base = "http://127.0.0.1:${config.opencodePort}",
         password = { password.get() },
+        requestTimeout = Duration.ofMillis(config.requestTimeoutMs),
+        promptTimeout = Duration.ofMillis(config.turnIdleTimeoutMs),
     )
 
     @Volatile
